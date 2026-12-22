@@ -31,6 +31,7 @@ function ponerBluetoothFalso() {
       connected: false,
       async connect() {
         aparato.conexiones += 1;
+        if (aparato.lento) await new Promise((listo) => setTimeout(listo, aparato.lento));
         if (aparato.rechazar > 0) { aparato.rechazar -= 1; throw new DOMException('Connection failed', 'NetworkError'); }
         aparato.gatt.connected = true;
         return {
@@ -185,6 +186,19 @@ try {
   await p.click('#parar');
   await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 3 cortes');
   paso('Desconectar a mano no cuenta como corte ni se reconecta');
+
+  assert.match(await p.textContent('#registro'), /CORTE de los pedales.*\(\d+\.\d s de enlace, \d+ datos, último hace \d+\.\d s, mayor hueco anterior \d+\.\d s\)/);
+  paso('El informe cuenta cómo iba la señal antes de cada corte');
+
+  await p.evaluate(() => { falso.aparatos.rodillo.lento = 1500; });
+  await p.click('#conectar-rodillo');
+  await texto(p, 'estado-rodillo', 'Conectando');
+  await p.click('#soltar-rodillo');
+  await p.waitForTimeout(2200);
+  assert.equal(await p.evaluate(() => falso.aparatos.rodillo.gatt.connected), false);
+  assert.match(await p.textContent('#estado-rodillo'), /Sin conectar/);
+  await p.evaluate(() => { falso.aparatos.rodillo.lento = 0; });
+  paso('Desconectar a media conexión no deja el rodillo enganchado');
 
   await p.evaluate(() => { falso.aparatos.rodillo.rechazar = 3; });
   await p.click('#todos-rodillo');

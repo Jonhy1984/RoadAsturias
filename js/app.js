@@ -69,7 +69,7 @@ function revisarCortes(ahora) {
     const recibe = aparato.recibiendo(ahora);
     if (recibia[clave] && !recibe && aparato.estado !== 'desconectado') {
       const pausada = sesion.corte(ahora);
-      anotar(`CORTE de ${FRASES[clave].nombre}${pausada ? `, sesión en pausa en ${formatoTiempo(sesion.milisegundos)}` : ''}`);
+      anotar(`CORTE de ${FRASES[clave].nombre}${pausada ? `, sesión en pausa en ${formatoTiempo(sesion.milisegundos)}` : ''} (${aparato.resumenEnlace(ahora)})`);
       aviso = {
         tipo: 'corte',
         corteDe: clave,
@@ -238,6 +238,9 @@ accion('parar', (ahora) => {
   sesion.parar(ahora);
   const resumen = `${formatoTiempo(sesion.milisegundos)} rodados, ${sesion.cortes} ${sesion.cortes === 1 ? 'corte' : 'cortes'}`;
   anotar(`Sesión parada: ${resumen}`);
+  for (const aparato of Object.values(aparatos)) {
+    if (aparato.estado === 'conectado') aparato.registrar(aparato.resumenEnlace(ahora));
+  }
   aviso = { tipo: 'info', texto: `Sesión parada: ${resumen}.` };
 });
 
@@ -263,8 +266,17 @@ $('copiar').addEventListener('click', async () => {
   setTimeout(() => { $('copiar').textContent = 'Copiar informe'; }, 3000);
 });
 
-document.addEventListener('visibilitychange', mantenerPantalla);
+document.addEventListener('visibilitychange', () => {
+  anotar(document.visibilityState === 'visible' ? 'Página a la vista' : 'Página en segundo plano');
+  mantenerPantalla();
+});
+
+let ultimoRepaso = performance.now();
 setInterval(() => {
+  const ahora = performance.now();
+  const parada = ahora - ultimoRepaso;
+  if (parada > 3000 && document.visibilityState === 'visible') anotar(`La página ha estado ${(parada / 1000).toFixed(1)} s parada`);
+  ultimoRepaso = ahora;
   for (const aparato of Object.values(aparatos)) aparato.vigilar();
   actualizar();
 }, 1000);

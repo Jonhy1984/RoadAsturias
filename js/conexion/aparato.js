@@ -16,6 +16,19 @@ export class Aparato {
     this.ficha = ficha;
     this.avisos = avisos;
     this.reiniciarLectura();
+    this.empezarCuenta();
+  }
+
+  /** La cuenta sirve para el informe: distingue un corte seco de una señal que ya venía mal. */
+  empezarCuenta() {
+    this.cuenta = { desde: performance.now(), paquetes: 0, mayorHueco: 0, conVatios: false };
+  }
+
+  resumenEnlace(ahora = performance.now()) {
+    const { desde, paquetes, mayorHueco } = this.cuenta;
+    if (!paquetes) return 'no llegó ningún dato';
+    const s = (ms) => (ms / 1000).toFixed(1);
+    return `${s(ahora - desde)} s de enlace, ${paquetes} datos, último hace ${s(ahora - this.ultimoDato)} s, mayor hueco anterior ${s(mayorHueco)} s`;
   }
 
   reiniciarLectura() {
@@ -48,8 +61,14 @@ export class Aparato {
       const bytes = Array.from(new Uint8Array(vista.buffer, vista.byteOffset, vista.byteLength));
       this.registrar(`primer dato de ${idFuente}: ${JSON.stringify(dato)} [${bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')}]`);
     }
+    if (dato.vatios > 0 && !this.cuenta.conVatios) {
+      this.cuenta.conVatios = true;
+      this.registrar(`empieza a marcar vatios a los ${((ahora - this.cuenta.desde) / 1000).toFixed(1)} s de enlace`);
+    }
     if (idFuente === 'FTMS' && dato.cadencia > 0) this.ftmsDaCadencia = true;
     this.lecturas.set(idFuente, { ...dato, hora: ahora });
+    if (this.cuenta.paquetes) this.cuenta.mayorHueco = Math.max(this.cuenta.mayorHueco, ahora - this.ultimoDato);
+    this.cuenta.paquetes += 1;
     this.ultimoDato = ahora;
     this.avisos.cambio();
   }

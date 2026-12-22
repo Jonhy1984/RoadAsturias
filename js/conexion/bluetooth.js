@@ -20,6 +20,7 @@ export class AparatoBluetooth extends Aparato {
   #dispositivo = null;
   #turno = 0; // cambia al desconectar o elegir otro aparato, y así lo antiguo se descarta
   #enlazando = false;
+  #prueba = null; // el intento de conexión en curso
   #rehechoPorMudo = false;
 
   /** Abre la ventana de Chrome para elegir aparato. Tiene que venir de una pulsación. */
@@ -46,13 +47,14 @@ export class AparatoBluetooth extends Aparato {
 
   desconectar() {
     this.#turno += 1;
+    if (this.#prueba) this.#prueba.vigente = false;
     this.#enlazando = false;
     const dispositivo = this.#dispositivo;
     if (!dispositivo) return;
     this.#dispositivo = null;
     dispositivo.removeEventListener('gattserverdisconnected', this.#alCaer);
     dispositivo.gatt.disconnect();
-    this.registrar('desconectado');
+    this.registrar(`desconectado (${this.resumenEnlace()})`);
     this.ponerEstado('desconectado');
   }
 
@@ -68,7 +70,7 @@ export class AparatoBluetooth extends Aparato {
 
   #alCaer = () => {
     if (this.#enlazando) return; // el intento en curso ya se entera por su cuenta
-    this.registrar('conexión perdida');
+    this.registrar(`conexión perdida (${this.resumenEnlace()})`);
     this.#reconectar();
   };
 
@@ -85,6 +87,8 @@ export class AparatoBluetooth extends Aparato {
       this.intento = intento;
       this.avisos.cambio();
       const prueba = { vigente: true };
+      this.#prueba = prueba;
+      this.empezarCuenta();
       try {
         await conLimite(this.#abrir(dispositivo, prueba), LIMITE_CONEXION);
         if (turno !== this.#turno) return;
@@ -111,6 +115,11 @@ export class AparatoBluetooth extends Aparato {
 
   async #abrir(dispositivo, prueba) {
     const servidor = await dispositivo.gatt.connect();
+    if (!prueba.vigente) {
+      // Llegó tarde: si ya nadie quiere este aparato, no se deja enganchado
+      if (this.#dispositivo !== dispositivo) dispositivo.gatt.disconnect();
+      return;
+    }
     let enganchadas = 0;
     let ultimoError;
     // De una en una: Chrome no admite dos operaciones a la vez con el mismo aparato
