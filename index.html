@@ -6,6 +6,7 @@
 <title>RoadAsturias</title>
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/velodromo.css">
+<link rel="stylesheet" href="css/carreras.css">
 </head>
 <body>
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
@@ -16,7 +17,7 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.20.1</span>
+    <span id="version">Versión 0.21</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -134,7 +135,42 @@
   </section>
 
   <p id="aviso" role="alert" hidden></p>
+  <div id="carrera-marcador" class="en-pista" hidden>
+    <p><b id="carrera-puesto"></b> <span id="carrera-falta"></span></p>
+    <p id="carrera-noticia" role="status"></p>
+  </div>
+  <div id="carrera-cuenta" class="en-pista" hidden><b id="carrera-numero"></b><p id="carrera-consejo"></p></div>
+  <section id="carrera-elegir" class="en-pista caja" aria-labelledby="carrera-nombre" hidden>
+    <h2 id="carrera-nombre">Carrera de eliminación</h2>
+    <p>Cada dos vueltas, el último en cruzar la meta se va a casa. Gana quien quede.</p>
+    <fieldset class="manda">
+      <legend>Rivales</legend>
+      <label><input type="radio" name="carrera-rivales" value="7" checked><span>7 · unos 6 min</span></label>
+      <label><input type="radio" name="carrera-rivales" value="23"><span>23 · unos 19 min</span></label>
+    </fieldset>
+    <fieldset class="manda">
+      <legend>Nivel</legend>
+      <label><input type="radio" name="carrera-nivel" value="globero"><span id="nivel-globero"></span></label>
+      <label><input type="radio" name="carrera-nivel" value="dominguero" checked><span id="nivel-dominguero"></span></label>
+      <label><input type="radio" name="carrera-nivel" value="pro"><span id="nivel-pro"></span></label>
+    </fieldset>
+    <p id="carrera-pega" role="status"></p>
+    <div class="botones">
+      <button id="carrera-salir" class="principal" type="button">¡A la salida!</button>
+      <button id="carrera-cerrar" type="button">Cerrar</button>
+    </div>
+  </section>
+  <section id="carrera-final" class="en-pista caja" aria-labelledby="carrera-titulo" hidden>
+    <h2 id="carrera-titulo"></h2>
+    <p id="carrera-coletilla"></p>
+    <ol id="carrera-podio"></ol>
+    <div class="botones">
+      <button id="carrera-otra" class="principal" type="button">Otra carrera</button>
+      <button id="carrera-fin" type="button">Seguir rodando</button>
+    </div>
+  </section>
   <div class="en-pista esquina">
+    <button id="carrera" class="principal" type="button">Carrera</button>
     <button id="ambiente" type="button">Luz: de día</button>
     <button id="camara" type="button">Cámara: detrás</button>
     <button id="salir-velodromo" type="button">Volver a los datos</button>
