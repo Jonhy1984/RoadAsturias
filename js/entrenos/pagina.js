@@ -204,7 +204,7 @@ function refrescar() {
 function pintarBloques() {
   document.querySelector(`[name=unidad][value=${borrador.unidad}]`).checked = true;
   $('bloques').replaceChildren(...borrador.bloques.map(filaBloque));
-  for (const boton of $('tipos').children) boton.disabled = borrador.bloques.length >= LIMITES.bloques;
+  for (const boton of $('tipos').querySelectorAll('button')) boton.disabled = borrador.bloques.length >= LIMITES.bloques;
   refrescar();
 }
 
@@ -282,7 +282,7 @@ function filaBloque(bloque, i) {
         tiempo('Duración de cada serie', bloque), 'a', potencia('Potencia de la serie', bloque, 'valor'), letra, equivale(() => bloque.valor)),
       descanso,
     );
-  } else if (bloque.tipo === 'descanso') {
+  } else if (bloque.tipo === 'constante') {
     campos.append(grupo(tiempo('Duración', bloque), 'a', potencia('Potencia', bloque, 'valor'), letra, equivale(() => bloque.valor)));
   } else {
     campos.append(grupo(tiempo('Duración', bloque), 'de', potencia('Potencia al empezar', bloque, 'desde'), 'a',
@@ -359,7 +359,7 @@ for (const opcion of document.querySelectorAll('[name=unidad]')) {
 }
 
 $('tipos').append(...Object.entries(TIPOS).map(([tipo, nombre]) => {
-  const boton = crear('button', { type: 'button', textContent: nombre });
+  const boton = crear('button', { type: 'button', className: 'principal', textContent: `+ ${nombre}` });
   boton.addEventListener('click', () => {
     // La vuelta a la calma va al final: lo que se añada después se cuela delante
     const { bloques, unidad } = borrador;

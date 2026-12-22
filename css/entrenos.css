@@ -67,7 +67,7 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 .sin-zona { --color: var(--sin-zona); }
 .tramo.apagado { opacity: .35; }
 .dibujo { padding: 12px 20px; }
-.dibujo p { margin: 0 0 10px; font-size: 1.15rem; }
+.dibujo p { margin: 0; font-size: 1.15rem; }
 #grafico { padding: 0 0 34px 62px; }
 #zonas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 0 0 62px; list-style: none; font-size: .95rem; }
 #zonas li::before { content: ""; display: inline-block; width: .9em; height: .9em; margin-right: .4em; vertical-align: -.08em; background: var(--color); border-radius: 3px; }
@@ -105,8 +105,8 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 .equivale { min-width: 5.5em; opacity: .85; font-variant-numeric: tabular-nums; }
 .mover { display: flex; gap: 4px; }
 .mover button { min-width: 44px; padding: 4px 10px; font-size: 1rem; }
-.poner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; font-size: 1.1rem; background: var(--papel); border: 4px dashed var(--tinta); border-radius: 24px; }
-#tipos { display: flex; flex-wrap: wrap; gap: 10px; }
+.poner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; margin-bottom: 12px; }
+#tipos { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 1.1rem; }
 
 @media (max-width: 760px) {
   #biblioteca { grid-template-columns: minmax(0, 1fr); }
