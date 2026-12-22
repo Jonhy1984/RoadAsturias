@@ -36,6 +36,7 @@ const foto = (p, nombre, opciones) => capturas && p.screenshot({ path: join(capt
 const paso = (nombre) => console.log(`✓ ${nombre}`);
 const guardados = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('roadasturias.entrenos') ?? '[]'));
 const fila = (p, n) => p.locator('#bloques > li').nth(n);
+const zonas = (p) => p.locator('#grafico .tramo').evaluateAll((t) => t.map((n) => n.classList[1]));
 const aviso = (p) => p.textContent('#aviso-texto');
 
 try {
@@ -58,7 +59,13 @@ try {
   await fila(p, 1).getByLabel('Potencia de la serie').fill('105');
   assert.equal(await p.textContent('#total'), '57 min');
   assert.notEqual(await p.innerHTML('#grafico svg'), antes);
-  assert.equal(await p.locator('#grafico .tramo').count(), 11);
+  assert.equal(await p.locator('#grafico .tramo').count(), 13);
+  assert.deepEqual(await zonas(p), ['z1', 'z2', 'z5', 'z1', 'z5', 'z1', 'z5', 'z1', 'z5', 'z1', 'z5', 'z2', 'z1']);
+  const franja = () => fila(p, 1).evaluate((f) => f.style.getPropertyValue('--franja'));
+  assert.match(await franja(), /--z5.*--z5/);
+  await fila(p, 1).getByLabel('Potencia de la serie').fill('160');
+  assert.match(await franja(), /--z7.*--z7/);
+  await fila(p, 1).getByLabel('Potencia de la serie').fill('105');
   assert.equal(await fila(p, 1).locator('.equivale').first().textContent(), '');
   paso('El gráfico y el total cambian al escribir');
 
@@ -70,9 +77,16 @@ try {
   await p.click('.manda span:has-text("Vatios")');
   assert.equal(await fila(p, 1).getByLabel('Potencia de la serie').inputValue(), '210');
   assert.equal(await fila(p, 1).locator('.equivale').first().textContent(), '= 105 %');
+  assert.equal(await p.isVisible('#sin-colores'), false);
+  await p.fill('#ftp', '');
+  assert.deepEqual([...new Set(await zonas(p))], ['sin-zona']);
+  assert.equal(await p.isVisible('#sin-colores'), true);
+  await p.fill('#ftp', '140');
+  assert.equal((await zonas(p)).includes('z6'), true);
+  await p.fill('#ftp', '200');
   await p.click('.manda span:has-text("% de FTP")');
   assert.equal(await fila(p, 1).getByLabel('Potencia de la serie').inputValue(), '105');
-  paso('De % a vatios y vuelta, solo con FTP');
+  paso('De % a vatios y vuelta, solo con FTP, y los colores van con él');
 
   const potencia = fila(p, 1).getByLabel('Potencia de la serie');
   await potencia.fill('');
@@ -96,7 +110,7 @@ try {
   paso('Los números imposibles no cuelan');
 
   const orden = () => p.locator('#bloques h3').allTextContents();
-  await p.click('#tipos .descanso');
+  await p.click('#tipos button:has-text("Descanso")');
   assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Descanso', 'Vuelta a la calma']);
   await fila(p, 1).getByRole('button', { name: 'Duplicar' }).click();
   await fila(p, 2).getByRole('button', { name: 'Bajar' }).click();
@@ -113,7 +127,7 @@ try {
   await p.click('#guardar');
   assert.match(await aviso(p), /Ponle un nombre/);
   await p.fill('#nombre', 'Umbral <b>doble</b>');
-  await p.locator('#grafico .tramo.series').nth(3).hover();
+  await p.locator('#grafico .tramo.z5').nth(3).hover();
   assert.match(await p.textContent('.nota'), /105 % \(210 W\)Serie \d de 5, 5 min/);
   await foto(p, 'editor');
   await p.click('#guardar');

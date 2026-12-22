@@ -26,6 +26,20 @@ export const TIPOS = {
   calma: 'Vuelta a la calma',
 };
 
+/**
+ * Zonas por intensidad, en % de FTP. Las seis primeras y sus colores son las de Zwift
+ * (zwiftinsider.com/power-zone-colors). La séptima, el rojo oscuro, es nuestra.
+ */
+export const ZONAS = [
+  { desde: 0, nombre: 'menos de 60 %' },
+  { desde: 60, nombre: '60 a 75 %' },
+  { desde: 76, nombre: '76 a 89 %' },
+  { desde: 90, nombre: '90 a 104 %' },
+  { desde: 105, nombre: '105 a 118 %' },
+  { desde: 119, nombre: '119 a 150 %' },
+  { desde: 151, nombre: 'más de 150 %' },
+];
+
 export const LIMITES = {
   ftp: { min: 20, max: 300 },
   w: { min: 20, max: 1500 },
@@ -151,6 +165,34 @@ function convertirBloque(b, pasar) {
 export function enLaOtra(valor, unidad, ftp) {
   if (!ftp) return undefined;
   return Math.round(unidad === 'ftp' ? (valor * ftp) / 100 : (valor * 100) / ftp);
+}
+
+const porcentaje = (valor, unidad, ftp) => (unidad === 'ftp' ? valor : (valor * 100) / ftp);
+
+/** Zona de una potencia, de 1 a 7. En vatios y sin FTP no se sabe: devuelve undefined. */
+export function zona(valor, unidad, ftp) {
+  if (unidad === 'w' && !ftp) return undefined;
+  const redondo = Math.round(porcentaje(valor, unidad, ftp));
+  return ZONAS.findLastIndex((z) => redondo >= z.desde) + 1;
+}
+
+/** Parte un tramo por donde cambia de zona: una rampa puede pasar por varias. */
+export function porZonas(tramo, unidad, ftp) {
+  const { desde, hasta, inicio, segundos } = tramo;
+  const cortes = [0, 1];
+  if (desde !== hasta && (unidad === 'ftp' || ftp)) {
+    const [a, b] = [desde, hasta].map((v) => porcentaje(v, unidad, ftp));
+    cortes.push(...ZONAS.map((z) => (z.desde - a) / (b - a)).filter((p) => p > 0 && p < 1));
+    cortes.sort((x, y) => x - y);
+  }
+  const potencia = (p) => desde + (hasta - desde) * p;
+  return cortes.slice(1).map((fin, i) => ({
+    inicio: inicio + segundos * cortes[i],
+    segundos: segundos * (fin - cortes[i]),
+    desde: potencia(cortes[i]),
+    hasta: potencia(fin),
+    zona: zona(potencia((cortes[i] + fin) / 2), unidad, ftp),
+  }));
 }
 
 /** El mismo entreno en la otra unidad, redondeado y dentro de los límites. */

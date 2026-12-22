@@ -1,9 +1,9 @@
 // La página de entrenos: la biblioteca por carpetas y el editor de bloques.
 import { borrar, deSerie, guardar, guardarFtp, leerFtp, propios } from './almacen.js';
-import { Grafico, miniatura } from './grafico.js';
+import { Grafico, claseZona, miniatura } from './grafico.js';
 import {
-  CARPETAS, LIMITES, TIPOS, bloqueNuevo, cambiarUnidad, dentro, duracion, encajar, enLaOtra,
-  entrenoNuevo, formatoDuracion, leerEntreno,
+  CARPETAS, LIMITES, TIPOS, ZONAS, bloqueNuevo, cambiarUnidad, dentro, duracion, encajar, enLaOtra,
+  entrenoNuevo, formatoDuracion, leerEntreno, zona,
 } from './modelo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +61,7 @@ $('ftp').addEventListener('input', () => {
   ftp = vacio ? undefined : valor;
   intentar(() => guardarFtp(ftp));
   if (borrador) refrescar();
+  else pintarBiblioteca(); // los que van en vatios cambian de color
 });
 $('ftp').addEventListener('change', () => {
   if ($('ftp').getAttribute('aria-invalid') === 'true') {
@@ -100,7 +101,7 @@ function pintarBiblioteca() {
 function ficha(entreno) {
   const datos = [CARPETAS[entreno.carpeta], formatoDuracion(duracion(entreno)), !entreno.id && 'de serie'].filter(Boolean).join(' · ');
   const abrir = crear('button', { type: 'button', className: 'abrir' },
-    crear('strong', { textContent: entreno.nombre }), crear('small', { textContent: datos }), miniatura(entreno));
+    crear('strong', { textContent: entreno.nombre }), crear('small', { textContent: datos }), miniatura(entreno, ftp));
   abrir.addEventListener('click', () => editar(entreno));
   const tarjeta = crear('li', { className: 'caja' }, abrir);
   if (!entreno.id) return tarjeta;
@@ -196,6 +197,8 @@ function refrescar() {
   grafico.pintar(borrador, ftp);
   $('total').textContent = formatoDuracion(duracion(borrador));
   for (const hueco of $('bloques').querySelectorAll('.equivale')) hueco.textContent = hueco.calcular();
+  for (const fila of $('bloques').children) fila.colorear();
+  $('sin-colores').hidden = borrador.unidad === 'ftp' || Boolean(ftp);
 }
 
 function pintarBloques() {
@@ -301,7 +304,7 @@ function filaBloque(bloque, i) {
     const [esta, laOtra] = a < i ? [subir, bajar] : [bajar, subir];
     (esta.disabled ? laOtra : esta).focus();
   };
-  const fila = crear('li', { className: `caja bloque ${bloque.tipo}` },
+  const fila = crear('li', { className: 'caja bloque' },
     crear('h3', { textContent: TIPOS[bloque.tipo] }), campos,
     crear('div', { className: 'mover' },
       boton('↑', 'Subir', i === 0, mover(i - 1)),
@@ -322,10 +325,17 @@ function filaBloque(bloque, i) {
           },
         });
       })));
+  fila.colorear = () => {
+    const color = (valor) => `var(--${claseZona(zona(valor, unidad, ftp))})`;
+    const [arriba, abajo] = 'desde' in bloque ? [bloque.desde, bloque.hasta] : [bloque.valor, bloque.valor];
+    fila.style.setProperty('--franja', `linear-gradient(${color(arriba)}, ${color(abajo)})`);
+  };
   fila.addEventListener('pointerenter', () => grafico.resaltar(i));
   fila.addEventListener('pointerleave', () => grafico.resaltar());
   return fila;
 }
+
+$('zonas').append(...ZONAS.map(({ nombre }, i) => crear('li', { className: claseZona(i + 1), textContent: nombre })));
 
 $('nombre').addEventListener('input', () => {
   borrador.nombre = $('nombre').value;
@@ -349,7 +359,7 @@ for (const opcion of document.querySelectorAll('[name=unidad]')) {
 }
 
 $('tipos').append(...Object.entries(TIPOS).map(([tipo, nombre]) => {
-  const boton = crear('button', { type: 'button', className: tipo, textContent: nombre });
+  const boton = crear('button', { type: 'button', textContent: nombre });
   boton.addEventListener('click', () => {
     // La vuelta a la calma va al final: lo que se añada después se cuela delante
     const { bloques, unidad } = borrador;
