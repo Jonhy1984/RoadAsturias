@@ -29,7 +29,7 @@ const POSTURAS = {
 const tono = (c) => new T.Color(c);
 const COLORES = {
   haya: tono('#e2b27c'), vetaHaya: tono('#b77f49'), negro: tono('#1b1e24'), culote: tono('#20242b'), turquesa: tono('#74dccb'),
-  blanco: tono('#f6f3ec'), barba: tono('#4a2c1c'), pelo: tono('#3a2417'), guante: tono('#22262d'), suela: tono('#15181d'),
+  blanco: tono('#f6f3ec'), barba: tono('#6e452b'), pelo: tono('#4a3020'), guante: tono('#22262d'), suela: tono('#15181d'),
   mejilla: tono('#c26c48'), boca: tono('#b8433c'),
 };
 const { haya, negro, culote, turquesa, blanco } = COLORES;
@@ -158,7 +158,7 @@ function maillot(logo) {
 function cara(x, y, z) {
   const n = 2.2;
   const k = (Math.abs(x) ** n + Math.abs(y) ** n + Math.abs(z) ** n) ** (-1 / n);
-  return [x * k * 0.097, y * k * (y < 0 ? 0.108 : 0.08), z * k * (z > 0 ? 0.095 : 0.098)];
+  return [x * k * 0.097, y * k * (y < 0 ? 0.12 : 0.08), z * k * (z > 0 ? 0.095 : 0.098)];
 }
 const direccion = (u, v) => {
   const a = u * Math.PI * 2;
@@ -175,7 +175,7 @@ function pintarCara() {
     const t = i / 12;
     correa.push([mezclar(1.3, 1.28, t), mezclar(0.02, -0.028, t)], [mezclar(1.86, 1.28, t), mezclar(0.01, -0.028, t)]);
   }
-  for (let i = 0; i <= 40; i++) correa.push([1.28 * (1 - (i / 40) ** 1.6), mezclar(-0.028, -0.104, Math.sin((i / 40) * Math.PI / 2))]);
+  for (let i = 0; i <= 40; i++) correa.push([1.28 * (1 - (i / 40) ** 1.6), mezclar(-0.028, -0.115, Math.sin((i / 40) * Math.PI / 2))]);
   const { barba, pelo, mejilla, boca } = COLORES;
   const c = tono('#000');
   return pintar(768, 512, (u, v) => {
@@ -184,12 +184,17 @@ function pintarCara() {
     const radio = Math.hypot(x, z);
     c.copy(madera(haya, u, v, semilla));
     c.lerp(mejilla, 0.35 * Math.exp(-(((angulo - 0.66) / 0.25) ** 2 + ((y + 0.026) / 0.022) ** 2)));
-    const altura = -0.04 + 0.03 * suave(0.45, 1.15, angulo);
-    const patilla = suave(1.05, 1.1, angulo) * (1 - suave(1.62, 1.66, angulo)) * suave(-0.06, -0.03, y);
-    c.lerp(barba, Math.max((1 - suave(altura - 0.001, altura + 0.001, y)) * (1 - suave(1.62, 1.66, angulo)), patilla));
-    c.lerp(pelo, suave(1.55, 1.6, angulo) * suave(-0.062, -0.059, y));
-    const sonrisa = -0.066 + 0.013 * (x / 0.032) ** 2;
-    if (z > 0) c.lerp(boca, (1 - suave(0.0028, 0.0042, Math.abs(y - sonrisa))) * (1 - suave(0.029, 0.031, Math.abs(x))));
+    // Barba corta: patillas finas, la línea de la mandíbula, la barbilla y el bigote. Las mejillas quedan a la vista
+    const pelillo = 0.003 * (veta(u * 9, v * 40, 7) - 0.3);
+    const linea = -0.079 + 0.03 * suave(0.3, 0.95, angulo) + 0.07 * suave(0.95, 1.2, angulo) + pelillo;
+    const mandibula = (1 - suave(linea - 0.0025, linea + 0.0025, y)) * (1 - suave(1.36, 1.42, angulo));
+    const caida = -0.0535 - 9 * x * x; // el bigote baja hacia las comisuras
+    const bigote = z > 0 ? (1 - suave(0.0038, 0.0058, Math.abs(y - caida) + pelillo)) * (1 - suave(0.034, 0.038, Math.abs(x))) : 0;
+    const comisura = z > 0 && y < -0.058 ? 1 - suave(0.0035, 0.0055, Math.abs(Math.abs(x) - 0.0365) + pelillo) : 0;
+    c.lerp(barba, 0.9 * Math.max(mandibula, bigote, comisura * (1 - suave(-0.06, -0.057, y))));
+    c.lerp(pelo, suave(1.62, 1.7, angulo) * suave(-0.04, -0.035, y));
+    const sonrisa = -0.0705 + 0.008 * (x / 0.026) ** 2;
+    if (z > 0) c.lerp(boca, (1 - suave(0.0024, 0.0038, Math.abs(y - sonrisa))) * (1 - suave(0.0235, 0.0255, Math.abs(x))));
     let cerca = 1;
     if (angulo < 2 && y < 0.03) for (const [a, alto] of correa) cerca = Math.min(cerca, Math.hypot((angulo - a) * radio, y - alto));
     return c.lerp(negro, 1 - suave(0.0036, 0.0048, cerca));
@@ -318,6 +323,7 @@ export class Ciclista {
     this.cabeza.scale.setScalar(CABEZA.tamano);
     pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara() }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
+    for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
     const casco = pieza(this.cabeza, mallas.casco, new T.MeshStandardMaterial({ map: dibujo, roughness: 0.45, side: T.DoubleSide }));
     const interior = pieza(this.cabeza, mallas.interior, barniz({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }));
     for (const m of [casco, interior]) {
