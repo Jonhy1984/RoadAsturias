@@ -1,5 +1,6 @@
 // Un aparato Bluetooth de verdad, a través de Chrome.
 import { Aparato } from './aparato.js';
+import { Mando } from './mando.js';
 
 const LIMITE_CONEXION = 20000;
 const INTENTOS_PRIMERA_VEZ = 3;
@@ -26,6 +27,49 @@ export class AparatoBluetooth extends Aparato {
   #rehechoPorMudo = false;
   #servidor = null;
   #conReserva = false;
+  #cola = Promise.resolve();
+  #mando = null;
+
+  /** ¿Está obedeciendo el rodillo? */
+  get mandando() { return this.estado === 'conectado' && Boolean(this.#mando?.activo); }
+
+  /** Pide el mando del rodillo. Hasta que no se llama, el programa solo lee. */
+  async tomarMando() {
+    if (this.mandando) return;
+    if (this.estado !== 'conectado') throw new Error('el rodillo no está conectado');
+    this.#mando?.anular();
+    const mando = new Mando({ encolar: this.#encolar, registrar: (texto) => this.registrar(texto) });
+    this.#mando = mando;
+    try {
+      await conLimite(mando.tomar(this.#servidor), LIMITE_CONEXION);
+      if (this.#mando !== mando) throw new Error('se ha cortado mientras tanto');
+    } catch (error) {
+      mando.anular();
+      throw error;
+    }
+  }
+
+  pedirVatios(vatios) { this.#mando?.pedir(vatios); }
+
+  async soltarMando(vatios) {
+    const mando = this.#mando;
+    this.#mando = null;
+    await mando?.soltar(vatios);
+    mando?.anular();
+  }
+
+  /** Con el rodillo conectado, las operaciones van de una en una: Chrome no admite dos a la vez. */
+  #encolar = (hacer) => {
+    const turno = this.#cola.then(hacer);
+    this.#cola = turno.catch(() => {});
+    return turno;
+  };
+
+  #olvidarMando() {
+    this.#mando?.anular();
+    this.#mando = null;
+    this.#cola = Promise.resolve();
+  }
 
   /** Abre la ventana de Chrome para elegir aparato. Tiene que venir de una pulsación. */
   async elegir({ todos = false } = {}) {
@@ -54,6 +98,7 @@ export class AparatoBluetooth extends Aparato {
     this.#turno += 1;
     if (this.#prueba) this.#prueba.vigente = false;
     this.#enlazando = false;
+    this.#olvidarMando();
     const dispositivo = this.#dispositivo;
     if (!dispositivo) return;
     this.#dispositivo = null;
@@ -80,7 +125,7 @@ export class AparatoBluetooth extends Aparato {
     this.#conReserva = true; // se recuerda para las siguientes reconexiones
     const fuente = this.ficha.fuentes.find((f) => f.reserva);
     this.registrar(`hay vatios sin cadencia: pido también ${fuente.id}`);
-    this.#enganchar(fuente, this.#servidor, this.#dispositivo, this.#prueba)
+    this.#encolar(() => this.#enganchar(fuente, this.#servidor, this.#dispositivo, this.#prueba))
       .catch((error) => this.registrar(`${fuente.id} no disponible (${error.name}: ${error.message})`));
   }
 
@@ -97,6 +142,7 @@ export class AparatoBluetooth extends Aparato {
 
   async #enlazar(maximo) {
     const turno = ++this.#turno;
+    this.#olvidarMando();
     const dispositivo = this.#dispositivo;
     this.#enlazando = true;
     for (let intento = 1; ; intento += 1) {

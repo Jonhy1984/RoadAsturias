@@ -3,22 +3,43 @@ import { Aparato } from './aparato.js';
 
 const DURACION_CORTE = 8000;
 
-const vatiosReales = (segundo) => 180 + 25 * Math.sin(segundo / 9);
+/** El rodillo marca algo menos que los pedales, para que se distingan. */
+const MARCA_RODILLO = 0.95;
+const TARDANZA = 1.5; // segundos que tarda el rodillo en acercarse a lo que se le pide
+
+/** Las piernas de mentira, que pedales y rodillo comparten. */
+const piernas = {
+  pedaleando: true,
+  orden: null, // lo que se le ha pedido al rodillo, o null si va libre
+  vatios: 180,
+  vueltas: 0,
+  hora: 0,
+
+  cadencia(segundo) { return this.pedaleando ? Math.round(88 + 4 * Math.sin(segundo / 7)) : 0; },
+
+  /** Lo que se hace de verdad. Lo mueve el rodillo, una vez por segundo. */
+  mover(segundo) {
+    const meta = !this.pedaleando ? 0 : this.orden === null ? 180 + 25 * Math.sin(segundo / 9) : this.orden / MARCA_RODILLO;
+    this.vatios = this.pedaleando ? this.vatios + (meta - this.vatios) * (1 - Math.exp(-1 / TARDANZA)) : 0;
+  },
+};
+const temblor = () => (piernas.pedaleando ? 8 * Math.random() - 4 : 0);
 
 // Una pedalada por paquete, a unas 88 por minuto
-function paquetePedales(segundo) {
+function paquetePedales() {
+  if (piernas.pedaleando) { piernas.vueltas += 1; piernas.hora += 698; }
   const vista = new DataView(new ArrayBuffer(8));
   vista.setUint16(0, 0b100000, true); // con datos de biela
-  vista.setInt16(2, Math.round(vatiosReales(segundo) + 8 * Math.random()), true);
-  vista.setUint16(4, segundo & 0xffff, true);
-  vista.setUint16(6, (segundo * 698) & 0xffff, true);
+  vista.setInt16(2, Math.round(piernas.vatios + temblor()), true);
+  vista.setUint16(4, piernas.vueltas & 0xffff, true);
+  vista.setUint16(6, piernas.hora & 0xffff, true);
   return ['Potencia', vista];
 }
 
-// El rodillo marca algo menos que los pedales, para que se distingan
 function paqueteRodillo(segundo) {
-  const vatios = Math.round(vatiosReales(segundo) * 0.95 + 8 * Math.random());
-  const cadencia = Math.round(88 + 4 * Math.sin(segundo / 7));
+  piernas.mover(segundo);
+  const vatios = Math.round(piernas.vatios * MARCA_RODILLO + temblor());
+  const cadencia = piernas.cadencia(segundo);
   const vista = new DataView(new ArrayBuffer(8));
   vista.setUint16(0, 0b1000100, true); // velocidad, cadencia y potencia
   vista.setUint16(2, 3150, true);
@@ -38,6 +59,26 @@ export class AparatoSimulado extends Aparato {
   #reloj = null;
   #vuelta = null;
   #segundo = 0;
+  #mandando = false;
+
+  static pedalear(si) { piernas.pedaleando = si; }
+
+  get mandando() { return this.estado === 'conectado' && this.#mandando; }
+
+  async tomarMando() {
+    if (this.estado !== 'conectado') throw new Error('el rodillo no está conectado');
+    this.#mandando = true;
+    this.registrar('mando cogido');
+  }
+
+  pedirVatios(vatios) { if (this.mandando) piernas.orden = vatios; }
+
+  async soltarMando() {
+    if (!this.#mandando) return;
+    this.#mandando = false;
+    piernas.orden = null;
+    this.registrar('mando devuelto');
+  }
 
   async elegir() {
     this.nombreReal = 'simulado';
@@ -65,6 +106,7 @@ export class AparatoSimulado extends Aparato {
   simularCorte() {
     if (this.estado !== 'conectado') return;
     clearInterval(this.#reloj);
+    this.#mandando = false; // al volver hay que pedirlo otra vez, como con el de verdad
     this.intento = 1;
     this.registrar('corte simulado');
     this.ponerEstado('reconectando');

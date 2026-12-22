@@ -47,6 +47,30 @@ await foto(pagina, 'sin_vatios');
 await pagina.click('#salir-velodromo');
 assert.ok(await pagina.isVisible('#conectar-rodillo'));
 
+// Con un entreno puesto se ven el objetivo y el botón de parar, sin taparse
+const conEntreno = await abrir();
+await conEntreno.evaluate(() => localStorage.setItem('roadasturias.ftp', '200')); // inventado, para la prueba
+await conEntreno.reload();
+await conEntreno.click('#simular');
+await conEntreno.click('#elegir');
+await conEntreno.click('#entrenos-posibles button');
+await conEntreno.click('#empezar');
+await conEntreno.waitForSelector('#ahora:not([hidden])');
+await conEntreno.click('#ir-velodromo');
+await conEntreno.waitForSelector('body.velodromo', { timeout: 60000 });
+await conEntreno.waitForTimeout(500);
+await foto(conEntreno, 'entreno');
+for (const id of ['objetivo', 'menos', 'mas', 'pausar', 'parar']) {
+  const aLaVista = await conEntreno.evaluate((n) => {
+    const e = document.getElementById(n);
+    const c = e.getBoundingClientRect();
+    const arriba = document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2);
+    return Boolean(arriba) && (e === arriba || e.contains(arriba));
+  }, id);
+  assert.ok(aLaVista, `con entreno, #${id} se ve en la pista`);
+}
+await conEntreno.close();
+
 // Con el simulador, en marcha
 await pagina.click('#simular');
 await pagina.click('#empezar');

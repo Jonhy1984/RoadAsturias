@@ -15,12 +15,13 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.11</span>
+    <span id="version">Versión 0.12</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
     <strong>Simulador: estos datos son de mentira.</strong>
     <button id="cortar" type="button">Provocar un corte</button>
+    <button id="piernas" type="button">Dejar de pedalear</button>
     <button id="salir-simulado" type="button">Salir del simulador</button>
   </p>
 
@@ -47,6 +48,28 @@
       <output id="velocidad">0</output>
     </div>
   </div>
+
+  <button id="elegir" class="principal" type="button">Elegir un entreno</button>
+  <section id="entreno" class="caja" aria-label="Entreno" hidden>
+    <div class="cabecera">
+      <h2 id="entreno-nombre"></h2>
+      <span id="entreno-datos"></span>
+      <button id="cambiar-entreno" class="discreto" type="button">Cambiar</button>
+      <button id="quitar-entreno" class="discreto" type="button">Quitar</button>
+    </div>
+    <div id="ahora" hidden>
+      <div class="objetivo"><small>Objetivo</small><output id="objetivo"></output> W</div>
+      <div><span id="tramo-nombre"></span><output id="tramo-queda"></output></div>
+      <div class="textos"><p id="luego"></p><p id="pista" role="status"></p></div>
+      <div class="intensidad" role="group" aria-label="Intensidad">
+        <button id="menos" type="button" aria-label="Bajar la intensidad">−</button>
+        <output id="intensidad"></output>
+        <button id="mas" type="button" aria-label="Subir la intensidad">+</button>
+        <button id="saltar" type="button">Saltar bloque</button>
+      </div>
+    </div>
+    <div class="perfil"><div id="perfil"></div><div id="hecho"></div></div>
+  </section>
 
   <div class="aparatos">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
@@ -90,6 +113,7 @@
       <button id="seguir" class="principal" type="button" hidden>Seguir</button>
       <button id="parar" class="parar" type="button" hidden>Parar</button>
     </div>
+    <p id="impedimento" role="status"></p>
   </section>
 
   <p id="aviso" role="alert" hidden></p>
@@ -108,6 +132,15 @@
     </details>
   </footer>
 </main>
+
+<dialog id="lista-entrenos" aria-labelledby="lista-titulo">
+  <div class="cabecera">
+    <h2 id="lista-titulo">¿Qué toca hoy?</h2>
+    <span id="lista-aviso"></span>
+    <button id="cerrar-lista" type="button">Cerrar</button>
+  </div>
+  <ul id="entrenos-posibles"></ul>
+</dialog>
 
 <svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <!-- Montañas -->
