@@ -2,6 +2,7 @@
 import * as T from '../terceros/three.module.min.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
+import { crearCanoa } from './canoa.js';
 import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { crearPaisanaje } from './paisanaje.js';
@@ -217,8 +218,8 @@ function terrenoLejano(via, material) {
   remoto.computeVertexNormals();
   const liso = new T.MeshLambertMaterial({ vertexColors: true });
   grupo.add(new T.Mesh(remoto, liso));
-  const mar = new T.Mesh(new T.PlaneGeometry(160000, 60000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
-  mar.position.set(0, 0, -37000);
+  const mar = new T.Mesh(new T.PlaneGeometry(160000, 70000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
+  mar.position.set(0, 0, -32000);
   grupo.add(mar);
   return { grupo, tapar };
 }
@@ -900,9 +901,9 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
   const cielo = crearCielo();
   cielo.scale.setScalar(60000);
   const rebanos = crearRebanos(via, casas, casco);
-  const estatuas = via.rotondas.filter((r) => r.estatua).map((r) => {
-    const estatua = crearEstatua(r.estatua);
-    // Sobre el montículo de la isleta y mirando a quien viene de la Madera
+  const estatuas = via.rotondas.filter((r) => r.estatua || r.canoa).map((r) => {
+    const estatua = r.canoa ? crearCanoa(r.canoa) : crearEstatua(r.estatua);
+    // Sobre el montículo de la isleta y de cara a quien llega
     estatua.position.set(r.x, r.y + 3.4, r.z);
     estatua.rotation.y = via.punto(r.s[0]).rumbo + Math.PI;
     return estatua;
