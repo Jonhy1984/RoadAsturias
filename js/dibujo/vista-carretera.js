@@ -52,7 +52,7 @@ export class VistaCarretera {
 
   static async crear(lienzo, via, modelo, avisar) {
     const vista = new VistaCarretera(lienzo, via, modelo);
-    vista.paisaje = await crearPaisaje(via, { casco: () => crearCasco(modelo), avisar });
+    vista.paisaje = await crearPaisaje(via, { casco: () => crearCasco(modelo), salida: vista.recorrido.punto(0), avisar });
     vista.paisaje.barnizar(vista.reflejos);
     vista.escena.add(vista.paisaje.grupo);
     return vista;
@@ -177,6 +177,17 @@ export class VistaCarretera {
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
     if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.2);
   }
+
+  /** Sigue montando el mundo unos milisegundos: lo de alrededor y lo que viene. */
+  montar(rodado, ms) {
+    const { recorrido } = this;
+    this.paisaje.zonas.trabajar(ms, [recorrido.punto(rodado), recorrido.punto(Math.min(rodado + 700, recorrido.largo))]);
+  }
+
+  /** Si hay que esperar para poder rodar por ahí. */
+  faltaMundo(rodado) { return this.paisaje.zonas.faltan(this.recorrido.punto(rodado)) > 0; }
+
+  preparar(rodado, avisar) { return this.paisaje.zonas.preparar(this.recorrido.punto(rodado), avisar); }
 
   pintar() { this.pintor.render(this.escena, this.ojo); }
 }

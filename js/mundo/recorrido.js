@@ -1,5 +1,5 @@
 // Por dónde se rueda: ida por la derecha, vuelta a la rotonda del final y regreso por el otro carril.
-// Las carreteras que son una vuelta redonda acaban en su primera rotonda, y de ahí se vuelve a la salida.
+// Las que son una vuelta redonda acaban en una rotonda por la que ya se pasó, y de ahí se vuelve a la salida por el otro carril.
 // «m» son los metros rodados desde la salida; «s», los metros de la carretera, que a la vuelta van para atrás.
 
 export const CARRIL = 1.9;
@@ -83,15 +83,20 @@ export class Recorrido {
     const giro = new Vuelta(final, this.#ida(tope), this.#regreso(tope), tope);
     this.mitad = this.largo + giro.largo / 2;
     this.#poner({ tipo: 'giro', giro, largo: giro.largo });
-    let s = tope;
-    for (const r of rotondas.filter((o) => o !== final).sort((a, b) => b.s[0] - a.s[0])) {
+    this.#volver(tope, rotondas.filter((r) => r !== final));
+  }
+
+  /** De vuelta a la salida desde el metro «s», pasando por esas rotondas. */
+  #volver(s, rotondas) {
+    let desde = s;
+    for (const r of [...rotondas].sort((a, b) => b.s[0] - a.s[0])) {
       const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
-      this.#poner({ tipo: 'regreso', desde: s, largo: s - b });
+      this.#poner({ tipo: 'regreso', desde, largo: desde - b });
       const paso = new Vuelta(r, this.#regreso(b), this.#regreso(a), (a + b) / 2);
       this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo });
-      s = a;
+      desde = a;
     }
-    this.#poner({ tipo: 'regreso', desde: s, largo: s - 12 });
+    this.#poner({ tipo: 'regreso', desde, largo: desde - 12 });
   }
 
   #redonda(rotondas) {
@@ -103,12 +108,13 @@ export class Recorrido {
       this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo });
       s = b;
     }
-    const [llega, sale] = [this.via.largo - COGER, rotondas[0].s[0] - COGER];
+    const { cierra = 0 } = this.via.ficha;
+    const [llega, sale] = [this.via.largo - COGER, rotondas[cierra].s[0] - COGER];
     this.#poner({ tipo: 'ida', desde: s, largo: llega - s });
-    const cierre = new Vuelta(rotondas[0], this.#ida(llega), this.#regreso(sale), sale);
+    const cierre = new Vuelta(rotondas[cierra], this.#ida(llega), this.#regreso(sale), sale);
     this.mitad = this.largo;
     this.#poner({ tipo: 'giro', giro: cierre, largo: cierre.largo });
-    this.#poner({ tipo: 'regreso', desde: sale, largo: sale - 12 });
+    this.#volver(sale, rotondas.slice(0, cierra));
   }
 
   /** Metros rodados al pasar, a la ida, por el metro «s» de la carretera. */

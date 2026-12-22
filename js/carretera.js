@@ -1,12 +1,13 @@
-// Página de prueba: rueda por una carretera con vatios simulados. No toca los aparatos ni guarda nada.
+// Página de prueba: rueda por una carretera a la velocidad que se elija. No toca los aparatos ni guarda nada.
 import { cargarModelo } from './dibujo/ciclista.js';
 import { VistaCarretera } from './dibujo/vista-carretera.js';
-import { avanzar, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { cargarCarretera } from './mundo/carretera.js';
 
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
-const FTP = 220; // de ejemplo, para que el muñeco sepa cuándo ponerse de pie
+const VATIOS = 180; // de ejemplo, para que el muñeco pedalee
+const FTP = 220;
+const CAMBIO = 3; // metros por segundo que gana o pierde cada segundo, hasta coger la velocidad elegida
 
 const estado = { rodado: 0, velocidad: 0, parado: false };
 // Adónde se puede ir desde la rotonda de El Molinón
@@ -14,11 +15,13 @@ const RUTAS = [
   { nombre: 'La Madera', archivo: 'gijon-la-pola', hasta: 'La Pola, por El Berrón', km: '47,5', alto: 'Punto más alto: 335 m' },
   { nombre: 'El Infanzón', archivo: 'gijon-la-villa', hasta: 'La Villa, por el Pedroso', km: '58,3', alto: 'Punto más alto: 245 m' },
   { nombre: 'La Campa', archivo: 'vuelta-la-campa', hasta: 'La Villa, La Pola y la Madera', km: '78,4', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
+  { nombre: 'La Colladona', archivo: 'vuelta-las-cuencas', hasta: 'Langreo, Laviana, Mieres y San Tirso', km: '135,2', como: 'vuelta por las cuencas', alto: 'Punto más alto: 843 m' },
   { nombre: 'Avilés', hasta: 'Próximamente' },
 ];
 let via;
 let vista;
 let antes = 0;
+let preparando = false; // mientras se monta el sitio al que se salta, no se rueda
 
 function pintarPerfil() {
   const { recorrido } = vista;
@@ -31,17 +34,18 @@ function pintarPerfil() {
 }
 
 function avance(dt) {
-  const vatios = estado.parado ? 0 : Number($('vatios').value);
-  const { pendiente } = vista.recorrido.punto(estado.rodado);
-  const paso = avanzar({ velocidad: estado.velocidad, segundos: dt, vatios, peso: PESO_DE_EJEMPLO, pendiente, frenar: estado.parado });
-  estado.velocidad = paso.velocidad;
-  estado.rodado += paso.metros;
+  const pedida = estado.parado ? 0 : Number($('ritmo').value) / 3.6;
+  const falta = pedida - estado.velocidad;
+  estado.velocidad += Math.sign(falta) * Math.min(Math.abs(falta), CAMBIO * dt);
+  const metros = estado.velocidad * dt;
+  const vatios = pedida > 0 ? VATIOS : 0;
+  estado.rodado += metros;
   if (estado.rodado >= vista.recorrido.largo) {
     // De vuelta en la salida, se para
     estado.rodado = vista.recorrido.largo;
     estado.velocidad = 0;
   }
-  vista.mover(dt, { rodado: estado.rodado, velocidad: estado.velocidad, vatios, cadencia: vatios > 20 ? 60 + Math.min(35, estado.velocidad * 4) : 0, metros: paso.metros, ftp: FTP });
+  vista.mover(dt, { rodado: estado.rodado, velocidad: estado.velocidad, vatios, cadencia: vatios > 20 ? 60 + Math.min(35, estado.velocidad * 4) : 0, metros, ftp: FTP });
 }
 
 function cifras() {
@@ -62,14 +66,28 @@ function imagen(ahora) {
   requestAnimationFrame(imagen);
   const ms = ahora - antes;
   antes = ahora;
+  if (preparando) return;
   avance(Math.min(ms / 1000, 0.1));
   cifras();
   vista.pintar();
   vista.vigilarFluidez(ms);
+  // El mundo se monta en el rato que sobra entre imagen e imagen
+  vista.montar(estado.rodado, ms < 20 ? 4 : 2);
   $('fluidez').textContent = vista.imagenesPorSegundo ? `${vista.imagenesPorSegundo} imágenes por segundo · dibujo ${vista.dibujo}` : '';
 }
 
-function ir(metros) {
+const cargando = (parte) => { $('cargando').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; };
+
+async function ir(metros) {
+  if (preparando) return;
+  if (vista.faltaMundo(metros)) {
+    preparando = true;
+    cargando(0);
+    $('cargando').hidden = false;
+    await vista.preparar(metros, cargando);
+    $('cargando').hidden = true;
+    preparando = false;
+  }
   estado.rodado = metros;
   vista.saltar();
 }
@@ -105,13 +123,13 @@ async function empezar() {
   const inicio = performance.now();
   const [carretera, modelo] = await Promise.all([cargarCarretera(archivo), cargarModelo()]);
   via = carretera;
-  vista = await VistaCarretera.crear($('mundo'), via, modelo, (parte) => { $('cargando').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; });
+  vista = await VistaCarretera.crear($('mundo'), via, modelo, cargando);
   pintarPerfil();
   $('total').textContent = `de ${conComa(vista.recorrido.largo / 1000, 1)} km`;
   for (const [nombre, s] of via.ficha.sitios) $('sitios').add(new Option(nombre, Math.round(vista.recorrido.alPasar(s))));
-  $('sitios').add(new Option(via.ficha.vuelta ? 'El Molinón, ya de vuelta' : `${via.ficha.destino}, para volver`, Math.round(vista.recorrido.mitad)));
+  $('sitios').add(new Option(via.ficha.vuelta ? `${via.ficha.regreso ?? 'El Molinón'}, ya de vuelta` : `${via.ficha.destino}, para volver`, Math.round(vista.recorrido.mitad)));
   $('sitios').addEventListener('change', () => ir(Number($('sitios').value)));
-  $('vatios').addEventListener('input', () => { $('vatios-texto').textContent = $('vatios').value; });
+  $('ritmo').addEventListener('input', () => { $('ritmo-texto').textContent = $('ritmo').value; });
   $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
   $('parar').addEventListener('click', () => {
     estado.parado = !estado.parado;
