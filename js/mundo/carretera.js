@@ -50,6 +50,13 @@ class Rejilla {
     });
     return { d, i: cual, y: pesos ? suma / pesos : 0 };
   }
+
+  /** En una paella, la altura del tramo de abajo si pasa pegado; si no, Infinity. */
+  debajo(x, z, cual, ys) {
+    let y = Infinity;
+    this.recorrer(x, z, 15, (i, dist) => { if (dist < 15 && ys[i] < ys[cual] - 1.1) y = Math.min(y, ys[i]); });
+    return y;
+  }
 }
 
 export async function cargarCarretera(nombre, carpeta = 'carreteras/') {
@@ -113,6 +120,13 @@ export class Carretera {
     }
     this.alturas = [...y, ...masY];
     this.linea = new Rejilla([...x, ...masX], [...z, ...masZ]);
+    // Los cuadros de 30 metros que quedan a menos de 210 de la carretera: hasta ahí se plantan árboles
+    this.corredor = new Set();
+    for (let i = 0; i < n; i += 8) {
+      for (let a = Math.floor((x[i] - 210) / 30); a <= (x[i] + 210) / 30; a += 1) {
+        for (let b = Math.floor((z[i] - 210) / 30); b <= (z[i] + 210) / 30; b += 1) this.corredor.add(a * 100003 + b);
+      }
+    }
     this.autovias = ficha.autovia.map((a) => {
       const cruce = this.punto(a.s);
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
@@ -192,6 +206,8 @@ export class Carretera {
     return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : this.datos.usos[j * nx + i];
   }
 
+  enCorredor(x, z) { return this.corredor.has(Math.floor(x / 30) * 100003 + Math.floor(z / 30)); }
+
   /** Apunta otros sitios pisados, como aceras o entradas a las rotondas, para que no nazca nada encima. */
   pavimentar(puntos) { this.pisado = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
 
@@ -242,6 +258,8 @@ export class Carretera {
       if (r < 60) alto = mezclar(o.y - HUECO, alto, suave(12, 60, r));
     }
     const calle = this.linea.mirar(x, z, 80, this.alturas);
+    // Pegado a la calzada manda solo su altura; más allá se mezclan todas las que pasan cerca
+    if (calle.d < 16) calle.y = mezclar(this.alturas[calle.i], calle.y, suave(8, 16, calle.d));
     if (calle.d < 72) alto = mezclar(calle.y - HUECO, alto, suave(10, 72, calle.d));
     for (const a of this.autovias) {
       const cerca = a.linea.mirar(x, z, 50, a.y);
@@ -250,6 +268,8 @@ export class Carretera {
       if (a.sobre) peso *= suave(16, 46, Math.hypot(x - a.cruce.x, z - a.cruce.z));
       alto = mezclar(alto, cerca.y - HUECO, peso);
     }
+    // Entre las dos ramas de una paella manda la de abajo, para que el talud no se la coma
+    if (calle.d < 15) alto = Math.min(alto, this.linea.debajo(x, z, calle.i, this.alturas) - HUECO);
     // El terraplén de la autovía nunca se come la carretera que pasa por debajo
     if (calle.d < 40) alto = Math.min(alto, calle.y - HUECO + Math.max(0, calle.d - 12) * 0.6);
     return alto;
@@ -260,6 +280,8 @@ export class Carretera {
     const clave = i * 100003 + j;
     let alto = this.#suelos.get(clave);
     if (alto === undefined) {
+      // En las rutas largas, lo que quedó atrás se olvida y se vuelve a calcular si hace falta
+      if (this.#suelos.size > 500000) this.#suelos.clear();
       alto = this.orilla(i * CUADRO, j * CUADRO) ?? this.#allanar(i * CUADRO, j * CUADRO);
       this.#suelos.set(clave, alto);
     }
