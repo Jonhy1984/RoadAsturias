@@ -24,4 +24,11 @@ main > * { pointer-events: auto; }
 #direcciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
 #direcciones button { display: grid; gap: 4px; padding: 16px; font-size: 1.05rem; }
 #direcciones b { font-size: 1.7rem; }
+@media (min-width: 1100px) {
+  #rutas { width: min(100%, 1320px); padding: 12px 20px 18px; }
+  #rutas p { margin-bottom: 10px; max-width: none; }
+  #direcciones { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  #direcciones button { padding: 9px 8px; gap: 2px; font-size: .95rem; align-content: center; }
+  #direcciones b { font-size: 1.4rem; }
+}
 #direcciones button:disabled { opacity: .55; cursor: default; }
