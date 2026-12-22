@@ -150,8 +150,9 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 .sin-zona { --color: var(--sin-zona); }
 
 /* ---------- Hacer un entreno ---------- */
-#elegir { justify-self: start; font-size: 1.2rem; }
-#entreno { display: grid; gap: 8px; padding: 12px 20px 14px; }
+#que-hacer { display: flex; flex-wrap: wrap; gap: 12px; }
+#que-hacer button { font-size: 1.2rem; }
+#entreno, #cuestas { display: grid; gap: 8px; padding: 12px 20px 14px; }
 .cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
 .cabecera > span { margin-right: auto; }
 .cabecera .discreto { padding: 4px 8px; }
@@ -168,8 +169,15 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 #pista { margin: 0; font-size: 1.2rem; font-weight: 700; }
 #perfil { height: clamp(70px, 13vh, 130px); border-bottom: 2px solid var(--tinta); }
 .perfil { position: relative; }
-#hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
-#ahora[hidden] ~ .perfil #hecho { display: none; }
+#hecho, #cuestas-hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
+#ahora[hidden] ~ .perfil #hecho, #cuestas-ahora[hidden] ~ .perfil #cuestas-hecho { display: none; }
+#cuestas-ahora { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: 6px 36px; font-size: 1.3rem; }
+#cuestas-ahora small { display: block; font-size: 1.15rem; font-weight: 700; }
+#cuestas-ahora output { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; font-size: clamp(2.4rem, 5vw, 4.4rem); }
+#cuestas-ahora p { margin: 0; font-size: 1.2rem; }
+#cuestas-tramo, #cuestas-pista { font-weight: 700; }
+#cuestas svg { position: static; display: block; width: 100%; height: clamp(60px, 11vh, 110px); }
+#cuestas-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 /* Con un entreno puesto, Parar no se pierde de vista aunque se baje por la página */
 .con-entreno .crono { position: sticky; bottom: 10px; z-index: 5; }
 /* Y los avisos van arriba, que debajo del todo no se ven */
@@ -206,7 +214,7 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #ficha-aviso:empty { display: none; }
 
 @media (max-width: 760px) {
-  #ahora { grid-template-columns: 1fr 1fr; }
+  #ahora, #cuestas-ahora { grid-template-columns: 1fr 1fr; }
   .textos, .intensidad { grid-column: 1 / -1; }
   .numeros { grid-template-columns: 1fr 1fr; }
   .ritmo { position: static; transform: none; justify-content: center; margin: 6px 0; }

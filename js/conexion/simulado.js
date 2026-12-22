@@ -10,16 +10,17 @@ const TARDANZA = 1.5; // segundos que tarda el rodillo en acercarse a lo que se 
 /** Las piernas de mentira, que pedales y rodillo comparten. */
 const piernas = {
   pedaleando: true,
-  orden: null, // lo que se le ha pedido al rodillo, o null si va libre
+  orden: null, // los vatios que se le han pedido al rodillo, o null si va libre
+  cuesta: 0, // la pendiente que se le ha pedido, en %
   vatios: 180,
   vueltas: 0,
   hora: 0,
 
-  cadencia(segundo) { return this.pedaleando ? Math.round(88 + 4 * Math.sin(segundo / 7)) : 0; },
+  cadencia(segundo) { return this.pedaleando ? Math.round(88 + 4 * Math.sin(segundo / 7) - 3 * Math.max(0, this.cuesta)) : 0; },
 
   /** Lo que se hace de verdad. Lo mueve el rodillo, una vez por segundo. */
   mover(segundo) {
-    const meta = !this.pedaleando ? 0 : this.orden === null ? 180 + 25 * Math.sin(segundo / 9) : this.orden / MARCA_RODILLO;
+    const meta = !this.pedaleando ? 0 : this.orden === null ? 180 + 25 * Math.sin(segundo / 9) + 12 * this.cuesta : this.orden / MARCA_RODILLO;
     this.vatios = this.pedaleando ? this.vatios + (meta - this.vatios) * (1 - Math.exp(-1 / TARDANZA)) : 0;
   },
 };
@@ -73,10 +74,13 @@ export class AparatoSimulado extends Aparato {
 
   pedirVatios(vatios) { if (this.mandando) piernas.orden = vatios; }
 
+  pedirPendiente(pendiente) { if (this.mandando) piernas.cuesta = pendiente; }
+
   async soltarMando() {
     if (!this.#mandando) return;
     this.#mandando = false;
     piernas.orden = null;
+    piernas.cuesta = 0;
     this.registrar('mando devuelto');
   }
 

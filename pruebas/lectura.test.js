@@ -6,12 +6,12 @@ import { Sesion, formatoTiempo } from '../js/sesion.js';
 const vista = (...bytes) => new DataView(Uint8Array.from(bytes).buffer);
 
 test('FTMS: velocidad, cadencia y potencia', () => {
-  assert.deepEqual(leerIndoorBike(vista(0x44, 0, 0x4e, 0x0c, 0xb4, 0, 0xfa, 0)), { cadencia: 90, vatios: 250 });
+  assert.deepEqual(leerIndoorBike(vista(0x44, 0, 0x4e, 0x0c, 0xb4, 0, 0xfa, 0)), { velocidad: 31.5, cadencia: 90, vatios: 250 });
 });
 
 test('FTMS: con todos los campos anteriores a la potencia', () => {
   const v = vista(0x7e, 0, 1, 0, 2, 0, 0xaa, 0, 9, 9, 5, 5, 5, 7, 0, 0x2c, 0x01);
-  assert.deepEqual(leerIndoorBike(v), { cadencia: 85, vatios: 300 });
+  assert.deepEqual(leerIndoorBike(v), { velocidad: 0.01, cadencia: 85, vatios: 300 });
 });
 
 test('FTMS: sin velocidad y con potencia negativa', () => {

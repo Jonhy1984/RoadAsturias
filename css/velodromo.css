@@ -21,7 +21,7 @@ body:not(.velodromo) .en-pista { display: none; }
   background: rgb(255 253 246 / .94); border-bottom: 4px solid var(--tinta);
 }
 .velodromo #entreno, .velodromo #ahora, .velodromo .crono { display: contents; }
-.velodromo #elegir, .velodromo #entreno:has(#ahora[hidden]), .velodromo #entreno .cabecera, .velodromo #entreno .perfil,
+.velodromo #que-hacer, .velodromo #cuestas, .velodromo #entreno:has(#ahora[hidden]), .velodromo #entreno .cabecera, .velodromo #entreno .perfil,
 .velodromo .origen, .velodromo #ritmo-texto, .velodromo #luego, .velodromo .cortes, .velodromo .peso, .velodromo #simulado span { display: none; }
 
 /* ---------- La tira ---------- */

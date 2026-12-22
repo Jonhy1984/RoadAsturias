@@ -1,5 +1,7 @@
-// El mando del rodillo: pedirle vatios. Servicio Fitness Machine (FTMS) del Bluetooth SIG:
+// El mando del rodillo: pedirle vatios o una pendiente. Servicio Fitness Machine (FTMS) del Bluetooth SIG:
 // punto de control (0x2AD9), estado (0x2ADA) y vatios admitidos (0x2AD8).
+
+import { BICI, DENSIDAD_AIRE } from '../fisica/velocidad.js';
 
 const PUNTO_DE_CONTROL = 0x2ad9;
 const ESTADO = 0x2ada;
@@ -9,6 +11,7 @@ const PEDIR_MANDO = 0x00;
 const REINICIAR = 0x01;
 const FIJAR_VATIOS = 0x05;
 const EMPEZAR = 0x07;
+const SIMULAR = 0x11;
 const RESPUESTA = 0x80;
 const MANDO_PERDIDO = 0xff;
 
@@ -25,13 +28,24 @@ export function ordenVatios(vatios) {
   return new Uint8Array(orden.buffer);
 }
 
+/** La carretera que tiene que imitar el rodillo. La norma no deja decirle el peso de quien pedalea. */
+export function ordenPendiente(pendiente) {
+  const orden = new DataView(new ArrayBuffer(7));
+  orden.setUint8(0, SIMULAR);
+  orden.setInt16(1, 0, true); // sin viento
+  orden.setInt16(3, Math.round(pendiente * 100), true);
+  orden.setUint8(5, Math.round(BICI.roce * 10000));
+  orden.setUint8(6, Math.round(0.5 * DENSIDAD_AIRE * BICI.aire * 100));
+  return new Uint8Array(orden.buffer);
+}
+
 export class Mando {
   activo = false;
   #punto = null;
   #rango = { min: 0, max: 2000 };
   #respuestas = new Map(); // orden → quién espera la contestación
-  #quiere = null;
-  #puesto = null;
+  #quiere = null; // { texto, bytes }
+  #puesto = null; // el texto de la última que ha aceptado
   #enviando = false;
   #encolar;
   #registrar;
@@ -71,7 +85,14 @@ export class Mando {
 
   /** Vale siempre la última: si llegan varias mientras contesta, las de en medio no se mandan. */
   pedir(vatios) {
-    this.#quiere = Math.min(this.#rango.max, Math.max(this.#rango.min, Math.round(vatios)));
+    const dentro = Math.min(this.#rango.max, Math.max(this.#rango.min, Math.round(vatios)));
+    this.#quiere = { texto: `${dentro} W`, bytes: ordenVatios(dentro) };
+    this.#enviar();
+  }
+
+  /** Lo mismo, pero en vez de vatios, una pendiente en %. */
+  pedirPendiente(pendiente) {
+    this.#quiere = { texto: `una cuesta del ${pendiente} %`, bytes: ordenPendiente(pendiente) };
     this.#enviar();
   }
 
@@ -80,7 +101,8 @@ export class Mando {
     if (!this.activo) return;
     this.activo = false;
     try {
-      await this.#ordenar(ordenVatios(vatios));
+      // Si iba siguiendo una cuesta, suelto es en llano
+      await this.#ordenar(this.#quiere?.bytes[0] === SIMULAR ? ordenPendiente(0) : ordenVatios(vatios));
       await this.#ordenar([REINICIAR]);
       this.#registrar('mando devuelto');
     } catch (error) {
@@ -99,16 +121,16 @@ export class Mando {
     if (this.#enviando) return;
     this.#enviando = true;
     let fallos = 0;
-    while (this.activo && this.#quiere !== this.#puesto) {
-      const vatios = this.#quiere;
+    while (this.activo && this.#quiere.texto !== this.#puesto) {
+      const { texto, bytes } = this.#quiere;
       try {
-        await this.#ordenar(ordenVatios(vatios));
-        this.#puesto = vatios;
+        await this.#ordenar(bytes);
+        this.#puesto = texto;
         fallos = 0;
       } catch (error) {
         fallos += 1;
         if (!this.activo) break;
-        this.#registrar(`no acepta ${vatios} W (${error.message})`);
+        this.#registrar(`no acepta ${texto} (${error.message})`);
         if (fallos >= INTENTOS) this.#perder('no acepta las órdenes');
         else await esperar(300);
       }
