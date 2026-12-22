@@ -118,8 +118,13 @@ export class Carretera {
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
     });
     // Donde la carretera salta por encima de la autovía hay puente
-    const saltos = this.autovias.filter((a) => !a.sobre).map((a) => a.s);
-    this.puente = saltos.length ? [Math.min(...saltos) - 32, Math.max(...saltos) + 32] : null;
+    this.puentes = [];
+    for (const { s } of this.autovias.filter((a) => !a.sobre).sort((a, b) => a.s - b.s)) {
+      const ultimo = this.puentes.at(-1);
+      // Las dos calzadas de una autovía se cruzan con un solo puente
+      if (ultimo && s - 32 < ultimo[1]) ultimo[1] = s + 32;
+      else this.puentes.push([s - 32, s + 32]);
+    }
   }
 
   /** Valor k de una lista visto desde el punto i: al otro lado del salto, lo que habría si siguiera recta. */
@@ -144,6 +149,8 @@ export class Carretera {
     }
     return lista;
   }
+
+  enPuente(s, margen = 0) { return this.puentes.some(([a, b]) => s > a - margen && s < b + margen); }
 
   punto(s) {
     const { x, y, z } = this.ficha;
