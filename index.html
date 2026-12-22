@@ -5,15 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoadAsturias</title>
 <link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/velodromo.css">
 </head>
 <body>
+<canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
 <main>
   <header>
     <h1>RoadAsturias</h1>
     <button id="quien" type="button" aria-haspopup="dialog"><span id="quien-nombre"></span> <small id="quien-datos"></small></button>
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
-    <span id="version">Versión 0.12</span>
+    <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
+    <span id="version">Versión 0.13</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -40,6 +43,10 @@
     <div class="numero">
       <h2>Pulso</h2>
       <output id="pulso">--</output>
+    </div>
+    <div class="numero en-pista">
+      <h2>km/h</h2>
+      <output id="velocidad">0</output>
     </div>
   </div>
 
@@ -94,6 +101,13 @@
   <section class="caja crono" aria-label="Cronómetro">
     <output id="tiempo">00:00</output>
     <span class="cortes">Cortes: <b id="cortes">0</b></span>
+    <span class="en-pista dato"><b id="distancia">0,00</b> km</span>
+    <span class="en-pista dato">Vueltas: <b id="vueltas">0</b></span>
+    <span class="en-pista dato">
+      <label for="peso">Tu peso</label>
+      <input id="peso" type="number" min="30" max="200" step="0.5" inputmode="decimal" placeholder="--"> kg
+      <small id="peso-ejemplo"></small>
+    </span>
     <div class="mandos">
       <button id="empezar" class="principal" type="button" disabled>Empezar</button>
       <button id="pausar" type="button" hidden>Pausar</button>
@@ -104,6 +118,11 @@
   </section>
 
   <p id="aviso" role="alert" hidden></p>
+  <div class="en-pista esquina">
+    <button id="camara" type="button">Cámara: detrás</button>
+    <button id="salir-velodromo" type="button">Volver a los datos</button>
+  </div>
+  <p id="sin-vatios" class="en-pista">No llegan vatios. Vuelve a los datos y conecta los aparatos, o pulsa «Probar sin rodillo».</p>
 
   <footer>
     <button id="simular" class="discreto" type="button">Probar sin rodillo</button>
@@ -188,5 +207,6 @@
   </g>
 </svg>
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/velodromo.js"></script>
 </body>
 </html>

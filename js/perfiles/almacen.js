@@ -1,6 +1,6 @@
 // Quién rueda: el FTP de cada persona y qué manda en sus vatios. Vive en este Chrome y no sale de él.
 //
-// Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo' }. El nombre es también la llave:
+// Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo', peso?: kilos o null }. El nombre es también la llave:
 // es lo que llevan apuntado las salidas (el campo persona).
 import { LIMITES, dentro } from '../entrenos/modelo.js';
 import { limpiarNombre, mismoNombre } from '../salidas/modelo.js';
@@ -11,8 +11,10 @@ const ELEGIDO = 'roadasturias.perfil';
 // así se puede volver a una versión anterior sin perderlo.
 const FTP = 'roadasturias.ftp';
 const MANDA = 'roadasturias.manda';
+const PESO = 'roadasturias.peso'; // solo si no hay perfiles
 
 const ftpBueno = (ftp) => (dentro(ftp, LIMITES.fichaFtp) ? ftp : null);
+const pesoBueno = (peso) => (peso >= 30 && peso <= 200 ? peso : null);
 const mandaBueno = (manda) => (manda === 'rodillo' ? 'rodillo' : 'pedales');
 
 /** Lee una lista de perfiles en texto. Falla si no la entiende. Respeta los datos que no conozca. */
@@ -113,4 +115,19 @@ export function guardarManda(manda) {
     const actual = perfilActual();
     if (actual) cambiarPerfil(actual.nombre, { manda });
   } else localStorage.setItem(MANDA, manda);
+}
+
+/** Los kilos de quien rueda, o null si no los ha puesto. */
+export function leerPeso() {
+  return pesoBueno(perfiles().length ? perfilActual()?.peso : Number(localStorage.getItem(PESO)));
+}
+
+/** Lo que no sea un peso razonable cuenta como no haberlo puesto. */
+export function guardarPeso(peso) {
+  const bueno = pesoBueno(peso);
+  if (perfiles().length) {
+    const actual = perfilActual();
+    if (actual) cambiarPerfil(actual.nombre, { peso: bueno });
+  } else if (bueno === null) localStorage.removeItem(PESO);
+  else localStorage.setItem(PESO, bueno);
 }

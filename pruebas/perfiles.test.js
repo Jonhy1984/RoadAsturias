@@ -42,6 +42,23 @@ test('Cada persona tiene lo suyo, y lo de antes no se borra ni se le cuela a nad
   assert.equal(guardado.get('roadasturias.ftp'), '240');
 });
 
+test('El peso va con la persona, y lo que no es un peso no se guarda', () => {
+  assert.equal(p.leerPeso(), null);
+  p.guardarPeso(82.5);
+  assert.equal(p.leerPeso(), 82.5);
+  p.crearPerfil(UNO);
+  p.crearPerfil(DOS);
+  p.elegirPerfil('Uno');
+  assert.equal(p.leerPeso(), null);
+  p.guardarPeso(70);
+  p.elegirPerfil('Dos');
+  assert.equal(p.leerPeso(), null);
+  p.elegirPerfil('Uno');
+  assert.equal(p.leerPeso(), 70);
+  p.guardarPeso(Number.NaN);
+  assert.equal(p.leerPeso(), null);
+});
+
 test('Cambiar el nombre no cambia quién está elegido, y quitar deja a los demás', () => {
   p.crearPerfil({ ...UNO, peso: 70 });
   p.crearPerfil(DOS);
