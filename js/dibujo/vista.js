@@ -1,10 +1,13 @@
 // La ventana al velódromo: pinta la pista y al ciclista, lleva las cámaras y cuida de que vaya fluido.
 import * as T from '../terceros/three.module.min.js';
+import { AMBIENTES, crearReflejos, iluminar, pintarCielo } from '../mundo/ambiente.js';
+import { crearAroRueda } from '../mundo/neon.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
 import { enMadera, junto, punto } from '../mundo/pista.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { Ciclista, crearCasco } from './ciclista.js';
 import { TINTA } from './piezas.js';
+import { Revelado } from './revelado.js';
 
 /** Por dónde se rueda, en metros desde la línea negra. */
 const CARRIL = 0.42;
@@ -14,32 +17,16 @@ const PRIMERA_PERSONA = 3;
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón, y no se vuelve a subir para que no baile.
 // Excepción: si bajar del todo no ha servido de nada, el tope es la propia pantalla y se deja lo bonito.
 const CALIDADES = [
-  { nitidez: 1.5, sombra: true },
-  { nitidez: 1, sombra: true },
-  { nitidez: 1, sombra: false },
-  { nitidez: 0.75, sombra: false },
-  { nitidez: 0.5, sombra: false },
+  { nitidez: 1.5, sombra: true, resplandor: true, hierba: true, muestras: 4 },
+  { nitidez: 1, sombra: true, resplandor: true, hierba: true, muestras: 4 },
+  { nitidez: 1, sombra: true, resplandor: true, hierba: false, muestras: 2 },
+  { nitidez: 0.8, sombra: false, resplandor: false, hierba: false, muestras: 2 },
+  { nitidez: 0.5, sombra: false, resplandor: false, hierba: false, muestras: 0 },
 ];
 const FOTOGRAMA_LENTO = 1000 / 45;
 
-/** Lo que se refleja en el barniz del muñeco: un cielo claro, el suelo de madera y un foco. Se pinta una sola vez. */
-function crearReflejos(pintor) {
-  const sala = new T.Scene();
-  const cielo = new T.SphereGeometry(10, 24, 16);
-  const colores = [];
-  const [arriba, abajo] = [new T.Color('#a9cfee'), new T.Color('#6b4a28')];
-  const { position } = cielo.attributes;
-  for (let i = 0; i < position.count; i++) colores.push(...abajo.clone().lerp(arriba, T.MathUtils.smoothstep(position.getY(i), -2, 2)));
-  cielo.setAttribute('color', new T.Float32BufferAttribute(colores, 3));
-  sala.add(new T.Mesh(cielo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
-  const foco = new T.Mesh(new T.SphereGeometry(1.6, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(40, 37, 30) }));
-  foco.position.set(-3, 7, 3.5);
-  sala.add(foco);
-  const taller = new T.PMREMGenerator(pintor);
-  const { texture } = taller.fromScene(sala, 0.03);
-  taller.dispose();
-  return texture;
-}
+/** Suelta el ordenador un momento, para que los datos sigan entrando mientras se monta la pista. */
+const respiro = () => new Promise((sigue) => { setTimeout(sigue); });
 
 export class Vista {
   camara = 0;
@@ -56,53 +43,116 @@ export class Vista {
   #altoOjos = 0;
 
   /**
+   * Monta la pista por partes, sin congelar la página.
    * @param modelo el ciclista, de cargarModelo()
+   * @param ambiente 'dia' o 'noche'
    * @param avisar se llama con un texto cuando hay algo que apuntar en el informe
    */
-  constructor(lienzo, modelo, avisar = () => {}) {
+  static async crear(lienzo, modelo, ambiente = 'dia', avisar = () => {}) {
+    const vista = new Vista(lienzo, avisar);
+    await vista.#montar(modelo, ambiente);
+    return vista;
+  }
+
+  constructor(lienzo, avisar) {
     this.avisar = avisar;
-    this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+    // Los dientes de sierra se quitan en el revelado, no aquí
+    this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: false, powerPreference: 'high-performance' });
     this.pintor.shadowMap.enabled = true;
     this.pintor.shadowMap.type = T.PCFShadowMap;
+    this.revelado = new Revelado(this.pintor);
     this.escena = new T.Scene();
-    this.escena.background = new T.Color('#8fd8f5');
-    this.escena.add(new T.HemisphereLight('#ffffff', '#c9d8c0', 1.7));
-    this.sol = new T.DirectionalLight('#fff6e0', 2.1);
+    this.escena.fog = new T.FogExp2('#ffffff', 0.001);
+    // De día y de noche hay las mismas luces, con otro color: si cambiara el número, habría que rehacer todos los materiales
+    this.boveda = new T.HemisphereLight();
+    this.contraluces = [new T.DirectionalLight(), new T.DirectionalLight()];
+    this.sol = new T.DirectionalLight();
     this.sol.castShadow = true;
-    this.sol.shadow.mapSize.set(1024, 1024);
-    Object.assign(this.sol.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 20 });
+    this.sol.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sol.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 1, far: 26 });
     this.sol.shadow.bias = -0.0006;
     this.sol.shadow.normalBias = 0.008;
-    this.velodromo = crearVelodromo(() => crearCasco(modelo));
-    this.ciclista = new Ciclista(modelo);
-    const reflejos = crearReflejos(this.pintor);
-    this.ciclista.barnizar(reflejos);
-    this.velodromo.barnizar(reflejos);
-    this.ciclista.grupo.rotation.order = 'YXZ';
+    this.escena.add(this.boveda, ...this.contraluces, this.sol, this.sol.target);
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
+  }
+
+  async #montar(modelo, ambiente) {
+    const { pintor } = this;
+    this.velodromo = await crearVelodromo(() => crearCasco(modelo), respiro);
+    await respiro();
+    this.ciclista = new Ciclista(modelo);
+    this.ciclista.grupo.rotation.order = 'YXZ';
+    this.ciclista.grupo.traverse(({ material }) => { if (material) iluminar(material, this.velodromo.luz, true); });
+    this.aros = [this.ciclista.trasera, this.ciclista.delantera].map((rueda) => {
+      const aro = crearAroRueda(0.306);
+      rueda.add(aro);
+      return aro;
+    });
+    await respiro();
     // La sombra de los PC modestos: una mancha debajo de la bici
     this.mancha = new T.Mesh(
       new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).scale(0.26, 1, 0.92),
       new T.MeshBasicMaterial({ color: TINTA, transparent: true, opacity: 0.3, depthWrite: false }),
     );
     this.mancha.rotation.order = 'YXZ';
-    this.escena.add(this.mancha, this.sol, this.sol.target, this.velodromo.grupo, this.ciclista.grupo);
+    this.escena.add(this.mancha, this.velodromo.grupo, this.ciclista.grupo);
     // Lo quieto no se recalcula en cada imagen
     this.velodromo.grupo.updateMatrixWorld(true);
+    this.velodromo.preparar(pintor);
+    await respiro();
+    this.cielos = {};
+    for (const nombre of Object.keys(AMBIENTES)) {
+      const cielo = pintarCielo(pintor, nombre);
+      this.cielos[nombre] = { cielo, reflejos: crearReflejos(pintor, nombre, cielo) };
+      await respiro();
+    }
+    this.ponerAmbiente(ambiente);
     this.#ponerCalidad(0);
+    // Los materiales se preparan ahora, los del día y los de la noche, para que luego no haya tirones
+    pintor.setRenderTarget(this.revelado.papel);
+    await pintor.compileAsync(this.escena, this.ojo);
+    pintor.setRenderTarget(null);
+  }
+
+  /** @param nombre 'dia' o 'noche' */
+  ponerAmbiente(nombre) {
+    const { sol, cielo, contraluces, niebla, brillo, revelado } = AMBIENTES[nombre];
+    this.ambiente = nombre;
+    this.sol.color.set(sol.color);
+    this.sol.intensity = sol.fuerza;
+    this.boveda.color.set(cielo.arriba);
+    this.boveda.groundColor.set(cielo.abajo);
+    this.boveda.intensity = cielo.fuerza;
+    contraluces.forEach(([tono, fuerza, desde], i) => {
+      this.contraluces[i].position.set(...desde);
+      this.contraluces[i].color.set(tono);
+      this.contraluces[i].intensity = fuerza;
+    });
+    this.escena.fog.color.set(niebla[0]);
+    [, this.escena.fog.density] = niebla;
+    this.escena.background = this.cielos[nombre].cielo;
+    this.revelado.poner(revelado);
+    this.velodromo.ponerAmbiente(nombre, this.cielos[nombre].reflejos);
+    this.ciclista.barnizar(this.cielos[nombre].reflejos, brillo);
+    for (const aro of this.aros) aro.visible = nombre === 'noche';
   }
 
   #ponerCalidad(n) {
     this.calidad = n;
-    const { nitidez, sombra } = CALIDADES[n];
+    const { nitidez, sombra, resplandor, hierba, muestras } = CALIDADES[n];
     this.pintor.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, nitidez));
     this.sol.castShadow = sombra;
     this.mancha.visible = !sombra;
+    this.revelado.resplandor = resplandor;
+    this.revelado.muestras = muestras;
+    this.revelado.medir();
+    this.velodromo.hierba.visible = hierba;
     this.#tiempos = [];
   }
 
   medir(ancho, alto) {
     this.pintor.setSize(ancho, alto, false);
+    this.revelado.medir();
     this.ojo.aspect = ancho / alto;
     this.#abrirOjo();
     // Los números van arriba: se baja el dibujo para que no tapen la cabeza
@@ -145,7 +195,7 @@ export class Vista {
       metros, cadencia: giros, vatios, dePie: this.#levantarse.mirar(dt, vatios, giros, ftp), giro: Math.min(1, p.curvatura * 21),
     });
     this.velodromo.mover(dt, grupo.position, Math.min(1, vatios / 400));
-    this.sol.position.set(grupo.position.x - 3, grupo.position.y + 9, grupo.position.z + 3.5);
+    this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
     this.#colocarCamara(dt, sitio, p);
   }
@@ -195,7 +245,7 @@ export class Vista {
   }
 
   pintar() {
-    this.pintor.render(this.escena, this.ojo);
+    this.revelado.pintar(this.escena, this.ojo);
   }
 
   /** Apunta lo que tarda cada imagen y, si va a tirones, baja un escalón de calidad. */

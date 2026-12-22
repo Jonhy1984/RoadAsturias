@@ -16,7 +16,7 @@ const FLOR = tono('#e0342f');
 
 const LADO = 2.15; // media casa
 const VUELO = 2.7; // medio corredor
-const ALERO = { lado: 3.15, alto: 4.3 };
+export const ALERO = { lado: 3.15, alto: 4.3 };
 const CUMBRE = 6.1;
 
 /** Un poco más clara o más oscura, para que no parezcan todas del mismo árbol. */
@@ -151,10 +151,9 @@ export function crearHorreo() {
   const madera = pintura(0.55);
   const piedra = pintura(0.85);
   const cuerdas = [-1.4, 1.4].map((x) => [curvo([[x, 3.2, VUELO + 0.02], [x, 3.15, VUELO + 0.06], [x, 3.08, VUELO + 0.05]], () => 0.014, 6, 6), OSCURO]);
-  const sombra = new T.Mesh(new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2).translate(0, 0.012, 0), new T.MeshBasicMaterial({ color: TINTA, transparent: true, opacity: 0.24, depthWrite: false }));
   horreo.add(
     new T.Mesh(formaMadera(vueltas), madera), new T.Mesh(formaPiedra(vueltas), piedra),
-    new T.Mesh(ensamblar([tabla(3.42, 0.68, 0.06, OSCURO, en(0, 2.82, VUELO + 0.04)), ...cuerdas]), madera), crearCartel(), sombra,
+    new T.Mesh(ensamblar([tabla(3.42, 0.68, 0.06, OSCURO, en(0, 2.82, VUELO + 0.04)), ...cuerdas]), madera), crearCartel(),
   );
   return horreo;
 }

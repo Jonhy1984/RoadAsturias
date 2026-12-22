@@ -357,11 +357,11 @@ export class Ciclista {
   }
 
   /** Pone al muñeco a reflejar lo que hay alrededor. La pista no lo lleva: es de dibujo plano. */
-  barnizar(reflejos) {
+  barnizar(reflejos, brillo = 0.42) {
     this.cuerpo.traverse(({ material }) => {
       if (!material) return;
       material.envMap = reflejos;
-      material.envMapIntensity = 0.42;
+      material.envMapIntensity = brillo;
     });
   }
 
