@@ -17,7 +17,7 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.21</span>
+    <span id="version">Versión 0.22</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -139,15 +139,28 @@
     <p><b id="carrera-puesto"></b> <span id="carrera-falta"></span></p>
     <p id="carrera-noticia" role="status"></p>
   </div>
+  <ol id="carrera-tabla" class="en-pista" aria-label="Clasificación" hidden></ol>
   <div id="carrera-cuenta" class="en-pista" hidden><b id="carrera-numero"></b><p id="carrera-consejo"></p></div>
   <section id="carrera-elegir" class="en-pista caja" aria-labelledby="carrera-nombre" hidden>
-    <h2 id="carrera-nombre">Carrera de eliminación</h2>
-    <p>Cada dos vueltas, el último en cruzar la meta se va a casa. Gana quien quede.</p>
+    <h2 id="carrera-nombre">¿Qué carrera?</h2>
+    <fieldset class="manda">
+      <legend>Carrera</legend>
+      <label><input type="radio" name="carrera-tipo" value="eliminacion" checked><span>Eliminación</span></label>
+      <label><input type="radio" name="carrera-tipo" value="puntuacion"><span>Puntuación</span></label>
+    </fieldset>
+    <p id="carrera-reglas"></p>
+    <div class="juntos">
     <fieldset class="manda">
       <legend>Rivales</legend>
-      <label><input type="radio" name="carrera-rivales" value="7" checked><span>7 · unos 6 min</span></label>
-      <label><input type="radio" name="carrera-rivales" value="23"><span>23 · unos 19 min</span></label>
+      <label><input type="radio" name="carrera-rivales" value="7" checked><span id="rivales-7"></span></label>
+      <label><input type="radio" name="carrera-rivales" value="23"><span id="rivales-23"></span></label>
     </fieldset>
+    <fieldset id="carrera-largo" class="manda" hidden>
+      <legend>Vueltas</legend>
+      <label><input type="radio" name="carrera-vueltas" value="30" checked><span id="vueltas-30"></span></label>
+      <label><input type="radio" name="carrera-vueltas" value="60"><span id="vueltas-60"></span></label>
+    </fieldset>
+    </div>
     <fieldset class="manda">
       <legend>Nivel</legend>
       <label><input type="radio" name="carrera-nivel" value="globero"><span id="nivel-globero"></span></label>

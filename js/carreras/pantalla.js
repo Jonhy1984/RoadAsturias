@@ -1,16 +1,31 @@
-// La carrera en la pista: elegirla, la salida, el marcador y el final. Las cuentas están en eliminacion.js.
-import { Eliminacion, FTP_DE_EJEMPLO, NIVELES } from './eliminacion.js';
+// La carrera en la pista: elegirla, la salida, el marcador y el final. Las cuentas están en eliminacion.js y puntuacion.js.
+import { FTP_DE_EJEMPLO, NIVELES } from './carrera.js';
 import { RIVALES } from './rivales.js';
+import { TIPOS, nombre } from './tipos.js';
 
 const $ = (id) => document.getElementById(id);
 const PARA_SALIR = 10; // segundos de cuenta atrás
 const PARA_SEGUIR = 5; // tras una pausa o un corte
 const SALTO_MAXIMO = 5; // el mismo que el de la rodada
+const EN_LA_TABLA = 4; // los que salen en la clasificación en marcha, contigo
 const MEDALLAS = ['🥇', '🥈', '🥉'];
 
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
-const nombre = (corredor) => (corredor.tu ? 'Tú' : RIVALES[corredor.numero][0]);
 const elegido = (que) => document.querySelector(`[name=${que}]:checked`).value;
+
+/** Pone los corredores en una lista, con lo tuyo resaltado. @param filas {[corredor, texto][]} */
+function listar(id, filas) {
+  const lista = $(id);
+  const firma = filas.map(([, texto]) => texto).join('|');
+  if (lista.dataset.firma === firma) return;
+  lista.dataset.firma = firma;
+  lista.replaceChildren(...filas.map(([c, texto]) => {
+    const fila = document.createElement('li');
+    fila.textContent = texto;
+    fila.classList.toggle('tuyo', Boolean(c.tu));
+    return fila;
+  }));
+}
 
 function alAzar(cuantos) {
   const numeros = RIVALES.map((_, i) => i);
@@ -20,6 +35,7 @@ function alAzar(cuantos) {
 export class Carreras {
   #fase = null; // null, elegir, salida, corriendo o final
   #carrera = null;
+  #tipo = TIPOS.eliminacion;
   #cuenta = 0;
   #ultimo = 0;
   #noticia = { texto: '', queda: 0 };
@@ -35,11 +51,23 @@ export class Carreras {
     $('carrera-salir').addEventListener('click', () => this.#salir());
     $('carrera-otra').addEventListener('click', () => this.#elegir());
     $('carrera-fin').addEventListener('click', () => this.#cerrar());
+    for (const boton of document.querySelectorAll('[name=carrera-tipo]')) boton.addEventListener('change', () => this.#explicar());
+    this.#explicar();
     for (const [clave, { nombre: titulo }] of Object.entries(NIVELES)) escribir(`nivel-${clave}`, titulo);
   }
 
   /** A qué altura de la madera vas tú, si lo decide la carrera. */
   get carril() { return this.#carrera?.tu.carril; }
+
+  /** Las reglas y las opciones de la carrera marcada. */
+  #explicar() {
+    const tipo = elegido('carrera-tipo');
+    const { reglas, minutos } = TIPOS[tipo];
+    escribir('carrera-reglas', reglas);
+    $('carrera-largo').hidden = tipo !== 'puntuacion';
+    for (const cuantos of [7, 23]) escribir(`rivales-${cuantos}`, minutos[cuantos] ? `${cuantos} · unos ${minutos[cuantos]} min` : String(cuantos));
+    for (const vueltas of [30, 60]) escribir(`vueltas-${vueltas}`, `${vueltas} · unos ${TIPOS.puntuacion.minutos[vueltas]} min`);
+  }
 
   async #elegir() {
     this.#carrera = null;
@@ -67,14 +95,15 @@ export class Carreras {
     if (pega) return;
     const nivel = elegido('carrera-nivel');
     const quienes = alAzar(Number(elegido('carrera-rivales')));
+    this.#tipo = TIPOS[elegido('carrera-tipo')];
     this.#rodada.carrera = { quieta: true, rebufo: 1 };
-    this.#carrera = new Eliminacion({ quienes, nivel, ftp: this.#opciones.ftp(), peso: this.#rodada.pesoUsado });
+    this.#carrera = this.#tipo.crear({ quienes, nivel, vueltas: Number(elegido('carrera-vueltas')), ftp: this.#opciones.ftp(), peso: this.#rodada.pesoUsado });
     this.#rodada.colocar(this.#carrera.tu.sitio);
     this.#cuenta = PARA_SALIR;
     this.#noticia = { texto: '', queda: 0 };
     this.#poner('salida');
     this.#pintar('en marcha', 0);
-    this.#opciones.registrar(`Carrera de eliminación: ${quienes.length} rivales, nivel ${NIVELES[nivel].nombre}`);
+    this.#opciones.registrar(`Carrera de ${this.#tipo.nombre}: ${quienes.length} rivales, nivel ${NIVELES[nivel].nombre}`);
   }
 
   #poner(fase) {
@@ -84,6 +113,7 @@ export class Carreras {
     $('carrera').hidden = corre || fase === 'final';
     $('carrera-elegir').hidden = fase !== 'elegir';
     $('carrera-marcador').hidden = !corre;
+    $('carrera-tabla').hidden = !corre || !this.#tipo.tabla;
     $('carrera-final').hidden = fase !== 'final';
     $('carrera-cuenta').hidden = true;
   }
@@ -126,10 +156,11 @@ export class Carreras {
     const carrera = this.#carrera;
     carrera.avanzar(segundos, this.#rodada);
     this.#rodada.carrera.rebufo = carrera.rebufo;
-    for (const cae of carrera.novedades.splice(0)) {
-      this.#noticia = { texto: `¡Fuera ${nombre(cae)}! Quedáis ${carrera.vivos.length}.`, queda: 5 };
+    for (const novedad of carrera.novedades.splice(0)) {
+      const texto = this.#tipo.noticia(novedad, carrera);
+      if (texto) this.#noticia = { texto, queda: 6 };
     }
-    if (carrera.tu.fuera || carrera.acabada) this.#terminar();
+    if (carrera.terminada) this.#terminar();
   }
 
   #terminar() {
@@ -138,31 +169,23 @@ export class Carreras {
     const puesto = orden.findIndex((c) => c.tu) + 1;
     carrera.paseo = true;
     this.#opciones.registrar(`Carrera terminada: ${puesto} de ${orden.length} en ${Math.round(carrera.segundos)} s`);
-    escribir('carrera-titulo', puesto === 1 ? '¡Has ganado!' : puesto <= 3 ? `¡Al podio! ${puesto}.º de ${orden.length}` : `Eliminado: ${puesto}.º de ${orden.length}`);
-    escribir('carrera-coletilla', puesto === 1 ? 'La sidra la paga el resto.' : puesto === orden.length ? 'El primero en llegar a la ducha.' : `Has dejado atrás a ${orden.length - puesto}.`);
-    const filas = orden.slice(0, 3).map((c, i) => [c, `${MEDALLAS[i]} ${nombre(c)}`]);
-    if (puesto > 3) filas.push([orden[puesto - 1], `${puesto}.º Tú`]);
-    $('carrera-podio').replaceChildren(...filas.map(([c, texto]) => {
-      const fila = document.createElement('li');
-      fila.textContent = texto;
-      fila.classList.toggle('tuyo', Boolean(c.tu));
-      return fila;
-    }));
+    const { titulo, coletilla } = this.#tipo.final(carrera, orden, puesto);
+    escribir('carrera-titulo', titulo ?? (puesto === 1 ? '¡Has ganado!' : `¡Al podio! ${puesto}.º de ${orden.length}`));
+    escribir('carrera-coletilla', puesto === 1 ? 'La sidra la paga el resto.' : coletilla);
+    const detalle = (c) => (this.#tipo.detalle ? ` · ${this.#tipo.detalle(c)}` : '');
+    const filas = orden.slice(0, 3).map((c, i) => [c, `${MEDALLAS[i]} ${nombre(c)}${detalle(c)}`]);
+    if (puesto > 3) filas.push([orden[puesto - 1], `${puesto}.º Tú${detalle(carrera.tu)}`]);
+    listar('carrera-podio', filas);
     this.#poner('final');
   }
 
   #pintar(estado, segundos) {
-    const { vivos, tu, meta } = this.#carrera;
-    const puesto = vivos.indexOf(tu) + 1;
-    const falta = Math.ceil((meta - tu.sitio) / 10) * 10;
     const saliendo = this.#fase === 'salida';
-    const ultimo = !saliendo && puesto === vivos.length;
-    escribir('carrera-puesto', saliendo ? `Sois ${vivos.length}` : `${puesto}.º de ${vivos.length}`);
-    escribir('carrera-falta', falta <= 0 ? 'Has cruzado. A ver quién cae…'
-      : vivos.length === 2 ? `Final: gana el primero en ${falta} m`
-        : ultimo ? `¡Vas último! Te vas a casa en ${falta} m`
-          : `El último cae en ${falta} m`);
-    $('carrera-marcador').dataset.apuro = ultimo ? 'si' : '';
+    const { puesto, falta, apuro } = this.#tipo.marcador(this.#carrera);
+    escribir('carrera-puesto', saliendo ? `Sois ${this.#carrera.total}` : puesto);
+    escribir('carrera-falta', falta);
+    $('carrera-marcador').dataset.apuro = apuro && !saliendo ? 'si' : '';
+    if (this.#tipo.tabla) this.#pintarTabla();
     this.#noticia.queda = Math.max(0, this.#noticia.queda - segundos);
     escribir('carrera-noticia', this.#noticia.queda > 0 ? this.#noticia.texto : '');
     const contando = this.#cuenta > 0;
@@ -170,8 +193,15 @@ export class Carreras {
     if (contando) {
       escribir('carrera-numero', estado === 'pausada' ? 'En pausa' : String(Math.ceil(this.#cuenta)));
       $('carrera-numero').classList.toggle('cifra', estado !== 'pausada');
-      escribir('carrera-consejo', estado === 'pausada' ? 'La carrera te espera donde la dejaste.' : saliendo ? 'Cada dos vueltas cae el último.' : '¡A los pedales!');
+      escribir('carrera-consejo', estado === 'pausada' ? 'La carrera te espera donde la dejaste.' : saliendo ? this.#tipo.consejo : '¡A los pedales!');
     }
+  }
+
+  /** Los primeros y tú, con sus puntos. */
+  #pintarTabla() {
+    const orden = this.#tipo.tabla(this.#carrera).map((c, i) => [c, `${i + 1}.º ${nombre(c)} · ${c.puntos}`]);
+    const tuyo = orden.findIndex(([c]) => c.tu);
+    listar('carrera-tabla', tuyo < EN_LA_TABLA ? orden.slice(0, EN_LA_TABLA) : [...orden.slice(0, EN_LA_TABLA - 1), orden[tuyo]]);
   }
 
   /** Los rivales, como los quiere el dibujo: cada uno en su número y null si no está en la pista. */

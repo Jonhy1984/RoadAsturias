@@ -1,4 +1,4 @@
-// Corre una eliminación entera en Chromium con el simulador y el reloj adelantado. Necesita Playwright.
+// Corre una eliminación y una puntuación enteras en Chromium con el simulador y el reloj adelantado. Necesita Playwright.
 // Uso: node pruebas/carrera.mjs [carpeta para capturas]
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -108,6 +108,37 @@ await pagina.click('#parar');
 await pagina.waitForSelector('#carrera-marcador', { state: 'hidden' });
 assert.ok(await pagina.isVisible('#carrera'));
 assert.match(await pagina.textContent('#registro'), /Carrera abandonada/);
+
+// Puntuación: se eligen las vueltas, hay clasificación en marcha y al final cuentan los puntos
+await pagina.click('#carrera');
+await pagina.waitForSelector('#carrera-salir:not(:disabled)');
+assert.ok(await pagina.isHidden('#carrera-largo'));
+await pagina.click('label:has([name=carrera-tipo][value="puntuacion"])');
+assert.match(await texto('carrera-reglas'), /5, 3, 2 y 1 puntos/);
+await elegir(7, 'globero');
+await pagina.click('label:has([name=carrera-vueltas][value="30"])');
+assert.ok(await aLaVista('carrera-salir'), 'el botón de salir se ve sin deslizar');
+await foto('puntuacion_elegir');
+await pagina.click('#carrera-salir');
+await pagina.waitForSelector('#carrera-tabla:not([hidden])');
+assert.equal(await texto('carrera-puesto'), 'Sois 8');
+await adelantar(240);
+assert.match(await texto('carrera-puesto'), /^\d\.º · 0 puntos$/);
+assert.match(await texto('carrera-falta'), /^Esprint 1 de 3, en \d+ m/);
+await foto('puntuacion_corriendo');
+await adelantar(80);
+assert.match(await texto('carrera-falta'), /^Esprint 2 de 3/);
+assert.equal(await pagina.locator('#carrera-tabla li').count(), 4);
+assert.equal(await pagina.locator('#carrera-tabla .tuyo').count(), 1);
+assert.ok(await aLaVista('parar') && await aLaVista('pausar'));
+await foto('puntuacion_tabla');
+await adelantar(620);
+assert.ok(await pagina.isVisible('#carrera-final'));
+assert.ok(await pagina.isHidden('#carrera-tabla'));
+assert.match(await texto('carrera-podio'), /puntos/);
+await foto('puntuacion_final');
+await pagina.click('#carrera-fin');
+await pagina.click('#parar');
 
 // Con un entreno puesto no se corre: en el rodillo solo puede mandar uno
 await pagina.click('#salir-velodromo');
