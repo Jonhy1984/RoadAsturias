@@ -3,7 +3,7 @@
 // { version, nombre, carpeta, unidad: 'ftp' | 'w', bloques: [...] }, y cada bloque es uno de:
 //   { tipo: 'calentamiento' | 'calma', segundos, desde, hasta }
 //   { tipo: 'series', repeticiones, segundos, valor, descanso: { segundos, valor } }
-//   { tipo: 'descanso', segundos, valor }
+//   { tipo: 'constante', segundos, valor }
 // Las potencias van todas en la unidad del entreno: % de FTP o vatios.
 
 export const VERSION = 1;
@@ -21,8 +21,8 @@ export const CARPETAS = {
 
 export const TIPOS = {
   calentamiento: 'Calentamiento',
+  constante: 'Rodaje tortura',
   series: 'Series',
-  descanso: 'Descanso',
   calma: 'Vuelta a la calma',
 };
 
@@ -61,8 +61,8 @@ export const dentro = (n, { min, max }) => Number.isInteger(n) && n >= min && n 
 export function bloqueNuevo(tipo, unidad = 'ftp', ftp) {
   const bloque = {
     calentamiento: { tipo, segundos: 600, desde: 50, hasta: 75 },
+    constante: { tipo, segundos: 2700, valor: 70 },
     series: { tipo, repeticiones: 4, segundos: 300, valor: 100, descanso: { segundos: 180, valor: 50 } },
-    descanso: { tipo, segundos: 300, valor: 50 },
     calma: { tipo, segundos: 600, desde: 65, hasta: 40 },
   }[tipo];
   return unidad === 'w' ? convertirBloque(bloque, (v) => encajar((v * (ftp ?? 200)) / 100, LIMITES.w)) : bloque;
@@ -88,9 +88,10 @@ function numero(valor, limites, que) {
 function leerBloque(dato, unidad) {
   const potencia = (v) => numero(v, LIMITES[unidad], 'La potencia');
   const segundos = numero(dato?.segundos, LIMITES.segundos, 'La duración en segundos');
-  const { tipo } = dato;
+  // Hasta la versión 0.7 el rodaje a ritmo constante se llamaba descanso
+  const tipo = dato.tipo === 'descanso' ? 'constante' : dato.tipo;
   if (esRampa(tipo)) return { tipo, segundos, desde: potencia(dato.desde), hasta: potencia(dato.hasta) };
-  if (tipo === 'descanso') return { tipo, segundos, valor: potencia(dato.valor) };
+  if (tipo === 'constante') return { tipo, segundos, valor: potencia(dato.valor) };
   if (tipo === 'series') {
     return {
       tipo,
@@ -128,6 +129,7 @@ export function leerEntreno(dato) {
 /**
  * El entreno en fila, trozo a trozo, tal como se va a pedalear:
  * { bloque, tipo, inicio, segundos, desde, hasta, serie?, series? }.
+ * El tipo es el del bloque, y 'descanso' en los huecos entre series.
  * Entre series hay descanso; después de la última, no: se pasa al bloque siguiente.
  */
 export function tramos({ bloques }) {
@@ -140,7 +142,7 @@ export function tramos({ bloques }) {
   };
   bloques.forEach((b, i) => {
     if (esRampa(b.tipo)) poner(i, b.tipo, b.segundos, b.desde, b.hasta);
-    else if (b.tipo === 'descanso') poner(i, b.tipo, b.segundos, b.valor);
+    else if (b.tipo === 'constante') poner(i, b.tipo, b.segundos, b.valor);
     else {
       for (let serie = 1; serie <= b.repeticiones; serie += 1) {
         poner(i, 'series', b.segundos, b.valor, b.valor, { serie, series: b.repeticiones });
@@ -157,7 +159,7 @@ export function duracion(entreno) {
 
 function convertirBloque(b, pasar) {
   if (esRampa(b.tipo)) return { ...b, desde: pasar(b.desde), hasta: pasar(b.hasta) };
-  if (b.tipo === 'descanso') return { ...b, valor: pasar(b.valor) };
+  if (b.tipo === 'constante') return { ...b, valor: pasar(b.valor) };
   return { ...b, valor: pasar(b.valor), descanso: { ...b.descanso, valor: pasar(b.descanso.valor) } };
 }
 

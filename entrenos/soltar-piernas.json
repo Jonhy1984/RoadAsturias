@@ -11,14 +11,9 @@
       "hasta": 55
     },
     {
-      "tipo": "series",
-      "repeticiones": 1,
+      "tipo": "constante",
       "segundos": 1200,
-      "valor": 55,
-      "descanso": {
-        "segundos": 0,
-        "valor": 50
-      }
+      "valor": 55
     },
     {
       "tipo": "calma",

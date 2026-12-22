@@ -59,7 +59,7 @@ function textoTramo(t, unidad, ftp) {
   const pasar = (v) => enLaOtra(v, unidad, ftp);
   const potencia = rampa ? `de ${t.desde} a ${t.hasta} ${s}` : `${t.desde} ${s}`;
   const equivale = ftp ? ` (${rampa ? `${pasar(t.desde)} a ${pasar(t.hasta)}` : pasar(t.desde)} ${otra})` : '';
-  const nombre = t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : TIPOS[t.tipo];
+  const nombre = t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : TIPOS[t.tipo] ?? 'Descanso';
   const zonas = [...new Set([zona(t.desde, unidad, ftp), zona(t.hasta, unidad, ftp)])].filter(Boolean);
   const enZona = zonas.length ? ` · Z${zonas.join(' a Z')}` : '';
   return { potencia: potencia + equivale, nombre: `${nombre}, ${formatoDuracion(t.segundos)}${enZona}` };
