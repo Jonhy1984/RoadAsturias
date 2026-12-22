@@ -17,6 +17,8 @@ function div(clase, texto = '') {
   return nodo;
 }
 
+const BORDE = 7; // píxeles a cada lado del final de una barra que valen para alargarla
+
 const simbolo = (unidad) => (unidad === 'ftp' ? '%' : 'W');
 
 /** Clase CSS del color de una zona. Sin FTP no hay zona, y va en un color neutro. */
@@ -52,7 +54,7 @@ export function miniatura(entreno, ftp) {
   return caja;
 }
 
-function textoTramo(t, unidad, ftp) {
+function textoTramo(t, unidad, ftp, eje) {
   const s = simbolo(unidad);
   const otra = simbolo(unidad === 'ftp' ? 'w' : 'ftp');
   const rampa = t.desde !== t.hasta;
@@ -62,7 +64,10 @@ function textoTramo(t, unidad, ftp) {
   const nombre = t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : TIPOS[t.tipo] ?? 'Descanso';
   const zonas = [...new Set([zona(t.desde, unidad, ftp), zona(t.hasta, unidad, ftp)])].filter(Boolean);
   const enZona = zonas.length ? ` · Z${zonas.join(' a Z')}` : '';
-  return { potencia: potencia + equivale, nombre: `${nombre}, ${formatoDuracion(t.segundos)}${enZona}` };
+  const tiempo = formatoDuracion(t.segundos);
+  return eje === 'ancho'
+    ? { fuerte: tiempo, resto: `${nombre}, ${potencia}${enZona}` }
+    : { fuerte: potencia + equivale, resto: `${nombre}, ${tiempo}${enZona}` };
 }
 
 /** De qué parte de una rampa se tira: del principio, del final o de toda ella. En lo plano, de todo. */
@@ -74,16 +79,17 @@ function parteDe(t, segundo) {
 
 /**
  * El gráfico grande del editor. Se vuelve a pintar entero con cada cambio.
- * alElegir(bloque): clic en una barra. alTirar(tramo, parte, incremento): se está tirando de ella
- * con el ratón; el tramo es como estaba al empezar y el incremento, lo que lleva en total.
+ * alElegir(bloque): clic en una barra. alTirar(tramo, { eje, parte, incremento }): se está tirando de
+ * ella con el ratón, a lo alto (potencia) o a lo ancho (segundos); el tramo es como estaba al empezar
+ * y el incremento, lo que lleva en total.
  */
 export class Grafico {
   #caja;
   #alElegir;
   #alTirar;
   #ultimo;
-  #vista; // lo pintado ahora: { zona, nota, fila, total, techo, unidad, ftp }
-  #tiron = null; // { puntero, y, indice, tramo, parte, techo, activo }
+  #vista; // lo pintado ahora: { zona, nota, fila, largo, techo, unidad, ftp }
+  #tiron = null; // { puntero, x, y, indice, tramo, parte, borde, techo, largo, eje }; sin eje aún no se tira
 
   constructor(caja, { alElegir, alTirar }) {
     this.#caja = caja;
@@ -100,13 +106,14 @@ export class Grafico {
     const { unidad } = entreno;
     const lineaFtp = unidad === 'ftp' ? 100 : ftp;
     const maximo = Math.max(...fila.map((t) => Math.max(t.desde, t.hasta)), lineaFtp ?? 0);
-    // Mientras se tira de una barra la escala no encoge, o la barra se escaparía del ratón
+    // Mientras se tira de una barra las escalas no encogen, o la barra se escaparía del ratón
     const techo = Math.max(maximo * 1.12, this.#tiron?.techo ?? 0);
+    const largo = Math.max(total, this.#tiron?.largo ?? 0);
     const ancho = this.#caja.clientWidth || 800;
-    const masCorto = Math.min(...fila.map((t) => t.segundos)) / total * ancho;
+    const masCorto = Math.min(...fila.map((t) => t.segundos)) / largo * ancho;
 
     const zona = div('zona');
-    zona.append(barras(fila, total, techo, masCorto > 8 ? 2 : masCorto > 3 ? 1 : 0, unidad, ftp));
+    zona.append(barras(fila, largo, techo, masCorto > 8 ? 2 : masCorto > 3 ? 1 : 0, unidad, ftp));
 
     const paso = [25, 50, 100, 200, 500].find((p) => techo / p <= 5);
     for (let v = 0; v < techo; v += paso) {
@@ -121,7 +128,7 @@ export class Grafico {
       zona.append(linea);
     }
 
-    const minutos = total / 60;
+    const minutos = largo / 60;
     const cada = PASOS_MINUTOS.find((p) => minutos / p <= Math.max(3, ancho / 110)) ?? 1440;
     for (let m = 0; m < minutos; m += cada) {
       const marca = div('marca', m ? `${m} min` : '0');
@@ -133,7 +140,7 @@ export class Grafico {
     nota.hidden = true;
     zona.append(nota);
     this.#caja.replaceChildren(zona);
-    this.#vista = { zona, nota, fila, total, techo, unidad, ftp };
+    this.#vista = { zona, nota, fila, largo, techo, unidad, ftp };
     this.#caja.setAttribute('aria-label', `Gráfico del entreno: ${formatoDuracion(total)}. Los datos están en la lista de bloques.`);
   }
 
@@ -145,25 +152,37 @@ export class Grafico {
   }
 
   #segundo(evento) {
-    const { zona, total } = this.#vista;
+    const { zona, largo } = this.#vista;
     const { left, width } = zona.getBoundingClientRect();
-    return Math.min(0.9999, Math.max(0, (evento.clientX - left) / width)) * total;
+    return Math.min(0.9999, Math.max(0, (evento.clientX - left) / width)) * largo;
   }
 
   #indice(segundo) {
     return this.#vista.fila.findLastIndex((t) => t.inicio <= segundo);
   }
 
+  /** La barra que acaba justo donde está el ratón, o -1. En las estrechas el borde también lo es. */
+  #borde(evento) {
+    const { zona, fila, largo } = this.#vista;
+    const segundosPorPixel = largo / zona.clientWidth;
+    const s = this.#segundo(evento);
+    return fila.findIndex((t, i) => {
+      const lejos = s - t.inicio - t.segundos;
+      const barra = lejos > 0 ? fila[i + 1] : t;
+      return Math.abs(lejos) <= Math.min(BORDE * segundosPorPixel, (barra ?? t).segundos / 4);
+    });
+  }
+
   #anotar(indice) {
-    const { zona, nota, fila, total, unidad, ftp } = this.#vista;
+    const { zona, nota, fila, largo, unidad, ftp } = this.#vista;
     const t = fila[indice];
-    const { potencia, nombre } = textoTramo(t, unidad, ftp);
+    const texto = textoTramo(t, unidad, ftp, this.#tiron?.eje);
     const fuerte = document.createElement('strong');
-    fuerte.textContent = potencia;
-    nota.replaceChildren(fuerte, nombre);
+    fuerte.textContent = texto.fuerte;
+    nota.replaceChildren(fuerte, texto.resto);
     nota.hidden = false;
     const medio = nota.offsetWidth / 2;
-    const centro = ((t.inicio + t.segundos / 2) / total) * zona.clientWidth;
+    const centro = ((t.inicio + t.segundos / 2) / largo) * zona.clientWidth;
     nota.style.left = `${Math.min(zona.clientWidth - medio, Math.max(medio, centro))}px`;
     this.resaltar(t.bloque);
   }
@@ -174,17 +193,16 @@ export class Grafico {
   }
 
   #tirar(incremento) {
-    const { tramo, parte, indice } = this.#tiron;
-    this.#alTirar(tramo, parte, incremento);
+    const { tramo, eje, parte, indice } = this.#tiron;
+    this.#alTirar(tramo, { eje, parte, incremento });
     this.#anotar(indice);
   }
 
   #soltar() {
-    const { activo } = this.#tiron;
+    const { eje } = this.#tiron;
     this.#tiron = null;
-    this.#caja.classList.remove('tirando');
-    if (!activo) return;
-    this.pintar(...this.#ultimo); // la escala vuelve a ajustarse
+    this.#caja.classList.remove('tirando', 'alto', 'ancho');
+    if (eje) this.pintar(...this.#ultimo); // las escalas vuelven a ajustarse
   }
 
   #escuchar() {
@@ -192,11 +210,13 @@ export class Grafico {
     const enZona = (evento) => evento.target.closest('.zona');
 
     caja.addEventListener('pointermove', (evento) => {
-      if (this.#tiron?.activo) return;
-      if (enZona(evento)) this.#anotar(this.#indice(this.#segundo(evento)));
+      if (this.#tiron?.eje) return;
+      const borde = enZona(evento) ? this.#borde(evento) : -1;
+      caja.classList.toggle('en-borde', borde >= 0);
+      if (enZona(evento)) this.#anotar(borde >= 0 ? borde : this.#indice(this.#segundo(evento)));
       else this.#desanotar();
     });
-    caja.addEventListener('pointerleave', () => { if (!this.#tiron?.activo) this.#desanotar(); });
+    caja.addEventListener('pointerleave', () => { if (!this.#tiron?.eje) this.#desanotar(); });
     // Con el dedo no se tira, porque arrastrar en vertical es desplazar la página: solo se elige.
     // Con el ratón se elige al soltar sin haber tirado. El clic no sirve: si al pulsar se sale de un
     // campo, el gráfico se repinta a medio clic y el navegador lo pierde.
@@ -206,27 +226,35 @@ export class Grafico {
     caja.addEventListener('pointerdown', (evento) => {
       if (this.#tiron || evento.button !== 0 || evento.pointerType === 'touch' || !enZona(evento)) return;
       const segundo = this.#segundo(evento);
-      const indice = this.#indice(segundo);
-      const tramo = this.#vista.fila[indice];
-      this.#tiron = { puntero: evento.pointerId, y: evento.clientY, indice, tramo, parte: parteDe(tramo, segundo), techo: this.#vista.techo, activo: false };
+      const borde = this.#borde(evento);
+      const indice = borde >= 0 ? borde : this.#indice(segundo);
+      const { fila, techo, largo } = this.#vista;
+      this.#tiron = {
+        puntero: evento.pointerId, x: evento.clientX, y: evento.clientY, indice, tramo: fila[indice],
+        parte: parteDe(fila[indice], segundo), borde: borde >= 0, techo, largo,
+      };
     });
     addEventListener('pointermove', (evento) => {
       const tiron = this.#tiron;
       if (evento.pointerId !== tiron?.puntero) return;
-      const pixeles = tiron.y - evento.clientY;
-      if (!tiron.activo && Math.abs(pixeles) < 4) return;
-      tiron.activo = true;
-      caja.classList.add('tirando');
-      this.#tirar((pixeles / this.#vista.zona.clientHeight) * tiron.techo);
+      const [ancho, alto] = [evento.clientX - tiron.x, tiron.y - evento.clientY];
+      if (!tiron.eje) {
+        // El primer empujón decide, y ya no cambia hasta soltar: así no se tocan las dos cosas a la vez
+        if (Math.hypot(ancho, alto) < 6) return;
+        tiron.eje = tiron.borde || Math.abs(ancho) > Math.abs(alto) ? 'ancho' : 'alto';
+        caja.classList.add('tirando', tiron.eje);
+      }
+      const { zona } = this.#vista;
+      this.#tirar(tiron.eje === 'ancho' ? (ancho / zona.clientWidth) * tiron.largo : (alto / zona.clientHeight) * tiron.techo);
     });
     addEventListener('pointerup', (evento) => {
       if (evento.pointerId !== this.#tiron?.puntero) return;
-      const { activo, tramo } = this.#tiron;
+      const { eje, tramo } = this.#tiron;
       this.#soltar();
-      if (!activo) this.#alElegir(tramo.bloque);
+      if (!eje) this.#alElegir(tramo.bloque);
     });
     const cancelar = () => {
-      if (this.#tiron?.activo) this.#tirar(0);
+      if (this.#tiron?.eje) this.#tirar(0);
       if (this.#tiron) this.#soltar();
     };
     addEventListener('pointercancel', (evento) => { if (evento.pointerId === this.#tiron?.puntero) cancelar(); });

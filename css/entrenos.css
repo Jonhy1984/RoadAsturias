@@ -74,8 +74,9 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 .dibujo #truco { margin: 8px 0 0 62px; font-size: 1rem; }
 @media (hover: none) { .dibujo #truco { display: none; } }
 .dibujo #sin-colores { margin: 8px 0 0 62px; font-size: 1rem; font-weight: 700; }
-.zona { position: relative; height: clamp(170px, 26vh, 300px); cursor: ns-resize; user-select: none; border-bottom: 2px solid var(--tinta); }
-.tirando { cursor: ns-resize; }
+.zona { position: relative; height: clamp(170px, 26vh, 300px); cursor: move; user-select: none; border-bottom: 2px solid var(--tinta); }
+.en-borde .zona, .tirando.ancho .zona { cursor: ew-resize; }
+.tirando.alto .zona { cursor: ns-resize; }
 .tirando .nota { top: auto; bottom: 8px; } /* que no tape la punta de la barra */
 .linea { position: absolute; left: -62px; right: 0; height: 0; pointer-events: none; font-size: .9rem; line-height: 0; }
 .linea::after { content: ""; position: absolute; left: 62px; right: 0; border-top: 1px solid rgb(23 50 77 / .16); }

@@ -164,22 +164,33 @@ $('nuevo').addEventListener('click', () => editar(entrenoNuevo(abierta === 'toda
 
 // ---------- Editor ----------
 
+/** Al tirar de una barra, la duración salta de poco en poco si es corta y de mucho en mucho si es larga. */
+const PASOS_TIEMPO = [[60, 5], [300, 15], [1200, 30], [Infinity, 60]]; // [hasta tantos segundos, salto]
+
 const grafico = new Grafico($('grafico'), {
   alElegir: (bloque) => {
     const fila = $('bloques').children[bloque];
     fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     fila.querySelector('input').focus({ preventScroll: true });
   },
-  alTirar: (tramo, parte, incremento) => {
+  alTirar: (tramo, { eje, parte, incremento }) => {
     const { bloques, unidad } = borrador;
-    const paso = unidad === 'ftp' ? 1 : 5;
-    const mover = (valor) => (incremento ? encajar(Math.round((valor + incremento) / paso) * paso, LIMITES[unidad]) : valor);
     const bloque = bloques[tramo.bloque];
-    if ('desde' in bloque) {
-      if (parte !== 'hasta') bloque.desde = mover(tramo.desde);
-      if (parte !== 'desde') bloque.hasta = mover(tramo.hasta);
-    } else if (tramo.tipo === 'descanso') bloque.descanso.valor = mover(tramo.desde);
-    else bloque.valor = mover(tramo.desde);
+    if (eje === 'ancho') {
+      const donde = tramo.tipo === 'descanso' ? bloque.descanso : bloque;
+      const limites = tramo.tipo === 'descanso' ? LIMITES.entreSeries : LIMITES.segundos;
+      const segundos = tramo.segundos + incremento;
+      const paso = PASOS_TIEMPO.find(([hasta]) => segundos < hasta)[1];
+      donde.segundos = incremento ? encajar(Math.round(segundos / paso) * paso, { min: 5, max: limites.max }) : tramo.segundos;
+    } else {
+      const paso = unidad === 'ftp' ? 1 : 5;
+      const mover = (valor) => (incremento ? encajar(Math.round((valor + incremento) / paso) * paso, LIMITES[unidad]) : valor);
+      if ('desde' in bloque) {
+        if (parte !== 'hasta') bloque.desde = mover(tramo.desde);
+        if (parte !== 'desde') bloque.hasta = mover(tramo.hasta);
+      } else if (tramo.tipo === 'descanso') bloque.descanso.valor = mover(tramo.desde);
+      else bloque.valor = mover(tramo.desde);
+    }
     for (const campo of $('bloques').children[tramo.bloque].querySelectorAll('input')) campo.sincronizar?.();
     refrescar();
   },
@@ -274,6 +285,7 @@ function campoTiempo(nombre, limites, leer, poner) {
     segundos.value = leer() % 60;
   };
   escribir();
+  minutos.sincronizar = escribir;
   const total = () => Number(minutos.value) * 60 + Number(segundos.value);
   const marcar = (mal) => [minutos, segundos].forEach((c) => c.setAttribute('aria-invalid', mal));
   const grupo = crear('span', { className: 'grupo' }, minutos, 'min', segundos, 's');
