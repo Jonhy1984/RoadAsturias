@@ -46,8 +46,10 @@ const pruebas = [
     const p = await abrir();
     await p.click('#elegir-cuestas');
     await texto(p, 'impedimento', 'conectado el rodillo');
+    assert.equal(await p.isVisible('#ir-velodromo'), false);
     await p.click('#quitar-cuestas');
     assert.equal(await p.isVisible('#elegir'), true);
+    assert.equal(await p.isVisible('#ir-velodromo'), true);
     await p.click('#elegir-cuestas');
     await conectar(p);
     assert.deepEqual(await p.evaluate(() => falso.ordenes), []);

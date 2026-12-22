@@ -339,6 +339,8 @@ function pintar(ahora) {
   const libre = sesion.estado === 'parada' && !tomando;
   cuestas.pintar({ estado: sesion.estado, libre, metros: rodada.metros, velocidad: rodada.velocidad });
   $('que-hacer').hidden = !libre || Boolean(marcha.entreno) || cuestas.elegida;
+  // La pista es llana: con las cuestas elegidas no pinta nada
+  $('ir-velodromo').hidden = cuestas.elegida;
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno) || cuestas.elegida);
   quien.pintar({ parada: libre });
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
