@@ -1,4 +1,4 @@
-// La gráfica de una salida: vatios, pulso y cadencia, una encima de otra y con el mismo tiempo.
+// La gráfica de una salida: vatios, pulso, cadencia y velocidad, una encima de otra y con el mismo tiempo.
 import { claseZona } from '../entrenos/grafico.js';
 import { zona } from '../entrenos/modelo.js';
 import { formatoTiempo } from '../sesion.js';
@@ -11,6 +11,7 @@ const BANDAS = [
   { clave: 'vatios', nombre: 'Vatios', unidad: 'W', desdeCero: true, pasos: [25, 50, 100, 200, 500] },
   { clave: 'pulso', nombre: 'Pulso', unidad: 'ppm', pasos: [5, 10, 20, 50] },
   { clave: 'cadencia', nombre: 'Cadencia', unidad: 'rpm', pasos: [5, 10, 20, 50] },
+  { clave: 'velocidad', nombre: 'Velocidad', unidad: 'km/h', pasos: [5, 10, 20, 50] },
 ];
 
 function svg(etiqueta, atributos) {
@@ -30,13 +31,13 @@ function div(clase, texto = '') {
 export function enColumnas(fila, maximo = COLUMNAS) {
   const total = fila.at(-1).crono + 1;
   const cuantas = Math.min(maximo, total);
-  const columnas = Array.from({ length: cuantas }, () => ({ vatios: [], pulso: [], cadencia: [] }));
+  const columnas = Array.from({ length: cuantas }, () => ({ vatios: [], pulso: [], cadencia: [], velocidad: [] }));
   for (const punto of fila) {
     const columna = columnas[Math.floor((punto.crono / total) * cuantas)];
     for (const clave of Object.keys(columna)) if (punto[clave] !== null) columna[clave].push(punto[clave]);
   }
   const media = (v) => (v.length ? v.reduce((a, b) => a + b, 0) / v.length : null);
-  return columnas.map((c) => ({ vatios: media(c.vatios), pulso: media(c.pulso), cadencia: media(c.cadencia) }));
+  return columnas.map((c) => Object.fromEntries(Object.entries(c).map(([clave, valores]) => [clave, media(valores)])));
 }
 
 /**
@@ -108,10 +109,12 @@ function pausas(fila) {
 }
 
 export function pintarGrafica(caja, { ficha, trozos }) {
-  const fila = enFila(trozos);
+  const fila = enFila(trozos).map((p) => ({ ...p, velocidad: p.velocidad === null ? null : p.velocidad * 3.6 }));
   const total = fila.at(-1).crono + 1;
   const columnas = enColumnas(fila);
-  const bandas = BANDAS.map((b) => banda(b, columnas, ficha.ftp, total / columnas.length));
+  // Las salidas de antes de la 0.15 no guardaban la velocidad: su banda no sale
+  const fichas = BANDAS.filter((b) => b.clave !== 'velocidad' || fila.some((p) => p.velocidad !== null));
+  const bandas = fichas.map((b) => banda(b, columnas, ficha.ftp, total / columnas.length));
 
   const tiempo = div('tiempo');
   const minutos = total / 60;
@@ -141,7 +144,7 @@ export function pintarGrafica(caja, { ficha, trozos }) {
     const c = columnas[Math.floor(donde * columnas.length)];
     const fuerte = document.createElement('strong');
     fuerte.textContent = formatoTiempo(donde * total * 1000);
-    nota.replaceChildren(fuerte, BANDAS.map((b) => texto(c[b.clave], b.unidad)).join(' · '));
+    nota.replaceChildren(fuerte, fichas.map((b) => texto(c[b.clave], b.unidad)).join(' · '));
     guia.hidden = false;
     nota.hidden = false;
     guia.style.left = `${donde * 100}%`;
@@ -155,6 +158,6 @@ export function pintarGrafica(caja, { ficha, trozos }) {
   const pila = div('pila');
   pila.append(...bandas, tiempo, encima);
   pila.setAttribute('role', 'img');
-  pila.setAttribute('aria-label', `Vatios, pulso y cadencia a lo largo de ${formatoTiempo(ficha.duracion)}. Las medias y los máximos están arriba.`);
+  pila.setAttribute('aria-label', `${fichas.map((b) => b.nombre).join(', ')} a lo largo de ${formatoTiempo(ficha.duracion)}. Las medias y los máximos están arriba.`);
   caja.replaceChildren(pila);
 }

@@ -17,15 +17,15 @@ const MENSAJES = {
   archivo: [0, { tipo: [0, ENUM], fabricante: [1, U16], producto: [2, U16], serie: [3, U32Z], creado: [4, U32], nombre: [8, TEXTO] }],
   aparato: [23, { hora: [253, U32], indice: [0, U8], fabricante: [2, U16], producto: [4, U16], nombre: [27, TEXTO] }],
   suceso: [21, { hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM] }],
-  punto: [20, { hora: [253, U32], pulso: [3, U8], cadencia: [4, U8], vatios: [7, U16] }],
+  punto: [20, { hora: [253, U32], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   vuelta: [19, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], transcurrido: [7, U32], rodado: [8, U32],
-    pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
+    metros: [9, U32], velocidad: [13, U16], maxVelocidad: [14, U16], pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
     motivo: [24, ENUM], deporte: [25, ENUM], modalidad: [39, ENUM], julios: [41, U32],
   }],
   sesion: [18, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], deporte: [5, ENUM], modalidad: [6, ENUM],
-    transcurrido: [7, U32], rodado: [8, U32], pulso: [16, U8], maxPulso: [17, U8], cadencia: [18, U8], maxCadencia: [19, U8],
+    transcurrido: [7, U32], rodado: [8, U32], metros: [9, U32], velocidad: [14, U16], maxVelocidad: [15, U16], pulso: [16, U8], maxPulso: [17, U8], cadencia: [18, U8], maxCadencia: [19, U8],
     vatios: [20, U16], maxVatios: [21, U16], primeraVuelta: [25, U16], vueltas: [26, U16], motivo: [28, ENUM], julios: [48, U32],
   }],
   actividad: [34, { hora: [253, U32], rodado: [0, U32], sesiones: [1, U16], tipo: [2, ENUM], suceso: [3, ENUM], tipoSuceso: [4, ENUM], horaLocal: [5, U32] }],
@@ -34,7 +34,8 @@ const MENSAJES = {
 // Valores de los listados del FIT
 const DESARROLLO = 255; // fabricante sin número propio: Garmin los reparte solo a empresas
 const CICLISMO = 2;
-const INTERIOR = 6; // indoor_cycling
+const INTERIOR = 6; // indoor_cycling: rodillo a secas
+const VIRTUAL = 58; // virtual_activity: rodillo con kilómetros de mentira, como los de Zwift
 const CRONO = 0; // suceso: el cronómetro
 const EN_MARCHA = 0;
 const FIN = 1;
@@ -97,6 +98,10 @@ function serieDe(id) {
   return serie || 1;
 }
 
+// El FIT lleva los metros en centímetros y la velocidad en milímetros por segundo
+const aCentimetros = (metros) => (metros === null ? null : Math.round(metros * 100));
+const aMilimetros = (velocidad) => (velocidad === null ? null : Math.round(velocidad * 1000));
+
 /** @param desfase minutos de la hora local respecto a la universal, el día de la salida */
 export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).getTimezoneOffset()) {
   const fila = enFila(trozos);
@@ -105,9 +110,12 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
   const fin = cero + fila.at(-1).segundo + 1; // el último punto también dura un segundo
   const transcurrido = (fin - inicio) * 1000;
   const rodado = Math.min(ficha.duracion, transcurrido);
-  const { vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios } = resumir(trozos);
+  const { vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios, metros, maxVelocidad } = resumir(trozos);
   const cuentas = {
-    indice: 0, hora: fin, tipo: FIN, inicio, transcurrido, rodado, deporte: CICLISMO, modalidad: INTERIOR,
+    indice: 0, hora: fin, tipo: FIN, inicio, transcurrido, rodado, deporte: CICLISMO, modalidad: metros === null ? INTERIOR : VIRTUAL,
+    metros: aCentimetros(metros),
+    velocidad: metros === null || !rodado ? null : aMilimetros((metros * 1000) / rodado),
+    maxVelocidad: aMilimetros(maxVelocidad),
     vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios,
   };
 
@@ -122,7 +130,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
       if (anterior) fit.poner('suceso', { hora: cero + anterior.segundo + 1, suceso: CRONO, tipo: PARADO });
       fit.poner('suceso', { hora, suceso: CRONO, tipo: EN_MARCHA });
     }
-    fit.poner('punto', { hora, vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso });
+    fit.poner('punto', { hora, vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso, metros: aCentimetros(punto.metros), velocidad: aMilimetros(punto.velocidad) });
   });
   fit.poner('suceso', { hora: fin, suceso: CRONO, tipo: PARADO });
   fit.poner('vuelta', { ...cuentas, suceso: 9, motivo: 7 });

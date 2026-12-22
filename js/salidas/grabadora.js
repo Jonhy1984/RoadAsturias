@@ -6,6 +6,7 @@ import { PUNTOS_POR_TROZO, fichaNueva, resumir } from './modelo.js';
 const CADA = 5000;
 
 const redondo = (n) => (Number.isFinite(n) ? Math.round(n) : null);
+const centesimas = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
 const esperar = (ms) => new Promise((listo) => { setTimeout(listo, ms); });
 
 function cogerCerrojo(nombre) {
@@ -35,7 +36,7 @@ class Grabacion {
 
   tramoNuevo() { this.#tramo += 1; }
 
-  apuntar(ahora, { vatios, cadencia, pulso, fuente }) {
+  apuntar(ahora, { vatios, cadencia, pulso, fuente, metros, velocidad }) {
     // El reloj del PC puede saltar al ponerse en hora: solo se usa para el inicio
     const { inicio } = this.ficha;
     const segundo = Math.floor((inicio % 1000 + ahora - this.empieza) / 1000);
@@ -46,7 +47,7 @@ class Grabacion {
       trozo = { n: this.#trozos.length, tramo: this.#tramo, fuente, puntos: [] };
       this.#trozos.push(trozo);
     }
-    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso)]);
+    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad)]);
     this.#sinGuardar.add(trozo);
   }
 
@@ -112,7 +113,7 @@ export class Grabadora {
 
   /**
    * Se llama a menudo, con el cronómetro y lo que se mide ahora mismo.
-   * @param medidas {{ vatios?, cadencia?, pulso?, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null }}
+   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null }}
    */
   seguir(ahora, sesion, medidas) {
     const { estado } = sesion;

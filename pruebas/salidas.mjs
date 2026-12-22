@@ -55,11 +55,14 @@ async function simular(p) {
 }
 
 // Mete una salida inventada de 50 minutos, con series, una pausa y un rato sin pulso
-const inventar = (p, cambios = {}) => p.evaluate(async (extra) => {
+// Sin conMetros es como las de antes de la 0.15
+const inventar = (p, cambios = {}, conMetros = false) => p.evaluate(async ([extra, conMetros]) => {
   const { traer } = await import('./js/salidas/almacen.js');
   const { leerSalida } = await import('./js/salidas/modelo.js');
   const trozos = [];
   let pulso = 95;
+  let velocidad = 0;
+  let metros = 0;
   for (let s = 0; s < 3000; s += 60) {
     const parado = s >= 1500 ? 180 : 0;
     trozos.push({ tramo: parado ? 1 : 0, fuente: 'pedales', puntos: Array.from({ length: 60 }, (_, i) => {
@@ -68,11 +71,14 @@ const inventar = (p, cambios = {}) => p.evaluate(async (extra) => {
       const base = t < 600 ? 110 + t / 8 : serie ? 255 : t >= 2400 ? 130 : 140;
       const vatios = Math.round(base + 14 * Math.sin(t * 1.7) + 9 * Math.sin(t / 5));
       pulso += (85 + vatios * 0.33 - pulso) / 45;
-      return [t + parado, vatios, Math.round((serie ? 92 : 84) + 3 * Math.sin(t / 13)), s === 1980 ? null : Math.round(pulso)];
+      velocidad += (Math.cbrt(vatios / 0.21) - velocidad) / 12;
+      metros += t ? velocidad : 0;
+      const movimiento = conMetros ? [metros, velocidad].map((n) => Math.round(n * 100) / 100) : [];
+      return [t + parado, vatios, Math.round((serie ? 92 : 84) + 3 * Math.sin(t / 13)), s === 1980 ? null : Math.round(pulso), ...movimiento];
     }) });
   }
   await traer([leerSalida({ ficha: { version: 1, id: 'inventada', inicio: Date.UTC(2026, 0, 15, 17, 30), duracion: 3000000, cortes: 1, ftp: 240, ...extra }, trozos })]);
-}, cambios);
+}, [cambios, conMetros]);
 
 try {
   let contexto = await contextoNuevo();
@@ -103,7 +109,11 @@ try {
   const puntos = salida.trozos.flatMap((t) => t.puntos);
   assert.ok(Math.abs(puntos.length - crono) <= 2, `${puntos.length} puntos en ${crono} s`);
   // La cadencia de los pedales empieza en cero: hacen falta dos paquetes para sacarla
-  assert.ok(puntos.slice(2).every((x) => x.length === 4 && x.slice(1).every((v) => v > 0)));
+  assert.ok(puntos.slice(2).every((x) => x.length === 6 && x.slice(1).every((v) => v > 0)));
+  assert.ok(puntos.every((x, i) => !i || x[4] >= puntos[i - 1][4]), 'los metros nunca van hacia atrás');
+  // Lo guardado cuadra con lo que enseña la pista, salvo el último segundo
+  const enPista = await p.evaluate(async () => (await import('./js/app.js')).rodada.metros);
+  assert.ok(puntos.at(-1)[4] > 10 && enPista - puntos.at(-1)[4] < 15, `${puntos.at(-1)[4]} de ${enPista} m`);
   paso('Al parar queda guardada, con su pausa y un punto por segundo');
 
   await p.click('#empezar');
@@ -117,6 +127,8 @@ try {
   [salida] = await guardadas(p);
   assert.equal(salida.ficha.interrumpida, true);
   assert.ok(salida.trozos[0].puntos.length >= 5);
+  assert.ok(salida.trozos[0].puntos[0][4] < 5, 'la segunda salida empieza de cero');
+  assert.ok(salida.ficha.resumen.metros > 0);
   await p.reload();
   await p.waitForTimeout(300);
   assert.equal(await p.isVisible('#aviso'), false);
@@ -132,6 +144,7 @@ try {
   await foto(s, 'historial');
   await s.locator('#lista li .abrir').nth(2).click();
   await texto(s, 'cuentas', '50:00.*1 corte.*De los pedales');
+  assert.doesNotMatch(await s.textContent('#detalle'), /km|Distancia|Velocidad|NaN|undefined/);
   assert.equal(await s.locator('.pausa').count(), 1);
   assert.ok(await s.locator('.vatios .tramo.z5').count() > 0);
   const caja = await s.locator('.encima').boundingBox();
@@ -208,17 +221,29 @@ try {
 
   contexto = await contextoNuevo({ viewport: { width: 390, height: 844 } });
   s = await abrir(contexto, 'salidas.html');
-  await inventar(s, { simulada: true, persona: 'Un nombre largo de los de antes' });
+  await inventar(s, { simulada: true, persona: 'Un nombre largo de los de antes' }, true);
   await s.reload();
   await cuantas(s, 1);
   const cabe = () => s.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.equal(await cabe(), true);
   await foto(s, 'movil-historial');
   await s.click('#lista .abrir');
-  await texto(s, 'cuentas', '50:00');
+  await texto(s, 'cuentas', '50:00.*Distancia\\d\\d,\\d\\d km.*Media \\d\\d,\\d km/h. Máxima \\d\\d,\\d km/h');
   assert.equal(await cabe(), true);
   await foto(s, 'movil-detalle', { fullPage: true });
   paso('Cabe en el móvil');
+  await s.setViewportSize({ width: 1920, height: 950 });
+  await s.reload();
+  await cuantas(s, 1);
+  assert.match(await s.textContent('#lista'), /\d\d,\d\d km/);
+  await foto(s, 'historial-metros');
+  await s.click('#lista .abrir');
+  await s.waitForSelector('.banda.velocidad');
+  const sitio = await s.locator('.encima').boundingBox();
+  await s.mouse.move(sitio.x + sitio.width / 4, sitio.y + 80);
+  assert.match(await s.textContent('.nota'), /W · \d+ ppm · \d+ rpm · \d+ km\/h/);
+  await foto(s, 'detalle-metros', { fullPage: true });
+  paso('Las salidas con metros enseñan distancia y velocidad');
 
   assert.deepEqual(errores, []);
 } finally {

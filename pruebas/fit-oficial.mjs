@@ -10,6 +10,8 @@ const { Decoder, Stream } = createRequire(import.meta.url)('@garmin/fitsdk');
 // Una hora inventada, con una pausa de 5 minutos a la mitad y un minuto sin pulso
 const INICIO = Date.UTC(2026, 0, 15, 17, 30);
 const trozos = [];
+const velocidad = (t) => 9 + 1.5 * Math.sin(t / 90);
+let metros = 0;
 for (let s = 0; s < 3600; s += 60) {
   const pausa = s >= 1800 ? 300 : 0;
   trozos.push({
@@ -18,7 +20,8 @@ for (let s = 0; s < 3600; s += 60) {
     fuente: 'pedales',
     puntos: Array.from({ length: 60 }, (_, i) => {
       const t = s + i;
-      return [t + pausa, Math.round(180 + 60 * Math.sin(t / 90)), Math.round(88 + 5 * Math.sin(t / 40)), s === 600 ? null : Math.round(140 + 15 * Math.sin(t / 200))];
+      if (t) metros += velocidad(t);
+      return [t + pausa, Math.round(180 + 60 * Math.sin(t / 90)), Math.round(88 + 5 * Math.sin(t / 40)), s === 600 ? null : Math.round(140 + 15 * Math.sin(t / 200)), Math.round(metros * 100) / 100, Math.round(velocidad(t) * 100) / 100];
     }),
   });
 }
@@ -35,14 +38,18 @@ assert.equal(m.fileIdMesgs[0].type, 'activity');
 assert.equal(m.fileIdMesgs[0].manufacturer, 'development');
 assert.equal(m.fileIdMesgs[0].productName, 'RoadAsturias');
 assert.equal(m.recordMesgs.length, 3600);
-assert.deepEqual(m.recordMesgs[0], { timestamp: new Date(INICIO), heartRate: 140, cadence: 88, power: 180 });
+assert.deepEqual(m.recordMesgs[0], { timestamp: new Date(INICIO), heartRate: 140, cadence: 88, distance: 0, speed: 9, enhancedSpeed: 9, power: 180 });
 assert.equal(m.recordMesgs[620].heartRate, undefined);
 assert.deepEqual(m.eventMesgs.map((e) => [e.event, e.eventType]), [['timer', 'start'], ['timer', 'stopAll'], ['timer', 'start'], ['timer', 'stopAll']]);
+assert.ok(m.recordMesgs.every((r, i) => !i || r.distance > m.recordMesgs[i - 1].distance));
 const vatios = m.recordMesgs.map((r) => r.power);
 for (const [resumen, clave] of [[m.sessionMesgs[0], 'session'], [m.lapMesgs[0], 'lap']]) {
   assert.equal(resumen.event, clave);
   assert.equal(resumen.sport, 'cycling');
-  assert.equal(resumen.subSport, 'indoorCycling');
+  assert.equal(resumen.subSport, 'virtualActivity');
+  assert.equal(resumen.totalDistance, m.recordMesgs.at(-1).distance);
+  assert.ok(Math.abs(resumen.avgSpeed - resumen.totalDistance / 3600) < 0.001);
+  assert.equal(resumen.maxSpeed, 10.5);
   assert.equal(resumen.totalTimerTime, 3600);
   assert.equal(resumen.totalElapsedTime, 3900);
   assert.equal(+resumen.startTime, INICIO);

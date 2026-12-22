@@ -1,13 +1,11 @@
 // Enseña el velódromo detrás de los números y lleva la cuenta de velocidad y vueltas.
-import { anotar, medidas } from './app.js';
+import { anotar, medidas, rodada } from './app.js';
 import { PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { VUELTA } from './mundo/pista.js';
 import { guardarPeso, leerFtp, leerPeso } from './perfiles/almacen.js';
-import { Rodada } from './rodada.js';
 
 const $ = (id) => document.getElementById(id);
 
-const rodada = new Rodada(performance.now(), leerPeso());
 let ftp = leerFtp();
 let vista = null;
 let abierto = false;
