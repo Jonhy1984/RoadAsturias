@@ -2,12 +2,13 @@
 import { anotar, medidas } from './app.js';
 import { PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { VUELTA } from './mundo/pista.js';
-import { guardarPeso, leerPeso } from './perfiles/almacen.js';
+import { guardarPeso, leerFtp, leerPeso } from './perfiles/almacen.js';
 import { Rodada } from './rodada.js';
 
 const $ = (id) => document.getElementById(id);
 
 const rodada = new Rodada(performance.now(), leerPeso());
+let ftp = leerFtp();
 let vista = null;
 let abierto = false;
 let sitioPintado = 0;
@@ -39,7 +40,7 @@ function imagen(ahora) {
   // Tras un salto a la meta no hay metros que girar
   const metros = Math.max(0, rodada.sitio - sitioPintado);
   sitioPintado = rodada.sitio;
-  vista.mover(Math.min(milisegundos / 1000, 0.1), { ...datos, sitio: rodada.sitio, velocidad: rodada.velocidad, metros });
+  vista.mover(Math.min(milisegundos / 1000, 0.1), { ...datos, ftp, sitio: rodada.sitio, velocidad: rodada.velocidad, metros });
   vista.pintar();
   vista.vigilarFluidez(milisegundos);
 }
@@ -98,6 +99,7 @@ addEventListener('resize', () => { if (abierto) vista.medir(innerWidth, innerHei
 // Los metros siguen contando aunque se esté mirando la pantalla de datos
 setInterval(() => {
   const { estado } = rodar(performance.now());
+  ftp = leerFtp();
   // Con el cronómetro parado puede haber cambiado quién rueda
   if (estado === 'parada' && leerPeso() !== rodada.peso) {
     rodada.peso = leerPeso();
