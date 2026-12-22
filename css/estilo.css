@@ -29,16 +29,17 @@ h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 3rem); line-height: 1; }
 h2 { margin: 0; font-size: clamp(1rem, 1.7vw, 1.6rem); }
 
 .caja { background: var(--papel); border: 4px solid var(--tinta); border-radius: 24px; }
-.cajas { display: grid; grid-template-columns: 2fr 1fr; gap: inherit; }
-.numeros { display: flex; text-align: center; }
-.numero { flex: 1 1 0; min-width: 0; padding: clamp(10px, 1.6vh, 18px) 8px 0; }
+.numeros { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+.numero { min-width: 0; padding: clamp(10px, 1.6vh, 18px) 8px clamp(8px, 1.2vh, 14px); }
 .numero output, #tiempo { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
 /* Se tiene que leer desde el sillín */
 .numero output { display: block; font-size: clamp(3.6rem, 13vw, 12rem); }
+.origen { margin: 0; min-height: 1.4em; line-height: 1.4; font-size: clamp(1rem, 1.5vw, 1.4rem); }
 
-.enlace {
+.aparatos { display: grid; grid-template-columns: repeat(3, 1fr); gap: inherit; }
+.aparato {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
-  gap: 6px 14px; min-height: 68px; padding: 8px 14px 12px;
+  gap: 4px 14px; min-height: 68px; padding: 8px 14px;
 }
 .estado { font-size: 1.05rem; }
 .estado::before {
@@ -93,6 +94,9 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 @media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
 
 @media (max-width: 760px) {
-  .cajas { grid-template-columns: 1fr; }
-  .numero output { font-size: clamp(3.6rem, 23vw, 7rem); }
+  .numeros { grid-template-columns: 1fr 1fr; }
+  .numero:first-child { grid-column: 1 / -1; }
+  .aparatos { grid-template-columns: 1fr; }
+  .numero output { font-size: clamp(3.6rem, 22vw, 7rem); }
+  .numero:first-child output { font-size: clamp(5rem, 34vw, 9rem); }
 }

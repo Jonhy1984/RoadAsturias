@@ -10,7 +10,7 @@
 <main>
   <header>
     <h1>RoadAsturias</h1>
-    <span id="version">Versión 0.2</span>
+    <span id="version">Versión 0.3</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -19,30 +19,41 @@
     <button id="salir-simulado" type="button">Salir del simulador</button>
   </p>
 
-  <div class="cajas">
-    <section id="caja-rodillo" class="caja" aria-label="Rodillo">
-      <div class="numeros">
-        <div class="numero"><h2>Vatios</h2><output id="vatios">--</output></div>
-        <div class="numero"><h2>Cadencia</h2><output id="cadencia">--</output></div>
-      </div>
-      <div class="enlace">
-        <span id="estado-rodillo" class="estado">Sin conectar</span>
-        <button id="conectar-rodillo" class="principal" type="button">Conectar rodillo</button>
-        <button id="todos-rodillo" class="discreto" type="button">¿No sale en la lista?</button>
-        <button id="soltar-rodillo" class="discreto" type="button" hidden>Desconectar</button>
-      </div>
-    </section>
+  <div class="caja numeros">
+    <div class="numero">
+      <h2>Vatios</h2>
+      <output id="vatios">--</output>
+      <p class="origen"><span id="origen-vatios"></span><span id="comparar"></span></p>
+    </div>
+    <div class="numero">
+      <h2>Cadencia</h2>
+      <output id="cadencia">--</output>
+      <p id="origen-cadencia" class="origen"></p>
+    </div>
+    <div class="numero">
+      <h2>Pulso</h2>
+      <output id="pulso">--</output>
+    </div>
+  </div>
 
-    <section id="caja-pulso" class="caja" aria-label="Pulso">
-      <div class="numeros">
-        <div class="numero"><h2>Pulso</h2><output id="pulso">--</output></div>
-      </div>
-      <div class="enlace">
-        <span id="estado-pulso" class="estado">Sin conectar</span>
-        <button id="conectar-pulso" class="principal" type="button">Conectar pulso</button>
-        <button id="todos-pulso" class="discreto" type="button">¿No sale en la lista?</button>
-        <button id="soltar-pulso" class="discreto" type="button" hidden>Desconectar</button>
-      </div>
+  <div class="aparatos">
+    <section id="caja-pedales" class="caja aparato" aria-label="Pedales">
+      <span id="estado-pedales" class="estado">Sin conectar</span>
+      <button id="conectar-pedales" class="principal" type="button">Conectar pedales</button>
+      <button id="todos-pedales" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-pedales" class="discreto" type="button" hidden>Desconectar</button>
+    </section>
+    <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
+      <span id="estado-rodillo" class="estado">Sin conectar</span>
+      <button id="conectar-rodillo" class="principal" type="button">Conectar rodillo</button>
+      <button id="todos-rodillo" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-rodillo" class="discreto" type="button" hidden>Desconectar</button>
+    </section>
+    <section id="caja-pulso" class="caja aparato" aria-label="Pulso">
+      <span id="estado-pulso" class="estado">Sin conectar</span>
+      <button id="conectar-pulso" class="principal" type="button">Conectar pulso</button>
+      <button id="todos-pulso" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-pulso" class="discreto" type="button" hidden>Desconectar</button>
     </section>
   </div>
 

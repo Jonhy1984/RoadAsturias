@@ -28,7 +28,11 @@ export class AparatoBluetooth extends Aparato {
     const dispositivo = await navigator.bluetooth.requestDevice(
       todos
         ? { acceptAllDevices: true, optionalServices: servicios }
-        : { filters: this.ficha.filtros, optionalServices: servicios },
+        : {
+            filters: this.ficha.filtros,
+            ...(this.ficha.excluir && { exclusionFilters: this.ficha.excluir }),
+            optionalServices: servicios,
+          },
     );
     this.desconectar();
     this.#dispositivo = dispositivo;

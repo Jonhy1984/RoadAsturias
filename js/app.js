@@ -1,5 +1,5 @@
 // La pantalla: une los aparatos, el cronómetro y lo que se ve.
-import { PULSO, RODILLO } from './conexion/aparatos.js';
+import { PEDALES, PULSO, RODILLO } from './conexion/aparatos.js';
 import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { AparatoSimulado } from './conexion/simulado.js';
 import { Sesion, formatoTiempo } from './sesion.js';
@@ -13,7 +13,11 @@ let recibia = {};
 let aviso = null; // { tipo: 'corte' | 'info', texto, corteDe? }
 let pantallaDespierta = null;
 
-const ARTICULO = { rodillo: 'el rodillo', pulso: 'la banda de pulso' };
+const FRASES = {
+  pedales: { nombre: 'los pedales', perdido: 'Se han perdido los pedales.', reintento: 'Intento recuperarlos solo.', vuelta: 'Han vuelto los pedales.' },
+  rodillo: { nombre: 'el rodillo', perdido: 'Se ha perdido el rodillo.', reintento: 'Intento recuperarlo solo.', vuelta: 'Ha vuelto el rodillo.' },
+  pulso: { nombre: 'la banda de pulso', perdido: 'Se ha perdido la banda de pulso.', reintento: 'Intento recuperarla solo.', vuelta: 'Ha vuelto la banda de pulso.' },
+};
 
 function anotar(texto) {
   registro.push(`${new Date().toLocaleTimeString('es-ES')}  ${texto}`);
@@ -26,7 +30,27 @@ function crearAparatos(Clase) {
   aparatos = {};
   recibia = {};
   const avisos = { cambio: actualizar, registro: anotar };
-  aparatos = { rodillo: new Clase(RODILLO, avisos), pulso: new Clase(PULSO, avisos) };
+  aparatos = {
+    pedales: new Clase(PEDALES, avisos),
+    rodillo: new Clase(RODILLO, avisos),
+    pulso: new Clase(PULSO, avisos),
+  };
+}
+
+// ---------- De dónde sale cada dato ----------
+
+/**
+ * Los pedales mandan desde que se eligen hasta que se desconectan a mano. Si se cortan no se
+ * cambia a los vatios del rodillo: se queda sin dato, para no mezclar dos medidores sin avisar.
+ */
+function mandaEnVatios() {
+  return aparatos.pedales.estado === 'desconectado' ? 'rodillo' : 'pedales';
+}
+
+function mandaEnCadencia(ahora) {
+  const { pedales } = aparatos;
+  const sinCadencia = pedales.recibiendo(ahora) && pedales.valor('cadencia', ahora) === undefined;
+  return sinCadencia ? 'rodillo' : mandaEnVatios();
 }
 
 // ---------- Vigilancia ----------
@@ -36,15 +60,15 @@ function revisarCortes(ahora) {
     const recibe = aparato.recibiendo(ahora);
     if (recibia[clave] && !recibe && aparato.estado !== 'desconectado') {
       const pausada = sesion.corte(ahora);
-      anotar(`CORTE de ${ARTICULO[clave]}${pausada ? `, sesión en pausa en ${formatoTiempo(sesion.milisegundos)}` : ''}`);
+      anotar(`CORTE de ${FRASES[clave].nombre}${pausada ? `, sesión en pausa en ${formatoTiempo(sesion.milisegundos)}` : ''}`);
       aviso = {
         tipo: 'corte',
         corteDe: clave,
-        texto: `Se ha perdido ${ARTICULO[clave]}.${pausada ? ' Sesión en pausa.' : ''} Intento recuperarlo solo.`,
+        texto: `${FRASES[clave].perdido}${pausada ? ' Sesión en pausa.' : ''} ${FRASES[clave].reintento}`,
       };
     } else if (!recibia[clave] && recibe && aviso?.corteDe === clave) {
-      anotar(`Vuelve ${ARTICULO[clave]}`);
-      aviso = { tipo: 'info', texto: `Ha vuelto ${ARTICULO[clave]}.${sesion.estado === 'pausada' ? ' Dale a Seguir cuando quieras.' : ''}` };
+      anotar(FRASES[clave].vuelta);
+      aviso = { tipo: 'info', texto: `${FRASES[clave].vuelta}${sesion.estado === 'pausada' ? ' Dale a Seguir cuando quieras.' : ''}` };
     }
     recibia[clave] = recibe;
   }
@@ -63,9 +87,9 @@ function actualizar() {
 function textoEstado(aparato, ahora) {
   switch (aparato.estado) {
     case 'conectando': return aparato.intento > 1 ? `Conectando, intento ${aparato.intento}…` : 'Conectando…';
-    case 'reconectando': return `Reconectando, intento ${aparato.intento}…`;
+    case 'reconectando': return `${aparato.ficha.nombre}: reconectando, intento ${aparato.intento}…`;
     case 'conectado':
-      if (!aparato.recibiendo(ahora)) return 'Conectado, pero no llegan datos';
+      if (!aparato.recibiendo(ahora)) return `${aparato.ficha.nombre}: no llegan datos`;
       if (aparato.valor('contacto', ahora) === false) return 'La banda no nota la piel: humedécela';
       return `Conectado: ${aparato.nombreReal}`;
     default: return 'Sin conectar';
@@ -76,10 +100,21 @@ function pintarDato(id, valor) {
   $(id).textContent = valor === undefined ? '--' : Math.round(valor);
 }
 
+function textoOrigen(clave) {
+  if (aparatos[clave].estado === 'desconectado') return '';
+  return clave === 'pedales' ? 'de los pedales' : 'del rodillo';
+}
+
 function pintar(ahora) {
   const { rodillo, pulso } = aparatos;
-  pintarDato('vatios', rodillo.valor('vatios', ahora));
-  pintarDato('cadencia', rodillo.valor('cadencia', ahora));
+  const deVatios = mandaEnVatios();
+  const deCadencia = mandaEnCadencia(ahora);
+  pintarDato('vatios', aparatos[deVatios].valor('vatios', ahora));
+  pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
+  $('origen-vatios').textContent = textoOrigen(deVatios);
+  $('origen-cadencia').textContent = textoOrigen(deCadencia);
+  const otros = deVatios === 'pedales' ? rodillo.valor('vatios', ahora) : undefined;
+  $('comparar').textContent = otros === undefined ? '' : ` (el rodillo marca ${Math.round(otros)})`;
   pintarDato('pulso', pulso.valor('contacto', ahora) === false ? undefined : pulso.valor('pulso', ahora));
 
   for (const [clave, aparato] of Object.entries(aparatos)) {
@@ -98,7 +133,7 @@ function pintar(ahora) {
   $('pausar').hidden = sesion.estado !== 'en marcha';
   $('seguir').hidden = sesion.estado !== 'pausada';
   $('parar').hidden = sesion.estado === 'parada';
-  const listo = rodillo.recibiendo(ahora);
+  const listo = aparatos[deVatios].recibiendo(ahora);
   $('empezar').disabled = !listo;
   $('seguir').disabled = !listo;
 
@@ -123,7 +158,10 @@ function explicarError(error, clave) {
   if (error.name === 'SecurityError' || error.name === 'NotAllowedError') {
     return 'Chrome no deja usar el Bluetooth en esta página. Mira el permiso en el candado, junto a la dirección.';
   }
-  return `No he podido conectar ${ARTICULO[clave]}. Cierra Zwift y la app de Wahoo si están abiertas, y prueba otra vez.`;
+  if (clave === 'pedales') {
+    return 'No he podido conectar los pedales. Dales unas vueltas para despertarlos, cierra la app de Favero y prueba otra vez.';
+  }
+  return `No he podido conectar ${FRASES[clave].nombre}. Cierra Zwift y la app de Wahoo si están abiertas, y prueba otra vez.`;
 }
 
 async function conectar(clave, opciones) {
@@ -166,7 +204,7 @@ async function mantenerPantalla() {
 
 // ---------- Botones ----------
 
-for (const clave of ['rodillo', 'pulso']) {
+for (const clave of Object.keys(FRASES)) {
   $(`conectar-${clave}`).addEventListener('click', () => conectar(clave));
   $(`todos-${clave}`).addEventListener('click', () => conectar(clave, { todos: true }));
   $(`soltar-${clave}`).addEventListener('click', () => soltar(clave));
@@ -193,10 +231,9 @@ accion('simular', () => {
   sesion.parar(performance.now());
   simulando = true;
   crearAparatos(AparatoSimulado);
-  conectar('rodillo');
-  conectar('pulso');
+  for (const clave of Object.keys(aparatos)) conectar(clave);
 });
-accion('cortar', () => aparatos.rodillo.simularCorte());
+accion('cortar', () => aparatos[mandaEnVatios()].simularCorte());
 $('salir-simulado').addEventListener('click', () => location.reload());
 
 $('copiar').addEventListener('click', async () => {

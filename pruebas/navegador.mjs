@@ -65,13 +65,17 @@ function ponerBluetoothFalso() {
     fitness_machine: { indoor_bike_data: [0x44, 0, 0x4e, 0x0c, 0xb4, 0, 0xfa, 0] }, // 250 W, 90 rpm
     cycling_power: { cycling_power_measurement: [0, 0, 0x0a, 0] }, // 10 W: no debe ganar a la anterior
   });
+  falso.aparatos.pedales = crear('ASSIOMA FALSO', {
+    cycling_power: { cycling_power_measurement: [0, 0, 0x04, 0x01] }, // 260 W, sin cadencia
+  });
   falso.aparatos.pulso = crear('BANDA FALSA', { heart_rate: { heart_rate_measurement: [0x06, 141] } });
   Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: {
     getAvailability: async () => true,
     async requestDevice(opciones) {
       falso.peticiones.push(opciones);
       if (falso.cancelar) throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError');
-      return falso.aparatos[opciones.optionalServices.includes('heart_rate') ? 'pulso' : 'rodillo'];
+      const pide = (s) => opciones.optionalServices.includes(s);
+      return falso.aparatos[pide('heart_rate') ? 'pulso' : pide('fitness_machine') ? 'rodillo' : 'pedales'];
     },
   } });
 }
@@ -138,13 +142,36 @@ try {
   assert.equal(await p.textContent('#cortes'), '2');
   paso('Una banda muda cuenta como corte, deja seguir sin ella y se rehace la conexión');
 
+  await p.click('#conectar-pedales');
+  await texto(p, 'vatios', '^260$');
+  await texto(p, 'origen-vatios', 'de los pedales');
+  await texto(p, 'comparar', 'el rodillo marca 250');
+  await texto(p, 'cadencia', '^90$');
+  await texto(p, 'origen-cadencia', 'del rodillo');
+  assert.equal(await p.evaluate(() => falso.peticiones.at(-1).exclusionFilters[0].namePrefix), 'KICKR');
+  await foto(p, 'pedales');
+  paso('Con pedales mandan sus vatios, y se ve de dónde sale cada dato');
+
+  await p.evaluate(() => { falso.aparatos.pedales.rechazar = 1; falso.aparatos.pedales.caer(); });
+  await texto(p, 'aviso', 'Se han perdido los pedales.*en pausa');
+  assert.equal(await p.textContent('#vatios'), '--');
+  assert.equal(await p.isDisabled('#seguir'), true);
+  await foto(p, 'corte-pedales');
+  await texto(p, 'vatios', '^260$', 8000);
+  await p.click('#seguir');
+  assert.equal(await p.textContent('#cortes'), '3');
+  await p.click('#soltar-pedales');
+  await texto(p, 'vatios', '^250$');
+  await texto(p, 'origen-vatios', 'del rodillo');
+  paso('Si se cortan los pedales no se cuelan los vatios del rodillo, salvo que se desconecten a mano');
+
   await p.click('#soltar-rodillo');
   await texto(p, 'estado-rodillo', 'Sin conectar');
-  assert.equal(await p.textContent('#cortes'), '2');
+  assert.equal(await p.textContent('#cortes'), '3');
   await p.waitForTimeout(1500);
   assert.equal(await p.evaluate(() => falso.aparatos.rodillo.gatt.connected), false);
   await p.click('#parar');
-  await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 2 cortes');
+  await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 3 cortes');
   paso('Desconectar a mano no cuenta como corte ni se reconecta');
 
   await p.evaluate(() => { falso.aparatos.rodillo.rechazar = 3; });
@@ -165,9 +192,9 @@ try {
   await texto(p, 'pulso', '^\\d{2,3}$');
   await p.click('#empezar');
   await p.click('#cortar');
-  await texto(p, 'aviso', 'Se ha perdido el rodillo');
+  await texto(p, 'aviso', 'Se han perdido los pedales');
   await foto(p, 'simulador');
-  await texto(p, 'aviso', 'Ha vuelto', 10000);
+  await texto(p, 'aviso', 'Han vuelto', 10000);
   await p.click('#salir-simulado');
   await texto(p, 'vatios', '^--$');
   assert.deepEqual(p.errores, []);
