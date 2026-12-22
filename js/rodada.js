@@ -1,0 +1,39 @@
+// La salida: a qué velocidad se va, cuántos metros van y en qué punto de la pista.
+import { avanzar, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
+
+/** Tope por salto, igual que el del cronómetro, para no sumar el rato que el PC estuvo dormido. */
+const SALTO_MAXIMO = 5;
+
+export class Rodada {
+  velocidad = 0; // m/s
+  metros = 0; // de la sesión: solo cuenta en marcha
+  sitio = 0; // metros desde la meta, sin dar la vuelta al contador
+  #estadoAnterior = 'parada';
+  #ultimo;
+
+  constructor(ahora, peso = null) {
+    this.#ultimo = ahora;
+    this.peso = peso;
+  }
+
+  get pesoUsado() { return this.peso ?? PESO_DE_EJEMPLO; }
+
+  vueltas(largo) { return Math.floor(this.metros / largo + 1e-6); }
+
+  /** @param datos {{ vatios?: number, estado: string }} estado del cronómetro: parada, en marcha o pausada */
+  avanzar(ahora, { vatios = 0, estado }) {
+    const segundos = Math.min(Math.max(0, (ahora - this.#ultimo) / 1000), SALTO_MAXIMO);
+    this.#ultimo = ahora;
+    // Al empezar una sesión se sale desde la meta, para que las vueltas cuadren con lo que se ve
+    if (estado === 'en marcha' && this.#estadoAnterior === 'parada') {
+      this.metros = 0;
+      this.sitio = 0;
+    }
+    this.#estadoAnterior = estado;
+    // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
+    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, frenar: estado === 'pausada' });
+    this.velocidad = paso.velocidad;
+    this.sitio += paso.metros;
+    if (estado === 'en marcha') this.metros += paso.metros;
+  }
+}

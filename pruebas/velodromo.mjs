@@ -1,0 +1,108 @@
+// Prueba el velódromo en Chromium con el simulador. Necesita Playwright.
+// Uso: node pruebas/velodromo.mjs [carpeta para capturas]
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const raiz = new URL('..', import.meta.url).pathname;
+const capturas = process.argv[2];
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const servidor = createServer(async (peticion, respuesta) => {
+  const ruta = new URL(peticion.url, 'http://x').pathname;
+  try {
+    const cuerpo = await readFile(join(raiz, ruta === '/' ? 'index.html' : ruta));
+    respuesta.writeHead(200, { 'content-type': tipos[extname(ruta) || '.html'] ?? 'text/plain' }).end(cuerpo);
+  } catch { respuesta.writeHead(404).end(); }
+}).listen(0);
+const direccion = `http://localhost:${servidor.address().port}/`;
+
+const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const fallos = [];
+const abrir = async (opciones = {}) => {
+  const pagina = await navegador.newPage({ viewport: { width: 960, height: 540 }, ...opciones });
+  pagina.on('pageerror', (e) => fallos.push(e.message));
+  await pagina.goto(direccion);
+  return pagina;
+};
+const numero = async (pagina, id) => Number((await pagina.textContent(`#${id}`)).replace(',', '.'));
+const foto = (pagina, nombre) => capturas && pagina.screenshot({ path: join(capturas, `${nombre}.png`) });
+
+const pagina = await abrir();
+const pide3D = [];
+pagina.on('request', (p) => { if (/three|dibujo/.test(p.url())) pide3D.push(p.url()); });
+await pagina.reload();
+await pagina.waitForTimeout(500);
+assert.equal(pide3D.length, 0, 'el 3D no se carga hasta entrar');
+assert.equal(await pagina.isVisible('#velocidad'), false);
+
+// Entrar sin nada conectado
+await pagina.click('#ir-velodromo');
+await pagina.waitForSelector('body.velodromo', { timeout: 60000 });
+assert.ok(await pagina.isVisible('#sin-vatios'));
+assert.equal(await numero(pagina, 'velocidad'), 0);
+await foto(pagina, 'sin_vatios');
+await pagina.click('#salir-velodromo');
+assert.ok(await pagina.isVisible('#conectar-rodillo'));
+
+// Con el simulador, en marcha
+await pagina.click('#simular');
+await pagina.click('#empezar');
+await pagina.click('#ir-velodromo');
+await pagina.waitForFunction(() => Number(document.getElementById('velocidad').textContent) > 15, null, { timeout: 60000 });
+assert.ok(await pagina.isHidden('#sin-vatios'));
+assert.ok(await pagina.isVisible('#parar'), 'el botón de parar siempre a la vista');
+assert.ok(await pagina.isVisible('#pausar'));
+await pagina.waitForFunction(() => Number(document.getElementById('distancia').textContent.replace(',', '.')) > 0.02, null, { timeout: 60000 });
+await foto(pagina, 'rodando');
+
+// Peso: se guarda en el navegador y lo absurdo no vale
+assert.match(await pagina.textContent('#peso-ejemplo'), /ejemplo/);
+await pagina.fill('#peso', '82.5');
+await pagina.press('#peso', 'Enter');
+await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') === '82.5');
+assert.equal(await pagina.textContent('#peso-ejemplo'), '');
+await pagina.fill('#peso', '5');
+await pagina.press('#peso', 'Enter');
+await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') === null);
+
+await pagina.click('#camara');
+assert.equal(await pagina.textContent('#camara'), 'Cámara: de lado');
+
+// Un corte: avisa, pausa y el ciclista se para
+await pagina.evaluate(() => document.getElementById('cortar').click());
+await pagina.waitForSelector('#aviso:not([hidden])', { timeout: 20000 });
+assert.match(await pagina.textContent('#aviso'), /Sesión en pausa/);
+await foto(pagina, 'corte');
+await pagina.waitForFunction(() => document.getElementById('velocidad').textContent === '0', null, { timeout: 30000 });
+const antes = await numero(pagina, 'distancia');
+await pagina.waitForFunction(() => !document.getElementById('seguir').disabled, null, { timeout: 30000 });
+await pagina.waitForTimeout(1500);
+assert.equal(await numero(pagina, 'distancia'), antes, 'en pausa no cuenta metros');
+await pagina.click('#seguir');
+await pagina.waitForFunction(() => Number(document.getElementById('velocidad').textContent) > 5, null, { timeout: 30000 });
+
+// Fuera del velódromo sigue contando
+await pagina.click('#salir-velodromo');
+assert.match(await pagina.textContent('#registro'), /Velódromo cerrado: .*calidad \d de 5/);
+await pagina.click('#ir-velodromo');
+await pagina.waitForTimeout(3000);
+assert.ok(await numero(pagina, 'distancia') > antes);
+await pagina.click('#parar');
+await pagina.close();
+
+// Sin gráficos 3D, los datos siguen vivos
+const sinGl = await abrir();
+await sinGl.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+await sinGl.click('#ir-velodromo');
+await sinGl.waitForFunction(() => /no arranca/.test(document.getElementById('ir-velodromo').textContent), null, { timeout: 30000 });
+await sinGl.click('#simular');
+await sinGl.waitForFunction(() => document.getElementById('vatios').textContent !== '--');
+assert.ok(await sinGl.isVisible('#conectar-rodillo') || await sinGl.isVisible('#soltar-rodillo'));
+
+assert.deepEqual(fallos, []);
+await navegador.close();
+servidor.close();
+console.log('Velódromo: todo bien');

@@ -21,7 +21,7 @@ const FRASES = {
   pulso: { nombre: 'la banda de pulso', perdido: 'Se ha perdido la banda de pulso.', reintento: 'Intento recuperarla solo.', vuelta: 'Ha vuelto la banda de pulso.' },
 };
 
-function anotar(texto) {
+export function anotar(texto) {
   registro.push(`${new Date().toLocaleTimeString('es-ES')}  ${texto}`);
   if (registro.length > 1000) registro.shift();
   $('registro').textContent = registro.join('\n');
@@ -197,6 +197,15 @@ function pintar(ahora) {
 
   $('simulado').hidden = !simulando;
   $('simular').hidden = simulando || Object.values(aparatos).some((a) => a.estado !== 'desconectado');
+}
+
+/** Lo que se está midiendo ahora mismo, para quien lo quiera dibujar. */
+export function medidas(ahora = performance.now()) {
+  return {
+    vatios: aparatos[manda].valor('vatios', ahora),
+    cadencia: aparatos[mandaEnCadencia(ahora)].valor('cadencia', ahora),
+    estado: sesion.estado,
+  };
 }
 
 // ---------- Conectar ----------
