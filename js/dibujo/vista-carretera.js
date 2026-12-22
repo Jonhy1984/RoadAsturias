@@ -2,19 +2,22 @@
 import * as T from '../terceros/three.module.min.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
+import { Recorrido } from '../mundo/recorrido.js';
 import { Ciclista, crearCasco } from './ciclista.js';
 
-const CARRIL = 1.9; // por la derecha
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
-// De más bonito a más ligero. Si el PC no llega, se baja un escalón y no se vuelve a subir
+// De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
+// por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
 const CALIDADES = [
-  { nitidez: 1.5, sombra: true, alcance: 1 },
-  { nitidez: 1, sombra: true, alcance: 0.8 },
-  { nitidez: 1, sombra: false, alcance: 0.6 },
-  { nitidez: 0.75, sombra: false, alcance: 0.45 },
-  { nitidez: 0.5, sombra: false, alcance: 0.35 },
+  { nombre: 'máximo', nitidez: 1.5, sombra: true, alcance: 1 },
+  { nombre: 'muy bueno', nitidez: 1, sombra: true, alcance: 0.8 },
+  { nombre: 'bueno', nitidez: 1, sombra: true, alcance: 0.6 },
+  { nombre: 'normal', nitidez: 1, sombra: false, alcance: 0.6 },
+  { nombre: 'ligero', nitidez: 0.75, sombra: false, alcance: 0.45 },
+  { nombre: 'mínimo', nitidez: 0.5, sombra: false, alcance: 0.35 },
 ];
+const SOBRADO = 8; // tandas buenas seguidas antes de probar a subir, unos 16 segundos
 const NIEBLA = '#cfe4ea';
 
 /** Lo que se refleja en el barniz: cielo claro arriba y prau abajo. */
@@ -42,6 +45,8 @@ export class VistaCarretera {
   #colocada = false;
   #inclinacion = 0;
   #tiempos = [];
+  #fallos = CALIDADES.map(() => 0);
+  #buenas = 0;
   calidad = 0;
   imagenesPorSegundo = 0;
 
@@ -55,6 +60,7 @@ export class VistaCarretera {
 
   constructor(lienzo, via, modelo) {
     this.via = via;
+    this.recorrido = new Recorrido(via);
     this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     this.pintor.shadowMap.enabled = true;
     this.pintor.shadowMap.type = T.PCFShadowMap;
@@ -78,10 +84,13 @@ export class VistaCarretera {
 
   #ponerCalidad(n) {
     this.calidad = n;
+    this.#buenas = 0;
     this.pintor.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, CALIDADES[n].nitidez));
     this.sol.castShadow = CALIDADES[n].sombra;
     this.#tiempos = [];
   }
+
+  get dibujo() { return CALIDADES[this.calidad].nombre; }
 
   /** Apunta lo que tarda cada imagen y, si va a tirones, aligera el dibujo. */
   vigilarFluidez(ms) {
@@ -91,7 +100,11 @@ export class VistaCarretera {
     const tipico = this.#tiempos.sort((a, b) => a - b)[72];
     this.imagenesPorSegundo = Math.round(1000 / tipico);
     this.#tiempos = [];
-    if (tipico > 1000 / 45 && this.calidad < CALIDADES.length - 1) this.#ponerCalidad(this.calidad + 1);
+    this.#buenas = tipico < 1000 / 55 ? this.#buenas + 1 : 0;
+    if (tipico > 1000 / 45 && this.calidad < CALIDADES.length - 1) {
+      this.#fallos[this.calidad] += 1;
+      this.#ponerCalidad(this.calidad + 1);
+    } else if (this.#buenas >= SOBRADO && this.calidad && this.#fallos[this.calidad - 1] < 2) this.#ponerCalidad(this.calidad - 1);
   }
 
   medir(ancho, alto) {
@@ -116,11 +129,11 @@ export class VistaCarretera {
 
   saltar() { this.#colocada = false; }
 
-  mover(dt, { s, velocidad, vatios, cadencia, metros, ftp }) {
-    const { via } = this;
-    const p = via.punto(s);
+  /** @param rodado metros desde la salida, contando la vuelta */
+  mover(dt, { rodado, velocidad, vatios, cadencia, metros, ftp }) {
+    const p = this.recorrido.punto(rodado);
     const { grupo } = this.ciclista;
-    grupo.position.set(...via.junto(s, CARRIL));
+    grupo.position.set(p.x, p.y, p.z);
     const meta = T.MathUtils.clamp(Math.atan((velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5);
     this.#inclinacion += (meta - this.#inclinacion) * Math.min(1, dt * 4);
     grupo.rotation.set(-Math.atan(p.pendiente / 100), p.rumbo, -this.#inclinacion);
@@ -128,12 +141,12 @@ export class VistaCarretera {
     const c = grupo.position;
     this.sol.position.set(c.x + 34, c.y + 52, c.z + 26);
     this.sol.target.position.copy(c);
-    this.#colocar(dt, s, p, c);
+    this.#colocar(dt, rodado, p, c);
     this.paisaje.mover(dt, c, this.ojo.position, CALIDADES[this.calidad].alcance);
   }
 
-  #colocar(dt, s, p, c) {
-    const { via } = this;
+  #colocar(dt, rodado, p, c) {
+    const { via, recorrido } = this;
     const [dx, dz] = [Math.sin(p.rumbo), Math.cos(p.rumbo)];
     const cuesta = p.pendiente / 100;
     let ojo;
@@ -142,17 +155,17 @@ export class VistaCarretera {
       ojo = [c.x - dx * 5.4, c.y + 2.2 - cuesta * 5.4, c.z - dz * 5.4];
       mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
     } else if (this.camara === 1) {
-      ojo = via.junto(s + 0.9, CARRIL - 4.6, 1.15);
+      ojo = recorrido.junto(rodado + 0.9, -4.6, 1.15);
       mira = [c.x, c.y + 0.85, c.z];
     } else if (this.camara === 2) {
-      ojo = via.junto(s + 5, CARRIL - 0.7, 1.4);
+      ojo = recorrido.junto(rodado + 5, -0.7, 1.4);
       mira = [c.x, c.y + 0.95, c.z];
     } else if (this.camara === OJOS) {
       ojo = [c.x + dx * 0.04, c.y + 1.55, c.z + dz * 0.04];
-      mira = via.junto(s + 14, CARRIL, 0.2);
+      mira = recorrido.junto(rodado + 14, 0, 0.2);
     } else {
       ojo = [c.x - dx * 26, c.y + 17, c.z - dz * 26];
-      mira = via.junto(s + 26, 0, 0);
+      mira = recorrido.junto(rodado + 26, -1.9);
     }
     this.ojo.position.set(...ojo);
     const suelo = via.suelo(ojo[0], ojo[2]) + 0.5;

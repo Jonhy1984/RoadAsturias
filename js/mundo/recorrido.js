@@ -1,0 +1,124 @@
+// Por dónde se rueda: ida por la derecha, vuelta a la rotonda del final y regreso por el otro carril.
+// «m» son los metros rodados desde la salida; «s», los metros de la carretera, que a la vuelta van para atrás.
+
+export const CARRIL = 1.9;
+const COGER = 22; // metros antes de la rotonda en los que se empieza a trazar
+const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
+
+/** Curva suave entre dos sitios con rumbo. */
+function enlace(a, b) {
+  const tiron = Math.hypot(b.x - a.x, b.z - a.z) * 0.36;
+  const p = [a, { x: a.x + Math.sin(a.rumbo) * tiron, z: a.z + Math.cos(a.rumbo) * tiron }, { x: b.x - Math.sin(b.rumbo) * tiron, z: b.z - Math.cos(b.rumbo) * tiron }, b];
+  return Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24;
+    const f = [(1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t ** 3];
+    return { x: f.reduce((n, k, j) => n + k * p[j].x, 0), z: f.reduce((n, k, j) => n + k * p[j].z, 0), y: a.y + (b.y - a.y) * t };
+  });
+}
+
+/** Una vuelta por una rotonda, siempre dejando la isleta a la izquierda. */
+class Vuelta {
+  constructor(rotonda, entra, sale, s) {
+    this.s = s;
+    const { x, z, y, radio } = rotonda;
+    const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
+    const abrir = 19 / radio;
+    const desde = Math.atan2(entra.z - z, entra.x - x) - abrir;
+    let hasta = Math.atan2(sale.z - z, sale.x - x) + abrir;
+    while (hasta > desde - 0.2) hasta -= Math.PI * 2;
+    const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
+    const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
+    const puntos = [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
+    const metros = [0];
+    for (let i = 1; i < puntos.length; i += 1) metros.push(metros[i - 1] + Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].z - puntos[i - 1].z));
+    this.largo = metros.at(-1);
+    // Repartidos cada medio metro, para que ir a velocidad constante no dé tirones
+    const n = Math.ceil(this.largo * 2);
+    this.paso = this.largo / n;
+    let k = 0;
+    this.puntos = Array.from({ length: n + 1 }, (_, i) => {
+      const m = Math.min(i * this.paso, this.largo);
+      while (k < metros.length - 2 && metros[k + 1] < m) k += 1;
+      const t = (m - metros[k]) / (metros[k + 1] - metros[k]);
+      return Object.fromEntries(['x', 'y', 'z'].map((c) => [c, puntos[k][c] + (puntos[k + 1][c] - puntos[k][c]) * t]));
+    });
+    let rumbo = entra.rumbo;
+    this.puntos.forEach((p, i) => {
+      const [a, b] = [this.puntos[Math.max(0, i - 1)], this.puntos[Math.min(n, i + 1)]];
+      rumbo += derecho(Math.atan2(b.x - a.x, b.z - a.z) - rumbo);
+      p.rumbo = rumbo;
+      p.pendiente = ((b.y - a.y) / Math.hypot(b.x - a.x, b.z - a.z)) * 100;
+    });
+    this.puntos.forEach((p, i) => {
+      const [i0, i1] = [Math.max(0, i - 4), Math.min(n, i + 4)];
+      p.curvatura = (this.puntos[i1].rumbo - this.puntos[i0].rumbo) / ((i1 - i0) * this.paso);
+    });
+  }
+
+  punto(m) {
+    const t = limitar(m / this.paso, 0, this.puntos.length - 1.0001);
+    const i = Math.floor(t);
+    const [a, b] = [this.puntos[i], this.puntos[i + 1]];
+    return Object.fromEntries(Object.keys(a).map((c) => [c, a[c] + (b[c] - a[c]) * (t - i)]));
+  }
+}
+
+export class Recorrido {
+  #tramos = [];
+
+  constructor(via) {
+    this.via = via;
+    const { rotondas = [] } = via.ficha;
+    const final = rotondas.find((r) => r.s[1] >= via.largo - 1);
+    const tope = final ? final.s[1] - COGER : via.largo - 12;
+    this.#poner({ tipo: 'ida', desde: 0, largo: tope });
+    this.mitad = this.largo;
+    if (!final) return;
+    const giro = new Vuelta(final, this.#ida(tope), this.#regreso(tope), tope);
+    this.mitad = this.largo + giro.largo / 2;
+    this.#poner({ tipo: 'giro', giro, largo: giro.largo });
+    let s = tope;
+    for (const r of rotondas.filter((o) => o !== final).sort((a, b) => b.s[0] - a.s[0])) {
+      const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
+      this.#poner({ tipo: 'regreso', desde: s, largo: s - b });
+      const paso = new Vuelta(r, this.#regreso(b), this.#regreso(a), (a + b) / 2);
+      this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo });
+      s = a;
+    }
+    this.#poner({ tipo: 'regreso', desde: s, largo: s - 12 });
+  }
+
+  /** Las vueltas a las rotondas, punto a punto, para asfaltar por donde se pasa. */
+  get giros() { return this.#tramos.filter((t) => t.giro).map((t) => t.giro.puntos); }
+
+  get largo() { return this.#tramos.reduce((n, t) => Math.max(n, t.inicio + t.largo), 0); }
+
+  #poner(tramo) { this.#tramos.push({ ...tramo, inicio: this.largo }); }
+
+  #ida(s) {
+    const [x, y, z] = this.via.junto(s, CARRIL);
+    return { ...this.via.punto(s), x, y, z };
+  }
+
+  #regreso(s) {
+    const [x, y, z] = this.via.junto(s, -CARRIL);
+    const p = this.via.punto(s);
+    return { x, y, z, rumbo: p.rumbo + Math.PI, curvatura: -p.curvatura, pendiente: -p.pendiente };
+  }
+
+  /** Dónde va el ciclista: sitio, rumbo, curva, pendiente, metro de la carretera y si ya vuelve. */
+  punto(m) {
+    const t = this.#tramos.findLast((o) => m >= o.inicio) ?? this.#tramos[0];
+    const dentro = limitar(m - t.inicio, 0, t.largo);
+    if (t.tipo === 'ida') return { ...this.#ida(dentro), s: dentro, vuelve: false };
+    if (t.tipo === 'regreso') return { ...this.#regreso(t.desde - dentro), s: t.desde - dentro, vuelve: true };
+    return { ...t.giro.punto(dentro), s: t.giro.s, vuelve: m > this.mitad };
+  }
+
+  /** Punto a «lado» metros a la derecha del ciclista y «alto» sobre el asfalto. */
+  junto(m, lado, alto = 0) {
+    const p = this.punto(limitar(m, 0, this.largo));
+    return [p.x - Math.cos(p.rumbo) * lado, p.y + alto, p.z + Math.sin(p.rumbo) * lado];
+  }
+}

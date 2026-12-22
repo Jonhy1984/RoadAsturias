@@ -73,13 +73,13 @@ export class Carretera {
     this.largo = ficha.largo;
     this.paso = ficha.largo / (x.length - 1);
     const n = x.length;
-    const { rotonda } = ficha;
-    if (rotonda) {
+    this.rotondas = ficha.rotondas ?? [];
+    for (const r of this.rotondas) {
       // La rotonda es llana, y la carretera llega a ella sin escalón
-      rotonda.y = y[Math.round(rotonda.s[0] / this.paso)];
+      r.y = y[Math.round(r.s[0] / this.paso)];
       y.forEach((alto, i) => {
-        const fuera = Math.max(rotonda.s[0] - i * this.paso, i * this.paso - rotonda.s[1], 0);
-        if (fuera < 160) y[i] = mezclar(rotonda.y, alto, suave(0, i * this.paso < rotonda.s[0] ? 40 : 160, fuera));
+        const fuera = Math.max(r.s[0] - i * this.paso, i * this.paso - r.s[1], 0);
+        if (fuera < 160) y[i] = mezclar(r.y, alto, suave(0, i * this.paso < r.s[0] ? 40 : 160, fuera));
       });
     }
     const rumbo = new Float64Array(n);
@@ -142,11 +142,14 @@ export class Carretera {
     return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : this.datos.usos[j * nx + i];
   }
 
+  /** Apunta otros sitios asfaltados, como las entradas a las rotondas, para que no nazca nada encima. */
+  pavimentar(puntos) { this.entradas = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
+
   /** Metros hasta la calzada, o Infinity si queda a más de «radio». */
   distancia(x, z, radio = 90) {
     let d = this.linea.mirar(x, z, radio, this.ficha.y).d;
-    const { rotonda } = this.ficha;
-    if (rotonda) d = Math.min(d, Math.max(0, Math.hypot(x - rotonda.x, z - rotonda.z) - rotonda.radio));
+    for (const r of this.rotondas) d = Math.min(d, Math.max(0, Math.hypot(x - r.x, z - r.z) - r.radio - r.fuera + MEDIO_ANCHO));
+    this.entradas?.recorrer(x, z, 8, (_, dist) => { d = Math.min(d, dist); });
     return d;
   }
 
@@ -168,10 +171,9 @@ export class Carretera {
   /** El monte de verdad, desmontado o rellenado junto a las carreteras. */
   #allanar(x, z) {
     let alto = this.monte(x, z);
-    const { rotonda } = this.ficha;
-    if (rotonda) {
-      const r = Math.hypot(x - rotonda.x, z - rotonda.z) - rotonda.radio;
-      if (r < 60) alto = mezclar(rotonda.y - HUECO, alto, suave(12, 60, r));
+    for (const o of this.rotondas) {
+      const r = Math.hypot(x - o.x, z - o.z) - o.radio;
+      if (r < 60) alto = mezclar(o.y - HUECO, alto, suave(12, 60, r));
     }
     const calle = this.linea.mirar(x, z, 80, this.ficha.y);
     if (calle.d < 72) alto = mezclar(calle.y - HUECO, alto, suave(10, 72, calle.d));

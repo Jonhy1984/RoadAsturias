@@ -8,7 +8,7 @@ const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const FTP = 220; // de ejemplo, para que el muñeco sepa cuándo ponerse de pie
 
-const estado = { s: 0, velocidad: 0, parado: false };
+const estado = { rodado: 0, velocidad: 0, parado: false };
 let via;
 let vista;
 let antes = 0;
@@ -23,27 +23,28 @@ function pintarPerfil() {
 
 function avance(dt) {
   const vatios = estado.parado ? 0 : Number($('vatios').value);
-  const { pendiente } = via.punto(estado.s);
+  const { pendiente } = vista.recorrido.punto(estado.rodado);
   const paso = avanzar({ velocidad: estado.velocidad, segundos: dt, vatios, peso: PESO_DE_EJEMPLO, pendiente, frenar: estado.parado });
   estado.velocidad = paso.velocidad;
-  estado.s += paso.metros;
-  if (estado.s >= via.largo - 12) {
-    // Al llegar a La Pola, se para
-    estado.s = via.largo - 12;
+  estado.rodado += paso.metros;
+  if (estado.rodado >= vista.recorrido.largo) {
+    // De vuelta en Roces, se para
+    estado.rodado = vista.recorrido.largo;
     estado.velocidad = 0;
   }
-  vista.mover(dt, { s: estado.s, velocidad: estado.velocidad, vatios, cadencia: vatios > 20 ? 60 + Math.min(35, estado.velocidad * 4) : 0, metros: paso.metros, ftp: FTP });
+  vista.mover(dt, { rodado: estado.rodado, velocidad: estado.velocidad, vatios, cadencia: vatios > 20 ? 60 + Math.min(35, estado.velocidad * 4) : 0, metros: paso.metros, ftp: FTP });
 }
 
 function cifras() {
-  const p = via.punto(estado.s);
+  const p = vista.recorrido.punto(estado.rodado);
   $('velocidad').textContent = conComa(estado.velocidad * 3.6, 0);
   $('pendiente').textContent = conComa(Math.round(p.pendiente * 10) / 10 + 0, 1);
-  $('kilometro').textContent = conComa(estado.s / 1000, 1);
+  $('kilometro').textContent = conComa(estado.rodado / 1000, 1);
   $('altura').textContent = conComa(p.y, 0);
-  const x = (estado.s / via.largo) * 1000;
+  const x = (p.s / via.largo) * 1000;
   $('aqui').setAttribute('x1', x);
   $('aqui').setAttribute('x2', x);
+  $('sentido').textContent = p.vuelve ? '← de vuelta a Roces' : 'hacia La Pola →';
 }
 
 function imagen(ahora) {
@@ -54,11 +55,11 @@ function imagen(ahora) {
   cifras();
   vista.pintar();
   vista.vigilarFluidez(ms);
-  $('fluidez').textContent = vista.imagenesPorSegundo ? `${vista.imagenesPorSegundo} imágenes por segundo · calidad ${vista.calidad + 1} de 5` : '';
+  $('fluidez').textContent = vista.imagenesPorSegundo ? `${vista.imagenesPorSegundo} imágenes por segundo · dibujo ${vista.dibujo}` : '';
 }
 
-function ir(s) {
-  estado.s = s;
+function ir(metros) {
+  estado.rodado = metros;
   vista.saltar();
 }
 
@@ -68,8 +69,9 @@ async function empezar() {
   via = carretera;
   vista = await VistaCarretera.crear($('mundo'), via, modelo, (parte) => { $('cargando').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; });
   pintarPerfil();
-  $('total').textContent = `de ${conComa(via.largo / 1000, 1)} km`;
+  $('total').textContent = `de ${conComa(vista.recorrido.largo / 1000, 1)} km`;
   for (const [nombre, s] of via.ficha.sitios) $('sitios').add(new Option(nombre, s));
+  $('sitios').add(new Option('La Pola, para volver', Math.round(vista.recorrido.mitad)));
   $('sitios').addEventListener('change', () => ir(Number($('sitios').value)));
   $('vatios').addEventListener('input', () => { $('vatios-texto').textContent = $('vatios').value; });
   $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
