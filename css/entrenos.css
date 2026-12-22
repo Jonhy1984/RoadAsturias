@@ -71,8 +71,13 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 #grafico { padding: 0 0 34px 62px; }
 #zonas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 0 0 62px; list-style: none; font-size: .95rem; }
 #zonas li::before { content: ""; display: inline-block; width: .9em; height: .9em; margin-right: .4em; vertical-align: -.08em; background: var(--color); border-radius: 3px; }
+.dibujo #truco { margin: 8px 0 0 62px; font-size: 1rem; }
+@media (hover: none) { .dibujo #truco { display: none; } }
 .dibujo #sin-colores { margin: 8px 0 0 62px; font-size: 1rem; font-weight: 700; }
-.zona { position: relative; height: clamp(170px, 26vh, 300px); cursor: pointer; border-bottom: 2px solid var(--tinta); }
+.zona { position: relative; height: clamp(170px, 26vh, 300px); cursor: move; user-select: none; border-bottom: 2px solid var(--tinta); }
+.en-borde .zona, .tirando.ancho .zona { cursor: ew-resize; }
+.tirando.alto .zona { cursor: ns-resize; }
+.tirando .nota { top: auto; bottom: 8px; } /* que no tape la punta de la barra */
 .linea { position: absolute; left: -62px; right: 0; height: 0; pointer-events: none; font-size: .9rem; line-height: 0; }
 .linea::after { content: ""; position: absolute; left: 62px; right: 0; border-top: 1px solid rgb(23 50 77 / .16); }
 .linea.ftp { font-weight: 700; }
@@ -98,6 +103,12 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
   position: relative; overflow: hidden;
 }
 .bloque::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 14px; background: var(--franja); }
+/* Se arrastra desde cualquier hueco de la fila; el asa solo lo anuncia, y es por donde se coge con el dedo */
+.bloque { cursor: grab; user-select: none; }
+.asa { flex: none; width: 30px; height: 44px; margin-right: -10px; touch-action: none; opacity: .5; background: radial-gradient(circle, var(--tinta) 2.4px, transparent 3px) 0 0 / 10px 10px content-box; padding: 7px 5px; }
+.bloque:hover .asa { opacity: 1; }
+.ordenando .bloque { cursor: grabbing; transition: transform .15s; }
+.ordenando .volando { z-index: 2; transition: none; box-shadow: 0 10px 24px rgb(23 50 77 / .35); }
 .bloque h3 { margin: 0; min-width: 8.6em; font-size: 1.15rem; }
 .campos { display: flex; flex-wrap: wrap; flex: 1; align-items: center; gap: 8px 26px; }
 .grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -113,9 +124,10 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
   #carpetas { display: flex; overflow-x: auto; }
   #carpetas button { flex: none; }
   .acciones h2 { flex-basis: 100%; }
-  .bloque h3, .campos { flex-basis: 100%; }
+  .bloque h3 { flex: 1 1 60%; }
+  .campos { flex-basis: 100%; }
   .dibujo { padding-inline: 12px; }
-  #zonas, .dibujo #sin-colores { padding-left: 0; margin-left: 0; }
+  #zonas, .dibujo #truco, .dibujo #sin-colores { padding-left: 0; margin-left: 0; }
   input[type=number] { width: 4.4em; }
 }
-@media (prefers-reduced-motion: reduce) { .tramo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tramo, .ordenando .bloque { transition: none; } }

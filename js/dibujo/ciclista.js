@@ -1,7 +1,7 @@
 // El ciclista y su bici. El cuerpo es una malla humana con esqueleto: se decide dónde van cadera, manos y pies,
 // y las rodillas, los codos y la espalda se doblan solos lo que haga falta.
 //
-// La malla sale de MakeHuman (dominio público, CC0) y está en la carpeta «modelos», ya vestida.
+// La malla parte de una persona de Microsoft Rocketbox (licencia MIT) y está en la carpeta «modelos», ya vestida.
 // Ejes: +z hacia delante, +y arriba y +x a la izquierda del ciclista. El origen está donde pisan las ruedas.
 import * as T from '../terceros/three.module.min.js';
 import { crearBielas, crearCuadro, crearRueda, EJE_DELANTERO, EJE_TRASERO, PEDALIER, RUEDA } from './bici.js';
@@ -15,11 +15,11 @@ const SEPARACION_PIES = 0.125;
 const MANETA = [0.2, 1.05, 0.655]; // donde apoya la palma
 
 const POSTURAS = {
-  sentado: { cadera: V(0, 1.035, -0.245), inclinacion: 0.83 },
-  dePie: { cadera: V(0, 1.1, 0.03), inclinacion: 0.7 },
+  sentado: { cadera: V(0, 1.028, -0.25), inclinacion: 0.88 },
+  dePie: { cadera: V(0, 1.06, 0.03), inclinacion: 0.7 },
 };
 // Cuánto se inclina cada tramo de la espalda respecto a la inclinación general: la espalda se curva
-const CURVA = { pelvis: 0.62, cintura: 0.86, pecho: 1.1, alto: 1.18, cuello: 0.56 };
+const CURVA = { pelvis: 0.74, cintura: 0.98, pecho: 1.12, alto: 1.22, cuello: 0.72 };
 
 const mezclar = (a, b, t) => a + (b - a) * t;
 const suave = (x) => x * x * (3 - 2 * x);
@@ -44,17 +44,23 @@ export async function cargarModelo(carpeta = 'modelos/') {
     return r;
   };
   const lector = new T.TextureLoader();
-  const [ficha, datos, piel, relieve, casco] = await Promise.all([
+  const foto = async (nombre, color = false) => {
+    const t = await lector.loadAsync(carpeta + nombre);
+    t.anisotropy = 8;
+    if (color) t.colorSpace = T.SRGBColorSpace;
+    return t;
+  };
+  // De cada parte del cuerpo: su color, su relieve fino y lo mate que es cada zona
+  const pielDe = async (parte) => {
+    const [map, normalMap, roughnessMap] = await Promise.all([foto(`${parte}.jpg`, true), foto(`${parte}_n.jpg`), foto(`${parte}_r.jpg`)]);
+    return new T.MeshStandardMaterial({ map, normalMap, roughnessMap });
+  };
+  const [ficha, datos, casco, rostro, cuerpo] = await Promise.all([
     pedir('ciclista.json').then((r) => r.json()),
     pedir('ciclista.bin').then((r) => r.arrayBuffer()),
-    lector.loadAsync(carpeta + 'piel.jpg'),
-    lector.loadAsync(carpeta + 'relieve.jpg'),
-    lector.loadAsync(carpeta + 'casco.jpg'),
+    foto('casco.jpg', true), pielDe('rostro'), pielDe('cuerpo'),
   ]);
-  for (const dibujo of [piel, casco]) {
-    dibujo.colorSpace = T.SRGBColorSpace;
-    dibujo.anisotropy = 8;
-  }
+  const pieles = { rostro, cuerpo };
   const mallas = ficha.mallas.map((m) => {
     const g = new T.BufferGeometry();
     const poner = (nombre, trozo, Tipo, cuantos, normalizado = false) => trozo && g.setAttribute(nombre, new T.BufferAttribute(new Tipo(datos, ...trozo), cuantos, normalizado));
@@ -66,9 +72,8 @@ export async function cargarModelo(carpeta = 'modelos/') {
     poner('skinWeight', m.pes, Uint8Array, 4, true);
     g.setIndex(new T.BufferAttribute(new Uint16Array(datos, ...m.tri), 1));
     if (m.color) aLineal(g.attributes.color);
-    const material = m.material === 'cuerpo'
-      ? new T.MeshStandardMaterial({ map: piel, roughnessMap: relieve, bumpMap: relieve, bumpScale: 1.2 })
-      : new T.MeshStandardMaterial({ vertexColors: Boolean(m.color), map: m.uv ? casco : null, side: T.DoubleSide, ...MATERIALES[m.material] });
+    const material = pieles[m.material]
+      ?? new T.MeshStandardMaterial({ vertexColors: Boolean(m.color), map: m.uv ? casco : null, side: T.DoubleSide, ...MATERIALES[m.material] });
     return { nombre: m.material, geometria: g, material };
   });
   const vector = ([clave, v]) => [clave, V(...v)];

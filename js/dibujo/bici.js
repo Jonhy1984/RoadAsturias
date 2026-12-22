@@ -70,8 +70,8 @@ export function crearCuadro(tinta) {
     perfil(PIPA_BAJA, PEDALIER, 0.024, 0.046, NEGRO), perfil(PIPA_ALTA, NUDO_SILLIN, 0.02, 0.025, NEGRO),
     perfil(NUDO_SILLIN, PEDALIER, 0.021, 0.034, NEGRO), perfil(PIPA_ALTA, PIPA_BAJA, 0.026, 0.042, NEGRO),
     // Tija y sillín
-    perfil(NUDO_SILLIN, [0, 0.95, -0.2], 0.015, 0.028, NEGRO_CLARO),
-    bola(0.1, GOMA, en(0, 0.965, -0.25, { sx: 0.82, sy: 0.3, sz: 0.85 })), tubo([0, 0.97, -0.22], [0, 0.962, -0.06], 0.026, GOMA),
+    perfil(NUDO_SILLIN, [0, 0.87, -0.19], 0.015, 0.028, NEGRO_CLARO),
+    bola(0.1, GOMA, en(0, 0.893, -0.265, { sx: 0.82, sy: 0.3, sz: 0.85 })), tubo([0, 0.9, -0.22], [0, 0.893, -0.04], 0.026, GOMA),
     // Manillar de una pieza, con el ciclocomputador
     perfil(PIPA_ALTA, [0, 0.985, 0.445], 0.022, 0.03, NEGRO), perfil([0, 0.99, 0.44], [0, 0.995, 0.54], 0.024, 0.018, NEGRO),
     [new T.CapsuleGeometry(0.02, 0.34, 3, 10), NEGRO, en(0, 0.995, 0.545, { gz: Math.PI / 2, sx: 0.75, sz: 1.3 })],

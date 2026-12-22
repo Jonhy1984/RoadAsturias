@@ -1,0 +1,236 @@
+// La página de salidas: el historial, el detalle de cada una y la copia de seguridad.
+import { formatoTiempo } from '../sesion.js';
+import * as almacen from './almacen.js';
+import { hacerCopia, recuperarCopia } from './copia.js';
+import { crearFit } from './fit.js';
+import { pintarGrafica } from './grafica.js';
+import { limpiarNombre } from './modelo.js';
+
+const $ = (id) => document.getElementById(id);
+let fichas = [];
+let abierta = null; // la salida que se está viendo: { ficha, trozos }
+
+function crear(etiqueta, propiedades = {}, ...hijos) {
+  const nodo = Object.assign(document.createElement(etiqueta), propiedades);
+  nodo.append(...hijos);
+  return nodo;
+}
+
+function avisar(texto, { malo = false, deshacer } = {}) {
+  $('aviso').hidden = !texto;
+  $('aviso').dataset.tipo = malo ? 'corte' : 'info';
+  $('aviso-texto').textContent = texto;
+  $('deshacer').hidden = !deshacer;
+  $('deshacer').onclick = deshacer ?? null;
+}
+
+/** Hace algo que puede fallar y, si falla, lo cuenta. */
+async function intentar(hacer) {
+  try {
+    await hacer();
+  } catch (error) {
+    avisar(`No ha salido bien: ${error.message}.`, { malo: true });
+  }
+}
+
+function descargar(archivo, nombre) {
+  const direccion = URL.createObjectURL(archivo);
+  crear('a', { href: direccion, download: nombre }).click();
+  setTimeout(() => URL.revokeObjectURL(direccion), 60000);
+}
+
+// ---------- Textos ----------
+
+const cuando = (inicio, opciones) => new Date(inicio).toLocaleString('es-ES', opciones);
+const fecha = (inicio) => cuando(inicio, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const hora = (inicio) => cuando(inicio, { hour: '2-digit', minute: '2-digit' });
+const mayuscula = (texto) => texto[0].toUpperCase() + texto.slice(1);
+const con = (valor, unidad) => (valor === null ? '--' : `${valor.toLocaleString('es-ES')} ${unidad}`);
+const kilojulios = (julios) => (julios === null ? null : Math.round(julios / 1000));
+
+/** 2026-12-22_18-30, en hora de aquí, para los nombres de archivo. */
+function sello(milisegundos) {
+  const d = new Date(milisegundos);
+  const dos = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}_${dos(d.getHours())}-${dos(d.getMinutes())}`;
+}
+
+function textoFuente(fuentes) {
+  if (fuentes.length > 1) return 'De los pedales y del rodillo, a ratos';
+  return fuentes[0] === 'pedales' ? 'De los pedales' : 'Del rodillo';
+}
+
+function etiquetas(ficha) {
+  return [
+    ficha.persona && crear('span', { className: 'etiqueta', textContent: ficha.persona }),
+    ficha.simulada && crear('span', { className: 'etiqueta mentira', textContent: 'De mentira, del simulador' }),
+    ficha.interrumpida && crear('span', { className: 'etiqueta', textContent: 'Recuperada de un corte' }),
+  ].filter(Boolean);
+}
+
+// ---------- Historial ----------
+
+function descargarFit(salida) {
+  const nombre = `RoadAsturias_${sello(salida.ficha.inicio)}${salida.ficha.simulada ? '_simulador' : ''}.fit`;
+  descargar(new Blob([crearFit(salida)], { type: 'application/octet-stream' }), nombre);
+  avisar(`Descargado ${nombre}. Está en tu carpeta de Descargas.`);
+}
+
+async function borrar(id) {
+  const salida = await almacen.leer(id);
+  await almacen.borrar(id);
+  await refrescar();
+  avisar(`Borrada la salida del ${fecha(salida.ficha.inicio)}.`, {
+    deshacer: () => intentar(async () => {
+      await almacen.traer([salida]);
+      await refrescar();
+      avisar('Recuperada. Aquí no ha pasado nada.');
+    }),
+  });
+  $('deshacer').focus();
+}
+
+function fila(ficha) {
+  const titulo = `${mayuscula(fecha(ficha.inicio))}, ${hora(ficha.inicio)}`;
+  if (ficha.estado === 'abierta') {
+    return crear('li', { className: 'caja' }, crear('div', { className: 'abrir' },
+      crear('strong', { textContent: titulo }), crear('span', { className: 'etiqueta', textContent: 'Rodando ahora mismo' })));
+  }
+  const { resumen: r } = ficha;
+  const datos = [
+    [formatoTiempo(ficha.duracion), 'rodados'], [con(r.vatios, 'W'), 'de media'], [con(r.pulso, 'ppm'), 'de media'], [con(kilojulios(r.julios), 'kJ'), 'de trabajo'],
+  ];
+  const abrir = crear('button', { type: 'button', className: 'abrir' },
+    crear('span', { className: 'cabeza' }, crear('strong', { textContent: titulo }), ...etiquetas(ficha)),
+    crear('span', { className: 'datos' }, ...datos.map(([valor, que]) => crear('span', {}, crear('b', { textContent: valor }), ` ${que}`))));
+  abrir.addEventListener('click', () => intentar(() => ver(ficha.id)));
+  const accion = (texto, clase, hacer) => {
+    const boton = crear('button', { type: 'button', className: clase, textContent: texto });
+    boton.setAttribute('aria-label', `${texto} de ${titulo}`);
+    boton.addEventListener('click', () => intentar(hacer));
+    return boton;
+  };
+  return crear('li', { className: 'caja' }, abrir, crear('div', { className: 'mandos' },
+    accion('Descargar FIT', '', async () => descargarFit(await almacen.leer(ficha.id))),
+    accion('Borrar', 'discreto', () => borrar(ficha.id))));
+}
+
+async function refrescar() {
+  fichas = await almacen.listar();
+  $('lista').replaceChildren(...fichas.map(fila));
+  $('vacia').hidden = fichas.length > 0;
+}
+
+// ---------- Detalle ----------
+
+function pintarPersonas() {
+  const { ficha } = abierta;
+  const nombres = [...new Set(fichas.map((f) => f.persona).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+  $('personas').replaceChildren(...nombres.map((nombre) => {
+    const suya = nombre === ficha.persona;
+    const boton = crear('button', { type: 'button', textContent: nombre });
+    boton.setAttribute('aria-pressed', suya);
+    boton.addEventListener('click', () => intentar(() => ponerPersona(suya ? null : nombre)));
+    return boton;
+  }));
+}
+
+async function ponerPersona(persona) {
+  const { ficha } = abierta;
+  await almacen.ponerPersona(ficha.id, persona);
+  ficha.persona = persona;
+  await refrescar();
+  pintarPersonas();
+}
+
+$('otra').addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  const nombre = limpiarNombre($('nombre').value);
+  if (!nombre) return;
+  $('nombre').value = '';
+  // Si solo cambia en mayúsculas o tildes, es la misma persona
+  const igual = fichas.map((f) => f.persona).find((p) => p?.localeCompare(nombre, 'es', { sensitivity: 'base' }) === 0);
+  intentar(() => ponerPersona(igual ?? nombre));
+});
+
+function enseñar(detalle) {
+  $('historial').hidden = detalle;
+  $('detalle').hidden = !detalle;
+  scrollTo(0, 0);
+}
+
+async function ver(id) {
+  abierta = await almacen.leer(id);
+  const { ficha } = abierta;
+  const { resumen: r } = ficha;
+  avisar('');
+  $('titulo').textContent = `${mayuscula(fecha(ficha.inicio))}, ${hora(ficha.inicio)}`;
+  const cuentas = [
+    ['Tiempo', formatoTiempo(ficha.duracion), `${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}${ficha.interrumpida ? ', recuperada de un corte' : ''}`],
+    ['Vatios', con(r.vatios, 'W'), `Máximo ${con(r.maxVatios, 'W')}. ${textoFuente(r.fuentes)}`],
+    ['Pulso', con(r.pulso, 'ppm'), `Máximo ${con(r.maxPulso, 'ppm')}`],
+    ['Cadencia', con(r.cadencia, 'rpm'), `Máxima ${con(r.maxCadencia, 'rpm')}. La media no cuenta los ratos sin pedalear`],
+    ['Trabajo', con(kilojulios(r.julios), 'kJ'), 'Vatios por tiempo'],
+  ];
+  $('cuentas').replaceChildren(...cuentas.map(([que, valor, nota]) => crear('div', {},
+    crear('dt', { textContent: que }), crear('dd', { textContent: valor }), crear('dd', { className: 'pequeño', textContent: nota }))));
+  $('colores').textContent = [
+    ficha.simulada && 'Son datos de mentira, del simulador.',
+    ficha.ftp ? `Colores según el FTP que había puesto ese día (${ficha.ftp} W), por ratos de 30 segundos.` : 'Sin colores: ese día no había un FTP puesto en Entrenos.',
+    abierta.trozos.at(-1).tramo > 0 && 'Las rayas de puntos son las pausas.',
+  ].filter(Boolean).join(' ');
+  pintarPersonas();
+  enseñar(true);
+  pintarGrafica($('grafica'), abierta);
+  $('titulo').focus({ preventScroll: true });
+}
+
+$('fit').addEventListener('click', () => intentar(() => descargarFit(abierta)));
+$('volver').addEventListener('click', () => {
+  abierta = null;
+  avisar('');
+  enseñar(false);
+});
+
+// ---------- Copia de seguridad ----------
+
+$('copiar').addEventListener('click', () => intentar(async () => {
+  const { archivo, cuantas } = await hacerCopia();
+  const nombre = `RoadAsturias_copia_${sello(Date.now())}.json`;
+  descargar(archivo, nombre);
+  avisar(`Copia hecha, con ${cuantas} ${cuantas === 1 ? 'salida' : 'salidas'}: ${nombre}. Está en Descargas; llévala a otro sitio, que en el mismo PC no salva de mucho.`);
+}));
+
+$('recuperar').addEventListener('click', () => $('archivo').click());
+$('archivo').addEventListener('change', () => intentar(async () => {
+  const [archivo] = $('archivo').files;
+  const texto = await archivo.text();
+  $('archivo').value = '';
+  const { salidas, repetidas, entrenos } = await recuperarCopia(texto);
+  await refrescar();
+  avisar([
+    `Copia recuperada: ${salidas} ${salidas === 1 ? 'salida nueva' : 'salidas nuevas'} y ${entrenos} ${entrenos === 1 ? 'entreno nuevo' : 'entrenos nuevos'}.`,
+    repetidas && `${repetidas} ${repetidas === 1 ? 'salida ya estaba y se queda' : 'salidas ya estaban y se quedan'} como ${repetidas === 1 ? 'estaba' : 'estaban'}.`,
+  ].filter(Boolean).join(' '));
+}));
+
+// ---------- Volver y arrancar ----------
+
+$('rodar').addEventListener('click', (evento) => {
+  // Si se abrió desde la pantalla de rodar, se vuelve a esa pestaña, que tiene el Bluetooth conectado
+  if (!window.opener || window.opener.closed) return;
+  evento.preventDefault();
+  window.opener.focus();
+  window.close();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') intentar(refrescar);
+});
+
+intentar(async () => {
+  await almacen.recuperar();
+  await refrescar();
+  // Pide a Chrome que no tire los datos si anda justo de disco. Puede decir que no.
+  await navigator.storage?.persist?.();
+});

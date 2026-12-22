@@ -184,7 +184,7 @@ try {
   await p.waitForTimeout(1500);
   assert.equal(await p.evaluate(() => falso.aparatos.rodillo.gatt.connected), false);
   await p.click('#parar');
-  await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 3 cortes');
+  await texto(p, 'aviso', 'Salida guardada: 00:\\d\\d rodados, 3 cortes');
   paso('Desconectar a mano no cuenta como corte ni se reconecta');
 
   assert.match(await p.textContent('#registro'), /CORTE de los pedales.*\(con vatios desde hacía \d+\.\d s, \d+\.\d s de enlace, \d+ datos, último hace \d+\.\d s, mayor hueco anterior \d+\.\d s\)/);

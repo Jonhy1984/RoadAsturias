@@ -131,6 +131,108 @@ try {
   await fila(p, 3).getByLabel('Número de series').fill('5');
   paso('Añadir, duplicar, mover, quitar y deshacer');
 
+  const centro = async (sitio) => { const c = await sitio.boundingBox(); return [c.x + c.width / 2, c.y + c.height / 2]; };
+  const arrastrar = async (sitio, dy, { soltar = true } = {}) => {
+    await sitio.scrollIntoViewIfNeeded();
+    const [x, y] = await centro(sitio);
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x, y + dy / 2, { steps: 4 });
+    await p.mouse.move(x, y + dy, { steps: 4 });
+    if (soltar) await p.mouse.up();
+  };
+  const inicial = await orden();
+  assert.deepEqual(inicial, ['Calentamiento', 'Series', 'Rodaje tortura', 'Series', 'Vuelta a la calma']);
+  await arrastrar(fila(p, 0).locator('h3'), 130);
+  assert.deepEqual((await orden()).slice(0, 2), ['Series', 'Calentamiento']);
+  await arrastrar(fila(p, 1).locator('.asa'), -400);
+  assert.deepEqual(await orden(), inicial);
+  const totalAntes = await p.textContent('#total');
+  await arrastrar(fila(p, 4).locator('h3'), -90, { soltar: false });
+  assert.equal(await p.locator('#bloques.ordenando .volando').count(), 1);
+  assert.notDeepEqual((await zonas(p)).slice(-2), ['z2', 'z1'], 'el gráfico se recoloca mientras se arrastra');
+  await foto(p, 'arrastrando');
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  assert.deepEqual(await orden(), inicial);
+  assert.deepEqual((await zonas(p)).slice(-2), ['z2', 'z1']);
+  await arrastrar(fila(p, 0).getByLabel('Duración, minutos'), 130);
+  assert.deepEqual([await orden(), await p.textContent('#total')], [inicial, totalAntes], 'desde un campo no se arrastra');
+  await p.setViewportSize({ width: 1366, height: 500 });
+  await fila(p, 0).locator('h3').scrollIntoViewIfNeeded();
+  const [hx, hy] = await centro(fila(p, 0).locator('h3'));
+  await p.mouse.move(hx, hy);
+  await p.mouse.down();
+  await p.mouse.move(hx, 495, { steps: 5 });
+  await p.waitForFunction(() => document.querySelector('#bloques').getBoundingClientRect().bottom < 440, null, { timeout: 5000 });
+  await p.mouse.up();
+  assert.equal((await orden()).at(-1), 'Calentamiento');
+  await p.setViewportSize({ width: 1920, height: 950 });
+  for (let n = 4; n > 0; n -= 1) await fila(p, n).getByRole('button', { name: 'Subir' }).click();
+  assert.deepEqual(await orden(), inicial);
+  paso('Los bloques se arrastran con el ratón, con Escape se cancela y la página baja sola');
+
+  const barra = (n) => p.locator('#grafico .tramo').nth(n);
+  const valor = async (n, nombre) => Number(await fila(p, n).getByLabel(nombre, { exact: true }).inputValue());
+  await arrastrar(barra(2), -60); // primera serie
+  const subida = await valor(1, 'Potencia de la serie');
+  assert.ok(subida > 115 && subida < 150, `subió a ${subida}`);
+  assert.equal(await valor(1, 'Potencia del descanso'), 50);
+  assert.equal(await valor(3, 'Potencia de la serie'), 105);
+  await arrastrar(barra(3), 2000); // el descanso, hasta el suelo
+  assert.equal(await valor(1, 'Potencia del descanso'), 20);
+  await arrastrar(barra(2), -3000);
+  assert.equal(await valor(1, 'Potencia de la serie'), 300);
+  await arrastrar(barra(2), 80, { soltar: false });
+  assert.notEqual(await valor(1, 'Potencia de la serie'), 300);
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  assert.equal(await valor(1, 'Potencia de la serie'), 300);
+  await arrastrar(barra(0), -10); // el principio de la rampa
+  assert.ok(await valor(0, 'Potencia al empezar') > 50);
+  assert.equal(await valor(0, 'Potencia al acabar'), 75);
+  await fila(p, 0).getByLabel('Potencia al empezar').fill('50');
+  await fila(p, 1).getByLabel('Potencia de la serie').fill('105');
+  await fila(p, 1).getByLabel('Potencia del descanso').fill('50');
+  await barra(2).click();
+  assert.equal(await fila(p, 1).getByLabel('Número de series').evaluate((c) => c === document.activeElement), true);
+  const potencias = async () => [await valor(1, 'Potencia de la serie'), await valor(1, 'Potencia del descanso')];
+  const alargar = async (n, dx, { dy = 0, borde = false, soltar = true } = {}) => {
+    const c = await barra(n).boundingBox();
+    const [x, y] = [borde ? c.x + c.width - 1 : c.x + c.width / 2, c.y + c.height / 2];
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.mouse.move(x + dx, y + dy, { steps: 10 });
+    if (soltar) await p.mouse.up();
+  };
+  const antesDeAlargar = [await potencias(), await p.textContent('#total')];
+  await alargar(2, 60, { dy: 25 }); // torcido, pero más a lo ancho
+  const minutosSerie = await valor(1, 'Duración de cada serie, minutos');
+  assert.ok(minutosSerie > 5 && minutosSerie < 13, `alargó a ${minutosSerie}`);
+  assert.deepEqual(await potencias(), antesDeAlargar[0], 'alargar no toca la potencia');
+  assert.notEqual(await p.textContent('#total'), antesDeAlargar[1]);
+  await alargar(2, -2000);
+  assert.deepEqual([await valor(1, 'Duración de cada serie, minutos'), await valor(1, 'Duración de cada serie, segundos')], [0, 5]);
+  await alargar(3, -2000); // el descanso no llega a desaparecer
+  assert.equal(await valor(1, 'Descanso entre series, segundos'), 5);
+  await fila(p, 1).getByLabel('Duración de cada serie, minutos').fill('5');
+  await fila(p, 1).getByLabel('Duración de cada serie, segundos').fill('0');
+  await fila(p, 1).getByLabel('Descanso entre series, minutos').fill('3');
+  await fila(p, 1).getByLabel('Descanso entre series, segundos').fill('0');
+  await p.focus('#nombre');
+  await alargar(1, 50, { borde: true, dy: -100, soltar: false }); // por el borde siempre es duración, y Escape la devuelve
+  assert.ok(await valor(0, 'Duración, minutos') > 10);
+  await foto(p, 'alargando');
+  await p.keyboard.press('Escape');
+  await p.mouse.up();
+  assert.deepEqual([await valor(0, 'Duración, minutos'), await valor(0, 'Potencia al acabar')], [10, 75]);
+  await alargar(2, 5, { dy: -60 }); // más a lo alto: solo potencia
+  assert.equal(await valor(1, 'Duración de cada serie, minutos'), 5);
+  assert.ok((await potencias())[0] > 105);
+  await fila(p, 1).getByLabel('Potencia de la serie').fill('105');
+  assert.deepEqual([await potencias(), await p.textContent('#total')], antesDeAlargar);
+  paso('Se tira de las barras para cambiar los vatios, y un clic sigue llevando al bloque');
+
   await p.click('#guardar');
   assert.match(await aviso(p), /Ponle un nombre/);
   await p.fill('#nombre', 'Umbral <b>doble</b>');

@@ -1,0 +1,59 @@
+// Pasa un FIT nuestro por el lector oficial de Garmin. Necesita el paquete @garmin/fitsdk.
+// Uso: NODE_PATH=carpeta/node_modules node pruebas/fit-oficial.mjs [archivo.fit donde dejarlo]
+import assert from 'node:assert/strict';
+import { writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { crearFit } from '../js/salidas/fit.js';
+
+const { Decoder, Stream } = createRequire(import.meta.url)('@garmin/fitsdk');
+
+// Una hora inventada, con una pausa de 5 minutos a la mitad y un minuto sin pulso
+const INICIO = Date.UTC(2026, 0, 15, 17, 30);
+const trozos = [];
+for (let s = 0; s < 3600; s += 60) {
+  const pausa = s >= 1800 ? 300 : 0;
+  trozos.push({
+    n: trozos.length,
+    tramo: pausa ? 1 : 0,
+    fuente: 'pedales',
+    puntos: Array.from({ length: 60 }, (_, i) => {
+      const t = s + i;
+      return [t + pausa, Math.round(180 + 60 * Math.sin(t / 90)), Math.round(88 + 5 * Math.sin(t / 40)), s === 600 ? null : Math.round(140 + 15 * Math.sin(t / 200))];
+    }),
+  });
+}
+const ficha = { version: 1, id: 'inventada', inicio: INICIO, estado: 'terminada', duracion: 3600000, cortes: 0 };
+const bytes = crearFit({ ficha, trozos }, 60);
+if (process.argv[2]) await writeFile(process.argv[2], bytes);
+
+const lector = new Decoder(Stream.fromByteArray([...bytes]));
+assert.equal(lector.isFIT(), true);
+assert.equal(lector.checkIntegrity(), true);
+const { messages: m, errors } = lector.read();
+assert.deepEqual(errors, []);
+assert.equal(m.fileIdMesgs[0].type, 'activity');
+assert.equal(m.fileIdMesgs[0].manufacturer, 'development');
+assert.equal(m.fileIdMesgs[0].productName, 'RoadAsturias');
+assert.equal(m.recordMesgs.length, 3600);
+assert.deepEqual(m.recordMesgs[0], { timestamp: new Date(INICIO), heartRate: 140, cadence: 88, power: 180 });
+assert.equal(m.recordMesgs[620].heartRate, undefined);
+assert.deepEqual(m.eventMesgs.map((e) => [e.event, e.eventType]), [['timer', 'start'], ['timer', 'stopAll'], ['timer', 'start'], ['timer', 'stopAll']]);
+const vatios = m.recordMesgs.map((r) => r.power);
+for (const [resumen, clave] of [[m.sessionMesgs[0], 'session'], [m.lapMesgs[0], 'lap']]) {
+  assert.equal(resumen.event, clave);
+  assert.equal(resumen.sport, 'cycling');
+  assert.equal(resumen.subSport, 'indoorCycling');
+  assert.equal(resumen.totalTimerTime, 3600);
+  assert.equal(resumen.totalElapsedTime, 3900);
+  assert.equal(+resumen.startTime, INICIO);
+  assert.equal(resumen.maxPower, Math.max(...vatios));
+  assert.equal(resumen.totalWork, vatios.reduce((a, b) => a + b));
+  for (const dato of ['avgPower', 'avgCadence', 'maxCadence', 'avgHeartRate', 'maxHeartRate']) assert.ok(resumen[dato] > 0, dato);
+}
+assert.equal(m.lapMesgs[0].lapTrigger, 'sessionEnd');
+assert.equal(m.sessionMesgs[0].trigger, 'activityEnd');
+assert.equal(m.activityMesgs[0].event, 'activity');
+assert.equal(m.activityMesgs[0].numSessions, 1);
+assert.equal(m.activityMesgs[0].localTimestamp - m.activityMesgs[0].timestamp / 1000 + 631065600, 3600);
+console.log(`✓ El lector oficial de Garmin entiende el archivo: ${m.recordMesgs.length} puntos, ${bytes.length} bytes`);
+console.log(JSON.stringify(m.sessionMesgs[0]));
