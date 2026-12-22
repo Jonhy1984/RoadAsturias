@@ -99,12 +99,13 @@ export class Vista {
     // Lo quieto no se recalcula en cada imagen
     this.velodromo.grupo.updateMatrixWorld(true);
     this.velodromo.preparar(pintor);
-    await respiro();
+    await this.#esperarTarjeta();
     this.cielos = {};
     for (const nombre of Object.keys(AMBIENTES)) {
       const cielo = pintarCielo(pintor, nombre);
+      await this.#esperarTarjeta();
       this.cielos[nombre] = { cielo, reflejos: crearReflejos(pintor, nombre, cielo) };
-      await respiro();
+      await this.#esperarTarjeta();
     }
     this.ponerAmbiente(ambiente);
     this.#ponerCalidad(0);
@@ -112,6 +113,22 @@ export class Vista {
     pintor.setRenderTarget(this.revelado.papel);
     await pintor.compileAsync(this.escena, this.ojo);
     pintor.setRenderTarget(null);
+    await this.#esperarTarjeta();
+    // Una imagen de prueba, que es la que sube las piezas a la tarjeta
+    this.revelado.pintar(this.escena, this.ojo);
+    await this.#esperarTarjeta();
+  }
+
+  /** Espera a que la tarjeta gráfica acabe lo pedido, pero sin parar la página: si no, los datos no entran y parece un corte. */
+  async #esperarTarjeta() {
+    const gl = this.pintor.getContext();
+    const testigo = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    if (!testigo) return;
+    const tope = performance.now() + 20000;
+    do await new Promise((sigue) => { setTimeout(sigue, 15); });
+    while (gl.clientWaitSync(testigo, 0, 0) === gl.TIMEOUT_EXPIRED && performance.now() < tope);
+    gl.deleteSync(testigo);
   }
 
   /** @param nombre 'dia' o 'noche' */
