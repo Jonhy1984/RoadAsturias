@@ -26,7 +26,7 @@ function ponerBluetoothFalso() {
   const crear = (nombre, servicios) => {
     const aparato = new EventTarget();
     const canales = {};
-    Object.assign(aparato, { name: nombre, rechazar: 0, conexiones: 0, canales, mudo: false });
+    Object.assign(aparato, { name: nombre, servicios, rechazar: 0, conexiones: 0, canales, mudo: false });
     aparato.gatt = {
       connected: false,
       async connect() {
@@ -187,7 +187,7 @@ try {
   await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 3 cortes');
   paso('Desconectar a mano no cuenta como corte ni se reconecta');
 
-  assert.match(await p.textContent('#registro'), /CORTE de los pedales.*\(\d+\.\d s de enlace, \d+ datos, último hace \d+\.\d s, mayor hueco anterior \d+\.\d s\)/);
+  assert.match(await p.textContent('#registro'), /CORTE de los pedales.*\(con vatios desde hacía \d+\.\d s, \d+\.\d s de enlace, \d+ datos, último hace \d+\.\d s, mayor hueco anterior \d+\.\d s\)/);
   paso('El informe cuenta cómo iba la señal antes de cada corte');
 
   await p.evaluate(() => { falso.aparatos.rodillo.lento = 1500; });
@@ -233,8 +233,23 @@ try {
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.click('#conectar-rodillo');
   await texto(p, 'comparar', '250');
+  assert.deepEqual(await p.evaluate(() => Object.keys(falso.aparatos.rodillo.canales)), ['indoor_bike_data']);
   await foto(p, 'movil');
   paso('Cabe en el móvil');
+  await p.close();
+
+  p = await abrir();
+  await p.evaluate(() => { falso.aparatos.rodillo.servicios.fitness_machine.indoor_bike_data[4] = 0; });
+  await p.click('#conectar-rodillo');
+  await texto(p, 'registro', 'hay vatios sin cadencia', 9000);
+  await p.waitForFunction(() => Object.keys(falso.aparatos.rodillo.canales).length === 2);
+  await p.evaluate(() => { falso.aparatos.rodillo.servicios.fitness_machine.indoor_bike_data.fill(0, 6); falso.aparatos.rodillo.servicios.cycling_power.cycling_power_measurement[2] = 0; });
+  await texto(p, 'registro', 'deja de marcar vatios');
+  await p.evaluate(() => falso.aparatos.rodillo.caer());
+  await texto(p, 'registro', 'CORTE de el rodillo.*sin vatios desde hacía');
+  await p.waitForFunction(() => Object.keys(falso.aparatos.rodillo.canales).length === 2);
+  assert.deepEqual(p.errores, []);
+  paso('Al rodillo se le pide una sola fuente, y la de reserva solo si falta la cadencia');
 } finally {
   await navegador.close();
   servidor.close();

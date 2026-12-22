@@ -5,6 +5,8 @@ const LIMITE_CONEXION = 20000;
 const INTENTOS_PRIMERA_VEZ = 3;
 /** Si está conectado pero mudo este tiempo, se rehace la conexión una vez. */
 const MUDO = 15000;
+/** Pedaleando este tiempo sin que llegue cadencia, se pide también la fuente de reserva. */
+const SIN_CADENCIA = 5000;
 
 const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
 
@@ -22,6 +24,8 @@ export class AparatoBluetooth extends Aparato {
   #enlazando = false;
   #prueba = null; // el intento de conexión en curso
   #rehechoPorMudo = false;
+  #servidor = null;
+  #conReserva = false;
 
   /** Abre la ventana de Chrome para elegir aparato. Tiene que venir de una pulsación. */
   async elegir({ todos = false } = {}) {
@@ -41,6 +45,7 @@ export class AparatoBluetooth extends Aparato {
     this.registrar(`elegido «${this.nombreReal}»`);
     dispositivo.addEventListener('gattserverdisconnected', this.#alCaer);
     this.reiniciarLectura();
+    this.#conReserva = false;
     this.ponerEstado('conectando');
     await this.#enlazar(INTENTOS_PRIMERA_VEZ);
   }
@@ -61,11 +66,22 @@ export class AparatoBluetooth extends Aparato {
   /** Se llama cada segundo. */
   vigilar(ahora = performance.now()) {
     if (this.estado !== 'conectado') return;
+    this.#pedirReservaSiHaceFalta(ahora);
     if (ahora - this.ultimoDato < MUDO) { this.#rehechoPorMudo = false; return; }
     if (this.#rehechoPorMudo) return;
     this.#rehechoPorMudo = true;
     this.registrar('conectado pero mudo: rehago la conexión');
     this.#reconectar();
+  }
+
+  #pedirReservaSiHaceFalta(ahora) {
+    if (this.#conReserva || this.ftmsDaCadencia || this.sinCadenciaDesde === null) return;
+    if (ahora - this.sinCadenciaDesde < SIN_CADENCIA) return;
+    this.#conReserva = true; // se recuerda para las siguientes reconexiones
+    const fuente = this.ficha.fuentes.find((f) => f.reserva);
+    this.registrar(`hay vatios sin cadencia: pido también ${fuente.id}`);
+    this.#enganchar(fuente, this.#servidor, this.#dispositivo, this.#prueba)
+      .catch((error) => this.registrar(`${fuente.id} no disponible (${error.name}: ${error.message})`));
   }
 
   #alCaer = () => {
@@ -120,23 +136,30 @@ export class AparatoBluetooth extends Aparato {
       if (this.#dispositivo !== dispositivo) dispositivo.gatt.disconnect();
       return;
     }
+    this.#servidor = servidor;
     let enganchadas = 0;
     let ultimoError;
     // De una en una: Chrome no admite dos operaciones a la vez con el mismo aparato
-    for (const { id, servicio, caracteristica } of this.ficha.fuentes) {
+    for (const fuente of this.ficha.fuentes) {
       if (!prueba.vigente) return;
+      if (fuente.reserva && enganchadas && !this.#conReserva) continue;
       try {
-        const canal = await (await servidor.getPrimaryService(servicio)).getCharacteristic(caracteristica);
-        canal.addEventListener('characteristicvaluechanged', () => {
-          if (prueba.vigente && dispositivo === this.#dispositivo) this.recibir(id, canal.value);
-        });
-        await canal.startNotifications();
+        await this.#enganchar(fuente, servidor, dispositivo, prueba);
         enganchadas += 1;
       } catch (error) {
+        if (!prueba.vigente) return; // ya hay otro intento en marcha
         ultimoError = error;
-        this.registrar(`${id} no disponible (${error.name}: ${error.message})`);
+        this.registrar(`${fuente.id} no disponible (${error.name}: ${error.message})`);
       }
     }
     if (!enganchadas) throw ultimoError;
+  }
+
+  async #enganchar({ id, servicio, caracteristica }, servidor, dispositivo, prueba) {
+    const canal = await (await servidor.getPrimaryService(servicio)).getCharacteristic(caracteristica);
+    canal.addEventListener('characteristicvaluechanged', () => {
+      if (prueba.vigente && dispositivo === this.#dispositivo) this.recibir(id, canal.value);
+    });
+    await canal.startNotifications();
   }
 }
