@@ -1,0 +1,118 @@
+// Qué es una salida guardada: la ficha, sus puntos y las cuentas. Sin pantalla ni almacén.
+//
+// Ficha: { version, id, inicio, estado: 'abierta' | 'terminada', duracion, cortes, persona, simulada,
+//          ftp, interrumpida, resumen }
+//   inicio en milisegundos de reloj; duracion en milisegundos de cronómetro (sin pausas).
+//   persona es el nombre que se le ponga, o null si no se ha dicho.
+//   ftp es el que había puesto en este Chrome ese día, para los colores, o null.
+//   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
+// Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
+//   El tramo sube de uno en uno con cada pausa, y la fuente es la que mandaba en los vatios.
+//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso], con null donde no llegó dato.
+
+export const VERSION = 1;
+export const PUNTOS_POR_TROZO = 60;
+export const LARGO_NOMBRE = 30;
+
+export function fichaNueva({ id, inicio, simulada = false, ftp = null }) {
+  return {
+    version: VERSION, id, inicio, estado: 'abierta', duracion: 0, cortes: 0,
+    persona: null, simulada, ftp, interrumpida: false, resumen: null,
+  };
+}
+
+/** Deja un nombre presentable, o null si no hay nada. */
+export function limpiarNombre(texto) {
+  return String(texto ?? '').trim().replace(/\s+/g, ' ').slice(0, LARGO_NOMBRE) || null;
+}
+
+/** Los puntos en fila, con el segundo de cronómetro (sin pausas) en el que cayó cada uno. */
+export function enFila(trozos) {
+  const fila = [];
+  let tramo;
+  let quitar = 0; // segundos parados hasta aquí
+  for (const trozo of trozos) {
+    for (const [segundo, vatios, cadencia, pulso] of trozo.puntos) {
+      if (trozo.tramo !== tramo) {
+        const anterior = fila.at(-1);
+        quitar = anterior ? segundo - anterior.crono - 1 : segundo;
+        tramo = trozo.tramo;
+      }
+      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso });
+    }
+  }
+  return fila;
+}
+
+function media(valores) {
+  return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) / valores.length) : null;
+}
+const maximo = (valores) => valores.reduce((a, b) => Math.max(a, b), -Infinity);
+
+/** Medias, máximos y trabajo. La media de cadencia no cuenta los ratos sin dar pedales. */
+export function resumir(trozos) {
+  const fila = enFila(trozos);
+  const de = (clave) => fila.map((p) => p[clave]).filter((v) => v !== null);
+  const [vatios, cadencia, pulso] = ['vatios', 'cadencia', 'pulso'].map(de);
+  const tope = (valores) => (valores.length ? maximo(valores) : null);
+  return {
+    vatios: media(vatios),
+    maxVatios: tope(vatios),
+    cadencia: media(cadencia.filter((c) => c > 0)),
+    maxCadencia: tope(cadencia),
+    pulso: media(pulso),
+    maxPulso: tope(pulso),
+    // Un vatio durante un segundo es un julio
+    julios: vatios.length ? vatios.reduce((a, b) => a + b, 0) : null,
+    fuentes: [...new Set(trozos.filter((t) => t.puntos.length).map((t) => t.fuente))],
+  };
+}
+
+// ---------- Comprobar lo que viene de una copia ----------
+
+const entero = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+const SEGUNDOS_MAXIMOS = 7 * 24 * 3600;
+
+function leerTrozo(trozo, n) {
+  const fallo = new Error('Tiene datos estropeados');
+  if (!Array.isArray(trozo?.puntos) || !trozo.puntos.length || !entero(trozo.tramo, 0, 1e6)) throw fallo;
+  if (!['pedales', 'rodillo'].includes(trozo.fuente)) throw fallo;
+  const puntos = trozo.puntos.map((punto) => {
+    if (!Array.isArray(punto) || !entero(punto[0], 0, SEGUNDOS_MAXIMOS)) throw fallo;
+    const datos = [1, 2, 3].map((i) => punto[i] ?? null);
+    if (datos.some((v) => v !== null && !entero(v, -32768, 65534))) throw fallo;
+    return [punto[0], ...datos];
+  });
+  return { n, tramo: trozo.tramo, fuente: trozo.fuente, puntos };
+}
+
+/** Devuelve { ficha, trozos } limpios a partir de una salida venida de fuera, o falla explicando por qué. */
+export function leerSalida(dato) {
+  const ficha = dato?.ficha;
+  if (!ficha || !Array.isArray(dato.trozos)) throw new Error('No es una salida de RoadAsturias');
+  if (ficha.version !== VERSION) throw new Error('Es de otra versión del programa');
+  if (typeof ficha.id !== 'string' || !ficha.id || !entero(ficha.inicio, 1, 8e15)) throw new Error('No dice cuándo fue');
+  const trozos = dato.trozos.map(leerTrozo);
+  const segundos = trozos.flatMap((t) => t.puntos.map((p) => p[0]));
+  if (!segundos.length) throw new Error('No tiene datos');
+  const tramos = trozos.map((t) => t.tramo);
+  const desordenado = (lista, mal) => lista.some((v, i) => i > 0 && mal(lista[i - 1], v));
+  if (desordenado(segundos, (a, b) => b <= a) || desordenado(tramos, (a, b) => b < a)) throw new Error('Tiene datos desordenados');
+  return {
+    ficha: {
+      ...fichaNueva({
+        id: ficha.id,
+        inicio: ficha.inicio,
+        simulada: ficha.simulada === true,
+        ftp: entero(ficha.ftp, 1, 2000) ? ficha.ftp : null,
+      }),
+      estado: 'terminada',
+      duracion: ficha.duracion >= 0 && ficha.duracion <= SEGUNDOS_MAXIMOS * 1000 ? ficha.duracion : enFila(trozos).length * 1000,
+      cortes: entero(ficha.cortes, 0, 1e6) ? ficha.cortes : 0,
+      persona: limpiarNombre(ficha.persona),
+      interrumpida: ficha.interrumpida === true,
+      resumen: resumir(trozos),
+    },
+    trozos,
+  };
+}

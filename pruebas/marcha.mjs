@@ -102,7 +102,7 @@ const ENTRENOS = [
 const navegador = await chromium.launch();
 const errores = [];
 async function abrir({ manda = 'pedales', ftp = 200, ...opciones } = {}) {
-  const p = await (await navegador.newContext({ viewport: { width: 1920, height: 950 }, ...opciones })).newPage();
+  const p = await (await navegador.newContext({ viewport: { width: 1920, height: 950 }, deviceScaleFactor: capturas ? 2 : 1, ...opciones })).newPage();
   p.on('pageerror', (e) => errores.push(e.message));
   p.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && errores.push(m.text()));
   await p.addInitScript(ponerFalsos);
