@@ -1,5 +1,6 @@
 // La página de entrenos: la biblioteca por carpetas y el editor de bloques.
 import { borrar, deSerie, guardar, guardarFtp, leerFtp, propios } from './almacen.js';
+import { arrastrable } from './arrastrar.js';
 import { Grafico, claseZona, miniatura } from './grafico.js';
 import {
   CARPETAS, LIMITES, TIPOS, ZONAS, bloqueNuevo, cambiarUnidad, dentro, duracion, encajar, enLaOtra,
@@ -163,10 +164,44 @@ $('nuevo').addEventListener('click', () => editar(entrenoNuevo(abierta === 'toda
 
 // ---------- Editor ----------
 
-const grafico = new Grafico($('grafico'), (bloque) => {
-  const fila = $('bloques').children[bloque];
-  fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  fila.querySelector('input').focus({ preventScroll: true });
+const grafico = new Grafico($('grafico'), {
+  alElegir: (bloque) => {
+    const fila = $('bloques').children[bloque];
+    fila.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    fila.querySelector('input').focus({ preventScroll: true });
+  },
+  alTirar: (tramo, parte, incremento) => {
+    const { bloques, unidad } = borrador;
+    const paso = unidad === 'ftp' ? 1 : 5;
+    const mover = (valor) => (incremento ? encajar(Math.round((valor + incremento) / paso) * paso, LIMITES[unidad]) : valor);
+    const bloque = bloques[tramo.bloque];
+    if ('desde' in bloque) {
+      if (parte !== 'hasta') bloque.desde = mover(tramo.desde);
+      if (parte !== 'desde') bloque.hasta = mover(tramo.hasta);
+    } else if (tramo.tipo === 'descanso') bloque.descanso.valor = mover(tramo.desde);
+    else bloque.valor = mover(tramo.desde);
+    for (const campo of $('bloques').children[tramo.bloque].querySelectorAll('input')) campo.sincronizar?.();
+    refrescar();
+  },
+});
+
+/** Los bloques con uno cambiado de sitio. */
+function movido(de, a) {
+  const bloques = [...borrador.bloques];
+  bloques.splice(a, 0, ...bloques.splice(de, 1));
+  return bloques;
+}
+
+arrastrable($('bloques'), {
+  asa: '.asa',
+  alPasar: (de, a) => {
+    grafico.pintar({ ...borrador, bloques: movido(de, a) }, ftp);
+    grafico.resaltar(a);
+  },
+  alSoltar: (de, a) => {
+    borrador.bloques = movido(de, a);
+    pintarBloques();
+  },
 });
 
 function editar(entreno, nuevo = false) {
@@ -212,6 +247,7 @@ function pintarBloques() {
 function campoNumero(nombre, limites, leer, poner, paso = 1) {
   const campo = crear('input', { type: 'number', inputMode: 'numeric', min: limites.min, max: limites.max, step: paso, value: leer() });
   campo.setAttribute('aria-label', nombre);
+  campo.sincronizar = () => { campo.value = leer(); };
   campo.addEventListener('input', () => {
     const valor = campo.value === '' ? NaN : Number(campo.value);
     const vale = dentro(valor, limites);
@@ -297,7 +333,7 @@ function filaBloque(bloque, i) {
     return b;
   };
   const mover = (a) => () => {
-    bloques.splice(a, 0, ...bloques.splice(i, 1));
+    borrador.bloques = movido(i, a);
     pintarBloques();
     // El foco sigue al bloque; si ya no puede ir más allá, pasa a la otra flecha
     const [subir, bajar] = $('bloques').children[a].querySelectorAll('.mover button');
@@ -305,6 +341,7 @@ function filaBloque(bloque, i) {
     (esta.disabled ? laOtra : esta).focus();
   };
   const fila = crear('li', { className: 'caja bloque' },
+    crear('span', { className: 'asa', title: 'Arrastra para cambiarlo de sitio', ariaHidden: 'true' }),
     crear('h3', { textContent: TIPOS[bloque.tipo] }), campos,
     crear('div', { className: 'mover' },
       boton('↑', 'Subir', i === 0, mover(i - 1)),
@@ -319,7 +356,7 @@ function filaBloque(bloque, i) {
         pintarBloques();
         avisar(`Quitado: ${TIPOS[bloque.tipo].toLowerCase()}.`, {
           deshacer: () => {
-            bloques.splice(i, 0, bloque);
+            borrador.bloques.splice(i, 0, bloque);
             pintarBloques();
             avisar('');
           },
