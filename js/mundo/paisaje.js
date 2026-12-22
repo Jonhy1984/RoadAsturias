@@ -306,11 +306,15 @@ function crearCalzada(via) {
   };
   // Cada rotonda parte la carretera; si está al final, ahí se acaba
   const tramos = [[0, via.largo]];
-  for (const { s: [entra, sale] } of via.rotondas) {
+  const { ramal } = via.ficha;
+  via.rotondas.forEach(({ s: [entra, sale] }, i) => {
     const [desde] = tramos.pop();
-    tramos.push([desde, sale >= via.largo - 1 ? via.largo : entra + 9]);
-    if (sale < via.largo - 1) tramos.push([sale - 9, via.largo]);
-  }
+    const ultima = sale >= via.largo - 1;
+    // La de lo alto de un ramal acaba ahí, y la carretera sigue desde la rotonda de la que salía
+    const arriba = i === ramal?.arriba;
+    tramos.push([desde, ultima || arriba ? sale : entra + 9]);
+    if (!ultima) tramos.push([arriba ? (ramal.salto + 1) * via.paso : sale - 9, via.largo]);
+  });
   // En el salto del túnel también se corta
   const corte = tramos.findIndex(([a, b]) => via.saltoEn > a && via.saltoEn < b);
   if (via.saltoEn && corte >= 0) tramos.splice(corte, 1, [tramos[corte][0], via.saltoEn - 0.01], [via.saltoEn, tramos[corte][1]]);

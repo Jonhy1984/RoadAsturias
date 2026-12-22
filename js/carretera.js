@@ -18,6 +18,7 @@ const RUTAS = [
   { nombre: 'El Fito', archivo: 'vuelta-el-fito', hasta: 'La Villa, Colunga, Arriondas y Nava', km: '140,9', como: 'vuelta redonda', alto: 'Punto más alto: 576 m' },
   { nombre: 'La Colladona', archivo: 'vuelta-las-cuencas', hasta: 'Langreo, Laviana, Mieres y San Tirso', km: '135,0', como: 'vuelta por las cuencas', alto: 'Punto más alto: 843 m' },
   { nombre: 'La Colladiella', archivo: 'vuelta-la-colladiella', hasta: 'San Tirso, Turón y la Camperona', km: '124,3', como: 'vuelta redonda', alto: 'Punto más alto: 838 m' },
+  { nombre: 'La Cobertoria', archivo: 'vuelta-la-cobertoria', hasta: 'San Tirso, Pola de Lena y la Mozqueta', km: '147,4', como: 'vuelta redonda', alto: 'Punto más alto: 1.174 m' },
   { nombre: 'Avilés', archivo: 'vuelta-aviles', hasta: 'La Campa, La Pola, Lugones y la Miranda', km: '113,2', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'Pravia', archivo: 'vuelta-pravia', hasta: 'Avilés, Salinas, Pravia y Santullano', km: '104,1', como: 'vuelta por Avilés', alto: 'Punto más alto: 284 m' },
   { nombre: 'Los Lagos', archivo: 'gijon-los-lagos', hasta: 'Nava, Arriondas, Cangas y Covadonga', km: '202,6', como: 'ida y vuelta', alto: 'Punto más alto: 1.122 m' },
@@ -58,11 +59,13 @@ function cifras() {
   $('pendiente').textContent = conComa(Math.round(p.pendiente * 10) / 10 + 0, 1);
   $('kilometro').textContent = conComa(estado.rodado / 1000, 1);
   $('altura').textContent = conComa(p.y, 0);
-  const { vuelta, metas } = via.ficha;
+  const { vuelta, metas, ramal } = via.ficha;
   const x = (vuelta ? estado.rodado / vista.recorrido.largo : p.s / via.largo) * 1000;
   $('aqui').setAttribute('x1', x);
   $('aqui').setAttribute('x2', x);
-  if (vuelta) $('sentido').textContent = `hacia ${(p.vuelve ? metas.at(-1) : metas.find(([, s]) => s > p.s) ?? metas.at(-1))[0]} →`;
+  // Bajando del puerto por donde se subió, lo siguiente es la rotonda de la que se salía
+  if (ramal && p.vuelve && estado.rodado < vista.recorrido.mitad) $('sentido').textContent = `hacia ${ramal.regreso} →`;
+  else if (vuelta) $('sentido').textContent = `hacia ${(p.vuelve ? metas.at(-1) : metas.find(([, s]) => s > p.s) ?? metas.at(-1))[0]} →`;
   else $('sentido').textContent = p.vuelve ? '← de vuelta a Gijón' : `hacia ${via.ficha.destino} →`;
 }
 
