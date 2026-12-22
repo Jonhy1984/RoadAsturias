@@ -19,7 +19,7 @@ const POSTURAS = {
   dePie: { cadera: V(0, 1.1, 0.03), inclinacion: 0.7 },
 };
 // Cuánto se inclina cada tramo de la espalda respecto a la inclinación general: la espalda se curva
-const CURVA = { pelvis: 0.62, cintura: 0.86, pecho: 1.1, alto: 1.18, cuello: 0.66 };
+const CURVA = { pelvis: 0.62, cintura: 0.86, pecho: 1.1, alto: 1.18, cuello: 0.56 };
 
 const mezclar = (a, b, t) => a + (b - a) * t;
 const suave = (x) => x * x * (3 - 2 * x);
@@ -75,6 +75,7 @@ export async function cargarModelo(carpeta = 'modelos/') {
   return {
     mallas,
     huesos: ficha.huesos,
+    pares: ficha.pares,
     juntas: Object.fromEntries(Object.entries(ficha.juntas).map(vector)),
     manos: Object.fromEntries(Object.entries(ficha.manos).map(vector)),
   };
@@ -123,6 +124,7 @@ export class Ciclista {
   #levantado = 0; // 0 sentado, 1 de pie
   #reloj = 0;
   #juntas;
+  #pares;
   #huesos = {};
   #giros = {};
   #sitios = {};
@@ -160,6 +162,7 @@ export class Ciclista {
     }
     this.grupo.add(this.bici, this.cuerpo);
 
+    this.#pares = modelo.pares;
     const j = this.#juntas = modelo.juntas;
     const entre = (a, b) => V(0, 0, 0).subVectors(j[b], j[a]);
     this.lados = [['L', 1], ['R', -1]].map(([s, lado]) => {
@@ -246,6 +249,10 @@ export class Ciclista {
     this.#poner('cabeza', this.#junta('cabeza', 'cuello'), girar(0.12 + 0.16 * limitar(esfuerzo - 0.5, 0, 0.8) + golpe * 0.015 * alzado, giro * 0.28, giro * 0.14));
 
     for (const l of this.lados) this.#moverLado(l, fase, dando, alzado, esfuerzo);
+    // Cada articulación reparte su giro en tres pasos, para que la carne no se estrangule
+    for (const [padre, hijo] of this.#pares) {
+      for (const k of [1, 2, 3]) this.#poner(`paso${k}${hijo}`, this.#sitios[hijo], this.#giros[padre].clone().slerp(this.#giros[hijo], k / 4));
+    }
   }
 
   #moverLado({ s, lado, largo, reposo }, fase, dando, alzado, esfuerzo) {
@@ -264,12 +271,10 @@ export class Ciclista {
     const pierna = V(0, 0, 0).subVectors(tobillo, rodilla);
     const bisagraPierna = V(0, 0, 0).crossVectors(pierna, muslo).normalize().lerp(V(1, 0, 0), 0.3);
     this.#poner(`muslo${s}`, ingle, giroEntre(reposo.muslo, base(muslo, bisagraPierna)));
-    // El glúteo se reparte el giro entre la cadera y el muslo
-    for (const k of [1, 2, 3]) this.#poner(`gluteo${k}${s}`, ingle, this.#giros.pelvis.clone().slerp(this.#giros[`muslo${s}`], k / 4));
     this.#poner(`pierna${s}`, rodilla, giroEntre(reposo.pierna, base(pierna, bisagraPierna)));
 
     // El hombro se adelanta al estirarse hacia el manillar
-    const clavicula = new T.Quaternion().setFromAxisAngle(V(0, 1, 0), -0.3 * lado).premultiply(this.#giros.alto);
+    const clavicula = new T.Quaternion().setFromEuler(new T.Euler(0, -0.24 * lado, -0.1 * lado)).premultiply(this.#giros.alto);
     this.#poner(`clavicula${s}`, this.#junta(`clavicula${s}`, 'alto'), clavicula);
     const hombro = this.#junta(`brazo${s}`, `clavicula${s}`);
     // La mano rodea la maneta: los nudillos hacia delante y la palma hacia dentro y abajo
