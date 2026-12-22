@@ -25,7 +25,12 @@ function materialHaz() {
         gl_Position = projectionMatrix * p;
       }`,
     fragmentShader: `varying float alto; varying vec3 n, ojo, tinte;
-      void main() { float f = pow(abs(dot(normalize(n), normalize(ojo))), 2.2); gl_FragColor = vec4(tinte * f * pow(alto, 1.7), 1.0); }`,
+      void main() {
+        // En el filo de abajo «alto» puede pasarse de cero, y algunas tarjetas sacaban ahí un aro negro
+        if (alto < 0.01) discard;
+        float f = pow(abs(dot(normalize(n), normalize(ojo))), 2.2);
+        gl_FragColor = vec4(tinte * f * pow(alto, 1.7), 1.0);
+      }`,
   });
 }
 
