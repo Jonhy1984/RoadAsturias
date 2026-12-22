@@ -4,7 +4,7 @@ import { enLaOtra, tramos } from './modelo.js';
 
 /** Lo que se pide cuando hay que dejar las piernas sueltas: al arrancar, en pausa, al parar y sin pedalear. */
 export const SUELTO = 50;
-export const INTENSIDAD = { min: 50, max: 130, paso: 5 };
+export const INTENSIDAD = { min: 50, max: 130, paso: 1 };
 
 const MINIMO = 30;
 const SUBIDA = 50; // vatios por segundo, para que un salto grande tarde unos segundos
