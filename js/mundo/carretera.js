@@ -73,11 +73,16 @@ export class Carretera {
     this.largo = ficha.largo;
     this.paso = ficha.largo / (x.length - 1);
     const n = x.length;
+    // En el túnel que lleva de El Molinón a Roces la carretera salta de un sitio a otro, entre los puntos «salto» y «salto + 1»
+    const { salto } = ficha;
+    const juntos = (i, j) => salto === undefined || (i <= salto) === (j <= salto);
+    this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
     for (const r of this.rotondas) {
       // La rotonda es llana, y la carretera llega a ella sin escalón
       r.y = y[Math.round(r.s[0] / this.paso)];
       y.forEach((alto, i) => {
+        if (!juntos(i, Math.round(r.s[0] / this.paso))) return;
         const fuera = Math.max(r.s[0] - i * this.paso, i * this.paso - r.s[1], 0);
         if (fuera < 160) y[i] = mezclar(r.y, alto, suave(0, i * this.paso < r.s[0] ? 40 : 160, fuera));
       });
@@ -85,14 +90,29 @@ export class Carretera {
     const rumbo = new Float64Array(n);
     for (let i = 0; i < n; i += 1) {
       const [a, b] = [Math.max(0, i - 1), Math.min(n - 1, i + 1)];
-      const r = Math.atan2(x[b] - x[a], z[b] - z[a]);
+      const r = Math.atan2(this.#vecino(x, b, i) - this.#vecino(x, a, i), this.#vecino(z, b, i) - this.#vecino(z, a, i));
       rumbo[i] = i ? rumbo[i - 1] + Math.atan2(Math.sin(r - rumbo[i - 1]), Math.cos(r - rumbo[i - 1])) : r;
     }
-    const entre = (lista, i, j) => (lista[Math.min(n - 1, j)] - lista[Math.max(0, i)]) / ((Math.min(n - 1, j) - Math.max(0, i)) * this.paso);
+    const entre = (lista, i, radio) => {
+      let [a, b] = [Math.max(0, i - radio), Math.min(n - 1, i + radio)];
+      while (!juntos(a, i)) a += 1;
+      while (!juntos(b, i)) b -= 1;
+      return (lista[b] - lista[a]) / ((b - a) * this.paso);
+    };
     this.rumbo = rumbo;
-    this.curvatura = rumbo.map((_, i) => entre(rumbo, i - 2, i + 2));
-    this.pendiente = rumbo.map((_, i) => entre(y, i - 2, i + 2) * 100);
-    this.linea = new Rejilla(x, z);
+    this.curvatura = rumbo.map((_, i) => entre(rumbo, i, 2));
+    this.pendiente = rumbo.map((_, i) => entre(y, i, 2) * 100);
+    // El suelo se allana también donde el túnel sigue de largo, a los dos lados del salto
+    const [masX, masZ, masY] = [[], [], []];
+    for (const { x: tx, z: tz, y: ty, rumbo: tr, hasta } of this.tuneles) {
+      for (let m = -hasta; m <= hasta; m += 4) {
+        masX.push(tx + Math.sin(tr) * m);
+        masZ.push(tz + Math.cos(tr) * m);
+        masY.push(ty);
+      }
+    }
+    this.alturas = [...y, ...masY];
+    this.linea = new Rejilla([...x, ...masX], [...z, ...masZ]);
     this.autovias = ficha.autovia.map((a) => {
       const cruce = this.punto(a.s);
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
@@ -102,15 +122,38 @@ export class Carretera {
     this.puente = saltos.length ? [Math.min(...saltos) - 32, Math.max(...saltos) + 32] : null;
   }
 
+  /** Valor k de una lista visto desde el punto i: al otro lado del salto, lo que habría si siguiera recta. */
+  #vecino(lista, k, i) {
+    const { salto } = this.ficha;
+    if (salto === undefined || (k <= salto) === (i <= salto)) return lista[k];
+    return k > salto ? lista[salto] + (lista[salto] - lista[salto - 1]) * (k - salto) : lista[salto + 1] - (lista[salto + 2] - lista[salto + 1]) * (salto + 1 - k);
+  }
+
+  /** Los túneles: su mitad, hacia dónde van y cuánto miden a cada lado. */
+  get tuneles() {
+    const { ficha } = this;
+    const lista = [...(ficha.tunelesMudos ?? [])];
+    if (ficha.salto !== undefined) {
+      const mitad = (i, sale) => {
+        const [a, b] = sale ? [i - 1, i] : [i, i + 1];
+        const rumbo = Math.atan2(ficha.x[b] - ficha.x[a], ficha.z[b] - ficha.z[a]);
+        const mas = sale ? this.paso : 0;
+        return { x: ficha.x[i] + Math.sin(rumbo) * mas, z: ficha.z[i] + Math.cos(rumbo) * mas, y: ficha.y[i], rumbo, hasta: ficha.tunel, tapado: sale ? 1 : -1 };
+      };
+      lista.push(mitad(ficha.salto, true), mitad(ficha.salto + 1, false));
+    }
+    return lista;
+  }
+
   punto(s) {
     const { x, y, z } = this.ficha;
     const t = limitar(s / this.paso, 0, x.length - 1.0001);
     const i = Math.floor(t);
     const u = t - i;
-    const entre = (l) => mezclar(l[i], l[i + 1], u);
+    const entre = (l) => mezclar(l[i], this.#vecino(l, i + 1, i), u);
     // Curva redonda entre punto y punto (Catmull-Rom), para que las cerradas no salgan a picos
     const curva = (l) => {
-      const [a, b, c, d] = [l[Math.max(0, i - 1)], l[i], l[i + 1], l[Math.min(l.length - 1, i + 2)]];
+      const [a, b, c, d] = [this.#vecino(l, Math.max(0, i - 1), i), l[i], this.#vecino(l, i + 1, i), this.#vecino(l, Math.min(l.length - 1, i + 2), i)];
       return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
     };
     return { x: curva(x), y: entre(y), z: curva(z), rumbo: entre(this.rumbo), curvatura: entre(this.curvatura), pendiente: entre(this.pendiente) };
@@ -142,22 +185,38 @@ export class Carretera {
     return i < 0 || j < 0 || i >= nx || j >= nz ? 0 : this.datos.usos[j * nx + i];
   }
 
-  /** Apunta otros sitios asfaltados, como las entradas a las rotondas, para que no nazca nada encima. */
-  pavimentar(puntos) { this.entradas = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
+  /** Apunta otros sitios pisados, como aceras o entradas a las rotondas, para que no nazca nada encima. */
+  pavimentar(puntos) { this.pisado = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
 
   /** Metros hasta la calzada, o Infinity si queda a más de «radio». */
   distancia(x, z, radio = 90) {
-    let d = this.linea.mirar(x, z, radio, this.ficha.y).d;
+    let { d } = this.linea.mirar(x, z, radio, this.alturas);
     for (const r of this.rotondas) d = Math.min(d, Math.max(0, Math.hypot(x - r.x, z - r.z) - r.radio - r.fuera + MEDIO_ANCHO));
-    this.entradas?.recorrer(x, z, 8, (_, dist) => { d = Math.min(d, dist); });
     return d;
+  }
+
+  /** Lo mismo, pero contando también lo demás que está pisado: para saber si puede crecer algo. */
+  libre(x, z, radio) {
+    let d = this.distancia(x, z, radio);
+    this.pisado?.recorrer(x, z, 8, (_, dist) => { d = Math.min(d, dist); });
+    return this.orilla(x, z) === null ? d : 0;
+  }
+
+  /** Altura de la arena o del fondo del mar, o null si es tierra firme. */
+  orilla(x, z) {
+    const { orilla } = this.ficha;
+    if (!orilla) return null;
+    const [i, j] = [Math.round(x / CUADRO) - orilla.x, Math.round(z / CUADRO) - orilla.z];
+    if (i < 0 || j < 0 || i >= orilla.nx || j >= orilla.nz) return null;
+    const alto = this.datos.orilla[j * orilla.nx + i];
+    return alto < -29000 ? null : alto / 100;
   }
 
   /** Si aquí hay que dejar hueco para que se vea algo a lo lejos, como Gijón bajando la Madera. */
   esMirador(x, z) {
     if (!this.ficha.vistas) return false;
-    const { d, i } = this.linea.mirar(x, z, 230, this.ficha.y);
-    if (d > 230) return false;
+    const { d, i } = this.linea.mirar(x, z, 230, this.alturas);
+    if (d > 230 || i >= this.rumbo.length) return false;
     const lado = Math.sign((this.ficha.z[i] - z) * -Math.sin(this.rumbo[i]) + (this.ficha.x[i] - x) * Math.cos(this.rumbo[i]));
     return this.ficha.vistas.some(([a, b, l]) => i * this.paso > a && i * this.paso < b && lado === l);
   }
@@ -175,7 +234,7 @@ export class Carretera {
       const r = Math.hypot(x - o.x, z - o.z) - o.radio;
       if (r < 60) alto = mezclar(o.y - HUECO, alto, suave(12, 60, r));
     }
-    const calle = this.linea.mirar(x, z, 80, this.ficha.y);
+    const calle = this.linea.mirar(x, z, 80, this.alturas);
     if (calle.d < 72) alto = mezclar(calle.y - HUECO, alto, suave(10, 72, calle.d));
     for (const a of this.autovias) {
       const cerca = a.linea.mirar(x, z, 50, a.y);
@@ -194,7 +253,7 @@ export class Carretera {
     const clave = i * 100003 + j;
     let alto = this.#suelos.get(clave);
     if (alto === undefined) {
-      alto = this.#allanar(i * CUADRO, j * CUADRO);
+      alto = this.orilla(i * CUADRO, j * CUADRO) ?? this.#allanar(i * CUADRO, j * CUADRO);
       this.#suelos.set(clave, alto);
     }
     return alto;
