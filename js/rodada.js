@@ -20,8 +20,8 @@ export class Rodada {
 
   vueltas(largo) { return Math.floor(this.metros / largo + 1e-6); }
 
-  /** @param datos {{ vatios?: number, estado: string }} estado del cronómetro: parada, en marcha o pausada */
-  avanzar(ahora, { vatios = 0, estado }) {
+  /** @param datos {{ vatios?: number, estado: string, pendiente?: number }} estado del cronómetro: parada, en marcha o pausada; pendiente en % */
+  avanzar(ahora, { vatios = 0, estado, pendiente = 0 }) {
     const segundos = Math.min(Math.max(0, (ahora - this.#ultimo) / 1000), SALTO_MAXIMO);
     this.#ultimo = ahora;
     // Al empezar una sesión se sale desde la meta, para que las vueltas cuadren con lo que se ve
@@ -31,7 +31,7 @@ export class Rodada {
     }
     this.#estadoAnterior = estado;
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
-    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, frenar: estado === 'pausada' });
+    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada' });
     this.velocidad = paso.velocidad;
     this.sitio += paso.metros;
     if (estado === 'en marcha') this.metros += paso.metros;

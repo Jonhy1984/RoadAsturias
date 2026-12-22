@@ -10,7 +10,7 @@ const FRENADA = 2.2;
 /** Valores típicos de un ciclista de carretera, no medidos. El peso del ciclista es un ajuste. */
 export const PESO_DE_EJEMPLO = 75;
 export const BICI = { peso: 8, aire: 0.3, roce: 0.004, transmision: 0.975 };
-const DENSIDAD_AIRE = 1.2;
+export const DENSIDAD_AIRE = 1.2;
 
 export function resistencia(velocidad, peso, pendiente = 0, bici = BICI) {
   const normal = (peso + bici.peso) * GRAVEDAD;

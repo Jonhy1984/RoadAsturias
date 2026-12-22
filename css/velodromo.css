@@ -27,8 +27,8 @@ body:not(.velodromo) .en-pista { display: none; }
 .velodromo .titulo { display: flex; align-items: center; gap: 10px; }
 
 /* Con un entreno en marcha, una tira con lo justo: objetivo, lo que queda e intensidad */
-.velodromo #elegir, .velodromo #entreno:has(#ahora[hidden]), .velodromo #entreno .cabecera, .velodromo #entreno .perfil { display: none; }
-.velodromo #entreno { order: 2; width: min(100%, 940px); padding: 4px 16px; }
+.velodromo #que-hacer, .velodromo #entreno:has(#ahora[hidden]), .velodromo #cuestas:has(#cuestas-ahora[hidden]), .velodromo .caja .cabecera, .velodromo .caja .perfil { display: none; }
+.velodromo #entreno, .velodromo #cuestas { order: 2; width: min(100%, 940px); padding: 4px 16px; }
 .velodromo .crono { position: static; }
 
 .velodromo #simulado { order: 4; align-self: flex-start; margin-top: auto; padding: 3px 14px; border-width: 3px; }

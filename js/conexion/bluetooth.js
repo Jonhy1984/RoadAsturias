@@ -51,6 +51,8 @@ export class AparatoBluetooth extends Aparato {
 
   pedirVatios(vatios) { this.#mando?.pedir(vatios); }
 
+  pedirPendiente(pendiente) { this.#mando?.pedirPendiente(pendiente); }
+
   async soltarMando(vatios) {
     const mando = this.#mando;
     this.#mando = null;

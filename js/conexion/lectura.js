@@ -8,7 +8,8 @@ export function leerIndoorBike(vista) {
   const hay = (bit) => (avisos & (1 << bit)) !== 0;
   const dato = {};
   let i = 2;
-  if (!hay(0)) i += 2; // velocidad instantánea: este bit va al revés, 0 = presente
+  // Velocidad instantánea, en km/h: la que calcula el rodillo por su cuenta. Este bit va al revés, 0 = presente
+  if (!hay(0)) { dato.velocidad = vista.getUint16(i, true) / 100; i += 2; }
   if (hay(1)) i += 2; // velocidad media
   if (hay(2)) { dato.cadencia = vista.getUint16(i, true) / 2; i += 2; }
   if (hay(3)) i += 2; // cadencia media

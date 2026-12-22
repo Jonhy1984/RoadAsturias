@@ -16,7 +16,7 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.18.1</span>
+    <span id="version">Versión 0.19</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -50,7 +50,23 @@
     </div>
   </div>
 
-  <button id="elegir" class="principal" type="button">Elegir un entreno</button>
+  <div id="que-hacer">
+    <button id="elegir" class="principal" type="button">Elegir un entreno</button>
+    <button id="elegir-cuestas" type="button">Probar las cuestas</button>
+  </div>
+  <section id="cuestas" class="caja" aria-label="Prueba de cuestas" hidden>
+    <div class="cabecera">
+      <h2>Prueba de cuestas</h2>
+      <span id="cuestas-datos"></span>
+      <button id="quitar-cuestas" class="discreto" type="button">Quitar</button>
+    </div>
+    <div id="cuestas-ahora" hidden>
+      <div><small>Pendiente</small><output id="cuestas-pendiente"></output> %</div>
+      <div><small>Velocidad</small><output id="cuestas-velocidad"></output> km/h</div>
+      <div class="textos"><p id="cuestas-tramo"></p><p id="cuestas-luego"></p><p id="cuestas-pista"></p></div>
+    </div>
+    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="cuestas-monte"/></svg><div id="cuestas-hecho"></div></div>
+  </section>
   <section id="entreno" class="caja" aria-label="Entreno" hidden>
     <div class="cabecera">
       <h2 id="entreno-nombre"></h2>
