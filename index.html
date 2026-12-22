@@ -16,11 +16,11 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.18.1</span>
+    <span id="version">Versión 0.19</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
-    <strong>Simulador: estos datos son de mentira.</strong>
+    <strong>Simulador<span>: estos datos son de mentira.</span></strong>
     <button id="cortar" type="button">Provocar un corte</button>
     <button id="piernas" type="button">Dejar de pedalear</button>
     <button id="salir-simulado" type="button">Salir del simulador</button>
@@ -101,9 +101,9 @@
   <section class="caja crono" aria-label="Cronómetro">
     <output id="tiempo">00:00</output>
     <span class="cortes">Cortes: <b id="cortes">0</b></span>
-    <span class="en-pista dato"><b id="distancia">0,00</b> km</span>
-    <span class="en-pista dato">Vueltas: <b id="vueltas">0</b></span>
-    <span class="en-pista dato">
+    <span class="en-pista dato recorrido"><b id="distancia">0,00</b> km</span>
+    <span class="en-pista dato vueltas">Vueltas: <b id="vueltas">0</b></span>
+    <span class="dato peso">
       <label for="peso">Tu peso</label>
       <input id="peso" type="number" min="30" max="200" step="0.5" inputmode="decimal" placeholder="--"> kg
       <small id="peso-ejemplo"></small>
