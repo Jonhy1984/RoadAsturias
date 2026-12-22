@@ -9,6 +9,12 @@ const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, 
 const FTP = 220; // de ejemplo, para que el muñeco sepa cuándo ponerse de pie
 
 const estado = { rodado: 0, velocidad: 0, parado: false };
+// Adónde se puede ir desde la rotonda de El Molinón
+const RUTAS = [
+  { nombre: 'La Madera', archivo: 'gijon-la-pola', hasta: 'La Pola, por El Berrón', km: '47,5', alto: 'Punto más alto: 335 m' },
+  { nombre: 'El Infanzón', archivo: 'gijon-la-villa', hasta: 'La Villa, por el Pedroso', km: '58,3', alto: 'Punto más alto: 245 m' },
+  { nombre: 'Avilés', hasta: 'Próximamente' },
+];
 let via;
 let vista;
 let antes = 0;
@@ -28,7 +34,7 @@ function avance(dt) {
   estado.velocidad = paso.velocidad;
   estado.rodado += paso.metros;
   if (estado.rodado >= vista.recorrido.largo) {
-    // De vuelta en Roces, se para
+    // De vuelta en la salida, se para
     estado.rodado = vista.recorrido.largo;
     estado.velocidad = 0;
   }
@@ -44,7 +50,7 @@ function cifras() {
   const x = (p.s / via.largo) * 1000;
   $('aqui').setAttribute('x1', x);
   $('aqui').setAttribute('x2', x);
-  $('sentido').textContent = p.vuelve ? '← de vuelta a Roces' : 'hacia La Pola →';
+  $('sentido').textContent = p.vuelve ? '← de vuelta a Gijón' : `hacia ${via.ficha.destino} →`;
 }
 
 function imagen(ahora) {
@@ -63,15 +69,42 @@ function ir(metros) {
   vista.saltar();
 }
 
+function elegirRuta() {
+  const pedida = RUTAS.find((r) => r.archivo && r.archivo === new URLSearchParams(location.search).get('ruta'));
+  if (pedida) return pedida;
+  $('cargando').hidden = true;
+  $('rutas').hidden = false;
+  return new Promise((elegida) => {
+    for (const ruta of RUTAS) {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      boton.disabled = !ruta.archivo;
+      for (const [etiqueta, texto] of [['b', ruta.nombre], ['span', ruta.hasta], ['span', ruta.km ? `${ruta.km} km, ida y vuelta` : ''], ['span', ruta.alto ?? '']]) {
+        if (!texto) continue;
+        const linea = document.createElement(etiqueta);
+        linea.textContent = texto;
+        boton.append(linea);
+      }
+      boton.addEventListener('click', () => {
+        $('rutas').hidden = true;
+        $('cargando').hidden = false;
+        elegida(ruta);
+      });
+      $('direcciones').append(boton);
+    }
+  });
+}
+
 async function empezar() {
+  const { archivo } = await elegirRuta();
   const inicio = performance.now();
-  const [carretera, modelo] = await Promise.all([cargarCarretera('roces-la-pola'), cargarModelo()]);
+  const [carretera, modelo] = await Promise.all([cargarCarretera(archivo), cargarModelo()]);
   via = carretera;
   vista = await VistaCarretera.crear($('mundo'), via, modelo, (parte) => { $('cargando').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; });
   pintarPerfil();
   $('total').textContent = `de ${conComa(vista.recorrido.largo / 1000, 1)} km`;
   for (const [nombre, s] of via.ficha.sitios) $('sitios').add(new Option(nombre, s));
-  $('sitios').add(new Option('La Pola, para volver', Math.round(vista.recorrido.mitad)));
+  $('sitios').add(new Option(`${via.ficha.destino}, para volver`, Math.round(vista.recorrido.mitad)));
   $('sitios').addEventListener('change', () => ir(Number($('sitios').value)));
   $('vatios').addEventListener('input', () => { $('vatios-texto').textContent = $('vatios').value; });
   $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
@@ -79,6 +112,8 @@ async function empezar() {
     estado.parado = !estado.parado;
     $('parar').textContent = estado.parado ? 'Seguir' : 'Parar';
   });
+  $('otra').addEventListener('click', () => { location.search = ''; });
+  for (const id of ['cifras', 'perfil', 'mandos']) $(id).hidden = false;
   const medir = () => vista.medir(innerWidth, innerHeight);
   addEventListener('resize', medir);
   medir();
