@@ -3,6 +3,9 @@ import { PEDALES, PULSO, RODILLO } from './conexion/aparatos.js';
 import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
+import { leerFtp } from './entrenos/almacen.js';
+import { recuperar } from './salidas/almacen.js';
+import { Grabadora } from './salidas/grabadora.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -118,12 +121,55 @@ function apuntarMinuto(ahora) {
   if (partes.length) anotar(`Último minuto: ${partes.join(' · ')}`);
 }
 
+// ---------- Guardar la salida ----------
+
+const grabadora = new Grabadora({
+  alGuardar: (ficha) => {
+    anotar(`Salida guardada: ${formatoTiempo(ficha.duracion)}`);
+    if (sesion.estado === 'parada' && aviso?.tipo !== 'corte') {
+      aviso = { tipo: 'info', texto: `Salida guardada: ${formatoTiempo(ficha.duracion)} rodados, ${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}. La tienes arriba, en Salidas.` };
+      actualizar();
+    }
+  },
+  alFallar: (error) => {
+    anotar(`No se puede guardar la salida (${error.name}: ${error.message})`);
+    aviso = { tipo: 'corte', texto: 'Chrome no me deja guardar la salida. No cierres esta pestaña: sigo intentándolo.' };
+  },
+});
+
+/** Lo que se apunta en la salida cada segundo. */
+function medidasSalida(ahora) {
+  const { pulso } = aparatos;
+  return {
+    vatios: aparatos[manda].valor('vatios', ahora),
+    cadencia: aparatos[mandaEnCadencia(ahora)].valor('cadencia', ahora),
+    pulso: pulso.valor('contacto', ahora) === false ? undefined : pulso.valor('pulso', ahora),
+    fuente: manda,
+    simulada: simulando,
+    ftp: leerFtp() ?? null,
+  };
+}
+
+async function recuperarAMedias() {
+  try {
+    for (const ficha of await recuperar()) {
+      const texto = `La última vez se cortó sin darle a Parar. He recuperado la salida: ${formatoTiempo(ficha.duracion)}. La tienes arriba, en Salidas.`;
+      anotar(texto);
+      aviso ??= { tipo: 'info', texto };
+    }
+  } catch (error) {
+    anotar(`No se pueden mirar las salidas guardadas (${error.name}: ${error.message})`);
+  }
+  actualizar();
+}
+
 function actualizar() {
   if (!aparatos.rodillo) return;
   const ahora = performance.now();
   revisarCortes(ahora);
   revisarRitmo(ahora);
   sesion.avanzar(ahora);
+  grabadora.seguir(ahora, sesion, medidasSalida(ahora));
   pintar(ahora);
 }
 
@@ -311,7 +357,9 @@ $('copiar').addEventListener('click', async () => {
 document.addEventListener('visibilitychange', () => {
   anotar(document.visibilityState === 'visible' ? 'Página a la vista' : 'Página en segundo plano');
   mantenerPantalla();
+  grabadora.guardarYa();
 });
+addEventListener('pagehide', () => grabadora.guardarYa());
 
 let ultimoRepaso = performance.now();
 let ultimoMinuto = performance.now();
@@ -332,3 +380,4 @@ crearAparatos(AparatoBluetooth);
 anotar('Página abierta');
 navigator.bluetooth?.getAvailability?.().then((hay) => anotar(`Bluetooth en este PC: ${hay ? 'sí' : 'no o apagado'}`));
 actualizar();
+recuperarAMedias();

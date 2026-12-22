@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Salidas · RoadAsturias</title>
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/entrenos.css">
+<link rel="stylesheet" href="css/salidas.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Salidas</h1>
+    <a id="rodar" href="./">Volver a rodar</a>
+  </header>
+
+  <p id="aviso" role="status" hidden><span id="aviso-texto"></span> <button id="deshacer" type="button" hidden>Deshacer</button></p>
+
+  <section id="historial" aria-label="Historial">
+    <div class="caja copia">
+      <p><strong>Copia de seguridad.</strong> Las salidas, los entrenos y los ajustes viven solo en este Chrome. Si se borran sus datos, se van con ellos.</p>
+      <button id="copiar" type="button">Hacer copia</button>
+      <button id="recuperar" type="button">Recuperar una copia</button>
+      <input id="archivo" type="file" accept=".json,application/json" hidden>
+    </div>
+    <ul id="lista"></ul>
+    <p id="vacia" class="caja" hidden>Ni una salida todavía. Dale a Empezar en la pantalla de rodar y aparecerá aquí sola al Parar.</p>
+  </section>
+
+  <section id="detalle" aria-label="Salida" hidden>
+    <div class="acciones">
+      <button id="volver" type="button">Volver a la lista</button>
+      <h2 id="titulo" tabindex="-1"></h2>
+      <button id="fit" class="principal" type="button">Descargar FIT</button>
+    </div>
+    <div class="caja persona">
+      <span id="de-quien">¿De quién es?</span>
+      <div id="personas" role="group" aria-labelledby="de-quien"></div>
+      <form id="otra">
+        <input id="nombre" type="text" maxlength="30" autocomplete="off" placeholder="Otro nombre" aria-label="Otro nombre">
+        <button type="submit">Poner</button>
+      </form>
+    </div>
+    <dl id="cuentas" class="caja"></dl>
+    <div class="caja dibujo">
+      <div id="grafica"></div>
+      <p id="colores"></p>
+    </div>
+  </section>
+</main>
+
+<svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path d="M-400 500 V370 Q-100 250 220 340 T820 320 T1600 330 V500Z" fill="#6cc05a"/>
+  <path d="M-400 500 V420 Q100 340 600 400 T1600 390 V500Z" fill="#4da647"/>
+</svg>
+<script type="module" src="js/salidas/pagina.js"></script>
+</body>
+</html>
