@@ -65,6 +65,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-la-campa', 1, ['El Molinón']],
   ['vuelta-las-cuencas', 2, ['El Molinón', 'El Berrón', 'Langreo']],
   ['vuelta-el-fito', 1, ['El Molinón']],
+  ['vuelta-aviles', 1, ['El Molinón']],
 ]) {
   const vuelta = leer(ficha);
   const redonda = new Recorrido(vuelta);
