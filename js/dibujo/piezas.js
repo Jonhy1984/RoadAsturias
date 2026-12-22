@@ -35,7 +35,16 @@ export function tubo(a, b, radio, color, detalle = 10) {
 export const bola = (radio, color, matriz, detalle = 14) => [new T.SphereGeometry(radio, detalle, Math.ceil(detalle * 0.7)), color, matriz];
 export const caja = (x, y, z, color, matriz) => [new T.BoxGeometry(x, y, z), color, matriz];
 
-/** Junta varias formas [geometría, color, matriz] en una, para que la tarjeta gráfica dibuje de una vez. */
+/** Tubo aplastado, como los de una bici aerodinámica: estrecho de frente y hondo de lado. */
+export function perfil(a, b, ancho, fondo, color) {
+  const [forma, , matriz] = tubo(a, b, fondo, color);
+  return [forma, color, matriz.scale(new T.Vector3(ancho / fondo, 1, 1))];
+}
+
+/**
+ * Junta varias formas [geometría, color, matriz] en una, para que la tarjeta gráfica dibuje de una vez.
+ * El color puede ser una función (x, y, z, triángulo) que da el de cada esquina.
+ */
 export function juntar(partes) {
   const posiciones = [];
   const normales = [];
@@ -43,11 +52,14 @@ export function juntar(partes) {
   const tono = new T.Color();
   for (const [forma, color, matriz] of partes) {
     const suelta = forma.index ? forma.toNonIndexed() : forma.clone();
+    const { position } = suelta.attributes;
+    for (let i = 0; i < position.count; i += 1) {
+      tono.set(typeof color === 'function' ? color(position.getX(i), position.getY(i), position.getZ(i), Math.floor(i / 3)) : color);
+      colores.push(tono.r, tono.g, tono.b);
+    }
     if (matriz) suelta.applyMatrix4(matriz);
     for (const v of suelta.attributes.position.array) posiciones.push(v);
     for (const v of suelta.attributes.normal.array) normales.push(v);
-    tono.set(color);
-    for (let i = 0; i < suelta.attributes.position.count; i += 1) colores.push(tono.r, tono.g, tono.b);
   }
   return geometria(posiciones, normales, colores);
 }
@@ -68,8 +80,8 @@ escalones.needsUpdate = true;
 export const tebeo = new T.MeshToonMaterial({ vertexColors: true, gradientMap: escalones });
 
 /** El contorno de tinta: la misma pieza, un poco más gorda y vista por dentro. */
-export function contorno(grosor) {
-  const material = new T.MeshBasicMaterial({ color: TINTA, side: T.BackSide });
+export function contorno(grosor, color = TINTA) {
+  const material = new T.MeshBasicMaterial({ color, side: T.BackSide });
   material.onBeforeCompile = (programa) => {
     programa.vertexShader = programa.vertexShader.replace(
       '#include <begin_vertex>',
@@ -80,11 +92,12 @@ export function contorno(grosor) {
   return material;
 }
 
-/** Pieza de tebeo con su contorno. */
-export function pieza(partes, tinta) {
+/** Pieza de tebeo con su contorno. Los «adornos» van pegados encima, sin contorno, para que no emborronen. */
+export function pieza(partes, tinta, adornos) {
   const forma = juntar(partes);
   const malla = new T.Mesh(forma, tebeo);
   if (tinta) malla.add(new T.Mesh(forma, tinta));
+  if (adornos) malla.add(new T.Mesh(juntar(adornos), tebeo));
   return malla;
 }
 
