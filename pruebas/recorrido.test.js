@@ -10,7 +10,7 @@ const leer = (nombre) => {
   return new Carretera(JSON.parse(readFileSync(new URL(`${nombre}.json`, carpeta))), bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.length));
 };
 
-for (const nombre of ['gijon-la-pola', 'gijon-la-villa']) {
+for (const nombre of ['gijon-la-pola', 'gijon-la-villa', 'gijon-los-lagos']) {
   const via = leer(nombre);
   const recorrido = new Recorrido(via);
   test(`${nombre}: se va y se vuelve sin saltos, sin quiebros y sin escalones`, () => {
