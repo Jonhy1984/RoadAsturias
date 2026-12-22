@@ -142,6 +142,7 @@ function* trozoDeTerreno(via, material, a, b) {
 }
 
 const PLACA = 32; // cuadros del terreno grueso que van juntos
+const HUNDIDO = 200; // metros que baja donde ya hay terreno fino: más que el desfiladero más hondo
 
 /** El terreno grueso y las montañas. tapar(a, b, si) lo hunde o lo levanta donde ya hay terreno fino. */
 function terrenoLejano(via, material) {
@@ -153,7 +154,7 @@ function terrenoLejano(via, material) {
   const altura = (x, z) => {
     const alto = via.monte(x, z);
     if (alto <= 0.6) return -4;
-    return alto - ([[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].every(([a, b]) => cubierto(x + a, z + b)) ? 30 : 0.4);
+    return alto - ([[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].every(([a, b]) => cubierto(x + a, z + b)) ? HUNDIDO : 0.4);
   };
   const placas = new Map();
   const normal = new T.Vector3();
@@ -173,7 +174,7 @@ function terrenoLejano(via, material) {
       }
       g.setAttribute('normal', new T.BufferAttribute(normales, 3));
       g.computeBoundingSphere();
-      g.boundingSphere.radius += 30;
+      g.boundingSphere.radius += HUNDIDO;
       grupo.add(new T.Mesh(g, material));
       placas.set(`${a},${b}`, { g, nx, nz, x0, z0 });
     }
