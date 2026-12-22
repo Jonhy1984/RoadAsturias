@@ -60,6 +60,7 @@ await conEntreno.click('#ir-velodromo');
 await conEntreno.waitForSelector('body.velodromo', { timeout: 60000 });
 await conEntreno.waitForTimeout(500);
 await foto(conEntreno, 'entreno');
+assert.equal(await conEntreno.textContent('#cortes'), '0', 'montar la pista con la sesión en marcha no provoca un corte');
 for (const id of ['objetivo', 'menos', 'mas', 'pausar', 'parar']) {
   const aLaVista = await conEntreno.evaluate((n) => {
     const e = document.getElementById(n);
