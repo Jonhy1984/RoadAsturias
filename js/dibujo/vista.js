@@ -2,6 +2,7 @@
 import * as T from '../terceros/three.module.min.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
 import { enMadera, junto, punto } from '../mundo/pista.js';
+import { Levantarse } from '../fisica/levantarse.js';
 import { Ciclista } from './ciclista.js';
 import { TINTA } from './piezas.js';
 
@@ -19,28 +20,6 @@ const CALIDADES = [
   { nitidez: 0.5, sombra: false },
 ];
 const FOTOGRAMA_LENTO = 1000 / 45;
-
-/** Decide cuándo se pone de pie: al apretar de golpe, al ir atrancado y, de vez en cuando, para estirar. */
-export class Levantarse {
-  #media = null;
-  #dePie = 0; // segundos que le quedan de pie
-  #descanso = 45;
-
-  mirar(dt, vatios, cadencia) {
-    this.#media ??= vatios;
-    this.#media += (vatios - this.#media) * (1 - Math.exp(-dt / 25));
-    this.#dePie -= dt;
-    this.#descanso -= dt;
-    const pedalea = vatios > 40 && cadencia > 20;
-    const aprieta = vatios > 180 && vatios > this.#media * 1.35;
-    const atrancado = vatios > 180 && cadencia < 62;
-    if (!pedalea) this.#dePie = 0;
-    else if (aprieta || atrancado) this.#dePie = Math.max(this.#dePie, 4);
-    else if (this.#descanso <= 0) this.#dePie = 12;
-    if (this.#dePie > 0) this.#descanso = 150;
-    return this.#dePie > 0;
-  }
-}
 
 /** Lo que se refleja en el barniz del muñeco: un cielo claro, el suelo de madera y un foco. Se pinta una sola vez. */
 function crearReflejos(pintor) {
@@ -132,8 +111,8 @@ export class Vista {
     return CAMARAS[this.camara];
   }
 
-  /** @param datos {{ sitio, velocidad, vatios, cadencia, metros }} metros: los avanzados desde la última vez */
-  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros }) {
+  /** @param datos {{ sitio, velocidad, vatios, cadencia, metros, ftp }} metros: los avanzados desde la última vez */
+  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros, ftp }) {
     const p = punto(sitio);
     // Si no llega cadencia, se le pone una de paseo para que no ruede tieso
     const giros = cadencia ?? (vatios > 20 ? 85 : 0);
@@ -149,7 +128,7 @@ export class Vista {
     this.mancha.rotation.set(0, p.rumbo, -p.peralte);
 
     this.ciclista.mover(dt, {
-      metros, cadencia: giros, vatios, dePie: this.#levantarse.mirar(dt, vatios, giros), giro: Math.min(1, p.curvatura * 21),
+      metros, cadencia: giros, vatios, dePie: this.#levantarse.mirar(dt, vatios, giros, ftp), giro: Math.min(1, p.curvatura * 21),
     });
     this.velodromo.mover(dt, grupo.position, Math.min(1, vatios / 400));
     this.sol.position.set(grupo.position.x - 3, grupo.position.y + 9, grupo.position.z + 3.5);
@@ -162,10 +141,10 @@ export class Vista {
     let ojo;
     let mira;
     if (this.camara === 0) {
-      const [x, y, z] = enMadera(sitio - 5.2, CARRIL + 0.35);
-      ojo = [x, y + 2.15, z];
-      const [mx, my, mz] = enMadera(sitio + 3.2, CARRIL);
-      mira = [mx, my + 0.75, mz];
+      // En línea recta detrás de la bici, no siguiendo la pista: si no, en las curvas se le ve de lado
+      const [dx, dz] = [Math.sin(p.rumbo), Math.cos(p.rumbo)];
+      ojo = [c.x - dx * 5.2, c.y + 2.15, c.z - dz * 5.2];
+      mira = [c.x + dx * 3.2, c.y + 0.75, c.z + dz * 3.2];
     } else if (this.camara === 1) {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];

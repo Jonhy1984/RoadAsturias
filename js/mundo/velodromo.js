@@ -2,6 +2,7 @@
 // Lo cercano es 3D sencillo; lo lejano, siluetas planas. Todo va junto en pocas piezas para que no pese.
 import * as T from '../terceros/three.module.min.js';
 import { bola, caja, contorno, en, geometria, juntar, lamina, LETRA, pieza, tebeo, TINTA, tubo } from '../dibujo/piezas.js';
+import { ALTO_CARTEL, ANCHO_CARTEL, CUANTOS_CARTELES, pintarCartel } from './marcas.js';
 import { ANCHO, enMadera, junto, punto, VUELTA } from './pista.js';
 
 /** Azar siempre igual, para que la grada no cambie de un día a otro. */
@@ -135,39 +136,17 @@ function crearValla() {
 
 // ---------- Carteles ----------
 
-const CARTELES = [
-  ['¡PUXA, HO!', '#1f6fd1', '#ffd23f'],
-  ['SIDRA PAL QUE GANE · AGUA PAL RESTO', '#2f8f4e', '#fffdf6'],
-  ['NEUMÁTICOS EL PINCHAZU', '#ffd23f', TINTA],
-  ['PROHIBIDO PASTAR EN LA PISTA', '#fffdf6', '#e5383b'],
-  ['CHIGRE LA ÚLTIMA VUELTA', '#e5383b', '#fffdf6'],
-  ['¿ORBAYU? ESO YE SUDOR', '#17324d', '#8fd8f5'],
-  ['FABES: EL GEL DE TODA LA VIDA', '#a8437a', '#fffdf6'],
-  ['MENOS WATTS Y MÁS CACHOPO', '#f28c28', TINTA],
-];
-
 function crearCarteles() {
-  const FILA = 128;
-  const textura = lamina(1024, FILA * CARTELES.length, (l) => {
-    CARTELES.forEach(([texto, fondo, letra], i) => {
-      l.fillStyle = fondo;
-      l.fillRect(0, i * FILA, 1024, FILA);
-      l.fillStyle = letra;
-      l.font = `900 74px ${LETRA}`;
-      l.textAlign = 'center';
-      l.textBaseline = 'middle';
-      l.fillText(texto, 512, i * FILA + FILA / 2 + 4, 950);
-    });
+  const textura = lamina(ANCHO_CARTEL, ALTO_CARTEL * CUANTOS_CARTELES, (l) => {
+    for (let i = 0; i < CUANTOS_CARTELES; i += 1) pintarCartel(l, i, i * ALTO_CARTEL);
   });
   const posiciones = [];
   const uvs = [];
   const largo = 8;
-  const cuantos = CARTELES.length * 3;
-  const hueco = VUELTA / cuantos;
-  for (let n = 0; n < cuantos; n += 1) {
+  const hueco = VUELTA / CUANTOS_CARTELES;
+  for (let n = 0; n < CUANTOS_CARTELES; n += 1) {
     const inicio = n * hueco + 1;
-    const cartel = n % CARTELES.length;
-    const v = (alto) => 1 - (cartel + 1 - alto) / CARTELES.length;
+    const v = (alto) => 1 - (n + 1 - alto) / CUANTOS_CARTELES;
     for (let k = 0; k < largo; k += 1) {
       // Se lee desde dentro, así que el texto corre al revés que la carrera
       const esquina = (ds, alto) => {
