@@ -116,24 +116,19 @@ try {
   paso('Los números imposibles no cuelan');
 
   const orden = () => p.locator('#bloques h3').allTextContents();
-  await p.click('#tipos button:has-text("Descanso")');
-  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Descanso', 'Vuelta a la calma']);
+  await p.click('#tipos button:has-text("Rodaje tortura")');
+  assert.equal(await fila(p, 2).getByLabel('Duración, minutos').inputValue(), '45');
+  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Rodaje tortura', 'Vuelta a la calma']);
   await fila(p, 1).getByRole('button', { name: 'Duplicar' }).click();
   await fila(p, 2).getByRole('button', { name: 'Bajar' }).click();
-  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Descanso', 'Series', 'Vuelta a la calma']);
+  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Rodaje tortura', 'Series', 'Vuelta a la calma']);
   await fila(p, 0).getByRole('button', { name: 'Quitar' }).click();
   assert.equal(await p.locator('#bloques > li').count(), 4);
   await p.click('#deshacer');
-  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Descanso', 'Series', 'Vuelta a la calma']);
+  assert.deepEqual(await orden(), ['Calentamiento', 'Series', 'Rodaje tortura', 'Series', 'Vuelta a la calma']);
   await fila(p, 3).getByLabel('Número de series').fill('1');
   assert.equal(await fila(p, 3).getByText('de descanso a').isVisible(), false);
   await fila(p, 3).getByLabel('Número de series').fill('5');
-  await p.click('#tipos button:has-text("Ritmo constante")');
-  assert.deepEqual((await orden()).slice(-2), ['Ritmo constante', 'Vuelta a la calma']);
-  assert.equal(await fila(p, 4).getByLabel('Duración, minutos').inputValue(), '45');
-  await fila(p, 4).getByLabel('Potencia').fill('65');
-  assert.equal((await zonas(p)).filter((z) => z === 'z2').length, 3); // el bloque y las dos rampas
-  await fila(p, 4).getByRole('button', { name: 'Quitar' }).click();
   paso('Añadir, duplicar, mover, quitar y deshacer');
 
   await p.click('#guardar');
@@ -185,6 +180,14 @@ try {
   assert.match(await aviso(p), /Traído: Umbral.*package\.json: No es un entreno.*README\.md: No es un entreno/);
   assert.equal((await guardados(p)).length, 3);
   paso('Exportar, traer, borrar y deshacer');
+
+  await p.evaluate(() => localStorage.setItem('roadasturias.entrenos', JSON.stringify([{ version: 1, id: 'a', nombre: 'De la 0.7',
+    carpeta: 'fondo', unidad: 'ftp', bloques: [{ tipo: 'descanso', segundos: 2700, valor: 70 }] }])));
+  await p.reload();
+  await p.click('.abrir:has-text("De la 0.7")');
+  assert.deepEqual([await orden(), await p.textContent('#total')], [['Rodaje tortura'], '45 min']);
+  await p.click('#volver');
+  paso('Un entreno guardado con la 0.7 se abre con el nombre nuevo');
 
   await p.evaluate(() => localStorage.setItem('roadasturias.entrenos', '[{"version":99,"bloques":[]}]'));
   await p.reload();

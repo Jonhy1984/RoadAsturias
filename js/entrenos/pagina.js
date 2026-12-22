@@ -3,7 +3,7 @@ import { borrar, deSerie, guardar, guardarFtp, leerFtp, propios } from './almace
 import { Grafico, claseZona, miniatura } from './grafico.js';
 import {
   CARPETAS, LIMITES, TIPOS, ZONAS, bloqueNuevo, cambiarUnidad, dentro, duracion, encajar, enLaOtra,
-  entrenoNuevo, esPlano, formatoDuracion, leerEntreno, zona,
+  entrenoNuevo, formatoDuracion, leerEntreno, zona,
 } from './modelo.js';
 
 const $ = (id) => document.getElementById(id);
@@ -282,7 +282,7 @@ function filaBloque(bloque, i) {
         tiempo('Duración de cada serie', bloque), 'a', potencia('Potencia de la serie', bloque, 'valor'), letra, equivale(() => bloque.valor)),
       descanso,
     );
-  } else if (esPlano(bloque.tipo)) {
+  } else if (bloque.tipo === 'constante') {
     campos.append(grupo(tiempo('Duración', bloque), 'a', potencia('Potencia', bloque, 'valor'), letra, equivale(() => bloque.valor)));
   } else {
     campos.append(grupo(tiempo('Duración', bloque), 'de', potencia('Potencia al empezar', bloque, 'desde'), 'a',

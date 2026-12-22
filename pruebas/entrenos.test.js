@@ -22,11 +22,16 @@ test('Sin descanso entre series, van seguidas', () => {
   assert.equal(duracion(base([b])), 720);
 });
 
-test('Un ritmo constante es un solo tramo plano, y un entreno puede ser solo eso', () => {
+test('Un rodaje es un solo tramo plano, y un entreno puede ser solo eso', () => {
   const z2 = base([{ tipo: 'constante', segundos: 2700, valor: 70 }]);
   assert.deepEqual(leerEntreno(z2), z2);
   assert.deepEqual(tramos(z2), [{ bloque: 0, tipo: 'constante', inicio: 0, segundos: 2700, desde: 70, hasta: 70 }]);
   assert.equal(cambiarUnidad(z2, 'w', 200).bloques[0].valor, 140);
+});
+
+test('Los descansos sueltos guardados con la 0.6 o la 0.7 entran como rodaje', () => {
+  const vieja = base([{ tipo: 'descanso', segundos: 300, valor: 50 }]);
+  assert.deepEqual(leerEntreno(vieja).bloques, [{ tipo: 'constante', segundos: 300, valor: 50 }]);
 });
 
 test('De % a vatios y vuelta, con un FTP inventado de 200', () => {
