@@ -107,6 +107,14 @@ for (const nombre of ['de frente', 'en tus ojos', 'detrás', 'de lado']) {
   assert.equal(await pagina.textContent('#camara'), `Cámara: ${nombre}`);
 }
 
+// De día y de noche, y se acuerda para la próxima vez
+assert.equal(await pagina.textContent('#ambiente'), 'Luz: de día');
+await pagina.click('#ambiente');
+assert.equal(await pagina.textContent('#ambiente'), 'Luz: de noche');
+assert.equal(await pagina.evaluate(() => localStorage.getItem('roadasturias.ambiente')), 'noche');
+await pagina.waitForTimeout(500);
+await foto(pagina, 'noche');
+
 // Un corte: avisa, pausa y el ciclista se para
 await pagina.evaluate(() => document.getElementById('cortar').click());
 await pagina.waitForSelector('#aviso:not([hidden])', { timeout: 20000 });

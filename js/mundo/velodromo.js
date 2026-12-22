@@ -1,9 +1,13 @@
 // El velódromo de RoadAsturias: la pista, la grada, el prau de dentro y los montes pintados a lo lejos.
-// Lo cercano es 3D sencillo; lo lejano, siluetas planas. Todo va junto en pocas piezas para que no pese.
+// Se puede ver de día y de noche. Todo va junto en pocas piezas para que no pese.
 import * as T from '../terceros/three.module.min.js';
-import { bola, caja, en, geometria, juntar, lamina, LETRA, tebeo, TINTA, tubo } from '../dibujo/piezas.js';
-import { crearHorreo } from './horreo.js';
+import { bola, caja, en, geometria, juntar, lamina, LETRA, TINTA, tubo } from '../dibujo/piezas.js';
+import { AMBIENTES, crearLuz, hornearSombras, iluminar, pintarNoche } from './ambiente.js';
+import { crearHierba } from './hierba.js';
+import { ALERO, crearHorreo } from './horreo.js';
 import { ALTO_CARTEL, ANCHO_CARTEL, CUANTOS_CARTELES, pintarCartel } from './marcas.js';
+import { crearLejania } from './montes.js';
+import { crearNeon, crearVerbena } from './neon.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { ANCHO, enMadera, junto, punto, VUELTA } from './pista.js';
 
@@ -230,64 +234,53 @@ function crearEspectador(i) {
   return juntar(partes);
 }
 
-function crearPublico() {
+function crearPublico(material) {
   const azar = dado(33);
   const TIPOS = 12;
   const tipos = Array.from({ length: TIPOS }, (_, i) => crearEspectador(i));
+  const gente = [];
   // Cada grada por separado, para no dibujar la que queda a la espalda
-  return GRADAS.flatMap(([desde, hasta]) => {
+  const publico = GRADAS.flatMap(([desde, hasta]) => {
     const sitios = tipos.map(() => []);
     for (let fila = 0; fila < FILAS; fila += 1) {
       const [lado, alto] = sitioGrada(fila);
       for (let s = desde + 0.8; s < hasta - 0.5; s += 0.95) {
         if (azar() < 0.18) continue;
         const [x, y, z] = junto(s + (azar() - 0.5) * 0.2, lado, alto);
+        gente.push([x, y, z]);
         const mira = punto(s).rumbo + Math.PI / 2 + (azar() - 0.5) * 0.5;
         sitios[Math.floor(azar() * TIPOS)].push(en(x, y, z, { gy: mira, sy: 0.92 + azar() * 0.16 }));
       }
     }
     return sitios.map((lista, i) => {
-      const grupo = new T.InstancedMesh(tipos[i], tebeo, lista.length);
+      const grupo = new T.InstancedMesh(tipos[i], material, lista.length);
       lista.forEach((m, k) => grupo.setMatrixAt(k, m));
       grupo.computeBoundingSphere();
       return grupo;
     });
   });
+  return { publico, gente };
 }
 
 // ---------- El prau ----------
 
-const arbol = (x, z, t) => [
-  [new T.CylinderGeometry(0.16 * t, 0.26 * t, 1.6 * t, 7), '#7a4e2b', en(x, 0.8 * t, z)],
-  bola(1.2 * t, '#3f9b4b', en(x, 2.5 * t, z), 10), bola(0.85 * t, '#57b356', en(x + 0.7 * t, 2.1 * t, z + 0.4 * t), 9),
-  bola(0.8 * t, '#4aa84f', en(x - 0.7 * t, 2.2 * t, z - 0.2 * t), 9), bola(0.7 * t, '#6cc05a', en(x + 0.1 * t, 3.3 * t, z), 9),
-];
-
 function crearPrau(material) {
   // Por dentro llega justo hasta la banda azul; por fuera, hasta donde alcanza la vista
   const dentro = arrastrar({
-    perfil: () => [[-3, -0.01], [-1.15, 0]], color: () => '#5cb551',
+    perfil: () => [[-3, -0.01], [-1.15, 0]], color: () => '#5aa544',
   });
   const suelo = new T.CircleGeometry(420, 48);
-  const partes = [[suelo, '#6cc05a', en(0, -0.03, 0, { gx: -Math.PI / 2 })]];
+  const partes = [[suelo, '#62ad48', en(0, -0.03, 0, { gx: -Math.PI / 2 })]];
   // Pradera segada a rayas
   for (let i = -8; i <= 8; i += 2) {
     const alcance = 42 - (Math.abs(i) > 5 ? 9 : 0);
-    partes.push([new T.PlaneGeometry(2, alcance * 2), '#7bcb66', en(i * 2, -0.02, 0, { gx: -Math.PI / 2 })]);
-  }
-  const azar = dado(5);
-  for (let n = 0; n < 90; n += 1) {
-    const s = azar() * VUELTA;
-    const lejos = 22 + azar() * 60;
-    const [x, , z] = junto(s, lejos);
-    if (Math.hypot(x, z) < 55 + azar() * 10) continue;
-    partes.push(...arbol(x, z, 1.1 + azar() * 1.1));
+    partes.push([new T.PlaneGeometry(2, alcance * 2), '#74bd55', en(i * 2, -0.02, 0, { gx: -Math.PI / 2 })]);
   }
   const malla = new T.Mesh(juntar(partes), material);
   return [malla, new T.Mesh(dentro, material)];
 }
 
-function crearBanderas() {
+function crearBanderas(mate) {
   const tela = new T.PlaneGeometry(2.4, 1.5, 12, 1);
   tela.translate(1.2, 0, 0);
   const cruz = lamina(256, 160, (l, w, h) => {
@@ -325,102 +318,54 @@ function crearBanderas() {
     banderas.setMatrixAt(i, en(x, 9.1, z, { gy: 0.5 }));
   });
   banderas.computeBoundingSphere();
-  return { banderas, palos: new T.Mesh(juntar(palos), tebeo), reloj };
-}
-
-// ---------- Lo lejano, pintado en plano ----------
-
-/** Silueta recortada alrededor del velódromo. «alto(a)» es la altura en cada ángulo. */
-function silueta(radio, alto, color, base = () => -2, pasos = 480) {
-  const posiciones = [];
-  const normales = [];
-  const colores = [];
-  const tono = new T.Color(color);
-  for (let i = 0; i < pasos; i += 1) {
-    const a = (i / pasos) * Math.PI * 2;
-    const b = ((i + 1) / pasos) * Math.PI * 2;
-    const punta = (g, h) => [Math.sin(g) * radio, h, Math.cos(g) * radio];
-    const [ab, aa, bb, ba] = [base(a), Math.max(alto(a), base(a)), base(b), Math.max(alto(b), base(b))];
-    for (const p of [punta(a, ab), punta(b, bb), punta(a, aa), punta(a, aa), punta(b, bb), punta(b, ba)]) {
-      posiciones.push(...p);
-      normales.push(0, 1, 0);
-      colores.push(tono.r, tono.g, tono.b);
-    }
-  }
-  return geometria(posiciones, normales, colores);
-}
-
-function crearLejania() {
-  const azar = dado(12);
-  // Los Picos: puntas sueltas en ángulos al azar, dejando un hueco para que se vea el mar
-  const MAR = 4.1;
-  const lejosDelMar = (a) => Math.abs(Math.atan2(Math.sin(a - MAR), Math.cos(a - MAR)));
-  const puntas = Array.from({ length: 34 }, (_, i) => ({ a: (i / 34) * Math.PI * 2 + azar() * 0.12, h: 55 + azar() * 75, p: 260 + azar() * 160 }));
-  const vuelta = (d) => Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
-  const monte = (a) => Math.max(...puntas.map(({ a: c, h, p }) => (lejosDelMar(c) < 0.75 ? -5 : h - vuelta(a - c) * p)));
-  const nieve = (a) => 104 + 9 * Math.abs(((a * 38) % 2) - 1) + 5 * Math.sin(a * 61);
-  const loma = (base, alto, f1, f2, d) => (a) => (base + alto * (0.6 * Math.sin(a * f1 + d) + 0.4 * Math.sin(a * f2 + d * 2))) * Math.min(1, 0.15 + lejosDelMar(a) * 1.1);
-  const partes = [
-    silueta(395, monte, '#7d9cc0', () => -5, 1440),
-    silueta(394, monte, '#fffdf6', nieve, 1440),
-    silueta(385, () => 7, '#2f86c9', () => -5),
-    silueta(384, (a) => (Math.sin(a * 90) > 0.72 && lejosDelMar(a) < 1 ? 5.2 : 4.4), '#bfe6f5', () => 4.4, 1440),
-    silueta(330, loma(30, 13, 5, 9, 1), '#8fd07a'),
-    silueta(270, loma(19, 9, 6, 11, 2.4), '#6cc05a'),
-    silueta(200, loma(9, 5, 7, 13, 0.6), '#57b04c'),
-  ];
-  const material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
-  const grupo = new T.Group();
-  for (const p of partes) grupo.add(new T.Mesh(p, material));
-
-  // Casinas y hórreos en las lomas, y nubes gordas
-  const planos = [];
-  const cara = (a, radio) => en(Math.sin(a) * radio, 0, Math.cos(a) * radio, { gy: a + Math.PI });
-  const figura = (puntos) => new T.ShapeGeometry(new T.Shape(puntos.map(([x, y]) => new T.Vector2(x, y))));
-  for (let i = 0; i < 26; i += 1) {
-    const a = azar() * Math.PI * 2;
-    if (lejosDelMar(a) < 0.5) continue;
-    const y = loma(19, 9, 6, 11, 2.4)(a) - 3 - azar() * 5;
-    const sitio = (dx, dy, adelante) => cara(a, 262 - adelante).multiply(en(dx, y + dy, 0));
-    planos.push([new T.PlaneGeometry(9, 5), '#fffdf6', sitio(0, 0, 0)], [figura([[-5.6, 0], [5.6, 0], [3.6, 3.4], [-3.6, 3.4]]), '#d9593a', sitio(0, 2.4, 0.4)]);
-    for (const dx of [-2.6, 0, 2.6]) planos.push([new T.PlaneGeometry(1.2, 1.6), '#24466b', sitio(dx, 0.2, 0.5)]);
-  }
-  for (let i = 0; i < 16; i += 1) {
-    const a = (i / 16) * Math.PI * 2 + azar() * 0.25;
-    const y = 118 + azar() * 70;
-    const t = 0.8 + azar() * 0.8;
-    for (const [dx, dy, r] of [[-20, 0, 9], [-8, 5, 13], [7, 4, 12], [19, 0, 8]]) {
-      planos.push([new T.CircleGeometry(r * t, 20), '#ffffff', cara(a, 380 - (dx + 20) * 0.02).multiply(en(dx * t, y + dy * t, 0))]);
-    }
-    planos.push([new T.PlaneGeometry(40 * t, 9 * t), '#ffffff', cara(a, 379).multiply(en(0, y - 4 * t, 0))]);
-  }
-  grupo.add(new T.Mesh(juntar(planos), material));
-  return grupo;
+  return { banderas, palos: new T.Mesh(juntar(palos), mate), reloj };
 }
 
 // ---------- Todo junto ----------
 
-/** @param casco función que da un casco nuevo, para la vaca que lo quiera */
-export function crearVelodromo(casco) {
+/**
+ * @param casco función que da un casco nuevo, para la vaca que lo quiera
+ * @param respiro promesa que suelta el ordenador un momento: así montar la pista no congela lo que ya está rodando
+ */
+export async function crearVelodromo(casco, respiro = async () => {}) {
   const grupo = new T.Group();
-  const mate = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const { banderas, palos, reloj } = crearBanderas();
-  const publico = crearPublico();
-  const obra = [crearMeta(), crearValla(), ...GRADAS.map(crearGrada)].map((forma) => new T.Mesh(forma, mate));
-
+  const luz = crearLuz();
+  const mate = iluminar(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), luz);
+  const barnizMadera = iluminar(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: 0.68, color: '#ffe3bd' }), luz);
+  const { banderas, palos, reloj } = crearBanderas(mate);
+  const { publico, gente } = crearPublico(iluminar(new T.MeshLambertMaterial({ vertexColors: true }), luz, true));
+  await respiro();
+  const madera = crearMadera(barnizMadera);
+  const [meta, valla, ...gradas] = [crearMeta(), crearValla(), ...GRADAS.map(crearGrada)].map((forma) => new T.Mesh(forma, mate));
+  await respiro();
+  const lejania = crearLejania(mate);
+  await respiro();
   const horreo = crearHorreo();
   horreo.position.set(3, 0, 26);
   horreo.rotation.y = -Math.PI / 2;
+  await respiro();
   const [x, , z] = junto(9, -7);
   const paisanaje = crearPaisanaje(
     [[-6.5, 15.5, true], [-13, -9, false], [6, 5, false], [12, -23, false], [-5, -30, true], [-3, 38, false]],
     [x, z, -Math.PI / 2],
     casco,
   );
+  await respiro();
+  const hierba = crearHierba(luz);
+  const neon = crearNeon({ arrastrar, borde, gente, material: mate });
+  const verbena = crearVerbena(ALERO);
+  horreo.add(verbena);
+  const carteles = crearCarteles();
+  const prau = crearPrau(mate);
+  for (const juguetes of [horreo, paisanaje.grupo]) {
+    juguetes.traverse(({ material }) => { if (material?.isMeshStandardMaterial) iluminar(material, luz, true); });
+  }
 
-  grupo.add(crearLejania(), ...crearPrau(mate), crearMadera(mate), ...obra, crearCarteles(), palos, banderas, ...publico, horreo, paisanaje.grupo);
+  grupo.add(lejania.grupo, ...prau, madera, meta, valla, ...gradas, carteles, palos, banderas, ...publico, horreo, paisanaje.grupo, hierba.grupo, neon.grupo);
   grupo.traverse((o) => { o.updateMatrix(); });
 
+  const mapas = {};
+  let deNoche = false;
   let segundos = 0;
   /** @param animo de 0 a 1: cuanto más fuerte se va, más salta la grada */
   function mover(dt, ciclista, animo) {
@@ -428,13 +373,31 @@ export function crearVelodromo(casco) {
     reloj.value += dt;
     publico.forEach((p, i) => { p.position.y = Math.max(0, Math.sin(segundos * 6 + i * 1.7)) * (0.05 + 0.2 * animo); });
     paisanaje.mover(dt, ciclista);
+    if (hierba.grupo.visible) hierba.mover(dt, ciclista);
+    if (deNoche) neon.mover(dt);
   }
 
-  /** Pone a los juguetes de madera a reflejar lo que hay alrededor. */
-  function barnizar(reflejos) {
+  /** Las sombras del día y los charcos de luz de la noche. */
+  function preparar(pintor) {
+    mapas.dia = hornearSombras(pintor, [...prau, madera, valla], [valla, ...gradas, ...publico, palos, horreo, lejania.arboles], AMBIENTES.dia.sol.desde);
+    mapas.noche = pintarNoche();
+  }
+
+  /** @param nombre 'dia' o 'noche'. @param reflejos lo que refleja el barniz de los juguetes */
+  function ponerAmbiente(nombre, reflejos) {
+    deNoche = nombre === 'noche';
+    const { luz: { fuerza, minimo }, brillo } = AMBIENTES[nombre];
+    luz.mapaLuz.value = mapas[nombre];
+    luz.fuerzaLuz.value = fuerza;
+    luz.minimoLuz.value = minimo;
+    lejania.ponerAmbiente(deNoche);
+    neon.grupo.visible = verbena.visible = deNoche;
+    carteles.material.color.setScalar(deNoche ? 1.15 : 1);
+    banderas.material.color.setScalar(deNoche ? 0.6 : 1);
+    barnizMadera.roughness = deNoche ? 0.56 : 0.68;
     grupo.traverse(({ material }) => {
-      if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
+      if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: brillo });
     });
   }
-  return { grupo, mover, barnizar };
+  return { grupo, luz, mover, preparar, ponerAmbiente, hierba: hierba.grupo };
 }
