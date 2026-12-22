@@ -17,7 +17,7 @@ const RUTAS = [
   { nombre: 'La Campa', archivo: 'vuelta-la-campa', hasta: 'La Villa, La Pola y la Madera', km: '78,4', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'El Fito', archivo: 'vuelta-el-fito', hasta: 'La Villa, Colunga, Arriondas y Nava', km: '141,1', como: 'vuelta redonda', alto: 'Punto más alto: 576 m' },
   { nombre: 'La Colladona', archivo: 'vuelta-las-cuencas', hasta: 'Langreo, Laviana, Mieres y San Tirso', km: '135,2', como: 'vuelta por las cuencas', alto: 'Punto más alto: 843 m' },
-  { nombre: 'Avilés', hasta: 'Próximamente' },
+  { nombre: 'Avilés', archivo: 'vuelta-aviles', hasta: 'La Campa, La Pola, Lugones y la Miranda', km: '113,6', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
 ];
 let via;
 let vista;
