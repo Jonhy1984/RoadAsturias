@@ -3,6 +3,7 @@ import * as T from '../terceros/three.module.min.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
 import { crearEstatua } from './estatua.js';
+import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido } from './recorrido.js';
 
@@ -18,7 +19,7 @@ function dado(semilla) {
 }
 const suerte = (i, j, k = 0) => dado(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791))();
 const CORREDOR = 224; // metros a cada lado con terreno fino
-const TROZO = 16; // cuadros por trozo de terreno
+const TROZO = 32; // cuadros por trozo de terreno
 const color = (c) => new T.Color(c);
 
 // ---------- El color del campo ----------
@@ -48,7 +49,8 @@ function tonoDelCampo(via, x, z, alto) {
   else if (uso === 2) mezcla.lerp(TIERRA.pueblo, 0.6);
   else if (uso === 3) mezcla.lerp(TIERRA.matorral, 0.35);
   else if (uso === 4) mezcla.lerp(TIERRA.cultivo, 0.6);
-  if (alto < 4) mezcla.lerp(TIERRA.arena, 0.7);
+  if (via.orilla(x, z) !== null) mezcla.copy(TIERRA.arena);
+  else if (alto < 1) mezcla.lerp(TIERRA.arena, 0.7);
   return mezcla;
 }
 
@@ -140,7 +142,7 @@ function* terrenoCercano(via, material) {
     m.receiveShadow = true;
     grupo.add(m);
     hechos += 1;
-    if (hechos % 40 === 0) yield;
+    if (hechos % 10 === 0) yield;
   }
   grupo.userData.trozos = trozos;
   return grupo;
@@ -215,7 +217,7 @@ function texturaAsfalto(raya) {
 }
 
 /** Tira de triángulos: por cada corte, una fila de puntos [x, y, z]. */
-function tira(filas, { colores, uvs } = {}) {
+export function tira(filas, { colores, uvs } = {}) {
   const ancho = filas[0].length;
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(filas.flat(2), 3));
@@ -234,6 +236,21 @@ function tira(filas, { colores, uvs } = {}) {
   return g;
 }
 
+/** Junta varias tiras en una sola pieza. */
+function fundir(piezas) {
+  const g = new T.BufferGeometry();
+  for (const [nombre, tam] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+    g.setAttribute(nombre, new T.Float32BufferAttribute(piezas.flatMap((p) => Array.from(p.attributes[nombre].array)), tam));
+  }
+  let antes = 0;
+  g.setIndex(piezas.flatMap((p) => {
+    const caras = Array.from(p.index.array, (i) => i + antes);
+    antes += p.attributes.position.count;
+    return caras;
+  }));
+  return g;
+}
+
 function crearCalzada(via) {
   const grupo = new T.Group();
   const asfalto = new T.MeshLambertMaterial({ map: texturaAsfalto(true) });
@@ -242,6 +259,7 @@ function crearCalzada(via) {
   const poner = (g, m, sombra = true) => {
     const o = new T.Mesh(g, m);
     o.receiveShadow = sombra;
+    o.userData.hasta = 2600;
     grupo.add(o);
   };
   // Cada rotonda parte la carretera; si está al final, ahí se acaba
@@ -251,14 +269,19 @@ function crearCalzada(via) {
     tramos.push([desde, sale >= via.largo - 1 ? via.largo : entra + 9]);
     if (sale < via.largo - 1) tramos.push([sale - 9, via.largo]);
   }
+  // En el salto del túnel también se corta
+  const corte = tramos.findIndex(([a, b]) => via.saltoEn > a && via.saltoEn < b);
+  if (via.saltoEn && corte >= 0) tramos.splice(corte, 1, [tramos[corte][0], via.saltoEn - 0.01], [via.saltoEn, tramos[corte][1]]);
+  const { muro } = via.ficha;
+  const urbano = (s) => muro && s < muro.s[1];
   for (const [desde, hasta] of tramos) {
-    for (let a = desde; a < hasta - 0.5; a += 240) {
-      const b = Math.min(hasta, a + 240);
+    for (let a = desde, b; a < hasta - 0.5; a = b) {
+      b = Math.min(hasta, a + 240, urbano(a) ? muro.s[1] : Infinity);
       const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
       const borde = MEDIO_ANCHO + 0.1;
       poner(tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l) => via.junto(s, l))), { uvs: cortes.map((s) => [[0, s / 12], [1, s / 12]]) }), asfalto);
       const enPuente = (s) => via.puente && s > via.puente[0] && s < via.puente[1];
-      for (const lado of [-1, 1]) {
+      for (const lado of urbano(b - 1) ? [] : [-1, 1]) {
         // Borde de gravilla y hierba que baja hasta meterse en el prau
         const fila = (s) => [[MEDIO_ANCHO - 0.05, -0.01], [borde + 0.5, -0.05], [borde + 1.4, -0.14], [enPuente(s) ? borde + 1.4 : 8.6, enPuente(s) ? -0.2 : -0.75]].map(([l, y]) => via.junto(s, l * lado, y));
         const orden = (f) => (lado > 0 ? f : f.reverse());
@@ -287,7 +310,8 @@ function crearCalzada(via) {
     const borde = (p, l) => [p.x - Math.cos(p.rumbo) * l, p.y + 0.02, p.z + Math.sin(p.rumbo) * l];
     poner(tira(cada.map((p) => [borde(p, -1.6), borde(p, 1.9)]), { uvs: cada.map((_, i) => [[0, i / 8], [0.5, i / 8]]) }), liso);
   }
-  // Las otras carreteras, sin rayas, tumbadas sobre el terreno
+  // Las otras carreteras, sin rayas, tumbadas sobre el terreno. Van juntas por zonas, que dibujarlas de una en una cuesta más
+  const zonas = new Map();
   for (const [ancho, ...puntos] of via.ficha.otras) {
     const linea = [];
     for (let i = 0; i < puntos.length - 2; i += 2) {
@@ -310,8 +334,11 @@ function crearCalzada(via) {
         return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
       });
     });
-    poner(tira(filas, { uvs }), liso);
+    const clave = `${Math.floor(linea[0][0] / 500)},${Math.floor(linea[0][1] / 500)}`;
+    if (!zonas.has(clave)) zonas.set(clave, []);
+    zonas.get(clave).push(tira(filas, { uvs }));
   }
+  for (const calles of zonas.values()) poner(fundir(calles), liso);
   return grupo;
 }
 
@@ -418,7 +445,7 @@ function* crearArboles(via, casas, material) {
         const seto = !bosque && uso !== 2 && linde < 5;
         const probable = bosque ? 0.62 : seto ? 0.62 : uso === 2 ? 0.07 : uso === 3 ? 0.05 : 0.018;
         if (tira > probable) continue;
-        const d = via.distancia(x, z, 90);
+        const d = via.libre(x, z, 90);
         const hueco = bosque ? 8.5 : 9.5;
         if (d < hueco || via.distanciaAutovia(x, z) < 17 || casas.tocan(x, z, 4)) continue;
         if (bosque && d > 120 && tira > 0.34) continue;
@@ -480,7 +507,7 @@ function* crearHierbas(via, casas) {
       const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
       const enPuente = via.puente && s > via.puente[0] - 4 && s < via.puente[1] + 4;
       const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
-      const d = via.distancia(x, z, 24);
+      const d = via.libre(x, z, 24);
       if (enPuente || d < 4.9 || via.distanciaAutovia(x, z) < 8 || casas.tocan(x, z, 0.3)) continue;
       // En la cuneta mandan sus propias medidas; más allá, el terreno
       const alto = Math.max(via.suelo(x, z), d < 8.6 ? y - 0.14 - ((d - 5.1) / 3.5) * 0.61 : -99) - 0.03;
@@ -579,7 +606,8 @@ function* crearCasas(via, casas, material) {
   const grupo = new T.Group();
   const zonas = new Map();
   casas.lista.forEach((c, i) => {
-    if (via.distancia(c.x, c.z, 40) < Math.min(c.ancho, c.largo) / 2 + 3.9 || via.distanciaAutovia(c.x, c.z) < 14) return;
+    const medio = Math.min(c.ancho, c.largo) / 2;
+    if (via.distancia(c.x, c.z, 40) < medio + 3.9 || via.libre(c.x, c.z, 40) < medio + 2.3 || via.distanciaAutovia(c.x, c.z) < 14) return;
     const clave = `${Math.floor(c.x / 300)},${Math.floor(c.z / 300)}`;
     if (!zonas.has(clave)) zonas.set(clave, []);
     zonas.get(clave).push(...levantar(c, i, via));
@@ -641,16 +669,30 @@ function crearCartel(nombre) {
 
 function crearCarteles(via) {
   const grupo = new T.Group();
-  for (const [nombre, s] of via.ficha.carteles) {
+  const todos = [...via.ficha.carteles.map((c) => [...c, 1]), ...(via.ficha.cartelesVuelta ?? []).map((c) => [...c, -1])];
+  for (const [nombre, s, lado] of todos) {
     const cartel = crearCartel(nombre);
     const p = via.punto(s);
-    const [x, , z] = via.junto(s, 6.2);
+    const [x, , z] = via.junto(s, 6.2 * lado);
     cartel.position.set(x, Math.max(p.y - 0.5, via.suelo(x, z)), z);
     // De cara a quien llega, un poco girado hacia la calzada
-    cartel.rotation.y = p.rumbo + Math.PI + 0.12;
+    cartel.rotation.y = p.rumbo + (lado > 0 ? Math.PI : 0) + 0.12;
     grupo.add(cartel);
   }
-  // En la rotonda del final, una flecha en la esquina de cada salida que se sabe adónde va
+  // Una salida que aún no lleva a ningún sitio: valla y cartel
+  for (const [x, z, angulo, texto] of via.ficha.cortes ?? []) {
+    const y = via.suelo(x, z) + 0.3;
+    const cartel = crearCartel(texto);
+    const valla = new T.Mesh(juntar([...[-1, 1].map((k) => caja(0.12, 1.1, 0.5, '#4a4d55', en(k * 3, 0.55, 0))), ...Array.from({ length: 10 }, (_, i) => caja(0.72, 0.34, 0.08, i % 2 ? '#fffdf6' : '#d3222a', en(-3.24 + i * 0.72, 0.95, 0)))]), new T.MeshLambertMaterial({ vertexColors: true }));
+    valla.castShadow = true;
+    cartel.position.y = 0.3;
+    const corte = new T.Group();
+    corte.add(cartel, valla);
+    corte.position.set(x, y, z);
+    corte.rotation.y = Math.atan2(-Math.cos(angulo), -Math.sin(angulo));
+    grupo.add(corte);
+  }
+  // En las rotondas, una flecha en la esquina de cada salida que se sabe adónde va
   for (const [nombre, cual, angulo] of via.ficha.flechas ?? []) {
     const r = via.rotondas[cual];
     const a = angulo - 7 / r.radio;
@@ -734,7 +776,7 @@ function praosParaVacas(via, casas) {
       for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) altos.push(via.suelo(x + a, z + b));
       const cuesta = Math.max(...altos) - Math.min(...altos);
       const desnivel = Math.abs(altos[0] - via.punto(s).y);
-      if (cuesta > 1.3 || desnivel > 2.5 || [0, 3].includes(via.uso(x, z)) === false || casas.tocan(x, z, 14) || via.distancia(x, z, 60) < 17) continue;
+      if (cuesta > 1.3 || desnivel > 2.5 || [0, 3].includes(via.uso(x, z)) === false || casas.tocan(x, z, 14) || via.libre(x, z, 60) < 17) continue;
       if (!mejor || cuesta < mejor.cuesta) mejor = { s, x, z, cuesta };
     }
     if (mejor) sitios.push(mejor);
@@ -772,7 +814,7 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
   const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
   const casas = new Casas(via.datos.casas);
-  via.pavimentar(new Recorrido(via).giros.flat());
+  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via)]);
   let hecho = 0;
   const pasoAPaso = async (obra, peso) => {
     let paso = obra.next();
@@ -791,7 +833,10 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
     return paso.value;
   };
   const terreno = await pasoAPaso(terrenoCercano(via, hierba), 0.35);
-  grupo.add(terreno, terrenoLejano(via, hierba, terreno.userData.trozos), crearCalzada(via), crearAutovia(via), crearCarteles(via));
+  const calzada = crearCalzada(via);
+  grupo.add(terreno, terrenoLejano(via, hierba, terreno.userData.trozos), calzada, crearAutovia(via), crearCarteles(via), crearTuneles(via));
+  const gijon = via.ficha.muro ? crearGijon(via) : new T.Group();
+  grupo.add(gijon);
   const arboles = await pasoAPaso(crearArboles(via, casas, mate), 0.4);
   const hierbas = await pasoAPaso(crearHierbas(via, casas), 0.1);
   const edificios = await pasoAPaso(crearCasas(via, casas, mate), 0.15);
@@ -809,7 +854,8 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
 
-  const conTope = [...arboles.children, ...hierbas.children, ...edificios.children].filter((o) => o.userData.hasta);
+  const conTope = [];
+  for (const parte of [calzada, gijon, arboles, hierbas, edificios]) parte.traverse((o) => { if (o.userData.hasta) conTope.push(o); });
   /** @param alcance de 0 a 1: en un PC justo se dibuja menos lejos */
   function mover(dt, ciclista, ojo, alcance = 1) {
     cielo.position.copy(ojo);

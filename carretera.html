@@ -10,19 +10,25 @@
 <body>
 <canvas id="mundo"></canvas>
 <main>
-  <section class="cifras" aria-label="Datos">
+  <section class="cifras" id="cifras" aria-label="Datos" hidden>
     <div><small>Velocidad</small><b><output id="velocidad">0</output></b><small>km/h</small></div>
     <div><small>Pendiente</small><b><output id="pendiente">0,0</output></b><small>%</small></div>
     <div><small>Recorrido</small><b><output id="kilometro">0,0</output></b><small id="total">km</small><small id="sentido"></small></div>
     <div><small>Altura</small><b><output id="altura">0</output></b><small>m</small></div>
   </section>
-  <svg id="perfil" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="monte"/><line id="aqui" y1="0" y2="100"/></svg>
+  <svg id="perfil" hidden viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="monte"/><line id="aqui" y1="0" y2="100"/></svg>
   <p id="cargando" role="status">Montando la carretera…</p>
-  <section class="mandos-prueba" aria-label="Mandos de la prueba">
+  <section id="rutas" aria-labelledby="titulo-rutas" hidden>
+    <h1 id="titulo-rutas">¿Adónde vamos hoy?</h1>
+    <p>Se sale de la escalera 1, junto a San Pedro. Se recorre el Muro y, en la rotonda de El Molinón, se coge la carretera que elijas.</p>
+    <div id="direcciones"></div>
+  </section>
+  <section class="mandos-prueba" id="mandos" aria-label="Mandos de la prueba" hidden>
     <label>Vatios simulados: <b id="vatios-texto">180</b> <input id="vatios" type="range" min="0" max="500" step="10" value="180"></label>
     <label>Ir a: <select id="sitios"></select></label>
     <button id="camara" type="button">Cámara: detrás</button>
     <button id="parar" type="button">Parar</button>
+    <button id="otra" type="button">Cambiar de ruta</button>
   </section>
 </main>
 <p class="credito"><span id="fluidez"></span> · Carreteras y casas: © OpenStreetMap y Overture Maps · Relieve: Terrain Tiles</p>
