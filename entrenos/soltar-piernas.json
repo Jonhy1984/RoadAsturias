@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nombre": "Soltar piernas",
+  "carpeta": "recuperacion",
+  "unidad": "ftp",
+  "bloques": [
+    {
+      "tipo": "calentamiento",
+      "segundos": 300,
+      "desde": 40,
+      "hasta": 55
+    },
+    {
+      "tipo": "series",
+      "repeticiones": 1,
+      "segundos": 1200,
+      "valor": 55,
+      "descanso": {
+        "segundos": 0,
+        "valor": 50
+      }
+    },
+    {
+      "tipo": "calma",
+      "segundos": 300,
+      "desde": 55,
+      "hasta": 40
+    }
+  ]
+}

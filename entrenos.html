@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrenos · RoadAsturias</title>
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/entrenos.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Entrenos</h1>
+    <a id="rodar" href="./">Volver a rodar</a>
+  </header>
+
+  <div class="caja ajuste">
+    <label for="ftp">Tu FTP</label>
+    <input id="ftp" type="number" inputmode="numeric" min="50" max="600" placeholder="--" aria-describedby="ftp-nota">
+    <span>W</span>
+    <span id="ftp-nota"></span>
+  </div>
+
+  <p id="aviso" role="status" hidden><span id="aviso-texto"></span> <button id="deshacer" type="button" hidden>Deshacer</button></p>
+
+  <section id="biblioteca" aria-label="Biblioteca">
+    <nav id="carpetas" class="caja" aria-label="Carpetas"></nav>
+    <div>
+      <div class="acciones">
+        <h2 id="titulo-carpeta"></h2>
+        <button id="traer" type="button">Traer de un archivo</button>
+        <input id="archivo" type="file" accept=".json,application/json" multiple hidden>
+        <button id="nuevo" class="principal" type="button">Nuevo entreno</button>
+      </div>
+      <ul id="lista"></ul>
+      <p id="vacia" class="caja" hidden>Esta carpeta está más vacía que un bidón en La Cubilla.</p>
+    </div>
+  </section>
+
+  <section id="editor" aria-label="Editor" hidden>
+    <div class="acciones">
+      <button id="volver" type="button">Volver a la biblioteca</button>
+      <span id="origen"></span>
+      <button id="guardar" class="principal" type="button">Guardar</button>
+    </div>
+    <div id="sin-guardar" class="cinta" role="alert" hidden>
+      <strong>Tienes cambios sin guardar.</strong>
+      <button id="descartar" type="button">Salir sin guardar</button>
+      <button id="quedarse" type="button">Seguir editando</button>
+    </div>
+
+    <div class="caja ficha">
+      <label class="nombre">Nombre <input id="nombre" type="text" maxlength="60" autocomplete="off" placeholder="Por ejemplo, Umbral 4×8"></label>
+      <label>Carpeta <select id="carpeta"></select></label>
+      <fieldset class="manda">
+        <legend>Potencia en</legend>
+        <label><input type="radio" name="unidad" value="ftp"><span>% de FTP</span></label>
+        <label><input type="radio" name="unidad" value="w"><span>Vatios</span></label>
+      </fieldset>
+    </div>
+
+    <div class="caja dibujo">
+      <p>Duración total: <b id="total"></b></p>
+      <div id="grafico" role="img"></div>
+    </div>
+
+    <ol id="bloques"></ol>
+    <div class="poner" role="group" aria-label="Añadir un bloque">
+      <span>Añadir:</span>
+      <div id="tipos"></div>
+    </div>
+  </section>
+</main>
+
+<svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <path d="M-400 500 V370 Q-100 250 220 340 T820 320 T1600 330 V500Z" fill="#6cc05a"/>
+  <path d="M-400 500 V420 Q100 340 600 400 T1600 390 V500Z" fill="#4da647"/>
+</svg>
+<script type="module" src="js/entrenos/pagina.js"></script>
+</body>
+</html>
