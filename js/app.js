@@ -5,14 +5,17 @@ import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
-import { guardarManda, leerFtp, leerManda } from './perfiles/almacen.js';
+import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
+import { Rodada } from './rodada.js';
 import { recuperar } from './salidas/almacen.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 
 const $ = (id) => document.getElementById(id);
 const sesion = new Sesion();
+/** Velocidad y metros. Avanza aquí, a la vez que se guarda la salida, y el velódromo la dibuja. */
+export const rodada = new Rodada(performance.now(), leerPeso());
 const registro = [];
 let simulando = false;
 let aparatos = {};
@@ -254,7 +257,8 @@ function actualizar() {
     cadencia: medidas.cadencia,
     vatiosRodillo: aparatos.rodillo.valor('vatios', ahora),
   });
-  grabadora.seguir(ahora, sesion, medidas);
+  rodada.avanzar(ahora, { vatios: medidas.vatios, estado: sesion.estado });
+  grabadora.seguir(ahora, sesion, { ...medidas, metros: rodada.metros, velocidad: rodada.velocidad });
   pintar(ahora);
 }
 

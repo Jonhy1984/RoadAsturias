@@ -8,7 +8,9 @@
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
 // Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
 //   El tramo sube de uno en uno con cada pausa, y la fuente es la que mandaba en los vatios.
-//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso], con null donde no llegó dato.
+//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso, metros, velocidad], con null donde no
+//   llegó dato. Los metros son los que van desde el inicio y la velocidad, en metros por segundo. Las salidas
+//   de antes de la 0.15 no llevan ninguno de los dos.
 
 export const VERSION = 1;
 export const PUNTOS_POR_TROZO = 60;
@@ -37,13 +39,13 @@ export function enFila(trozos) {
   let tramo;
   let quitar = 0; // segundos parados hasta aquí
   for (const trozo of trozos) {
-    for (const [segundo, vatios, cadencia, pulso] of trozo.puntos) {
+    for (const [segundo, vatios, cadencia, pulso, metros = null, velocidad = null] of trozo.puntos) {
       if (trozo.tramo !== tramo) {
         const anterior = fila.at(-1);
         quitar = anterior ? segundo - anterior.crono - 1 : segundo;
         tramo = trozo.tramo;
       }
-      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso });
+      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso, metros, velocidad });
     }
   }
   return fila;
@@ -58,7 +60,7 @@ const maximo = (valores) => valores.reduce((a, b) => Math.max(a, b), -Infinity);
 export function resumir(trozos) {
   const fila = enFila(trozos);
   const de = (clave) => fila.map((p) => p[clave]).filter((v) => v !== null);
-  const [vatios, cadencia, pulso] = ['vatios', 'cadencia', 'pulso'].map(de);
+  const [vatios, cadencia, pulso, metros, velocidad] = ['vatios', 'cadencia', 'pulso', 'metros', 'velocidad'].map(de);
   const tope = (valores) => (valores.length ? maximo(valores) : null);
   return {
     vatios: media(vatios),
@@ -69,6 +71,8 @@ export function resumir(trozos) {
     maxPulso: tope(pulso),
     // Un vatio durante un segundo es un julio
     julios: vatios.length ? vatios.reduce((a, b) => a + b, 0) : null,
+    metros: tope(metros),
+    maxVelocidad: tope(velocidad), // en metros por segundo
     fuentes: [...new Set(trozos.filter((t) => t.puntos.length).map((t) => t.fuente))],
   };
 }
@@ -76,6 +80,7 @@ export function resumir(trozos) {
 // ---------- Comprobar lo que viene de una copia ----------
 
 const entero = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
+const decimal = (n, max) => n === null || (Number.isFinite(n) && n >= 0 && n <= max);
 const SEGUNDOS_MAXIMOS = 7 * 24 * 3600;
 
 function leerTrozo(trozo, n) {
@@ -86,7 +91,10 @@ function leerTrozo(trozo, n) {
     if (!Array.isArray(punto) || !entero(punto[0], 0, SEGUNDOS_MAXIMOS)) throw fallo;
     const datos = [1, 2, 3].map((i) => punto[i] ?? null);
     if (datos.some((v) => v !== null && !entero(v, -32768, 65534))) throw fallo;
-    return [punto[0], ...datos];
+    if (punto.length <= 4) return [punto[0], ...datos];
+    const [metros, velocidad] = [punto[4] ?? null, punto[5] ?? null];
+    if (!decimal(metros, 1e7) || !decimal(velocidad, 60)) throw fallo;
+    return [punto[0], ...datos, metros, velocidad];
   });
   return { n, tramo: trozo.tramo, fuente: trozo.fuente, puntos };
 }
@@ -100,9 +108,10 @@ export function leerSalida(dato) {
   const trozos = dato.trozos.map(leerTrozo);
   const segundos = trozos.flatMap((t) => t.puntos.map((p) => p[0]));
   if (!segundos.length) throw new Error('No tiene datos');
+  const metros = trozos.flatMap((t) => t.puntos.map((p) => p[4] ?? null)).filter((m) => m !== null);
   const tramos = trozos.map((t) => t.tramo);
   const desordenado = (lista, mal) => lista.some((v, i) => i > 0 && mal(lista[i - 1], v));
-  if (desordenado(segundos, (a, b) => b <= a) || desordenado(tramos, (a, b) => b < a)) throw new Error('Tiene datos desordenados');
+  if (desordenado(segundos, (a, b) => b <= a) || desordenado(tramos, (a, b) => b < a) || desordenado(metros, (a, b) => b < a)) throw new Error('Tiene datos desordenados');
   return {
     ficha: {
       ...fichaNueva({

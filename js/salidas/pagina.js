@@ -49,6 +49,11 @@ const fecha = (inicio) => cuando(inicio, { weekday: 'long', day: 'numeric', mont
 const hora = (inicio) => cuando(inicio, { hour: '2-digit', minute: '2-digit' });
 const mayuscula = (texto) => texto[0].toUpperCase() + texto.slice(1);
 const con = (valor, unidad) => (valor === null ? '--' : `${valor.toLocaleString('es-ES')} ${unidad}`);
+const decimales = (n, cuantos) => n.toLocaleString('es-ES', { minimumFractionDigits: cuantos, maximumFractionDigits: cuantos });
+const kilometros = (metros) => `${decimales(metros / 1000, 2)} km`;
+const porHora = (velocidad) => `${decimales(velocidad * 3.6, 1)} km/h`;
+/** Las salidas de antes de la 0.15 no guardaban los metros. */
+const conMetros = ({ resumen }) => (resumen.metros ?? null) !== null;
 const kilojulios = (julios) => (julios === null ? null : Math.round(julios / 1000));
 
 /** 2026-12-22_18-30, en hora de aquí, para los nombres de archivo. */
@@ -101,7 +106,7 @@ function fila(ficha) {
   }
   const { resumen: r } = ficha;
   const datos = [
-    [formatoTiempo(ficha.duracion), 'rodados'], [con(r.vatios, 'W'), 'de media'], [con(r.pulso, 'ppm'), 'de media'], [con(kilojulios(r.julios), 'kJ'), 'de trabajo'],
+    [formatoTiempo(ficha.duracion), 'rodados'], ...(conMetros(ficha) ? [[kilometros(r.metros), '']] : []), [con(r.vatios, 'W'), 'de media'], [con(r.pulso, 'ppm'), 'de media'], [con(kilojulios(r.julios), 'kJ'), 'de trabajo'],
   ];
   const abrir = crear('button', { type: 'button', className: 'abrir' },
     crear('span', { className: 'cabeza' }, crear('strong', { textContent: titulo }), ...etiquetas(ficha)),
@@ -204,6 +209,7 @@ async function ver(id) {
   $('titulo').textContent = `${mayuscula(fecha(ficha.inicio))}, ${hora(ficha.inicio)}`;
   const cuentas = [
     ['Tiempo', formatoTiempo(ficha.duracion), `${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}${ficha.interrumpida ? ', recuperada de un corte' : ''}`],
+    ...(conMetros(ficha) ? [['Distancia', kilometros(r.metros), `Media ${porHora(ficha.duracion ? (r.metros * 1000) / ficha.duracion : 0)}. Máxima ${porHora(r.maxVelocidad)}`]] : []),
     ['Vatios', con(r.vatios, 'W'), `Máximo ${con(r.maxVatios, 'W')}. ${textoFuente(r.fuentes)}`],
     ['Pulso', con(r.pulso, 'ppm'), `Máximo ${con(r.maxPulso, 'ppm')}`],
     ['Cadencia', con(r.cadencia, 'rpm'), `Máxima ${con(r.maxCadencia, 'rpm')}. La media no cuenta los ratos sin pedalear`],

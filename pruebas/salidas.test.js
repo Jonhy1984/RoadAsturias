@@ -31,7 +31,7 @@ function montar() {
     alFallar: (error) => fallos.push(error.message),
   });
   const sesion = new Sesion();
-  const medidas = { vatios: 200.4, cadencia: 90, pulso: 140, fuente: 'pedales', simulada: false, ftp: 250 };
+  const medidas = { vatios: 200.4, cadencia: 90, pulso: 140, fuente: 'pedales', simulada: false, ftp: 250, metros: 12.3456, velocidad: 8.005 };
   const rodar = async (desde, hasta, cambios = {}) => {
     for (let t = desde; t < hasta; t += 100) {
       sesion.avanzar(t);
@@ -123,6 +123,12 @@ const trozos = [
 ];
 const ficha = { version: 1, id: 'prueba', inicio: 1_800_000_000_000, estado: 'terminada', duracion: 4600, cortes: 1 };
 
+// Lo mismo, con metros y velocidad, como se guarda desde la 0.15
+const conMetros = [
+  { ...trozos[0], puntos: [[0, 200, 90, 120, 0, 0], [1, 210, 91, 121, 4.25, 5.5], [2, null, null, null, 10, 6]] },
+  { ...trozos[1], puntos: [[10, 100, 0, 130, 10, 0], [11, 220, 92, 122, 13.11, 4.5]] },
+];
+
 // Un lector mínimo: comprueba el esqueleto y devuelve los mensajes como { numero, campos }
 function leerFit(bytes) {
   const v = new DataView(bytes.buffer);
@@ -156,9 +162,9 @@ test('El FIT lleva los puntos, las pausas y los totales', () => {
   assert.deepEqual(mensajes.map((m) => m.numero), [0, 23, 21, 20, 20, 20, 21, 21, 20, 20, 21, 19, 18, 34]);
   assert.equal(mensajes[0].campos[0], 4);
   const puntos = mensajes.filter((m) => m.numero === 20).map((m) => m.campos);
-  assert.deepEqual(puntos[0], { 253: inicio, 3: 120, 4: 90, 7: 200 });
-  assert.deepEqual(puntos[2], { 253: inicio + 2, 3: 255, 4: 255, 7: 65535 }); // sin dato
-  assert.deepEqual(puntos[3], { 253: inicio + 10, 3: 254, 4: 0, 7: 0 }); // fuera de rango: al tope
+  assert.deepEqual(puntos[0], { 253: inicio, 3: 120, 4: 90, 5: 0xffffffff, 6: 0xffff, 7: 200 }); // de antes de la 0.15: sin metros
+  assert.deepEqual(puntos[2], { 253: inicio + 2, 3: 255, 4: 255, 5: 0xffffffff, 6: 0xffff, 7: 65535 }); // sin dato
+  assert.deepEqual(puntos[3], { 253: inicio + 10, 3: 254, 4: 0, 5: 0xffffffff, 6: 0xffff, 7: 0 }); // fuera de rango: al tope
   assert.deepEqual(mensajes.filter((m) => m.numero === 21).map((m) => [m.campos[253] - inicio, m.campos[1]]), [[0, 0], [3, 4], [10, 0], [12, 4]]);
   const sesion = mensajes.find((m) => m.numero === 18).campos;
   assert.equal(sesion[7], 12000);
@@ -166,6 +172,16 @@ test('El FIT lleva los puntos, las pausas y los totales', () => {
   assert.equal(sesion[5], 2);
   assert.equal(sesion[6], 6);
   assert.equal(mensajes.at(-1).campos[5], inicio + 12 + 3600);
+});
+
+test('Con metros, el FIT lleva distancia y velocidad, y pasa a ser una salida virtual', () => {
+  const mensajes = leerFit(crearFit({ ficha, trozos: conMetros }, 60));
+  const puntos = mensajes.filter((m) => m.numero === 20).map((m) => [m.campos[5], m.campos[6]]);
+  assert.deepEqual(puntos, [[0, 0], [425, 5500], [1000, 6000], [1000, 0], [1311, 4500]]);
+  const sesion = mensajes.find((m) => m.numero === 18).campos;
+  const vuelta = mensajes.find((m) => m.numero === 19).campos;
+  assert.deepEqual([sesion[6], sesion[9], sesion[14], sesion[15]], [58, 1311, 2850, 6000]); // 13,11 m en 4,6 s
+  assert.deepEqual([vuelta[39], vuelta[9], vuelta[13], vuelta[14]], [58, 1311, 2850, 6000]);
 });
 
 // ---------- Copia ----------
@@ -181,6 +197,19 @@ test('La copia va y vuelve igual', () => {
   assert.equal(leida.salidas.length, 2);
   assert.deepEqual(leida.ajustes, [['roadasturias.ftp', '250']]);
   assert.deepEqual(leida.entrenos, [entreno]);
+});
+
+test('En la copia caben juntas salidas con metros y sin ellos', () => {
+  const nueva = leerSalida({ ficha, trozos: conMetros });
+  assert.deepEqual(nueva.trozos, conMetros);
+  assert.equal(nueva.ficha.resumen.metros, 13.11);
+  assert.equal(nueva.ficha.resumen.maxVelocidad, 6);
+  const vieja = leerSalida({ ficha, trozos });
+  assert.deepEqual(vieja.trozos, trozos);
+  assert.equal(vieja.ficha.resumen.metros, null);
+  const marchaAtras = [conMetros[0], { ...conMetros[1], puntos: [[10, 1, 1, 1, 9, 0]] }];
+  assert.throws(() => leerSalida({ ficha, trozos: marchaAtras }), /desordenados/);
+  assert.throws(() => leerSalida({ ficha, trozos: [{ ...trozos[0], puntos: [[0, 1, 1, 1, 'x', 0]] }] }), /estropeados/);
 });
 
 test('Una copia rota o ajena se rechaza entera', () => {
