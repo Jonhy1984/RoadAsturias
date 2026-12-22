@@ -19,9 +19,11 @@
 #titulo { outline: none; }
 .persona { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 18px; font-size: 1.05rem; }
 .persona > span { font-weight: 700; }
-#personas, #otra { display: flex; flex-wrap: wrap; gap: 8px; }
+#personas, #otra, #de-quienes { display: flex; flex-wrap: wrap; gap: 8px; }
 #personas:empty { display: none; }
-#personas [aria-pressed=true] { background: var(--tinta); color: #fff; }
+#de-quienes:empty { display: none; }
+#de-quienes .cuantos { margin-left: 6px; font-weight: 400; }
+#personas [aria-pressed=true], #de-quienes [aria-pressed=true] { background: var(--tinta); color: #fff; }
 #nombre { width: 10em; }
 
 #cuentas { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px 16px; margin: 0; padding: 14px 18px; }

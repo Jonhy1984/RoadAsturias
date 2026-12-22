@@ -3,7 +3,7 @@
 // Ficha: { version, id, inicio, estado: 'abierta' | 'terminada', duracion, cortes, persona, simulada,
 //          ftp, interrumpida, resumen }
 //   inicio en milisegundos de reloj; duracion en milisegundos de cronómetro (sin pausas).
-//   persona es el nombre que se le ponga, o null si no se ha dicho.
+//   persona es el nombre del perfil de quien rueda, o el que se le ponga después, o null si no se ha dicho.
 //   ftp es el que había puesto en este Chrome ese día, para los colores, o null.
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
 // Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
@@ -14,16 +14,21 @@ export const VERSION = 1;
 export const PUNTOS_POR_TROZO = 60;
 export const LARGO_NOMBRE = 30;
 
-export function fichaNueva({ id, inicio, simulada = false, ftp = null }) {
+export function fichaNueva({ id, inicio, simulada = false, ftp = null, persona = null }) {
   return {
     version: VERSION, id, inicio, estado: 'abierta', duracion: 0, cortes: 0,
-    persona: null, simulada, ftp, interrumpida: false, resumen: null,
+    persona, simulada, ftp, interrumpida: false, resumen: null,
   };
 }
 
 /** Deja un nombre presentable, o null si no hay nada. */
 export function limpiarNombre(texto) {
   return String(texto ?? '').trim().replace(/\s+/g, ' ').slice(0, LARGO_NOMBRE) || null;
+}
+
+/** Si solo cambia en mayúsculas o tildes, es la misma persona. */
+export function mismoNombre(a, b) {
+  return a === b || (Boolean(a && b) && a.localeCompare(b, 'es', { sensitivity: 'base' }) === 0);
 }
 
 /** Los puntos en fila, con el segundo de cronómetro (sin pausas) en el que cayó cada uno. */

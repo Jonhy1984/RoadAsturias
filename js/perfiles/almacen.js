@@ -1,0 +1,116 @@
+// Quién rueda: el FTP de cada persona y qué manda en sus vatios. Vive en este Chrome y no sale de él.
+//
+// Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo' }. El nombre es también la llave:
+// es lo que llevan apuntado las salidas (el campo persona).
+import { LIMITES, dentro } from '../entrenos/modelo.js';
+import { limpiarNombre, mismoNombre } from '../salidas/modelo.js';
+
+const PERFILES = 'roadasturias.perfiles';
+const ELEGIDO = 'roadasturias.perfil';
+// Lo que había antes de los perfiles. Se usa mientras no haya ninguno, y no se borra nunca:
+// así se puede volver a una versión anterior sin perderlo.
+const FTP = 'roadasturias.ftp';
+const MANDA = 'roadasturias.manda';
+
+const ftpBueno = (ftp) => (dentro(ftp, LIMITES.fichaFtp) ? ftp : null);
+const mandaBueno = (manda) => (manda === 'rodillo' ? 'rodillo' : 'pedales');
+
+/** Lee una lista de perfiles en texto. Falla si no la entiende. Respeta los datos que no conozca. */
+export function leerPerfiles(texto) {
+  const lista = [];
+  for (const dato of JSON.parse(texto ?? '[]')) {
+    const nombre = limpiarNombre(dato.nombre);
+    if (!nombre || lista.some((p) => mismoNombre(p.nombre, nombre))) continue;
+    lista.push({ ...dato, nombre, ftp: ftpBueno(dato.ftp), manda: mandaBueno(dato.manda) });
+  }
+  return lista;
+}
+
+/** Todos, por orden de llegada. Se lee cada vez, por si se cambia algo en otra pestaña. */
+export function perfiles() {
+  try { return leerPerfiles(localStorage.getItem(PERFILES)); } catch { return []; }
+}
+
+/** Aplica un cambio sobre lo que haya guardado en este momento. */
+function escribir(cambio) {
+  let lista;
+  try {
+    lista = leerPerfiles(localStorage.getItem(PERFILES));
+  } catch {
+    throw new Error('No entiendo los perfiles guardados en este Chrome. No los toco, para no estropearlos.');
+  }
+  const nueva = cambio(lista);
+  try {
+    localStorage.setItem(PERFILES, JSON.stringify(nueva));
+  } catch {
+    throw new Error('Chrome no me deja guardar. Puede que no quede sitio o que sea una ventana de incógnito.');
+  }
+}
+
+/** El último elegido. Si solo hay uno, ese. */
+export function perfilActual() {
+  const lista = perfiles();
+  return lista.find((p) => p.nombre === localStorage.getItem(ELEGIDO)) ?? (lista.length === 1 ? lista[0] : undefined);
+}
+
+export function elegirPerfil(nombre) {
+  localStorage.setItem(ELEGIDO, nombre);
+}
+
+/** Por qué no valen estos datos, o null. anterior es el nombre que tenía, si ya existía. */
+export function pegaPerfil({ nombre, ftp, manda }, anterior) {
+  if (!limpiarNombre(nombre)) return 'Falta el nombre.';
+  if (perfiles().some((p) => p.nombre !== anterior && mismoNombre(p.nombre, nombre))) return `Ya hay un perfil que se llama ${nombre}.`;
+  if (ftp !== null && ftpBueno(ftp) === null) return `El FTP tiene que ser un número entero entre ${LIMITES.fichaFtp.min} y ${LIMITES.fichaFtp.max} W. Si no lo sabes, déjalo vacío.`;
+  if (!['pedales', 'rodillo'].includes(manda)) return 'Falta decir qué manda en los vatios.';
+  return null;
+}
+
+export function crearPerfil(datos) {
+  escribir((lista) => [...lista, datos]);
+}
+
+export function cambiarPerfil(nombre, datos) {
+  const elegido = perfilActual()?.nombre === nombre;
+  escribir((lista) => lista.map((p) => (p.nombre === nombre ? { ...p, ...datos } : p)));
+  if (elegido && datos.nombre) elegirPerfil(datos.nombre);
+}
+
+export function quitarPerfil(nombre) {
+  escribir((lista) => lista.filter((p) => p.nombre !== nombre));
+}
+
+/** Añade los que falten. Los que ya están se quedan como están. Devuelve cuántos eran nuevos. */
+export function traerPerfiles(traidos) {
+  const nuevos = traidos.filter((t) => !perfiles().some((p) => mismoNombre(p.nombre, t.nombre)));
+  if (nuevos.length) escribir((lista) => [...lista, ...nuevos]);
+  return nuevos.length;
+}
+
+/** El FTP y quién mandaba antes de que hubiera perfiles. */
+export function deAntes() {
+  return { ftp: ftpBueno(Number(localStorage.getItem(FTP))), manda: localStorage.getItem(MANDA) };
+}
+
+export function leerFtp() {
+  return (perfiles().length ? perfilActual()?.ftp : deAntes().ftp) ?? undefined;
+}
+
+export function guardarFtp(ftp) {
+  if (perfiles().length) {
+    const actual = perfilActual();
+    if (actual) cambiarPerfil(actual.nombre, { ftp: ftp ?? null });
+  } else if (ftp === undefined) localStorage.removeItem(FTP);
+  else localStorage.setItem(FTP, ftp);
+}
+
+export function leerManda() {
+  return mandaBueno(perfiles().length ? perfilActual()?.manda : deAntes().manda);
+}
+
+export function guardarManda(manda) {
+  if (perfiles().length) {
+    const actual = perfilActual();
+    if (actual) cambiarPerfil(actual.nombre, { manda });
+  } else localStorage.setItem(MANDA, manda);
+}
