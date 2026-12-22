@@ -11,7 +11,9 @@ body:not(.velodromo) .en-pista { display: none; }
   display: flex; flex-direction: column; align-items: center; gap: 10px;
   pointer-events: none;
 }
-.velodromo main > * { pointer-events: auto; }
+.velodromo main > * { pointer-events: auto; flex-shrink: 0; }
+/* Si no cabe todo, encoge la cinta del simulador: el botón de parar no puede salirse de la pantalla */
+.velodromo main > #simulado { flex-shrink: 1; min-height: 0; overflow: hidden; }
 
 .velodromo .numeros { order: 1; grid-template-columns: repeat(4, 1fr); width: min(100%, 940px); }
 .velodromo .numero { padding: 6px 8px 8px; }
@@ -57,4 +59,7 @@ body:not(.velodromo) .en-pista { display: none; }
   .velodromo .numeros { grid-template-columns: repeat(4, 1fr); }
   .velodromo .numero output, .velodromo .numero:first-child output { font-size: 11vw; }
   .velodromo .origen, .velodromo .ritmo { display: none; }
+}
+@media (max-height: 640px) {
+  .velodromo .origen, .velodromo #luego { display: none; }
 }
