@@ -234,6 +234,7 @@ try {
   await p.click('#conectar-rodillo');
   await texto(p, 'comparar', '250');
   assert.deepEqual(await p.evaluate(() => Object.keys(falso.aparatos.rodillo.canales)), ['indoor_bike_data']);
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await foto(p, 'movil');
   paso('Cabe en el móvil');
   await p.close();
@@ -250,6 +251,25 @@ try {
   await p.waitForFunction(() => Object.keys(falso.aparatos.rodillo.canales).length === 2);
   assert.deepEqual(p.errores, []);
   paso('Al rodillo se le pide una sola fuente, y la de reserva solo si falta la cadencia');
+  await p.close();
+
+  p = await abrir();
+  assert.equal(await p.isVisible('#ritmo'), false);
+  await p.click('#conectar-rodillo');
+  await texto(p, 'ritmo-texto', 'rodillo fluido');
+  await foto(p, 'fluido');
+  for (const [pausa, espera] of [[1600, 'a tirones'], [3200, 'con huecos']]) {
+    await p.evaluate(() => { falso.aparatos.rodillo.mudo = true; });
+    await texto(p, 'ritmo-texto', espera, pausa + 1500);
+    await p.evaluate(() => { falso.aparatos.rodillo.mudo = false; });
+  }
+  await foto(p, 'huecos');
+  assert.match(await p.textContent('#registro'), /Ritmo: rodillo con huecos \(hueco de \d\.\d s\)/);
+  await p.evaluate(() => { falso.aparatos.rodillo.mudo = true; });
+  await texto(p, 'ritmo-texto', 'sin datos', 8000);
+  assert.match(await p.textContent('#registro'), /últimos 20 s: (\d+ ){15}0 0 0 0 0/);
+  assert.deepEqual(p.errores, []);
+  paso('El icono y el informe dicen si los datos del rodillo llegan seguidos');
 } finally {
   await navegador.close();
   servidor.close();

@@ -1,6 +1,7 @@
 // La pantalla: une los aparatos, el cronómetro y lo que se ve.
 import { PEDALES, PULSO, RODILLO } from './conexion/aparatos.js';
 import { AparatoBluetooth } from './conexion/bluetooth.js';
+import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 
@@ -10,6 +11,7 @@ const registro = [];
 let simulando = false;
 let aparatos = {};
 let recibia = {};
+let ritmoAnterior = FLUIDO;
 let aviso = null; // { tipo: 'corte' | 'info', texto, corteDe? }
 let pantallaDespierta = null;
 
@@ -21,7 +23,7 @@ const FRASES = {
 
 function anotar(texto) {
   registro.push(`${new Date().toLocaleTimeString('es-ES')}  ${texto}`);
-  if (registro.length > 300) registro.shift();
+  if (registro.length > 1000) registro.shift();
   $('registro').textContent = registro.join('\n');
 }
 
@@ -29,6 +31,7 @@ function crearAparatos(Clase) {
   for (const aparato of Object.values(aparatos)) aparato.desconectar();
   aparatos = {};
   recibia = {};
+  ritmoAnterior = FLUIDO;
   const avisos = { cambio: actualizar, registro: anotar };
   aparatos = {
     pedales: new Clase(PEDALES, avisos),
@@ -70,6 +73,7 @@ function revisarCortes(ahora) {
     if (recibia[clave] && !recibe && aparato.estado !== 'desconectado') {
       const pausada = sesion.corte(ahora);
       anotar(`CORTE de ${FRASES[clave].nombre}${pausada ? `, sesión en pausa en ${formatoTiempo(sesion.milisegundos)}` : ''} (${aparato.resumenEnlace(ahora)})`);
+      anotar(`${aparato.ficha.nombre}: datos por segundo en los últimos 20 s: ${aparato.ritmo.segundoASegundo(ahora, 20).join(' ')}`);
       aviso = {
         tipo: 'corte',
         corteDe: clave,
@@ -83,10 +87,42 @@ function revisarCortes(ahora) {
   }
 }
 
+const PALABRAS_RITMO = {
+  0: 'rodillo sin datos',
+  [CON_HUECOS]: 'rodillo con huecos',
+  [A_TIRONES]: 'rodillo a tirones',
+  [FLUIDO]: 'rodillo fluido',
+};
+
+/** De 0 (no llega nada) a 3 (fluido), o null si el rodillo no está conectado. */
+function ritmoRodillo(ahora) {
+  const { rodillo } = aparatos;
+  if (rodillo.estado === 'desconectado' || rodillo.estado === 'conectando') return null;
+  return rodillo.recibiendo(ahora) && rodillo.cuenta.paquetes ? rodillo.ritmo.nivel(ahora) : 0;
+}
+
+function revisarRitmo(ahora) {
+  const nivel = ritmoRodillo(ahora) ?? FLUIDO;
+  if (nivel === ritmoAnterior) return;
+  ritmoAnterior = nivel;
+  if (nivel === 0) return; // ya queda apuntado como corte
+  const { ritmo } = aparatos.rodillo;
+  anotar(`Ritmo: ${PALABRAS_RITMO[nivel]}${nivel < FLUIDO ? ` (hueco de ${(ritmo.mayorHueco(ahora) / 1000).toFixed(1)} s)` : ''}`);
+}
+
+/** Una línea por minuto con todos, para ver si los tirones son de uno o de todos a la vez. */
+function apuntarMinuto(ahora) {
+  const partes = Object.values(aparatos)
+    .filter((a) => a.recibiendo(ahora))
+    .map((a) => `${a.ficha.nombre.toLowerCase()} ${a.ritmo.porSegundo(ahora, 60000).toFixed(1)}/s, hueco ${(a.ritmo.mayorHueco(ahora, 60000) / 1000).toFixed(1)} s`);
+  if (partes.length) anotar(`Último minuto: ${partes.join(' · ')}`);
+}
+
 function actualizar() {
   if (!aparatos.rodillo) return;
   const ahora = performance.now();
   revisarCortes(ahora);
+  revisarRitmo(ahora);
   sesion.avanzar(ahora);
   pintar(ahora);
 }
@@ -122,6 +158,12 @@ function pintar(ahora) {
   $('origen-cadencia').textContent = textoOrigen(deCadencia);
   const otros = manda === 'pedales' ? rodillo.valor('vatios', ahora) : undefined;
   $('comparar').textContent = otros === undefined ? '' : ` (el rodillo marca ${Math.round(otros)})`;
+  const nivel = ritmoRodillo(ahora);
+  $('ritmo').hidden = nivel === null;
+  if (nivel !== null) {
+    $('ritmo').dataset.nivel = nivel;
+    $('ritmo-texto').textContent = PALABRAS_RITMO[nivel];
+  }
   pintarDato('pulso', pulso.valor('contacto', ahora) === false ? undefined : pulso.valor('pulso', ahora));
 
   document.querySelector(`[name=manda][value=${manda}]`).checked = true;
@@ -272,11 +314,16 @@ document.addEventListener('visibilitychange', () => {
 });
 
 let ultimoRepaso = performance.now();
+let ultimoMinuto = performance.now();
 setInterval(() => {
   const ahora = performance.now();
   const parada = ahora - ultimoRepaso;
   if (parada > 3000 && document.visibilityState === 'visible') anotar(`La página ha estado ${(parada / 1000).toFixed(1)} s parada`);
   ultimoRepaso = ahora;
+  if (ahora - ultimoMinuto >= 60000) {
+    ultimoMinuto = ahora;
+    apuntarMinuto(ahora);
+  }
   for (const aparato of Object.values(aparatos)) aparato.vigilar();
   actualizar();
 }, 1000);
