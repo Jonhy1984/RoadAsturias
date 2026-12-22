@@ -217,8 +217,8 @@ function terrenoLejano(via, material) {
   remoto.computeVertexNormals();
   const liso = new T.MeshLambertMaterial({ vertexColors: true });
   grupo.add(new T.Mesh(remoto, liso));
-  const mar = new T.Mesh(new T.PlaneGeometry(160000, 60000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
-  mar.position.set(0, 0, -37000);
+  const mar = new T.Mesh(new T.PlaneGeometry(160000, 70000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
+  mar.position.set(0, 0, -32000);
   grupo.add(mar);
   return { grupo, tapar };
 }
