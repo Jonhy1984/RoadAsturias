@@ -1,0 +1,186 @@
+// Prueba la página entera en Chromium con un Bluetooth falso. Necesita Playwright.
+// Uso: node pruebas/navegador.mjs [carpeta para capturas]
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const raiz = new URL('..', import.meta.url).pathname;
+const capturas = process.argv[2];
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const servidor = createServer(async (peticion, respuesta) => {
+  const ruta = new URL(peticion.url, 'http://x').pathname;
+  try {
+    const cuerpo = await readFile(join(raiz, ruta === '/' ? 'index.html' : ruta));
+    respuesta.writeHead(200, { 'content-type': tipos[extname(ruta) || '.html'] ?? 'text/plain' }).end(cuerpo);
+  } catch { respuesta.writeHead(404).end(); }
+}).listen(0);
+const direccion = `http://localhost:${servidor.address().port}/`;
+
+// Un navigator.bluetooth de mentira: window.falso permite cortar, callar y rechazar conexiones
+function ponerBluetoothFalso() {
+  const falso = { aparatos: {}, peticiones: [] };
+  window.falso = falso;
+  const crear = (nombre, servicios) => {
+    const aparato = new EventTarget();
+    const canales = {};
+    Object.assign(aparato, { name: nombre, rechazar: 0, conexiones: 0, canales, mudo: false });
+    aparato.gatt = {
+      connected: false,
+      async connect() {
+        aparato.conexiones += 1;
+        if (aparato.rechazar > 0) { aparato.rechazar -= 1; throw new DOMException('Connection failed', 'NetworkError'); }
+        aparato.gatt.connected = true;
+        return {
+          async getPrimaryService(s) {
+            if (!servicios[s]) throw new DOMException(`No Services matching ${s}`, 'NotFoundError');
+            return { async getCharacteristic(c) {
+              const canal = new EventTarget();
+              canal.startNotifications = async () => { canales[c] = canal; };
+              return canal;
+            } };
+          },
+        };
+      },
+      disconnect() { aparato.caer(); },
+    };
+    aparato.caer = () => {
+      if (!aparato.gatt.connected) return;
+      aparato.gatt.connected = false;
+      for (const c of Object.keys(canales)) delete canales[c];
+      aparato.dispatchEvent(new Event('gattserverdisconnected'));
+    };
+    setInterval(() => {
+      if (aparato.mudo) return;
+      for (const [c, canal] of Object.entries(canales)) {
+        canal.value = new DataView(Uint8Array.from(Object.values(servicios).find((s) => s[c])[c]).buffer);
+        canal.dispatchEvent(new Event('characteristicvaluechanged'));
+      }
+    }, 250);
+    return aparato;
+  };
+  falso.aparatos.rodillo = crear('KICKR CORE FALSO', {
+    fitness_machine: { indoor_bike_data: [0x44, 0, 0x4e, 0x0c, 0xb4, 0, 0xfa, 0] }, // 250 W, 90 rpm
+    cycling_power: { cycling_power_measurement: [0, 0, 0x0a, 0] }, // 10 W: no debe ganar a la anterior
+  });
+  falso.aparatos.pulso = crear('BANDA FALSA', { heart_rate: { heart_rate_measurement: [0x06, 141] } });
+  Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: {
+    getAvailability: async () => true,
+    async requestDevice(opciones) {
+      falso.peticiones.push(opciones);
+      if (falso.cancelar) throw new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError');
+      return falso.aparatos[opciones.optionalServices.includes('heart_rate') ? 'pulso' : 'rodillo'];
+    },
+  } });
+}
+
+const navegador = await chromium.launch();
+async function abrir({ falso = true, ...opciones } = {}) {
+  const pagina = await navegador.newPage({ viewport: { width: 1920, height: 950 }, ...opciones });
+  pagina.errores = [];
+  pagina.on('pageerror', (e) => pagina.errores.push(e.message));
+  pagina.on('console', (m) => m.type() === 'error' && !/favicon|404/.test(m.text()) && pagina.errores.push(m.text()));
+  await pagina.addInitScript(falso ? ponerBluetoothFalso : () => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
+  await pagina.goto(direccion);
+  return pagina;
+}
+const texto = (pagina, id, esperado, timeout = 5000) =>
+  pagina.waitForFunction(([i, e]) => new RegExp(e).test(document.getElementById(i).textContent), [id, esperado], { timeout })
+    .catch(async () => assert.fail(`#${id}: esperaba /${esperado}/, hay «${await pagina.textContent(`#${id}`)}»`));
+const foto = (pagina, nombre) => capturas && pagina.screenshot({ path: join(capturas, `${nombre}.png`) });
+const paso = (nombre) => console.log(`✓ ${nombre}`);
+
+try {
+  let p = await abrir();
+  assert.equal(await p.isDisabled('#empezar'), true);
+  await foto(p, 'inicio');
+  await p.evaluate(() => { falso.cancelar = true; });
+  await p.click('#conectar-rodillo');
+  await texto(p, 'estado-rodillo', 'Sin conectar');
+  assert.equal(await p.isVisible('#aviso'), false);
+  await p.evaluate(() => { falso.cancelar = false; });
+  paso('Cerrar la ventana sin elegir no da error');
+
+  await p.click('#conectar-rodillo');
+  await p.click('#conectar-pulso');
+  await texto(p, 'vatios', '^250$');
+  await texto(p, 'cadencia', '^90$');
+  await texto(p, 'pulso', '^141$');
+  paso('Se ven los tres datos');
+
+  await p.click('#empezar');
+  await texto(p, 'tiempo', '00:0[2-9]');
+  await foto(p, 'en-marcha');
+  await p.evaluate(() => { falso.aparatos.rodillo.rechazar = 1; falso.aparatos.rodillo.caer(); });
+  await texto(p, 'aviso', 'Se ha perdido el rodillo.*en pausa');
+  await texto(p, 'vatios', '^--$');
+  assert.equal(await p.isVisible('#parar'), true);
+  assert.equal(await p.isDisabled('#seguir'), true);
+  await foto(p, 'corte');
+  const parado = await p.textContent('#tiempo');
+  await texto(p, 'aviso', 'Ha vuelto el rodillo', 8000);
+  assert.equal(await p.textContent('#tiempo'), parado);
+  await texto(p, 'vatios', '^250$');
+  assert.equal(await p.textContent('#cortes'), '1');
+  paso('Un corte avisa, pausa y se reconecta solo tras un intento fallido');
+
+  await p.click('#seguir');
+  await p.evaluate(() => { falso.aparatos.pulso.mudo = true; });
+  await texto(p, 'aviso', 'Se ha perdido la banda.*en pausa', 9000);
+  assert.equal(await p.textContent('#vatios'), '250');
+  await p.click('#seguir');
+  await texto(p, 'tiempo', '00:(0[5-9]|1)', 9000);
+  await p.waitForFunction(() => falso.aparatos.pulso.conexiones === 2, null, { timeout: 15000 });
+  await p.evaluate(() => { falso.aparatos.pulso.mudo = false; });
+  await texto(p, 'pulso', '^141$');
+  assert.equal(await p.textContent('#cortes'), '2');
+  paso('Una banda muda cuenta como corte, deja seguir sin ella y se rehace la conexión');
+
+  await p.click('#soltar-rodillo');
+  await texto(p, 'estado-rodillo', 'Sin conectar');
+  assert.equal(await p.textContent('#cortes'), '2');
+  await p.waitForTimeout(1500);
+  assert.equal(await p.evaluate(() => falso.aparatos.rodillo.gatt.connected), false);
+  await p.click('#parar');
+  await texto(p, 'aviso', 'Sesión parada: 00:\\d\\d rodados, 2 cortes');
+  paso('Desconectar a mano no cuenta como corte ni se reconecta');
+
+  await p.evaluate(() => { falso.aparatos.rodillo.rechazar = 3; });
+  await p.click('#todos-rodillo');
+  await texto(p, 'aviso', 'No he podido conectar el rodillo', 9000);
+  assert.equal(await p.evaluate(() => falso.peticiones.at(-1).acceptAllDevices), true);
+  await p.click('#conectar-rodillo');
+  await texto(p, 'vatios', '^250$');
+  assert.deepEqual(p.errores, []);
+  paso('Tras tres intentos fallidos se explica, y se puede volver a probar');
+  await p.close();
+
+  p = await abrir({ falso: false });
+  await p.click('#conectar-rodillo');
+  await texto(p, 'aviso', 'Abre la página en Chrome');
+  await p.click('#simular');
+  await texto(p, 'vatios', '^\\d{3}$');
+  await texto(p, 'pulso', '^\\d{2,3}$');
+  await p.click('#empezar');
+  await p.click('#cortar');
+  await texto(p, 'aviso', 'Se ha perdido el rodillo');
+  await foto(p, 'simulador');
+  await texto(p, 'aviso', 'Ha vuelto', 10000);
+  await p.click('#salir-simulado');
+  await texto(p, 'vatios', '^--$');
+  assert.deepEqual(p.errores, []);
+  paso('Sin Bluetooth se explica, y el simulador funciona');
+  await p.close();
+
+  p = await abrir({ viewport: { width: 390, height: 844 } });
+  assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await p.click('#conectar-rodillo');
+  await texto(p, 'vatios', '^250$');
+  await foto(p, 'movil');
+  paso('Cabe en el móvil');
+} finally {
+  await navegador.close();
+  servidor.close();
+}
