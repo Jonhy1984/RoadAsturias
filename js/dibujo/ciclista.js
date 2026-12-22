@@ -352,6 +352,8 @@ export class Ciclista {
     const ocultas = new Set(this.#mangas);
     for (const parte of [this.cabeza, this.tronco]) parte.traverse(({ material }) => material && ocultas.add(material));
     for (const m of ocultas) m.colorWrite = m.depthWrite = !dentro;
+    // El gran angular encoge lo cercano: se ensancha la bici, y las manos van detrás
+    this.bici.scale.x = dentro ? 1.55 : 1;
   }
 
   /** Pone al muñeco a reflejar lo que hay alrededor. La pista no lo lleva: es de dibujo plano. */

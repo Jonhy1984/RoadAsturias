@@ -112,7 +112,7 @@ export class Vista {
   /** Desde encima de la bici hace falta ver más ancho: la carretera delante y el manillar abajo. */
   #abrirOjo() {
     const vertical = this.ojo.aspect < 1;
-    if (this.camara === PRIMERA_PERSONA) this.ojo.fov = vertical ? 84 : 76;
+    if (this.camara === PRIMERA_PERSONA) this.ojo.fov = vertical ? 82 : 74;
     else this.ojo.fov = vertical ? 66 : 48;
     this.ojo.updateProjectionMatrix();
   }
@@ -166,12 +166,12 @@ export class Vista {
       const alto = T.MathUtils.lerp(1.53, cabeza.position.y + 0.05, 0.5);
       this.#altoOjos = this.#colocada ? T.MathUtils.lerp(this.#altoOjos, alto, 1 - Math.exp(-dt * 3)) : alto;
       grupo.updateMatrix();
-      ojo = new T.Vector3(0, this.#altoOjos, 0.04).applyMatrix4(grupo.matrix).toArray();
+      ojo = new T.Vector3(0, this.#altoOjos, 0.03).applyMatrix4(grupo.matrix).toArray();
       // Mira al frente y un poco hacia donde va la curva
       const lejos = enMadera(sitio + 9, CARRIL);
       const frente = [c.x + Math.sin(p.rumbo) * 9, c.y, c.z + Math.cos(p.rumbo) * 9];
       mira = frente.map((v, i) => T.MathUtils.lerp(v, lejos[i], 0.45));
-      mira[1] = ojo[1] - 2.1;
+      mira[1] = ojo[1] - 2.4;
     } else if (this.camara === 1) {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];
