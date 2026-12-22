@@ -172,7 +172,8 @@ const pruebas = [
     await p.click('#saltar');
     await texto(p, 'tramo-nombre', 'Serie 2 de 2');
     await p.click('#menos');
-    await texto(p, 'objetivo', '^285$');
+    await texto(p, 'intensidad', '^99 %$');
+    await texto(p, 'objetivo', '^297$');
     await texto(p, 'tramo-nombre', 'Entreno hecho', 15000);
     await pedido(p, 50);
     await foto(p, 'hecho');
@@ -264,7 +265,8 @@ const pruebas = [
     await p.click('#seguir');
     await pedido(p, 180, 200, 15000);
     await p.evaluate(() => { falso.contesta = false; });
-    await p.click('#mas');
+    await p.click('#mas', { clickCount: 5 });
+    await texto(p, 'intensidad', '^105 %$');
     await texto(p, 'aviso', 'dejado de obedecerme', 14000);
     await p.evaluate(() => { falso.contesta = true; });
     await p.click('#seguir');

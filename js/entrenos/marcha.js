@@ -22,6 +22,7 @@ export class Marcha {
   #orden = { vatios: null, hora: -Infinity };
   #tramo = null; // el que se está midiendo: { t, suma, segundos }
   #ultimo = 0;
+  #apunte; // el aviso pendiente de apuntar la intensidad
 
   constructor({ registrar, alCambiar }) {
     this.#registrar = registrar;
@@ -126,7 +127,10 @@ export class Marcha {
 
   #intensidad(pasos) {
     this.erg.cambiarIntensidad(pasos);
-    this.#registrar(`Intensidad al ${this.erg.intensidad} %`);
+    // Se apunta al dejar de pulsar, para no llenar el informe
+    clearTimeout(this.#apunte);
+    const { intensidad } = this.erg;
+    this.#apunte = setTimeout(() => this.#registrar(`Intensidad al ${intensidad} %`), 1500);
     this.#alCambiar();
   }
 
