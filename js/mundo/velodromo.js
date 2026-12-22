@@ -1,7 +1,8 @@
 // El velódromo de RoadAsturias: la pista, la grada, el prau de dentro y los montes pintados a lo lejos.
 // Lo cercano es 3D sencillo; lo lejano, siluetas planas. Todo va junto en pocas piezas para que no pese.
 import * as T from '../terceros/three.module.min.js';
-import { bola, caja, contorno, en, geometria, juntar, lamina, LETRA, pieza, tebeo, TINTA, tubo } from '../dibujo/piezas.js';
+import { bola, caja, en, geometria, juntar, lamina, LETRA, tebeo, TINTA, tubo } from '../dibujo/piezas.js';
+import { crearHorreo } from './horreo.js';
 import { ALTO_CARTEL, ANCHO_CARTEL, CUANTOS_CARTELES, pintarCartel } from './marcas.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { ANCHO, enMadera, junto, punto, VUELTA } from './pista.js';
@@ -256,40 +257,6 @@ function crearPublico() {
 
 // ---------- El prau ----------
 
-function crearHorreo(tinta) {
-  const partes = [];
-  for (const x of [-1.9, 1.9]) {
-    for (const z of [-1.9, 1.9]) {
-      partes.push([new T.CylinderGeometry(0.2, 0.38, 1.9, 4), '#c9c2b2', en(x, 0.95, z, { gy: Math.PI / 4 })]);
-      partes.push([new T.CylinderGeometry(0.62, 0.62, 0.14, 12), '#b3ab9a', en(x, 1.97, z)]);
-    }
-  }
-  partes.push(caja(5.2, 0.28, 5.2, '#7a4e2b', en(0, 2.18, 0)), caja(4.3, 1.9, 4.3, '#a06a3a', en(0, 3.25, 0)));
-  partes.push([new T.ConeGeometry(4.3, 1.8, 4), '#d9593a', en(0, 5.08, 0, { gy: Math.PI / 4 })]);
-  for (const g of [0, 1, 2, 3]) {
-    const gira = en(0, 0, 0, { gy: (g * Math.PI) / 2 });
-    partes.push(caja(5.2, 0.1, 0.1, '#6b4226', gira.clone().multiply(en(0, 3.1, 2.55))));
-    for (let x = -2.5; x <= 2.5; x += 0.5) partes.push(caja(0.09, 0.8, 0.09, '#6b4226', gira.clone().multiply(en(x, 2.7, 2.55))));
-    partes.push(caja(0.95, 1.5, 0.1, '#6b4226', gira.clone().multiply(en(0, 3.1, 2.16))));
-  }
-  const horreo = pieza(partes, tinta);
-  const cartel = new T.Mesh(new T.PlaneGeometry(3.6, 0.62), new T.MeshBasicMaterial({ map: lamina(768, 132, (l, w, h) => {
-    l.fillStyle = '#ffd23f';
-    l.fillRect(0, 0, w, h);
-    l.strokeStyle = TINTA;
-    l.lineWidth = 14;
-    l.strokeRect(0, 0, w, h);
-    l.fillStyle = TINTA;
-    l.font = `900 70px ${LETRA}`;
-    l.textAlign = 'center';
-    l.textBaseline = 'middle';
-    l.fillText('JUECES Y GOCHOS', w / 2, h / 2 + 4, w - 60);
-  }) }));
-  cartel.position.set(0, 2.78, 2.68);
-  horreo.add(cartel);
-  return horreo;
-}
-
 const arbol = (x, z, t) => [
   [new T.CylinderGeometry(0.16 * t, 0.26 * t, 1.6 * t, 7), '#7a4e2b', en(x, 0.8 * t, z)],
   bola(1.2 * t, '#3f9b4b', en(x, 2.5 * t, z), 10), bola(0.85 * t, '#57b356', en(x + 0.7 * t, 2.1 * t, z + 0.4 * t), 9),
@@ -437,17 +404,16 @@ function crearLejania() {
 export function crearVelodromo(casco) {
   const grupo = new T.Group();
   const mate = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const tinta = contorno(0.03);
   const { banderas, palos, reloj } = crearBanderas();
   const publico = crearPublico();
   const obra = [crearMeta(), crearValla(), ...GRADAS.map(crearGrada)].map((forma) => new T.Mesh(forma, mate));
 
-  const horreo = crearHorreo(tinta);
+  const horreo = crearHorreo();
   horreo.position.set(3, 0, 26);
   horreo.rotation.y = -Math.PI / 2;
   const [x, , z] = junto(9, -7);
   const paisanaje = crearPaisanaje(
-    [[-9, 14, 0.6, true], [-12, -8, 2.2, false], [6, 5, -0.7, false], [10, -24, 1.2, false], [-5, -30, -0.4, true], [-3, 38, 2.6, false]],
+    [[-6.5, 15.5, true], [-13, -9, false], [6, 5, false], [12, -23, false], [-5, -30, true], [-3, 38, false]],
     [x, z, -Math.PI / 2],
     casco,
   );
@@ -463,5 +429,12 @@ export function crearVelodromo(casco) {
     publico.forEach((p, i) => { p.position.y = Math.max(0, Math.sin(segundos * 6 + i * 1.7)) * (0.05 + 0.2 * animo); });
     paisanaje.mover(dt, ciclista);
   }
-  return { grupo, mover, barnizar: paisanaje.barnizar };
+
+  /** Pone a los juguetes de madera a reflejar lo que hay alrededor. */
+  function barnizar(reflejos) {
+    grupo.traverse(({ material }) => {
+      if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
+    });
+  }
+  return { grupo, mover, barnizar };
 }
