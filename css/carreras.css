@@ -1,0 +1,25 @@
+/* Las carreras del velódromo: siempre dentro de la pista, sin tapar los mandos de abajo. */
+#carrera-marcador { grid-area: 3 / 1 / 4 / -1; justify-self: center; margin-top: 10px; text-align: center; }
+#carrera-marcador p { width: fit-content; margin: 0 auto; padding: 4px 18px; font-size: clamp(1.1rem, 1.7vw, 1.8rem); font-weight: 700; background: rgb(255 253 246 / .92); border: 4px solid var(--tinta); border-radius: 18px; font-variant-numeric: tabular-nums; }
+#carrera-marcador b { font-size: 1.35em; margin-right: .4em; }
+#carrera-marcador[data-apuro="si"] p:first-child { color: #fff; background: var(--rojo); }
+#carrera-marcador #carrera-noticia { margin-top: 6px; background: var(--amarillo); border-width: 3px; font-size: clamp(1rem, 1.3vw, 1.35rem); }
+#carrera-noticia:empty { display: none; }
+
+#carrera-cuenta, #carrera-elegir, #carrera-final { grid-area: 5 / 1 / 6 / -1; place-self: center; text-align: center; }
+#carrera-cuenta { place-self: start center; margin-top: 5vh; color: #fff; text-shadow: 0 3px 0 var(--tinta), 0 0 14px var(--tinta); pointer-events: none; }
+#carrera-numero { font-size: clamp(4rem, 13vw, 12rem); line-height: 1; font-variant-numeric: tabular-nums; }
+#carrera-numero:not(.cifra) { font-size: clamp(2.6rem, 6vw, 6rem); }
+#carrera-consejo { margin: 0; font-size: clamp(1.2rem, 2.2vw, 2.2rem); font-weight: 700; }
+
+#carrera-elegir, #carrera-final { z-index: 2; display: grid; justify-items: center; gap: 12px; max-width: min(620px, 100%); max-height: 100%; overflow: auto; padding: 14px 24px 18px; }
+#carrera-elegir p, #carrera-final p { margin: 0; font-size: 1.1rem; }
+.velodromo #carrera-elegir h2, .velodromo #carrera-final h2 { font-size: clamp(1.4rem, 2.3vw, 2.2rem); }
+#carrera-elegir .manda { flex: none; }
+#carrera-elegir .manda label:not(:first-of-type, :last-of-type) span { border-left: 0; }
+#carrera-pega { font-weight: 700; }
+#carrera-pega:empty { display: none; }
+#carrera-podio { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 1.35rem; font-weight: 700; text-align: left; }
+#carrera-podio .tuyo { background: var(--amarillo); border-radius: 10px; padding: 0 10px; margin: 0 -10px; }
+.botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+#carrera { background: var(--amarillo); }

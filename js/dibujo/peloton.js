@@ -1,6 +1,7 @@
 // Los rivales: muchos ciclistas de madera dibujados de una tacada. Un solo muñeco hace de molde: se pone en la
 // postura de cada uno, se apunta dónde queda cada pieza y la tarjeta gráfica las repite todas juntas.
 import * as T from '../terceros/three.module.min.js';
+import { RIVALES } from '../carreras/rivales.js';
 import { iluminar } from '../mundo/ambiente.js';
 import { crearAroRueda } from '../mundo/neon.js';
 import { enMadera, punto } from '../mundo/pista.js';
@@ -8,20 +9,10 @@ import { Ciclista, leerMallas } from './ciclista.js';
 import { LETRA, tebeo, TINTA } from './piezas.js';
 import { aligerar, estampado, lienzo } from './torno.js';
 
-// Nombre, color del maillot, segundo color y dibujo
-export const RIVALES = [
-  ['El Fartu', '#e5383b', '#fffdf6', 'banda'], ['La Xana', '#8e5bd0', '#ffd23f', 'aros'], ['Cuélebre', '#2f9e44', '#1b1e24', 'rayas'],
-  ['Nuberu', '#4d7cc9', '#fffdf6', 'mitad'], ['Trasgu', '#c9252c', '#1b1e24', 'aros'], ['Busgosu', '#7a5230', '#b7d968', 'banda'],
-  ['Pinón', '#ffd23f', '#1b1e24', 'rayas'], ['Telva', '#ff7eb6', '#fffdf6', 'mitad'], ['Xuacu', '#f57c14', '#17324d', 'banda'],
-  ['Llambión', '#fffdf6', '#e5383b', 'aros'], ['Güela', '#17324d', '#ff7eb6', 'rayas'], ['Pachu', '#0f9d9a', '#ffd23f', 'mitad'],
-  ['Babayu', '#b7d968', '#8e5bd0', 'banda'], ['Xurde', '#1b1e24', '#f57c14', 'aros'], ['Mingo', '#2a86e0', '#ffd23f', 'rayas'],
-  ['Falín', '#85081a', '#fffdf6', 'mitad'], ['Selmo', '#fffdf6', '#2f9e44', 'banda'], ['Nolo', '#ffd23f', '#2a86e0', 'aros'],
-  ['Fartona', '#d6336c', '#1b1e24', 'rayas'], ['Tino', '#5c677d', '#ffd23f', 'mitad'], ['Lin', '#74c0fc', '#c9252c', 'banda'],
-  ['Pepa', '#2f9e44', '#fffdf6', 'aros'], ['Xicu', '#fffdf6', '#17324d', 'mitad'],
-];
 const [COLUMNAS, FILAS] = [4, 6];
-/** Más cerca de la cámara que esto, un ciclista solo estorba. */
+/** Más cerca de la cámara que esto, un ciclista solo estorba. Y hasta TAPA metros, si se pone justo en medio. */
 const PEGADO = 3;
+const TAPA = 5;
 const NADA = new T.Matrix4().makeScale(0, 0, 0);
 
 /** Todos los maillots en una lámina, cada uno en su cuadro, con el nombre a la espalda. */
@@ -77,6 +68,7 @@ export class Peloton {
   #aros = [];
   #campo = new T.Frustum();
   #vision = new T.Matrix4();
+  #vistoDesdeOjo = new T.Vector3();
   #bola = new T.Sphere(new T.Vector3(), 1.1);
 
   /** @param mallas lo que devuelve cargarRivales() */
@@ -127,10 +119,11 @@ export class Peloton {
   }
 
   /**
-   * @param marcha por cada rival en pista {{ sitio, carril, velocidad, metros, cadencia, vatios, dePie }}
+   * @param marcha por cada rival {{ sitio, carril, velocidad, metros, cadencia, vatios, dePie }}, o null si no está en la pista
    * @param ojo la cámara, ya colocada: lo que no ve no se pinta
+   * @param desdeLaBici si se mira con los ojos del ciclista: ahí hay que ver la rueda que se lleva delante
    */
-  mover(dt, marcha, ojo) {
+  mover(dt, marcha, ojo, desdeLaBici = false) {
     ojo.updateMatrixWorld();
     this.#campo.setFromProjectionMatrix(this.#vision.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
     const { molde, manchas } = this;
@@ -138,6 +131,10 @@ export class Peloton {
     const llana = new T.Object3D();
     llana.rotation.order = 'YXZ';
     marcha.forEach((m, i) => {
+      if (!m) {
+        for (const muchas of [manchas, ...this.#piezas.map(([, p]) => p)]) muchas.setMatrixAt(i, NADA);
+        return;
+      }
       const corredor = this.corredores[i];
       const p = punto(m.sitio);
       grupo.position.set(...enMadera(m.sitio, m.carril));
@@ -148,7 +145,9 @@ export class Peloton {
       molde.estado = corredor.estado;
       molde.mover(dt, { ...m, giro: Math.min(1, p.curvatura * 21) });
       this.#bola.center.copy(grupo.position).y += 0.8;
-      const visible = this.#campo.intersectsSphere(this.#bola) && this.#bola.center.distanceTo(ojo.position) > PEGADO;
+      const relativo = this.#vistoDesdeOjo.copy(this.#bola.center).applyMatrix4(ojo.matrixWorldInverse);
+      const estorba = !desdeLaBici && relativo.length() < (Math.abs(relativo.x) < 0.45 ? TAPA : PEGADO);
+      const visible = !estorba && this.#campo.intersectsSphere(this.#bola);
       llana.position.copy(grupo.position).y += 0.03;
       llana.rotation.set(0, p.rumbo, -p.peralte);
       llana.updateMatrix();
