@@ -1,0 +1,770 @@
+// Lo que se ve alrededor de una carretera: el terreno de verdad, praos, árboles, casas, carteles y la autovía.
+import * as T from '../terceros/three.module.min.js';
+import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
+import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
+import { crearPaisanaje } from './paisanaje.js';
+
+/** Azar siempre igual: el mismo sitio sale igual todos los días. */
+function dado(semilla) {
+  let n = semilla | 0;
+  return () => {
+    n = (n + 0x6d2b79f5) | 0;
+    let t = Math.imul(n ^ (n >>> 15), 1 | n);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const suerte = (i, j, k = 0) => dado(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791))();
+const CORREDOR = 224; // metros a cada lado con terreno fino
+const TROZO = 16; // cuadros por trozo de terreno
+const color = (c) => new T.Color(c);
+
+// ---------- El color del campo ----------
+
+const PRAOS = ['#7fbf3f', '#8cc63f', '#74b43c', '#97c94a', '#6cab3a', '#a5cd55'].map(color);
+const TIERRA = { bosque: color('#4f8f3a'), pueblo: color('#93bf62'), matorral: color('#83b148'), cultivo: color('#c3b45c'), roca: color('#a9a58f'), arena: color('#e6d6a4') };
+const FINCA = 62;
+
+/** Las fincas: cada prau con su verde. Devuelve el tono y lo cerca que queda la linde. */
+function finca(x, z) {
+  const [a, b] = [Math.floor(x / FINCA), Math.floor(z / FINCA)];
+  let [d1, d2, cual] = [Infinity, Infinity, 0];
+  for (let i = a - 1; i <= a + 1; i += 1) {
+    for (let j = b - 1; j <= b + 1; j += 1) {
+      const d = Math.hypot((i + 0.15 + 0.7 * suerte(i, j, 1)) * FINCA - x, (j + 0.15 + 0.7 * suerte(i, j, 2)) * FINCA - z);
+      if (d < d1) { d2 = d1; d1 = d; cual = Math.floor(suerte(i, j, 3) * PRAOS.length); } else if (d < d2) d2 = d;
+    }
+  }
+  return { cual, linde: d2 - d1 };
+}
+
+const mezcla = color('#000');
+function tonoDelCampo(via, x, z, alto) {
+  const uso = via.uso(x, z);
+  mezcla.copy(PRAOS[finca(x, z).cual]);
+  if (uso === 1) mezcla.lerp(TIERRA.bosque, 0.8);
+  else if (uso === 2) mezcla.lerp(TIERRA.pueblo, 0.6);
+  else if (uso === 3) mezcla.lerp(TIERRA.matorral, 0.35);
+  else if (uso === 4) mezcla.lerp(TIERRA.cultivo, 0.6);
+  if (alto < 4) mezcla.lerp(TIERRA.arena, 0.7);
+  return mezcla;
+}
+
+/** Hierba dibujada en pequeño, para que se note que uno avanza. */
+function texturaHierba() {
+  const t = lamina(256, 256, (l, w, h) => {
+    l.fillStyle = '#e9e9e9';
+    l.fillRect(0, 0, w, h);
+    const azar = dado(3);
+    for (let i = 0; i < 1500; i += 1) {
+      const [x, y, largo] = [azar() * w, azar() * h, 4 + azar() * 9];
+      l.strokeStyle = azar() < 0.5 ? 'rgba(255,255,255,.55)' : 'rgba(120,140,110,.32)';
+      l.lineWidth = 1.4;
+      l.beginPath();
+      l.moveTo(x, y);
+      l.lineTo(x + (azar() - 0.5) * 5, y - largo);
+      l.stroke();
+    }
+  });
+  t.wrapS = T.RepeatWrapping;
+  t.wrapT = T.RepeatWrapping;
+  return t;
+}
+
+// ---------- El terreno ----------
+
+/** Superficie de esquinas sueltas con índice; quita los cuadros que no interesan. */
+function malla({ nx, nz, sitio, tono, vale = () => true, dibujo = 5 }) {
+  const n = nx * nz;
+  const p = new Float32Array(n * 3);
+  const c = new Float32Array(n * 3);
+  const uv = new Float32Array(n * 2);
+  for (let j = 0; j < nz; j += 1) {
+    for (let i = 0; i < nx; i += 1) {
+      const k = j * nx + i;
+      const q = sitio(i, j);
+      p.set(q, k * 3);
+      tono(q[0], q[2], q[1], i, j).toArray(c, k * 3);
+      uv.set([q[0] / dibujo, q[2] / dibujo], k * 2);
+    }
+  }
+  const caras = [];
+  for (let j = 0; j < nz - 1; j += 1) {
+    for (let i = 0; i < nx - 1; i += 1) {
+      if (!vale(i, j)) continue;
+      const a = j * nx + i;
+      caras.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  g.setAttribute('color', new T.BufferAttribute(c, 3));
+  g.setAttribute('uv', new T.BufferAttribute(uv, 2));
+  g.setIndex(caras);
+  return g;
+}
+
+function* terrenoCercano(via, material) {
+  const grupo = new T.Group();
+  const lado = TROZO * CUADRO;
+  const trozos = new Set();
+  const { x, z } = via.ficha;
+  for (let i = 0; i < x.length; i += 6) {
+    for (let a = Math.floor((x[i] - CORREDOR) / lado); a <= Math.floor((x[i] + CORREDOR) / lado); a += 1) {
+      for (let b = Math.floor((z[i] - CORREDOR) / lado); b <= Math.floor((z[i] + CORREDOR) / lado); b += 1) trozos.add(`${a},${b}`);
+    }
+  }
+  const normal = new T.Vector3();
+  let hechos = 0;
+  for (const clave of trozos) {
+    const [a, b] = clave.split(',').map(Number);
+    const [i0, j0] = [a * TROZO, b * TROZO];
+    const g = malla({
+      nx: TROZO + 1, nz: TROZO + 1,
+      sitio: (i, j) => [(i0 + i) * CUADRO, via.esquina(i0 + i, j0 + j), (j0 + j) * CUADRO],
+      tono: (px, pz, alto) => tonoDelCampo(via, px, pz, alto),
+    });
+    // Las normales salen de las esquinas vecinas, para que no se note la junta entre trozos
+    const normales = new Float32Array((TROZO + 1) ** 2 * 3);
+    for (let j = 0; j <= TROZO; j += 1) {
+      for (let i = 0; i <= TROZO; i += 1) {
+        const [m, n] = [i0 + i, j0 + j];
+        normal.set(via.esquina(m - 1, n) - via.esquina(m + 1, n), 2 * CUADRO, via.esquina(m, n - 1) - via.esquina(m, n + 1)).normalize();
+        normal.toArray(normales, (j * (TROZO + 1) + i) * 3);
+      }
+    }
+    g.setAttribute('normal', new T.BufferAttribute(normales, 3));
+    const m = new T.Mesh(g, material);
+    m.receiveShadow = true;
+    grupo.add(m);
+    hechos += 1;
+    if (hechos % 40 === 0) yield;
+  }
+  grupo.userData.trozos = trozos;
+  return grupo;
+}
+
+function terrenoLejano(via, material, trozos) {
+  const { cerca, lejos } = via.ficha;
+  const grupo = new T.Group();
+  const lado = TROZO * CUADRO;
+  const cubierto = (x, z) => trozos.has(`${Math.floor(x / lado)},${Math.floor(z / lado)}`);
+  // Debajo del terreno fino, el grueso se hunde; y donde lo tapa del todo, se quita
+  const medio = malla({
+    nx: cerca.nx, nz: cerca.nz, dibujo: 9,
+    sitio(i, j) {
+      const [x, z] = [cerca.x + i * cerca.paso, cerca.z + j * cerca.paso];
+      const alto = via.monte(x, z);
+      const p = cerca.paso;
+      const tapado = [[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].every(([a, b]) => cubierto(x + a, z + b));
+      return [x, alto <= 0.6 ? -4 : alto - (tapado ? 30 : 0.4), z];
+    },
+    tono: (x, z) => tonoDelCampo(via, x, z, via.monte(x, z)),
+  });
+  medio.computeVertexNormals();
+  const [x0, x1, z0, z1] = [cerca.x, cerca.x + (cerca.nx - 1) * cerca.paso, cerca.z, cerca.z + (cerca.nz - 1) * cerca.paso];
+  const verde = color('#6fa54a');
+  const monte = color('#8a9a80');
+  const remoto = malla({
+    nx: lejos.nx, nz: lejos.nz, dibujo: 200,
+    sitio(i, j) {
+      const [x, z] = [lejos.x + i * lejos.paso, lejos.z + j * lejos.paso];
+      const alto = via.lejania(x, z);
+      const dentro = x > x0 + 500 && x < x1 - 500 && z > z0 + 500 && z < z1 - 500;
+      return [x, dentro ? alto - 90 : alto <= 1 ? -8 : alto - 3, z];
+    },
+    tono: (x, z, alto) => mezcla.copy(verde).lerp(monte, suave(500, 1500, alto)),
+  });
+  remoto.computeVertexNormals();
+  const liso = new T.MeshLambertMaterial({ vertexColors: true });
+  grupo.add(new T.Mesh(medio, material), new T.Mesh(remoto, liso));
+  const mar = new T.Mesh(new T.PlaneGeometry(160000, 60000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
+  mar.position.set(0, 0, -37000);
+  grupo.add(mar);
+  return grupo;
+}
+
+// ---------- La calzada ----------
+
+function texturaAsfalto(raya) {
+  const t = lamina(512, 1024, (l, w, h) => {
+    l.fillStyle = '#7d8290';
+    l.fillRect(0, 0, w, h);
+    const azar = dado(raya ? 9 : 10);
+    for (let i = 0; i < 9000; i += 1) {
+      l.fillStyle = azar() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(20,28,48,.12)';
+      l.fillRect(azar() * w, azar() * h, 2, 2 + azar() * 3);
+    }
+    // Rodadas, un pelo más claras
+    for (const x of [0.17, 0.35, 0.65, 0.83]) {
+      l.fillStyle = 'rgba(255,255,255,.045)';
+      l.fillRect((x - 0.045) * w, 0, 0.09 * w, h);
+    }
+    if (!raya) return;
+    l.fillStyle = '#fbf8ee';
+    l.fillRect(0.045 * w, 0, 0.018 * w, h);
+    l.fillRect(0.937 * w, 0, 0.018 * w, h);
+    l.fillRect(0.491 * w, 0, 0.018 * w, 0.36 * h);
+  });
+  t.wrapS = T.RepeatWrapping;
+  t.wrapT = T.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+
+/** Tira de triángulos: por cada corte, una fila de puntos [x, y, z]. */
+function tira(filas, { colores, uvs } = {}) {
+  const ancho = filas[0].length;
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(filas.flat(2), 3));
+  if (uvs) g.setAttribute('uv', new T.Float32BufferAttribute(uvs.flat(2), 2));
+  if (colores) g.setAttribute('color', new T.Float32BufferAttribute(filas.flatMap(() => colores.flatMap((c) => color(c).toArray())), 3));
+  const caras = [];
+  for (let f = 0; f < filas.length - 1; f += 1) {
+    for (let i = 0; i < ancho - 1; i += 1) {
+      const a = f * ancho + i;
+      // De izquierda a derecha y hacia delante, mirando hacia arriba
+      caras.push(a, a + 1, a + ancho, a + 1, a + ancho + 1, a + ancho);
+    }
+  }
+  g.setIndex(caras);
+  g.computeVertexNormals();
+  return g;
+}
+
+function crearCalzada(via) {
+  const grupo = new T.Group();
+  const asfalto = new T.MeshLambertMaterial({ map: texturaAsfalto(true) });
+  const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
+  const cuneta = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const { rotonda } = via.ficha;
+  const poner = (g, m, sombra = true) => {
+    const o = new T.Mesh(g, m);
+    o.receiveShadow = sombra;
+    grupo.add(o);
+  };
+  const tramos = rotonda ? [[0, rotonda.s[0] + 9], [rotonda.s[1] - 9, via.largo]] : [[0, via.largo]];
+  for (const [desde, hasta] of tramos) {
+    for (let a = desde; a < hasta - 0.5; a += 240) {
+      const b = Math.min(hasta, a + 240);
+      const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
+      const borde = MEDIO_ANCHO + 0.1;
+      poner(tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l) => via.junto(s, l))), { uvs: cortes.map((s) => [[0, s / 12], [1, s / 12]]) }), asfalto);
+      const enPuente = (s) => via.puente && s > via.puente[0] && s < via.puente[1];
+      for (const lado of [-1, 1]) {
+        // Borde de gravilla y hierba que baja hasta meterse en el prau
+        const fila = (s) => [[MEDIO_ANCHO - 0.05, -0.01], [borde + 0.5, -0.05], [borde + 1.4, -0.14], [enPuente(s) ? borde + 1.4 : 8.6, enPuente(s) ? -0.2 : -0.75]].map(([l, y]) => via.junto(s, l * lado, y));
+        const orden = (f) => (lado > 0 ? f : f.reverse());
+        const tonos = orden(['#b7ad95', '#a9a583', '#86ba45', '#79b03e']);
+        poner(tira(cortes.map((s) => orden(fila(s))), { colores: tonos }), cuneta);
+      }
+    }
+  }
+  if (rotonda) {
+    const { x, z, y, radio } = rotonda;
+    const vuelta = Array.from({ length: 97 }, (_, i) => (i / 96) * Math.PI * 2);
+    const aro = (rs, ys) => vuelta.map((a) => rs.map((r, i) => [x + Math.cos(a) * r, y + ys[i], z + Math.sin(a) * r]).reverse());
+    poner(tira(aro([radio - 5, radio + 6], [0.03, 0.03]), { uvs: vuelta.map((a) => [[0, (a * radio) / 12], [1, (a * radio) / 12]]) }), liso);
+    const raya = new T.MeshLambertMaterial({ color: '#fbf8ee' });
+    poner(tira(aro([radio - 4.7, radio - 4.5], [0.045, 0.045])), raya);
+    poner(tira(aro([radio + 6, radio + 9.5], [0, -0.75]), { colores: ['#79b03e', '#a9a583'] }), cuneta);
+    poner(tira(aro([radio - 5.4, radio - 5.4, radio - 5], [0.25, 0.25, 0.25]), { colores: ['#fffdf6', '#fffdf6', '#fffdf6'] }), cuneta);
+    poner(tira(aro([radio - 5, radio - 5], [0.25, 0]), { colores: ['#d8d2c4', '#d8d2c4'] }), cuneta);
+    // La isleta: un montículo verde
+    const isla = [0, 4, 9, 15, 21, radio - 5.4];
+    poner(tira(aro(isla, isla.map((r) => 0.25 + 1.9 * (1 - suave(3, radio - 6, r)))), { colores: isla.map((_, i) => (i < 2 ? '#e8667a' : i === 2 ? '#ffd23f' : '#8cc63f')).reverse() }), cuneta);
+  }
+  // Las otras carreteras, sin rayas, tumbadas sobre el terreno
+  for (const [ancho, ...puntos] of via.ficha.otras) {
+    const linea = [];
+    for (let i = 0; i < puntos.length - 2; i += 2) {
+      const [ax, az, bx, bz] = puntos.slice(i, i + 4);
+      const largo = Math.hypot(bx - ax, bz - az);
+      const n = Math.max(1, Math.ceil(largo / 4));
+      for (let k = i ? 1 : 0; k <= n; k += 1) linea.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+    }
+    if (linea.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
+    let metros = 0;
+    const uvs = [];
+    const filas = linea.map(([x, z], i) => {
+      const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+      const [dx, dz] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+      if (i) metros += Math.hypot(x - linea[i - 1][0], z - linea[i - 1][1]);
+      uvs.push([-1, 0, 1].map((k) => [(k + 1) / 2, metros / 12]));
+      return [-1, 0, 1].map((k) => {
+        const [a, b] = [x - (dz * ancho * k) / 2, z + (dx * ancho * k) / 2];
+        return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
+      });
+    });
+    poner(tira(filas, { uvs }), liso);
+  }
+  return grupo;
+}
+
+// ---------- La autovía, su puente y su paso por debajo ----------
+
+function crearAutovia(via) {
+  const grupo = new T.Group();
+  const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
+  const obra = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const partes = [];
+  const hormigon = '#cfcabd';
+  for (const a of via.autovias) {
+    const n = a.x.length;
+    const filas = (cotas) => a.x.map((x, i) => {
+      const [p, q] = [Math.max(0, i - 1), Math.min(n - 1, i + 1)];
+      const l = Math.hypot(a.x[q] - a.x[p], a.z[q] - a.z[p]) || 1;
+      const [dx, dz] = [(a.x[q] - a.x[p]) / l, (a.z[q] - a.z[p]) / l];
+      return cotas.map(([lado, alto]) => [x - dz * lado, a.y[i] + alto, a.z[i] + dx * lado]);
+    });
+    grupo.add(new T.Mesh(tira(filas([[-5, 0], [5, 0]]), { uvs: a.x.map((_, i) => [[0, (i * 10) / 12], [1, (i * 10) / 12]]) }), liso));
+    for (const lado of [-4.4, 4.4]) grupo.add(new T.Mesh(tira(filas([[lado - 0.09, 0.03], [lado + 0.09, 0.03]])), new T.MeshLambertMaterial({ color: '#fbf8ee' })));
+    // Los quitamiedos
+    for (const lado of [-5.4, 5.4]) grupo.add(new T.Mesh(tira(filas([[lado, 0.4], [lado, 0.8]]), { colores: ['#b9c0c8', '#dfe4e8'] }), obra));
+    if (!a.sobre) continue;
+    // Va por encima: tablero y pilares, dejando libre la carretera
+    const cerca = a.x.map((x, i) => Math.hypot(x - a.cruce.x, a.z[i] - a.cruce.z));
+    const tablero = filas([[-5.6, 0.9], [-5.6, -1.3], [5.6, -1.3], [5.6, 0.9]]).filter((_, i) => cerca[i] < 62);
+    grupo.add(new T.Mesh(tira(tablero, { colores: [hormigon, '#b4ae9f', '#8f897b', hormigon] }), obra));
+    a.x.forEach((x, i) => {
+      if (cerca[i] > 60 || via.distancia(x, a.z[i], 30) < 9 || i % 2) return;
+      const pie = via.suelo(x, a.z[i]);
+      if (a.y[i] - pie > 2.4) partes.push([new T.CylinderGeometry(0.8, 0.9, a.y[i] - pie, 12), hormigon, en(x, (a.y[i] + pie) / 2 - 0.9, a.z[i])]);
+    });
+  }
+  if (via.puente) {
+    // El puente por el que pasa la carretera: losa, pretiles y pilas
+    const [desde, hasta] = via.puente;
+    const cortes = Array.from({ length: Math.ceil((hasta - desde) / 3) + 1 }, (_, i) => Math.min(hasta, desde + i * 3));
+    const l = MEDIO_ANCHO + 1.5;
+    grupo.add(new T.Mesh(tira(cortes.map((s) => [[-l, 0.95], [-l, -1.3], [l, -1.3], [l, 0.95]].map(([a, y]) => via.junto(s, a, y))), { colores: [hormigon, '#b4ae9f', '#8f897b', hormigon] }), obra));
+    for (const lado of [-1, 1]) {
+      grupo.add(new T.Mesh(tira(cortes.map((s) => [[l - 0.3, -0.1], [l - 0.3, 0.95], [l + 0.06, 0.95]].map(([a, y]) => via.junto(s, a * lado, y))), { colores: ['#d8d2c4', '#fffdf6', '#fffdf6'] }), obra));
+    }
+    for (let s = desde + 8; s < hasta; s += 12) {
+      const [x, y, z] = via.junto(s, 0);
+      const pie = via.suelo(x, z);
+      if (via.distanciaAutovia(x, z) > 6.5 && y - pie > 3) partes.push([new T.CylinderGeometry(0.9, 1, y - pie, 12), hormigon, en(x, (y + pie) / 2 - 1.2, z)]);
+    }
+  }
+  if (partes.length) grupo.add(new T.Mesh(juntar(partes), obra));
+  return grupo;
+}
+
+// ---------- Árboles ----------
+
+function formasDeArbol() {
+  const copa = (radio, x, y, z, detalle, claro, oscuro, estirada = 0.9) => {
+    const g = new T.IcosahedronGeometry(radio, detalle);
+    const [a, b] = [color(claro), color(oscuro)];
+    return [g, (px, py) => mezcla.copy(b).lerp(a, suave(-radio * 0.8, radio * 0.9, py)), en(x, y, z, { sy: estirada })];
+  };
+  const tronco = (alto, grueso, corteza = '#b98a60') => [new T.CylinderGeometry(grueso * 0.7, grueso, alto, 6, 1, true), corteza, en(0, alto / 2, 0)];
+  const claro = '#ffffff';
+  const oscuro = '#9fb39a';
+  return {
+    // Carbayu, castañar y ocalito; la forma «lejos» es la de los que quedan a más de 60 metros
+    carbayu: juntar([tronco(2.6, 0.32), copa(2.3, 0, 4.4, 0, 2, claro, oscuro), copa(1.6, 1.5, 3.7, 0.5, 1, claro, oscuro), copa(1.5, -1.3, 3.9, -0.7, 1, claro, oscuro)]),
+    ocalito: juntar([tronco(8, 0.2, '#d9cdb8'), copa(1.35, 0, 8.6, 0, 1, claro, oscuro, 1.9), copa(0.95, 0.75, 6.9, 0.3, 1, claro, oscuro, 1.3), copa(0.8, -0.65, 7.7, -0.3, 1, claro, oscuro, 1.4)]),
+    lejos: juntar([tronco(2.4, 0.3), copa(2.7, 0, 4.4, 0, 1, claro, oscuro)]),
+    mato: juntar([copa(1.05, 0, 0.6, 0, 1, claro, oscuro), copa(0.8, 0.9, 0.45, 0.2, 1, claro, oscuro)]),
+  };
+}
+
+const HOJAS = ['#5fa838', '#4f9a35', '#77b540', '#8fbf45', '#3f8a3a', '#b8b03c'].map(color);
+const OCALITOS = ['#6f9f5f', '#7fae68', '#5f9156'].map(color);
+
+/** Reparte árboles y setos por el corredor. Cada zona va en su grupo para no pintar lo que no se ve. */
+function* crearArboles(via, casas, material) {
+  const formas = formasDeArbol();
+  const grupo = new T.Group();
+  const zonas = new Map();
+  const PASO = 9;
+  const ZONA = 256;
+  const { x: xs, z: zs } = via.ficha;
+  const vistos = new Set();
+  const colocar = (tipo, x, z, tam, giro, tono) => {
+    const clave = `${Math.floor(x / ZONA)},${Math.floor(z / ZONA)},${tipo}`;
+    if (!zonas.has(clave)) zonas.set(clave, { tipo, lista: [] });
+    zonas.get(clave).lista.push([en(x, via.suelo(x, z) - 0.15, z, { gy: giro, sx: tam, sy: tam * (0.85 + 0.3 * suerte(Math.round(x), Math.round(z), 9)), sz: tam }), tono]);
+  };
+  let cuenta = 0;
+  for (let n = 0; n < xs.length; n += 8) {
+    for (let i = Math.floor((xs[n] - 210) / PASO); i <= (xs[n] + 210) / PASO; i += 1) {
+      for (let j = Math.floor((zs[n] - 210) / PASO); j <= (zs[n] + 210) / PASO; j += 1) {
+        const clave = i * 100003 + j;
+        if (vistos.has(clave)) continue;
+        vistos.add(clave);
+        const x = (i + suerte(i, j, 4)) * PASO;
+        const z = (j + suerte(i, j, 5)) * PASO;
+        const uso = via.uso(x, z);
+        const { linde } = finca(x, z);
+        const tira = suerte(i, j, 6);
+        const bosque = uso === 1;
+        const seto = !bosque && uso !== 2 && linde < 5;
+        const probable = bosque ? 0.62 : seto ? 0.62 : uso === 2 ? 0.07 : uso === 3 ? 0.05 : 0.018;
+        if (tira > probable) continue;
+        const d = via.distancia(x, z, 90);
+        const hueco = bosque ? 8.5 : 9.5;
+        if (d < hueco || via.distanciaAutovia(x, z) < 17 || casas.tocan(x, z, 4)) continue;
+        if (bosque && d > 120 && tira > 0.34) continue;
+        const giro = suerte(i, j, 7) * 6.28;
+        const azar = suerte(i, j, 8);
+        if (seto && azar < 0.72) {
+          colocar('mato', x, z, 0.8 + azar * 1.1, giro, HOJAS[Math.floor(azar * 60) % 5]);
+          continue;
+        }
+        if (via.esMirador(x, z)) continue;
+        const tono = suerte(Math.floor(x / 90), Math.floor(z / 90), 11);
+        const ocalito = bosque && tono > 0.62;
+        const tam = 0.85 + 0.75 * suerte(i, j, 10);
+        if (ocalito) colocar(d < 100 ? 'ocalito' : 'lejos', x, z, d < 100 ? tam * 1.15 : tam * 1.5, giro, OCALITOS[Math.floor(azar * 3)]);
+        else colocar(d < 60 ? 'carbayu' : 'lejos', x, z, tam, giro, HOJAS[Math.floor(azar * HOJAS.length)]);
+      }
+    }
+    cuenta += 1;
+    if (cuenta % 60 === 0) yield;
+  }
+  for (const { tipo, lista } of zonas.values()) {
+    const m = new T.InstancedMesh(formas[tipo], material, lista.length);
+    lista.forEach(([sitio, tono], k) => {
+      m.setMatrixAt(k, sitio);
+      m.setColorAt(k, tono);
+    });
+    m.computeBoundingSphere();
+    m.castShadow = tipo !== 'lejos';
+    m.userData.hasta = tipo === 'lejos' ? 2200 : tipo === 'mato' ? 450 : 900;
+    grupo.add(m);
+  }
+  return grupo;
+}
+
+/** Mechones de hierba y flores en las cunetas: es lo que da sensación de velocidad. */
+function* crearHierbas(via, casas) {
+  const grupo = new T.Group();
+  const hojas = [];
+  for (let i = 0; i < 6; i += 1) {
+    const a = i * 1.05;
+    const [x, z] = [Math.cos(a) * 0.1, Math.sin(a) * 0.1];
+    const [px, pz] = [-Math.sin(a) * 0.035, Math.cos(a) * 0.035];
+    hojas.push([[x - px, 0, z - pz], [x + px, 0, z + pz], [x * 2.6, 0.26 + 0.12 * (i % 3), z * 2.6]]);
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(hojas.flat(2), 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(hojas.flatMap(() => [0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(hojas.flatMap(() => [0.62, 0.68, 0.55, 0.62, 0.68, 0.55, 1.15, 1.15, 1]), 3));
+  const flor = juntar([[new T.IcosahedronGeometry(0.06, 0), '#ffffff', en(0, 0.34, 0)], [new T.CylinderGeometry(0.008, 0.008, 0.34, 3, 1, true), '#7da04a', en(0, 0.17, 0)]]);
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const petalos = ['#ffd23f', '#ffd23f', '#fffdf6', '#f08fb0'].map(color);
+  const LARGO = 96;
+  const sitio = new T.Matrix4();
+  for (let desde = 0; desde < via.largo - 10; desde += LARGO) {
+    const azar = dado(desde + 17);
+    const [matas, flores] = [[], []];
+    for (let n = 0; n < 950; n += 1) {
+      const s = desde + azar() * LARGO;
+      const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
+      const enPuente = via.puente && s > via.puente[0] - 4 && s < via.puente[1] + 4;
+      const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
+      const d = via.distancia(x, z, 24);
+      if (enPuente || d < 4.9 || via.distanciaAutovia(x, z) < 8 || casas.tocan(x, z, 0.3)) continue;
+      // En la cuneta mandan sus propias medidas; más allá, el terreno
+      const alto = Math.max(via.suelo(x, z), d < 8.6 ? y - 0.14 - ((d - 5.1) / 3.5) * 0.61 : -99) - 0.03;
+      sitio.copy(en(x, alto, z, { gy: azar() * 6, sx: 0.7 + azar() * 0.6, sy: 0.55 + azar() * 0.7, sz: 0.7 + azar() * 0.6 }));
+      (azar() < 0.86 ? matas : flores).push(sitio.clone());
+    }
+    for (const [forma, lista, tonos] of [[g, matas, PRAOS], [flor, flores, petalos]]) {
+      if (!lista.length) continue;
+      const m = new T.InstancedMesh(forma, material, lista.length);
+      lista.forEach((q, k) => {
+        m.setMatrixAt(k, q);
+        m.setColorAt(k, tonos[Math.floor(azar() * tonos.length)]);
+      });
+      m.computeBoundingSphere();
+      m.receiveShadow = true;
+      m.userData.hasta = 95;
+      grupo.add(m);
+    }
+    yield;
+  }
+  return grupo;
+}
+
+// ---------- Casas ----------
+
+const PAREDES = ['#fffaf0', '#f8ecd2', '#fbe3bd', '#f5d6c0', '#f3e9dd', '#e9d3a5', '#dfe9ee', '#f0c79b', '#fffdf6'];
+const TEJAS = ['#d8623c', '#c95433', '#e0744a', '#b94f34'];
+
+class Casas {
+  lista = [];
+  #rejilla = new Map();
+
+  constructor(datos) {
+    for (let i = 0; i < datos.length; i += 6) {
+      const c = { x: datos[i] / 2, z: datos[i + 1] / 2, giro: datos[i + 2] / 1000, largo: datos[i + 3] / 10, ancho: datos[i + 4] / 10, alto: datos[i + 5] / 10 };
+      this.lista.push(c);
+      const clave = `${Math.floor(c.x / 50)},${Math.floor(c.z / 50)}`;
+      if (!this.#rejilla.has(clave)) this.#rejilla.set(clave, []);
+      this.#rejilla.get(clave).push(c);
+    }
+  }
+
+  tocan(x, z, margen) {
+    const [a, b] = [Math.floor(x / 50), Math.floor(z / 50)];
+    for (let i = a - 1; i <= a + 1; i += 1) {
+      for (let j = b - 1; j <= b + 1; j += 1) {
+        for (const c of this.#rejilla.get(`${i},${j}`) ?? []) {
+          const [dx, dz] = [x - c.x, z - c.z];
+          const l = dx * Math.sin(c.giro) + dz * Math.cos(c.giro);
+          const t = dx * Math.cos(c.giro) - dz * Math.sin(c.giro);
+          if (Math.abs(l) < c.largo / 2 + margen && Math.abs(t) < c.ancho / 2 + margen) return true;
+        }
+      }
+    }
+    return false;
+  }
+}
+
+/** Una casa: paredes, tejado a dos aguas o azotea, ventanas y puerta. */
+function levantar({ x, z, giro, largo, ancho, alto }, i, via) {
+  const [l, a] = [largo / 2, ancho / 2];
+  const esquinas = [[l, a], [l, -a], [-l, a], [-l, -a]].map(([u, v]) => via.suelo(x + u * Math.sin(giro) + v * Math.cos(giro), z + u * Math.cos(giro) - v * Math.sin(giro)));
+  const suelo = (Math.max(...esquinas) + Math.min(...esquinas)) / 2 + 0.1;
+  const fondo = suelo - Math.min(...esquinas) + 1.5;
+  const base = en(x, suelo, z, { gy: giro });
+  const pared = PAREDES[Math.floor(suerte(i, 1) * PAREDES.length)];
+  const partes = [caja(ancho, alto + fondo, largo, pared, base.clone().multiply(en(0, (alto - fondo) / 2, 0)))];
+  const azotea = alto > 11 || ancho > 24;
+  if (azotea) partes.push(caja(ancho + 0.5, 0.5, largo + 0.5, '#c8b8a2', base.clone().multiply(en(0, alto + 0.2, 0))));
+  else {
+    const cumbre = Math.min(ancho * 0.28, 3.2);
+    const vuelo = 0.45;
+    const teja = TEJAS[Math.floor(suerte(i, 2) * TEJAS.length)];
+    const tejado = new T.ExtrudeGeometry(new T.Shape([[-a - vuelo, 0], [a + vuelo, 0], [0, cumbre]].map(([p, q]) => new T.Vector2(p, q))), { depth: largo + vuelo * 2, bevelEnabled: false });
+    partes.push([tejado, teja, base.clone().multiply(en(0, alto - 0.05, -l - vuelo))]);
+  }
+  if (ancho * largo < 45) return partes;
+  const plantas = Math.max(1, Math.min(8, Math.round(alto / 3)));
+  const marco = suerte(i, 3) < 0.5 ? '#3d5f7d' : '#4a6b5a';
+  const hueco = new T.PlaneGeometry(1, 1.35);
+  for (const [cara, ancha, fuera] of [[0, ancho, l], [Math.PI, ancho, l], [Math.PI / 2, largo, a], [-Math.PI / 2, largo, a]]) {
+    const cuantas = Math.min(9, Math.floor((ancha - 1) / 2.9));
+    for (let p = 0; p < plantas; p += 1) {
+      for (let k = 0; k < cuantas; k += 1) {
+        const dx = (k - (cuantas - 1) / 2) * 2.9;
+        const m = base.clone().multiply(en(0, 0, 0, { gy: cara })).multiply(en(dx, 1.55 + p * 2.9, fuera + 0.03));
+        const puerta = p === 0 && k === 0 && cara === Math.PI / 2;
+        partes.push(puerta ? [new T.PlaneGeometry(1.05, 2.1), '#8a5a34', m.multiply(en(0, -0.45, 0))] : [hueco, marco, m]);
+      }
+    }
+  }
+  return partes;
+}
+
+function* crearCasas(via, casas, material) {
+  const grupo = new T.Group();
+  const zonas = new Map();
+  casas.lista.forEach((c, i) => {
+    if (via.distancia(c.x, c.z, 40) < Math.min(c.ancho, c.largo) / 2 + 3.9 || via.distanciaAutovia(c.x, c.z) < 14) return;
+    const clave = `${Math.floor(c.x / 300)},${Math.floor(c.z / 300)}`;
+    if (!zonas.has(clave)) zonas.set(clave, []);
+    zonas.get(clave).push(...levantar(c, i, via));
+  });
+  let n = 0;
+  for (const partes of zonas.values()) {
+    const m = new T.Mesh(juntar(partes), material);
+    m.castShadow = true;
+    m.userData.hasta = 3000;
+    grupo.add(m);
+    n += 1;
+    if (n % 6 === 0) yield;
+  }
+  // Las de más lejos, y Gijón entero, en cajitas
+  const lejos = new Casas(via.datos.fondo).lista;
+  const casina = juntar([[new T.BoxGeometry(1, 1, 1), '#ffffff', en(0, 0.5, 0)], [new T.ConeGeometry(0.76, 0.32, 4, 1, true), '#d2603c', en(0, 1.15, 0, { gy: Math.PI / 4 })]]);
+  const bloque = juntar([[new T.BoxGeometry(1, 1, 1), (x, y) => (y > 0.49 ? '#cdbfae' : '#ffffff'), en(0, 0.5, 0)]]);
+  for (const [forma, lista] of [[casina, lejos.filter((c) => c.alto < 9)], [bloque, lejos.filter((c) => c.alto >= 9)]]) {
+    const m = new T.InstancedMesh(forma, material, lista.length);
+    lista.forEach((c, k) => {
+      const y = via.monte(c.x, c.z) - 2;
+      m.setMatrixAt(k, en(c.x, y, c.z, { gy: c.giro, sx: c.ancho, sy: c.alto + 2, sz: c.largo }));
+      m.setColorAt(k, color(PAREDES[Math.floor(suerte(k, 5) * PAREDES.length)]));
+    });
+    m.computeBoundingSphere();
+    grupo.add(m);
+  }
+  return grupo;
+}
+
+// ---------- Carteles ----------
+
+/** El cartel de entrada a un pueblo: blanco, con el borde rojo y el nombre en negro. */
+function crearCartel(nombre) {
+  const grupo = new T.Group();
+  const lineas = nombre.length > 14 ? [nombre.slice(0, nombre.lastIndexOf(' ', 15)), nombre.slice(nombre.lastIndexOf(' ', 15) + 1)] : [nombre];
+  const ancho = Math.max(1.7, Math.max(...lineas.map((l) => l.length)) * 0.21 + 0.5);
+  const alto = lineas.length > 1 ? 1.05 : 0.72;
+  const dibujo = lamina(Math.round(ancho * 300), Math.round(alto * 300), (l, w, h) => {
+    l.fillStyle = '#d3222a';
+    l.fillRect(0, 0, w, h);
+    l.fillStyle = '#ffffff';
+    l.beginPath();
+    l.roundRect(20, 20, w - 40, h - 40, 16);
+    l.fill();
+    l.fillStyle = '#15181d';
+    l.textAlign = 'center';
+    l.textBaseline = 'middle';
+    l.font = `800 104px ${LETRA}`;
+    lineas.forEach((t, i) => l.fillText(t, w / 2, (h * (i + 0.5 + 0.12 * (lineas.length > 1 ? 1 - i * 2 : 0))) / lineas.length + 5, w - 80));
+  });
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo }));
+  chapa.position.set(0, 1.95, 0.05);
+  const postes = new T.Mesh(juntar([-1, 1].map((k) => caja(0.08, 3.2, 0.06, '#9aa3ac', en(k * ancho * 0.34, 0.75, 0))).concat([caja(ancho, alto, 0.05, '#aab2ba', en(0, 1.95, 0.01))])), new T.MeshLambertMaterial({ vertexColors: true }));
+  postes.castShadow = true;
+  grupo.add(chapa, postes);
+  return grupo;
+}
+
+function crearCarteles(via) {
+  const grupo = new T.Group();
+  for (const [nombre, s] of via.ficha.carteles) {
+    const cartel = crearCartel(nombre);
+    const p = via.punto(s);
+    const [x, , z] = via.junto(s, 6.2);
+    cartel.position.set(x, Math.max(p.y - 0.5, via.suelo(x, z)), z);
+    // De cara a quien llega, un poco girado hacia la calzada
+    cartel.rotation.y = p.rumbo + Math.PI + 0.12;
+    grupo.add(cartel);
+  }
+  return grupo;
+}
+
+// ---------- Cielo ----------
+
+function crearCielo() {
+  const material = new T.ShaderMaterial({
+    side: T.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 v;
+      float azar(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(azar(i), azar(i+vec2(1,0)), f.x), mix(azar(i+vec2(0,1)), azar(i+vec2(1,1)), f.x), f.y); }
+      float nubes(vec2 p){ return ruido(p)*0.5 + ruido(p*2.1)*0.27 + ruido(p*4.3)*0.15 + ruido(p*8.7)*0.08; }
+      void main(){
+        vec3 d = normalize(v);
+        float h = clamp(d.y, 0.0, 1.0);
+        vec3 c = mix(vec3(0.83, 0.92, 0.95), vec3(0.42, 0.72, 0.90), smoothstep(0.0, 0.28, h));
+        c = mix(c, vec3(0.20, 0.50, 0.80), smoothstep(0.25, 0.9, h));
+        vec2 p = d.xz / (h + 0.22) * 1.7;
+        float n = smoothstep(0.52, 0.74, nubes(p)) * smoothstep(0.03, 0.2, h);
+        c = mix(c, mix(vec3(0.90, 0.92, 0.95), vec3(1.0, 0.985, 0.95), smoothstep(0.55, 0.85, nubes(p + 0.12))), n * 0.92);
+        gl_FragColor = vec4(c, 1.0);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const cielo = new T.Mesh(new T.SphereGeometry(1, 32, 20), material);
+  cielo.renderOrder = -1;
+  cielo.frustumCulled = false;
+  return cielo;
+}
+
+// ---------- Vacas y paisano ----------
+
+/** Busca praos llanos junto a la carretera, a la vista y sin casas ni árboles. */
+function praosParaVacas(via, casas) {
+  const sitios = [];
+  for (let s = 2600; s < 17000 && sitios.length < 5; s += 60) {
+    if (sitios.length && s - sitios.at(-1).s < 2300) continue;
+    let mejor = null;
+    for (const lado of [-22, 22, -26, 26]) {
+      const [x, , z] = via.junto(s, lado);
+      const altos = [];
+      for (const [a, b] of [[0, 0], [9, 0], [-9, 0], [0, 9], [0, -9]]) altos.push(via.suelo(x + a, z + b));
+      const cuesta = Math.max(...altos) - Math.min(...altos);
+      const desnivel = Math.abs(altos[0] - via.punto(s).y);
+      if (cuesta > 1.3 || desnivel > 2.5 || [0, 3].includes(via.uso(x, z)) === false || casas.tocan(x, z, 14) || via.distancia(x, z, 60) < 17) continue;
+      if (!mejor || cuesta < mejor.cuesta) mejor = { s, x, z, cuesta };
+    }
+    if (mejor) sitios.push(mejor);
+  }
+  return sitios;
+}
+
+function crearRebanos(via, casas, casco) {
+  return praosParaVacas(via, casas).map(({ s, x, z }, i) => {
+    const rumbo = via.punto(s).rumbo;
+    // Todo en coordenadas del mapa: las vacas andan sueltas por el prau
+    const p = crearPaisanaje([[x - 5, z + 2, i % 2 === 0], [x + 4, z + 5, false], [x + 1, z - 6, false]], [x + 6.5, z - 2, rumbo + Math.PI], casco);
+    const [rebano, paisano] = p.grupo.children;
+    const deCarne = [...rebano.children.filter((o) => o.isGroup), paisano];
+    p.grupo.traverse((o) => {
+      if (!o.isMesh) return;
+      const mancha = o.material.isMeshBasicMaterial && o.material.transparent;
+      if (mancha) o.visible = false; // las manchas de sombra son para suelo llano
+      o.castShadow = !mancha;
+    });
+    const mover = (dt, ciclista) => {
+      // Cada uno, a la altura de su trozo de prau
+      for (const { position } of deCarne) position.y = via.suelo(position.x, position.z);
+      p.mover(dt, ciclista);
+    };
+    return { grupo: p.grupo, mover, centro: new T.Vector3(x, via.suelo(x, z), z) };
+  });
+}
+
+// ---------- Todo junto ----------
+
+/** Monta el paisaje a ratos, para no congelar la página. avisar(parte) recibe de 0 a 1. */
+export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
+  const grupo = new T.Group();
+  const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
+  const mate = new T.MeshLambertMaterial({ vertexColors: true });
+  const casas = new Casas(via.datos.casas);
+  let hecho = 0;
+  const pasoAPaso = async (obra, peso) => {
+    let paso = obra.next();
+    let desde = performance.now();
+    while (!paso.done) {
+      if (performance.now() - desde > 60) {
+        avisar(hecho);
+        await new Promise((r) => { setTimeout(r); });
+        desde = performance.now();
+      }
+      paso = obra.next();
+    }
+    hecho += peso;
+    avisar(hecho);
+    await new Promise((r) => { setTimeout(r); });
+    return paso.value;
+  };
+  const terreno = await pasoAPaso(terrenoCercano(via, hierba), 0.35);
+  grupo.add(terreno, terrenoLejano(via, hierba, terreno.userData.trozos), crearCalzada(via), crearAutovia(via), crearCarteles(via));
+  const arboles = await pasoAPaso(crearArboles(via, casas, mate), 0.4);
+  const hierbas = await pasoAPaso(crearHierbas(via, casas), 0.1);
+  const edificios = await pasoAPaso(crearCasas(via, casas, mate), 0.15);
+  const cielo = crearCielo();
+  cielo.scale.setScalar(60000);
+  const rebanos = crearRebanos(via, casas, casco);
+  grupo.add(arboles, hierbas, edificios, cielo, ...rebanos.map((r) => r.grupo));
+  grupo.updateMatrixWorld(true);
+  grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
+
+  const conTope = [...arboles.children, ...hierbas.children, ...edificios.children].filter((o) => o.userData.hasta);
+  /** @param alcance de 0 a 1: en un PC justo se dibuja menos lejos */
+  function mover(dt, ciclista, ojo, alcance = 1) {
+    cielo.position.copy(ojo);
+    for (const o of conTope) {
+      const esfera = o.boundingSphere ?? (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
+      o.visible = esfera.center.distanceTo(ojo) - esfera.radius < o.userData.hasta * alcance;
+    }
+    for (const r of rebanos) {
+      r.grupo.visible = r.centro.distanceTo(ojo) < 350;
+      if (r.grupo.visible) r.mover(dt, ciclista);
+    }
+  }
+  /** Pone a las vacas y al paisano a reflejar lo que hay alrededor. */
+  const barnizar = (reflejos) => rebanos.forEach((r) => r.grupo.traverse(({ material }) => {
+    if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
+  }));
+  return { grupo, mover, rebanos, barnizar, cuentas: { arboles: arboles.children.reduce((a, m) => a + m.count, 0), casas: casas.lista.length } };
+}

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de carretera · RoadAsturias</title>
+<link rel="stylesheet" href="css/estilo.css">
+<link rel="stylesheet" href="css/carretera.css">
+</head>
+<body>
+<canvas id="mundo"></canvas>
+<main>
+  <section class="cifras" aria-label="Datos">
+    <div><small>Velocidad</small><b><output id="velocidad">0</output></b><small>km/h</small></div>
+    <div><small>Pendiente</small><b><output id="pendiente">0,0</output></b><small>%</small></div>
+    <div><small>Recorrido</small><b><output id="kilometro">0,0</output></b><small id="total">km</small></div>
+    <div><small>Altura</small><b><output id="altura">0</output></b><small>m</small></div>
+  </section>
+  <svg id="perfil" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="monte"/><line id="aqui" y1="0" y2="100"/></svg>
+  <p id="cargando" role="status">Montando la carretera…</p>
+  <section class="mandos-prueba" aria-label="Mandos de la prueba">
+    <label>Vatios simulados: <b id="vatios-texto">180</b> <input id="vatios" type="range" min="0" max="500" step="10" value="180"></label>
+    <label>Ir a: <select id="sitios"></select></label>
+    <button id="camara" type="button">Cámara: detrás</button>
+    <button id="parar" type="button">Parar</button>
+  </section>
+</main>
+<p class="credito"><span id="fluidez"></span> · Carreteras y casas: © OpenStreetMap y Overture Maps · Relieve: Terrain Tiles</p>
+<script type="module" src="js/carretera.js"></script>
+</body>
+</html>

@@ -1,0 +1,169 @@
+// La ventana a la carretera: pinta el paisaje y al ciclista, y lleva las cámaras.
+import * as T from '../terceros/three.module.min.js';
+import { Levantarse } from '../fisica/levantarse.js';
+import { crearPaisaje } from '../mundo/paisaje.js';
+import { Ciclista, crearCasco } from './ciclista.js';
+
+const CARRIL = 1.9; // por la derecha
+export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
+const OJOS = 3;
+// De más bonito a más ligero. Si el PC no llega, se baja un escalón y no se vuelve a subir
+const CALIDADES = [
+  { nitidez: 1.5, sombra: true, alcance: 1 },
+  { nitidez: 1, sombra: true, alcance: 0.8 },
+  { nitidez: 1, sombra: false, alcance: 0.6 },
+  { nitidez: 0.75, sombra: false, alcance: 0.45 },
+  { nitidez: 0.5, sombra: false, alcance: 0.35 },
+];
+const NIEBLA = '#cfe4ea';
+
+/** Lo que se refleja en el barniz: cielo claro arriba y prau abajo. */
+function crearReflejos(pintor) {
+  const sala = new T.Scene();
+  const bola = new T.SphereGeometry(10, 24, 16);
+  const colores = [];
+  const [arriba, abajo] = [new T.Color('#a9cfee'), new T.Color('#5d7a35')];
+  const { position } = bola.attributes;
+  for (let i = 0; i < position.count; i += 1) colores.push(...abajo.clone().lerp(arriba, T.MathUtils.smoothstep(position.getY(i), -2, 2)));
+  bola.setAttribute('color', new T.Float32BufferAttribute(colores, 3));
+  const foco = new T.Mesh(new T.SphereGeometry(1.6, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(40, 37, 30) }));
+  foco.position.set(5, 7, 4);
+  sala.add(new T.Mesh(bola, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })), foco);
+  const taller = new T.PMREMGenerator(pintor);
+  const { texture } = taller.fromScene(sala, 0.03);
+  taller.dispose();
+  return texture;
+}
+
+export class VistaCarretera {
+  camara = 0;
+  #levantarse = new Levantarse();
+  #mira = new T.Vector3();
+  #colocada = false;
+  #inclinacion = 0;
+  #tiempos = [];
+  calidad = 0;
+  imagenesPorSegundo = 0;
+
+  static async crear(lienzo, via, modelo, avisar) {
+    const vista = new VistaCarretera(lienzo, via, modelo);
+    vista.paisaje = await crearPaisaje(via, { casco: () => crearCasco(modelo), avisar });
+    vista.paisaje.barnizar(vista.reflejos);
+    vista.escena.add(vista.paisaje.grupo);
+    return vista;
+  }
+
+  constructor(lienzo, via, modelo) {
+    this.via = via;
+    this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
+    this.pintor.shadowMap.enabled = true;
+    this.pintor.shadowMap.type = T.PCFShadowMap;
+    this.escena = new T.Scene();
+    this.escena.fog = new T.FogExp2(NIEBLA, 0.000075);
+    this.escena.add(new T.HemisphereLight('#eaf6ff', '#a9bd7c', 1.75));
+    this.sol = new T.DirectionalLight('#ffeccb', 2.5);
+    this.sol.castShadow = true;
+    this.sol.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
+    this.sol.shadow.bias = -0.0008;
+    this.sol.shadow.normalBias = 0.03;
+    this.ciclista = new Ciclista(modelo);
+    this.reflejos = crearReflejos(this.pintor);
+    this.ciclista.barnizar(this.reflejos);
+    this.ciclista.grupo.rotation.order = 'YXZ';
+    this.ojo = new T.PerspectiveCamera(50, 1, 0.25, 65000);
+    this.escena.add(this.sol, this.sol.target, this.ciclista.grupo);
+    this.#ponerCalidad(0);
+  }
+
+  #ponerCalidad(n) {
+    this.calidad = n;
+    this.pintor.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, CALIDADES[n].nitidez));
+    this.sol.castShadow = CALIDADES[n].sombra;
+    this.#tiempos = [];
+  }
+
+  /** Apunta lo que tarda cada imagen y, si va a tirones, aligera el dibujo. */
+  vigilarFluidez(ms) {
+    if (ms > 500) return;
+    this.#tiempos.push(ms);
+    if (this.#tiempos.length < 120) return;
+    const tipico = this.#tiempos.sort((a, b) => a - b)[72];
+    this.imagenesPorSegundo = Math.round(1000 / tipico);
+    this.#tiempos = [];
+    if (tipico > 1000 / 45 && this.calidad < CALIDADES.length - 1) this.#ponerCalidad(this.calidad + 1);
+  }
+
+  medir(ancho, alto) {
+    this.pintor.setSize(ancho, alto, false);
+    this.ojo.aspect = ancho / alto;
+    this.#abrirOjo();
+  }
+
+  #abrirOjo() {
+    const vertical = this.ojo.aspect < 1;
+    this.ojo.fov = this.camara === OJOS ? (vertical ? 84 : 74) : vertical ? 66 : 52;
+    this.ojo.updateProjectionMatrix();
+  }
+
+  cambiarCamara(cual = (this.camara + 1) % CAMARAS.length) {
+    this.camara = cual;
+    this.ciclista.verDesdeDentro(cual === OJOS);
+    this.#colocada = false;
+    this.#abrirOjo();
+    return CAMARAS[cual];
+  }
+
+  saltar() { this.#colocada = false; }
+
+  mover(dt, { s, velocidad, vatios, cadencia, metros, ftp }) {
+    const { via } = this;
+    const p = via.punto(s);
+    const { grupo } = this.ciclista;
+    grupo.position.set(...via.junto(s, CARRIL));
+    const meta = T.MathUtils.clamp(Math.atan((velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5);
+    this.#inclinacion += (meta - this.#inclinacion) * Math.min(1, dt * 4);
+    grupo.rotation.set(-Math.atan(p.pendiente / 100), p.rumbo, -this.#inclinacion);
+    this.ciclista.mover(dt, { metros, cadencia, vatios, dePie: this.#levantarse.mirar(dt, vatios, cadencia, ftp), giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1) });
+    const c = grupo.position;
+    this.sol.position.set(c.x + 34, c.y + 52, c.z + 26);
+    this.sol.target.position.copy(c);
+    this.#colocar(dt, s, p, c);
+    this.paisaje.mover(dt, c, this.ojo.position, CALIDADES[this.calidad].alcance);
+  }
+
+  #colocar(dt, s, p, c) {
+    const { via } = this;
+    const [dx, dz] = [Math.sin(p.rumbo), Math.cos(p.rumbo)];
+    const cuesta = p.pendiente / 100;
+    let ojo;
+    let mira;
+    if (this.camara === 0) {
+      ojo = [c.x - dx * 5.4, c.y + 2.2 - cuesta * 5.4, c.z - dz * 5.4];
+      mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
+    } else if (this.camara === 1) {
+      ojo = via.junto(s + 0.9, CARRIL - 4.6, 1.15);
+      mira = [c.x, c.y + 0.85, c.z];
+    } else if (this.camara === 2) {
+      ojo = via.junto(s + 5, CARRIL - 0.7, 1.4);
+      mira = [c.x, c.y + 0.95, c.z];
+    } else if (this.camara === OJOS) {
+      ojo = [c.x + dx * 0.04, c.y + 1.55, c.z + dz * 0.04];
+      mira = via.junto(s + 14, CARRIL, 0.2);
+    } else {
+      ojo = [c.x - dx * 26, c.y + 17, c.z - dz * 26];
+      mira = via.junto(s + 26, 0, 0);
+    }
+    this.ojo.position.set(...ojo);
+    const suelo = via.suelo(ojo[0], ojo[2]) + 0.5;
+    if (this.ojo.position.y < suelo) this.ojo.position.y = suelo;
+    const meta = new T.Vector3(...mira).sub(c);
+    if (!this.#colocada) this.#mira.copy(meta);
+    this.#mira.lerp(meta, 1 - Math.exp(-dt * 12));
+    this.#colocada = true;
+    this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
+    if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.2);
+  }
+
+  pintar() { this.pintor.render(this.escena, this.ojo); }
+}
