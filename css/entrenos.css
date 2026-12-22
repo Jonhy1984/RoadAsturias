@@ -1,10 +1,14 @@
 /* Solo lo de la página de entrenos. Lo común está en estilo.css. */
 :root {
-  /* Un color por tipo de bloque, comprobados para daltonismo */
-  --calentamiento: #c98500;
-  --series: #d5363f;
-  --descanso: #2a78d6;
-  --calma: #1baf7a;
+  /* Un color por zona de intensidad: los de Zwift más un rojo oscuro */
+  --z1: #8b949c;
+  --z2: #2a86e0;
+  --z3: #3fae49;
+  --z4: #f7c600;
+  --z5: #f57c14;
+  --z6: #e0252d;
+  --z7: #85081a;
+  --sin-zona: #d9cfb4;
 }
 body > svg { z-index: 0; height: 26vh; }
 main { padding-bottom: 20vh; }
@@ -50,16 +54,24 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 
 /* ---------- Gráfico ---------- */
 .miniatura svg, .zona svg { position: static; display: block; width: 100%; height: 100%; overflow: hidden; }
-.tramo { stroke: var(--papel); vector-effect: non-scaling-stroke; transition: opacity .12s; }
-.calentamiento { --color: var(--calentamiento); }
-.series { --color: var(--series); }
-.descanso { --color: var(--descanso); }
-.calma { --color: var(--calma); }
-.tramo { fill: var(--color); }
+/* El borde del mismo color tapa la rendija entre dos zonas de una rampa */
+.tramo { fill: var(--color); stroke: var(--color); stroke-width: .5px; vector-effect: non-scaling-stroke; transition: opacity .12s; }
+.separa { stroke: var(--papel); vector-effect: non-scaling-stroke; }
+.z1 { --color: var(--z1); }
+.z2 { --color: var(--z2); }
+.z3 { --color: var(--z3); }
+.z4 { --color: var(--z4); }
+.z5 { --color: var(--z5); }
+.z6 { --color: var(--z6); }
+.z7 { --color: var(--z7); }
+.sin-zona { --color: var(--sin-zona); }
 .tramo.apagado { opacity: .35; }
-.dibujo { padding: 12px 20px 38px; }
+.dibujo { padding: 12px 20px; }
 .dibujo p { margin: 0 0 10px; font-size: 1.15rem; }
-#grafico { padding-left: 62px; }
+#grafico { padding: 0 0 34px 62px; }
+#zonas { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0 0 0 62px; list-style: none; font-size: .95rem; }
+#zonas li::before { content: ""; display: inline-block; width: .9em; height: .9em; margin-right: .4em; vertical-align: -.08em; background: var(--color); border-radius: 3px; }
+.dibujo #sin-colores { margin: 8px 0 0 62px; font-size: 1rem; font-weight: 700; }
 .zona { position: relative; height: clamp(170px, 26vh, 300px); cursor: pointer; border-bottom: 2px solid var(--tinta); }
 .linea { position: absolute; left: -62px; right: 0; height: 0; pointer-events: none; font-size: .9rem; line-height: 0; }
 .linea::after { content: ""; position: absolute; left: 62px; right: 0; border-top: 1px solid rgb(23 50 77 / .16); }
@@ -85,7 +97,7 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; padding: 10px 14px 10px 28px;
   position: relative; overflow: hidden;
 }
-.bloque::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 14px; background: var(--color); }
+.bloque::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 14px; background: var(--franja); }
 .bloque h3 { margin: 0; min-width: 8.6em; font-size: 1.15rem; }
 .campos { display: flex; flex-wrap: wrap; flex: 1; align-items: center; gap: 8px 26px; }
 .grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -95,7 +107,6 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 .mover button { min-width: 44px; padding: 4px 10px; font-size: 1rem; }
 .poner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; font-size: 1.1rem; background: var(--papel); border: 4px dashed var(--tinta); border-radius: 24px; }
 #tipos { display: flex; flex-wrap: wrap; gap: 10px; }
-#tipos button::before { content: ""; display: inline-block; width: .8em; height: .8em; margin-right: .5em; background: var(--color); border-radius: 3px; }
 
 @media (max-width: 760px) {
   #biblioteca { grid-template-columns: minmax(0, 1fr); }
@@ -104,6 +115,7 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
   .acciones h2 { flex-basis: 100%; }
   .bloque h3, .campos { flex-basis: 100%; }
   .dibujo { padding-inline: 12px; }
+  #zonas, .dibujo #sin-colores { padding-left: 0; margin-left: 0; }
   input[type=number] { width: 4.4em; }
 }
 @media (prefers-reduced-motion: reduce) { .tramo { transition: none; } }
