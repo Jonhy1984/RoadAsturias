@@ -17,6 +17,7 @@ const RUTAS = [
   { nombre: 'La Campa', archivo: 'vuelta-la-campa', hasta: 'La Villa, La Pola y la Madera', km: '78,3', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'El Fito', archivo: 'vuelta-el-fito', hasta: 'La Villa, Colunga, Arriondas y Nava', km: '140,9', como: 'vuelta redonda', alto: 'Punto más alto: 576 m' },
   { nombre: 'La Colladona', archivo: 'vuelta-las-cuencas', hasta: 'Langreo, Laviana, Mieres y San Tirso', km: '135,0', como: 'vuelta por las cuencas', alto: 'Punto más alto: 843 m' },
+  { nombre: 'La Colladiella', archivo: 'vuelta-la-colladiella', hasta: 'San Tirso, Turón y la Camperona', km: '124,3', como: 'vuelta redonda', alto: 'Punto más alto: 838 m' },
   { nombre: 'Avilés', archivo: 'vuelta-aviles', hasta: 'La Campa, La Pola, Lugones y la Miranda', km: '113,2', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'Pravia', archivo: 'vuelta-pravia', hasta: 'Avilés, Salinas, Pravia y Santullano', km: '104,1', como: 'vuelta por Avilés', alto: 'Punto más alto: 284 m' },
   { nombre: 'Los Lagos', archivo: 'gijon-los-lagos', hasta: 'Nava, Arriondas, Cangas y Covadonga', km: '202,6', como: 'ida y vuelta', alto: 'Punto más alto: 1.122 m' },
