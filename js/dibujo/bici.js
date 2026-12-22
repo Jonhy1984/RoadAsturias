@@ -7,7 +7,7 @@ export const EJE_TRASERO = [0, RUEDA, -0.43];
 export const EJE_DELANTERO = [0, RUEDA, 0.6];
 export const PEDALIER = [0, 0.29, 0];
 
-const NEGRO = '#2b303a';
+const CARBONO = '#2b303a';
 const NEGRO_CLARO = '#3c434f';
 const GOMA = '#15181d';
 const PLATA = '#c3ccd6';
@@ -65,7 +65,9 @@ const enmedio = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // ---------- Las piezas ----------
 
-export function crearCuadro(tinta) {
+/** @param pintura color de los tubos. Con uno propio no lleva letras: es la bici de un rival. */
+export function crearCuadro(tinta, pintura = null) {
+  const NEGRO = pintura ?? CARBONO;
   const partes = [
     perfil(PIPA_BAJA, PEDALIER, 0.024, 0.046, NEGRO), perfil(PIPA_ALTA, NUDO_SILLIN, 0.02, 0.025, NEGRO),
     perfil(NUDO_SILLIN, PEDALIER, 0.021, 0.034, NEGRO), perfil(PIPA_ALTA, PIPA_BAJA, 0.026, 0.042, NEGRO),
@@ -100,6 +102,7 @@ export function crearCuadro(tinta) {
     );
   }
   const cuadro = pieza(partes, tinta);
+  if (pintura) return cuadro;
   cuadro.add(
     rotular('FACTOR', enmedio(PEDALIER, PIPA_BAJA, 0.16), enmedio(PEDALIER, PIPA_BAJA, 0.86), 0.0265, 0.07),
     rotular('OSTRO', enmedio(NUDO_SILLIN, PEDALIER, 0.32), enmedio(NUDO_SILLIN, PEDALIER, 0.6), 0.0235, 0.036, true),
@@ -113,7 +116,7 @@ export function crearRueda(tinta, trasera) {
     [new T.TorusGeometry(RUEDA - 0.018, 0.018, 8, 40), GOMA, tumbada()],
     // Llanta alta de carbono
     [new T.TorusGeometry(0.277, 0.043, 8, 40), NEGRO_CLARO, tumbada(0.4)],
-    tubo([-0.05, 0, 0], [0.05, 0, 0], 0.02, NEGRO),
+    tubo([-0.05, 0, 0], [0.05, 0, 0], 0.02, CARBONO),
     // El disco de freno, a la izquierda
     [new T.TorusGeometry(0.066, 0.009, 5, 24), PLATA, en(0.036, 0, 0, { gy: Math.PI / 2, sz: 0.4 })],
   ];
@@ -136,7 +139,7 @@ export function crearBielas(tinta) {
   for (const lado of [-1, 1]) {
     const y = -BIELA * lado; // la biela derecha (x negativa) apunta arriba con ángulo 0
     partes.push(
-      perfil([0.078 * lado, 0, 0], [0.084 * lado, y, 0], 0.012, 0.02, NEGRO),
+      perfil([0.078 * lado, 0, 0], [0.084 * lado, y, 0], 0.012, 0.02, CARBONO),
       tubo([0.09 * lado, y, 0], [0.15 * lado, y, 0], 0.018, NEGRO_CLARO),
     );
   }

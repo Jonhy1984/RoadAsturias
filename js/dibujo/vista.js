@@ -76,6 +76,21 @@ export class Vista {
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
   }
 
+  /**
+   * Prepara a los rivales. Tarda un poco, así que se hace antes de rodar con ellos.
+   * @param mallas lo que devuelve cargarRivales(), de peloton.js
+   */
+  async ponerRivales(modelo, mallas) {
+    const { Peloton } = await import('./peloton.js');
+    this.peloton = new Peloton(modelo, mallas, this.velodromo.luz);
+    this.escena.add(this.peloton.grupo);
+    this.ponerAmbiente(this.ambiente);
+    this.pintor.setRenderTarget(this.revelado.papel);
+    await this.pintor.compileAsync(this.escena, this.ojo);
+    this.pintor.setRenderTarget(null);
+    await this.#esperarTarjeta();
+  }
+
   async #montar(modelo, ambiente) {
     const { pintor } = this;
     this.velodromo = await crearVelodromo(() => crearCasco(modelo), respiro);
@@ -151,6 +166,7 @@ export class Vista {
     this.revelado.poner(revelado);
     this.velodromo.ponerAmbiente(nombre, this.cielos[nombre].reflejos);
     this.ciclista.barnizar(this.cielos[nombre].reflejos, brillo);
+    this.peloton?.ponerAmbiente(nombre, this.cielos[nombre].reflejos, brillo);
     for (const aro of this.aros) aro.visible = nombre === 'noche';
   }
 
@@ -192,8 +208,11 @@ export class Vista {
     return CAMARAS[this.camara];
   }
 
-  /** @param datos {{ sitio, velocidad, vatios, cadencia, metros, ftp }} metros: los avanzados desde la última vez */
-  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros, ftp }) {
+  /**
+   * @param datos {{ sitio, velocidad, vatios, cadencia, metros, ftp }} metros: los avanzados desde la última vez
+   * @param rivales uno por corredor, como los pide Peloton.mover()
+   */
+  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros, ftp }, rivales = []) {
     const p = punto(sitio);
     // Si no llega cadencia, se le pone una de paseo para que no ruede tieso
     const giros = cadencia ?? (vatios > 20 ? 85 : 0);
@@ -215,6 +234,7 @@ export class Vista {
     this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
     this.#colocarCamara(dt, sitio, p);
+    this.peloton?.mover(dt, rivales, this.ojo);
   }
 
   #colocarCamara(dt, sitio, p) {

@@ -38,29 +38,37 @@ const { haya, negro, culote, turquesa, blanco } = COLORES;
 
 /** Trae el casco, las gafas y el logotipo. Se hace una sola vez, antes de crear al ciclista. */
 export async function cargarModelo(carpeta = 'modelos/') {
-  const pedir = async (nombre) => {
-    const r = await fetch(carpeta + nombre);
-    if (!r.ok) throw new Error(`No se pudo descargar ${nombre} (${r.status})`);
-    return r;
-  };
-  const [ficha, datos, dibujo, logo] = await Promise.all([
-    pedir('casco.json').then((r) => r.json()),
-    pedir('casco.bin').then((r) => r.arrayBuffer()),
+  const [mallas, dibujo, logo] = await Promise.all([
+    leerMallas(carpeta, 'casco'),
     new T.TextureLoader().loadAsync(`${carpeta}casco.jpg`),
     new T.ImageLoader().loadAsync(`${carpeta}trigijon.png`),
   ]);
   dibujo.colorSpace = T.SRGBColorSpace;
   dibujo.anisotropy = 8;
-  const mallas = Object.fromEntries(Object.entries(ficha).map(([nombre, m]) => {
+  return { mallas, dibujo, logo };
+}
+
+async function pedir(ruta) {
+  const r = await fetch(ruta);
+  if (!r.ok) throw new Error(`No se pudo descargar ${ruta} (${r.status})`);
+  return r;
+}
+
+/** Las mallas de un archivo .bin, con su .json que dice dónde está cada cosa. */
+export async function leerMallas(carpeta, nombre) {
+  const [ficha, datos] = await Promise.all([
+    pedir(`${carpeta}${nombre}.json`).then((r) => r.json()),
+    pedir(`${carpeta}${nombre}.bin`).then((r) => r.arrayBuffer()),
+  ]);
+  return Object.fromEntries(Object.entries(ficha).map(([pieza, m]) => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(new Float32Array(datos, ...m.pos), 3));
     g.setAttribute('normal', new T.BufferAttribute(new Int16Array(datos, ...m.nor), 3, true));
     if (m.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(datos, ...m.uv), 2));
     if (m.color) g.setAttribute('color', aLineal(new Uint8Array(datos, ...m.color)));
     g.setIndex(new T.BufferAttribute(new Uint16Array(datos, ...m.tri), 1));
-    return [nombre, g];
+    return [pieza, g];
   }));
-  return { mallas, dibujo, logo };
 }
 
 /** Los colores vienen como se ven en pantalla; three.js los quiere en luz lineal. */
@@ -167,7 +175,7 @@ const direccion = (u, v) => {
 };
 
 /** La cara va pintada: barba, pelo, boca y las correas del casco. */
-function pintarCara() {
+function pintarCara(conBarba) {
   const semilla = (semillas += 1);
   // Las correas bajan de delante y de detrás de la oreja, se juntan y pasan bajo la barbilla
   const correa = [];
@@ -191,7 +199,7 @@ function pintarCara() {
     const caida = -0.0535 - 9 * x * x; // el bigote baja hacia las comisuras
     const bigote = z > 0 ? (1 - suave(0.0038, 0.0058, Math.abs(y - caida) + pelillo)) * (1 - suave(0.034, 0.038, Math.abs(x))) : 0;
     const comisura = z > 0 && y < -0.058 ? 1 - suave(0.0035, 0.0055, Math.abs(Math.abs(x) - 0.0365) + pelillo) : 0;
-    c.lerp(barba, 0.9 * Math.max(mandibula, bigote, comisura * (1 - suave(-0.06, -0.057, y))));
+    if (conBarba) c.lerp(barba, 0.9 * Math.max(mandibula, bigote, comisura * (1 - suave(-0.06, -0.057, y))));
     c.lerp(pelo, suave(1.62, 1.7, angulo) * suave(-0.04, -0.035, y));
     const sonrisa = -0.0705 + 0.008 * (x / 0.026) ** 2;
     if (z > 0) c.lerp(boca, (1 - suave(0.0024, 0.0038, Math.abs(y - sonrisa))) * (1 - suave(0.0235, 0.0255, Math.abs(x))));
@@ -268,15 +276,21 @@ export function crearCasco({ mallas, dibujo }) {
 export class Ciclista {
   /** Se coloca y se inclina desde fuera, moviendo este grupo. */
   grupo = new T.Group();
-  #fase = 0; // ángulo de la biela derecha: 0 arriba, un cuarto de vuelta delante
-  #cadencia = 0;
-  #esfuerzo = 0;
-  #levantado = 0; // 0 sentado, 1 de pie
-  #reloj = 0;
+  /** Cómo va ahora mismo. Cambiándolo, el mismo muñeco sirve para poner en postura a otro ciclista. */
+  estado = Ciclista.quieto();
   #mangas;
 
-  /** @param modelo lo que devuelve cargarModelo() */
-  constructor(modelo) {
+  /** fase: ángulo de la biela derecha, 0 arriba y un cuarto de vuelta delante. levantado: 0 sentado, 1 de pie. */
+  static quieto(fase = 0) {
+    return { fase, cadencia: 0, esfuerzo: 0, levantado: 0, reloj: fase, rodado: 0 };
+  }
+
+  /**
+   * @param modelo lo que devuelve cargarModelo()
+   * @param rival {{ maillot, mallas }} para un ciclista sin pintar: lo que se tiñe lleva apuntado su tinte en userData
+   */
+  constructor(modelo, rival = null) {
+    this.rival = rival;
     this.bici = new T.Group();
     const tintaBici = contorno(0.009, '#0a1018');
     this.trasera = crearRueda(tintaBici, true);
@@ -285,7 +299,9 @@ export class Ciclista {
     this.delantera.position.set(...EJE_DELANTERO);
     this.bielas = crearBielas(tintaBici);
     this.bielas.position.set(...PEDALIER);
-    this.bici.add(crearCuadro(tintaBici), this.trasera, this.delantera, this.bielas);
+    const cuadro = crearCuadro(tintaBici, rival && '#ffffff');
+    cuadro.userData.tinte = 'bici';
+    this.bici.add(cuadro, this.trasera, this.delantera, this.bielas);
     this.bici.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
 
     this.cuerpo = new T.Group();
@@ -307,12 +323,18 @@ export class Ciclista {
         return Math.abs(v - 0.6) < 0.022 || Math.abs(v - 0.72) < 0.022 ? negro : blanco;
       }) }),
     };
+    if (rival) {
+      // La manga llega hasta el codo, para poder teñirla entera
+      pinturas.hombro = barniz({});
+      pinturas.brazo = barniz({});
+    }
     this.#mangas = [pinturas.hombro, pinturas.brazo];
     this.lados = [1, -1].map((lado) => {
       const huesos = Object.fromEntries(NOMBRES.map((n) => [n, hueso()]));
       crearLado(huesos, lado, pinturas);
       return { lado, ...huesos };
     });
+    if (rival) this.cuerpo.traverse((o) => { if (this.#mangas.includes(o.material)) o.userData.tinte = 'maillot'; });
     this.#crearTronco(hueso, modelo);
     this.#crearCabeza(hueso, modelo);
     this.grupo.add(this.bici, this.cuerpo);
@@ -327,7 +349,7 @@ export class Ciclista {
       const cintura = redondeo(v, 0.16, 0.3) * (1 - 0.1 * Math.exp(-(((v - 0.16) / 0.14) ** 2)));
       return [0.165 * cintura * mezclar(0.96, 1.04, v), 0.135 * cintura];
     }, { vueltas: 48, anillos: 40 });
-    pieza(this.tronco, forma, barniz({ map: maillot(logo) }));
+    pieza(this.tronco, forma, this.rival?.maillot ?? barniz({ map: maillot(logo) }));
     const cuello = torneado(0, 0.13, () => 0.06, { vueltas: 24, anillos: 6 }).rotateX(-0.27);
     pieza(this.tronco, cuello, franjas([[0.4, negro], [1, haya]]), V(0, 0.4, 0));
   }
@@ -335,12 +357,17 @@ export class Ciclista {
   #crearCabeza(hueso, { mallas, dibujo }) {
     this.cabeza = hueso();
     this.cabeza.scale.setScalar(CABEZA.tamano);
-    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara() }));
+    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara(!this.rival) }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
     for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
-    this.cabeza.add(crearCasco({ mallas, dibujo }));
-    const lente = pieza(this.cabeza, mallas.lente, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
-    const montura = pieza(this.cabeza, mallas.plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
+    const { casco, lente: cristal, plastico } = this.rival?.mallas ?? mallas;
+    if (this.rival) {
+      const suyo = pieza(this.cabeza, casco, barniz({ vertexColors: true, roughness: 0.45, side: T.DoubleSide }), V(0, 0.004, 0));
+      suyo.scale.set(1.09, 1.01, 1.03);
+      suyo.userData.tinte = 'casco';
+    } else this.cabeza.add(crearCasco({ mallas, dibujo }));
+    const lente = pieza(this.cabeza, cristal, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
+    const montura = pieza(this.cabeza, plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
     for (const m of [lente, montura]) {
       m.scale.set(1.24, 1.24, 1.02);
       m.position.set(0, 0.022, 0.005);
@@ -367,27 +394,28 @@ export class Ciclista {
 
   /** @param datos {{ metros, cadencia, vatios, dePie, giro }} giro: hacia dónde va la curva, de −1 a 1 */
   mover(dt, { metros = 0, cadencia = 0, vatios = 0, dePie = false, giro = 0 }) {
-    this.#reloj += dt;
+    const e = this.estado;
+    e.reloj += dt;
     const acercar = (ahora, meta, segundos) => mezclar(meta, ahora, Math.exp(-dt / segundos));
-    this.#cadencia = acercar(this.#cadencia, cadencia, 0.35);
-    this.#esfuerzo = acercar(this.#esfuerzo, limitar(vatios / 350, 0, 1.3), 0.8);
-    this.#levantado = limitar(this.#levantado + (dePie ? dt : -dt) / 0.9, 0, 1);
-    const alzado = suave(0, 1, this.#levantado);
-    const esfuerzo = this.#esfuerzo;
+    e.cadencia = acercar(e.cadencia, cadencia, 0.35);
+    e.esfuerzo = acercar(e.esfuerzo, limitar(vatios / 350, 0, 1.3), 0.8);
+    e.levantado = limitar(e.levantado + (dePie ? dt : -dt) / 0.9, 0, 1);
+    const alzado = suave(0, 1, e.levantado);
+    const { esfuerzo } = e;
 
-    this.trasera.rotation.x += metros / RUEDA;
-    this.delantera.rotation.x += metros / RUEDA;
-    if (this.#cadencia > 3) this.#fase += (this.#cadencia / 60) * Math.PI * 2 * dt;
+    e.rodado += metros / RUEDA;
+    this.trasera.rotation.x = this.delantera.rotation.x = e.rodado;
+    if (e.cadencia > 3) e.fase += (e.cadencia / 60) * Math.PI * 2 * dt;
     else {
       // Sin pedalear, los pies se quedan a la misma altura
-      const nivel = Math.PI / 2 + Math.round((this.#fase - Math.PI / 2) / Math.PI) * Math.PI;
-      this.#fase = acercar(this.#fase, nivel, 0.4);
+      const nivel = Math.PI / 2 + Math.round((e.fase - Math.PI / 2) / Math.PI) * Math.PI;
+      e.fase = acercar(e.fase, nivel, 0.4);
     }
-    const fase = this.#fase;
+    const { fase } = e;
     this.bielas.rotation.x = fase;
 
     // Lo que se mueve al ritmo de las piernas crece con el esfuerzo y se apaga al dejar de pedalear
-    const dando = limitar(this.#cadencia / 60, 0, 1);
+    const dando = limitar(e.cadencia / 60, 0, 1);
     const empujaDerecha = Math.sin(fase);
 
     // De pie, la bici se tumba hacia el lado contrario del pie que empuja y el cuerpo se queda centrado
@@ -397,7 +425,7 @@ export class Ciclista {
 
     // Dos golpes por vuelta: el cuerpo cae sobre cada pedal
     const golpe = Math.cos(2 * fase - 0.5) * dando;
-    const respira = Math.sin(this.#reloj * mezclar(1.6, 3.2, limitar(esfuerzo, 0, 1)));
+    const respira = Math.sin(e.reloj * mezclar(1.6, 3.2, limitar(esfuerzo, 0, 1)));
     const cadera = POSTURAS.sentado.cadera.clone().lerp(POSTURAS.dePie.cadera, alzado);
     cadera.x += -empujaDerecha * dando * 0.028 * alzado;
     cadera.y += golpe * 0.018 * alzado + Math.sin(alzado * Math.PI) * 0.02;
