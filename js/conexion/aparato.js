@@ -1,5 +1,7 @@
 // Lo común a cualquier aparato, sea real o simulado: su estado y su último dato.
 
+import { Ritmo } from './ritmo.js';
+
 /** Más de este tiempo sin recibir nada cuenta como corte. */
 export const SILENCIO_MAXIMO = 5000;
 /** Un dato más viejo que esto deja paso al de la otra fuente. */
@@ -22,6 +24,7 @@ export class Aparato {
   /** La cuenta sirve para el informe: distingue un corte seco de una señal que ya venía mal. */
   empezarCuenta() {
     this.cuenta = { desde: performance.now(), paquetes: 0, mayorHueco: 0, conVatios: null, cambioVatios: null, posibleCambio: null };
+    this.ritmo = new Ritmo(performance.now());
   }
 
   resumenEnlace(ahora = performance.now()) {
@@ -76,6 +79,7 @@ export class Aparato {
     this.lecturas.set(idFuente, { ...dato, hora: ahora });
     if (this.cuenta.paquetes) this.cuenta.mayorHueco = Math.max(this.cuenta.mayorHueco, ahora - this.ultimoDato);
     this.cuenta.paquetes += 1;
+    this.ritmo.anotar(ahora);
     this.ultimoDato = ahora;
     this.avisos.cambio();
   }
