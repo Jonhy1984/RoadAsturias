@@ -21,20 +21,23 @@ export class Aparato {
 
   /** La cuenta sirve para el informe: distingue un corte seco de una señal que ya venía mal. */
   empezarCuenta() {
-    this.cuenta = { desde: performance.now(), paquetes: 0, mayorHueco: 0, conVatios: false };
+    this.cuenta = { desde: performance.now(), paquetes: 0, mayorHueco: 0, conVatios: null, cambioVatios: null, posibleCambio: null };
   }
 
   resumenEnlace(ahora = performance.now()) {
     const { desde, paquetes, mayorHueco } = this.cuenta;
     if (!paquetes) return 'no llegó ningún dato';
     const s = (ms) => (ms / 1000).toFixed(1);
-    return `${s(ahora - desde)} s de enlace, ${paquetes} datos, último hace ${s(ahora - this.ultimoDato)} s, mayor hueco anterior ${s(mayorHueco)} s`;
+    const { conVatios, cambioVatios } = this.cuenta;
+    const pedaleo = conVatios === null ? '' : `${conVatios ? 'con' : 'sin'} vatios desde hacía ${s(this.ultimoDato - cambioVatios)} s, `;
+    return `${pedaleo}${s(ahora - desde)} s de enlace, ${paquetes} datos, último hace ${s(ahora - this.ultimoDato)} s, mayor hueco anterior ${s(mayorHueco)} s`;
   }
 
   reiniciarLectura() {
     this.lecturas = new Map();
     this.lectores = new Map(this.ficha.fuentes.map((f) => [f.id, f.crearLector()]));
     this.ftmsDaCadencia = false;
+    this.sinCadenciaDesde = null; // desde cuándo hay vatios sin cadencia
   }
 
   registrar(texto) {
@@ -61,16 +64,33 @@ export class Aparato {
       const bytes = Array.from(new Uint8Array(vista.buffer, vista.byteOffset, vista.byteLength));
       this.registrar(`primer dato de ${idFuente}: ${JSON.stringify(dato)} [${bytes.map((b) => b.toString(16).padStart(2, '0')).join(' ')}]`);
     }
-    if (dato.vatios > 0 && !this.cuenta.conVatios) {
-      this.cuenta.conVatios = true;
-      this.registrar(`empieza a marcar vatios a los ${((ahora - this.cuenta.desde) / 1000).toFixed(1)} s de enlace`);
+    if (dato.vatios !== undefined) this.anotarSiPedalea(dato.vatios > 0, ahora);
+    if (idFuente === 'FTMS') {
+      if (dato.cadencia > 0 && !this.ftmsDaCadencia) {
+        this.ftmsDaCadencia = true;
+        this.registrar('FTMS trae cadencia');
+      }
+      if (dato.vatios > 30 && !dato.cadencia) this.sinCadenciaDesde ??= ahora;
+      else this.sinCadenciaDesde = null;
     }
-    if (idFuente === 'FTMS' && dato.cadencia > 0) this.ftmsDaCadencia = true;
     this.lecturas.set(idFuente, { ...dato, hora: ahora });
     if (this.cuenta.paquetes) this.cuenta.mayorHueco = Math.max(this.cuenta.mayorHueco, ahora - this.ultimoDato);
     this.cuenta.paquetes += 1;
     this.ultimoDato = ahora;
     this.avisos.cambio();
+  }
+
+  /** Anota cuándo se empieza y se deja de pedalear. Un cero suelto no cuenta: hacen falta 2 segundos. */
+  anotarSiPedalea(pedalea, ahora) {
+    const { cuenta } = this;
+    if (cuenta.conVatios === null) { cuenta.conVatios = pedalea; cuenta.cambioVatios = ahora; return; }
+    if (pedalea === cuenta.conVatios) { cuenta.posibleCambio = null; return; }
+    cuenta.posibleCambio ??= ahora;
+    if (ahora - cuenta.posibleCambio < 2000) return;
+    cuenta.conVatios = pedalea;
+    cuenta.cambioVatios = cuenta.posibleCambio;
+    cuenta.posibleCambio = null;
+    this.registrar(pedalea ? 'empieza a marcar vatios' : 'deja de marcar vatios');
   }
 
   recibiendo(ahora = performance.now()) {
