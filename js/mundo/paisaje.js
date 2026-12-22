@@ -6,6 +6,7 @@ import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido } from './recorrido.js';
+import { Zonas } from './zonas.js';
 
 /** Azar siempre igual: el mismo sitio sale igual todos los días. */
 function dado(semilla) {
@@ -20,6 +21,7 @@ function dado(semilla) {
 const suerte = (i, j, k = 0) => dado(Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k, 83492791))();
 const CORREDOR = 224; // metros a cada lado con terreno fino
 const TROZO = 32; // cuadros por trozo de terreno
+const LADO = TROZO * CUADRO; // el mundo se monta por zonas de este tamaño
 const color = (c) => new T.Color(c);
 
 // ---------- El color del campo ----------
@@ -108,84 +110,117 @@ function malla({ nx, nz, sitio, tono, vale = () => true, dibujo = 5 }) {
   return g;
 }
 
-function* terrenoCercano(via, material) {
-  const grupo = new T.Group();
-  const lado = TROZO * CUADRO;
-  const trozos = new Set();
-  const { x, z } = via.ficha;
-  for (let i = 0; i < x.length; i += 6) {
-    for (let a = Math.floor((x[i] - CORREDOR) / lado); a <= Math.floor((x[i] + CORREDOR) / lado); a += 1) {
-      for (let b = Math.floor((z[i] - CORREDOR) / lado); b <= Math.floor((z[i] + CORREDOR) / lado); b += 1) trozos.add(`${a},${b}`);
-    }
+/** Un cuadrado de terreno fino. */
+function* trozoDeTerreno(via, material, a, b) {
+  const [i0, j0] = [a * TROZO, b * TROZO];
+  // Se calculan antes las alturas, a ratos, que es lo que cuesta
+  for (let j = -1; j <= TROZO + 1; j += 1) {
+    for (let i = -1; i <= TROZO + 1; i += 1) via.esquina(i0 + i, j0 + j);
+    if (j % 3 === 0) yield;
   }
+  const g = malla({
+    nx: TROZO + 1, nz: TROZO + 1,
+    sitio: (i, j) => [(i0 + i) * CUADRO, via.esquina(i0 + i, j0 + j), (j0 + j) * CUADRO],
+    tono: (px, pz, alto) => tonoDelCampo(via, px, pz, alto),
+  });
+  yield;
+  // Las normales salen de las esquinas vecinas, para que no se note la junta entre trozos
   const normal = new T.Vector3();
-  let hechos = 0;
-  for (const clave of trozos) {
-    const [a, b] = clave.split(',').map(Number);
-    const [i0, j0] = [a * TROZO, b * TROZO];
-    const g = malla({
-      nx: TROZO + 1, nz: TROZO + 1,
-      sitio: (i, j) => [(i0 + i) * CUADRO, via.esquina(i0 + i, j0 + j), (j0 + j) * CUADRO],
-      tono: (px, pz, alto) => tonoDelCampo(via, px, pz, alto),
-    });
-    // Las normales salen de las esquinas vecinas, para que no se note la junta entre trozos
-    const normales = new Float32Array((TROZO + 1) ** 2 * 3);
-    for (let j = 0; j <= TROZO; j += 1) {
-      for (let i = 0; i <= TROZO; i += 1) {
-        const [m, n] = [i0 + i, j0 + j];
-        normal.set(via.esquina(m - 1, n) - via.esquina(m + 1, n), 2 * CUADRO, via.esquina(m, n - 1) - via.esquina(m, n + 1)).normalize();
-        normal.toArray(normales, (j * (TROZO + 1) + i) * 3);
-      }
+  const normales = new Float32Array((TROZO + 1) ** 2 * 3);
+  for (let j = 0; j <= TROZO; j += 1) {
+    for (let i = 0; i <= TROZO; i += 1) {
+      const [m, n] = [i0 + i, j0 + j];
+      normal.set(via.esquina(m - 1, n) - via.esquina(m + 1, n), 2 * CUADRO, via.esquina(m, n - 1) - via.esquina(m, n + 1)).normalize();
+      normal.toArray(normales, (j * (TROZO + 1) + i) * 3);
     }
-    g.setAttribute('normal', new T.BufferAttribute(normales, 3));
-    const m = new T.Mesh(g, material);
-    m.receiveShadow = true;
-    grupo.add(m);
-    hechos += 1;
-    if (hechos % 10 === 0) yield;
   }
-  grupo.userData.trozos = trozos;
-  return grupo;
+  g.setAttribute('normal', new T.BufferAttribute(normales, 3));
+  const m = new T.Mesh(g, material);
+  m.receiveShadow = true;
+  return m;
 }
 
-function terrenoLejano(via, material, trozos) {
+const PLACA = 32; // cuadros del terreno grueso que van juntos
+
+/** El terreno grueso y las montañas. tapar(a, b, si) lo hunde o lo levanta donde ya hay terreno fino. */
+function terrenoLejano(via, material) {
   const { cerca, lejos } = via.ficha;
   const grupo = new T.Group();
-  const lado = TROZO * CUADRO;
-  const cubierto = (x, z) => trozos.has(`${Math.floor(x / lado)},${Math.floor(z / lado)}`);
-  // Debajo del terreno fino, el grueso se hunde; y donde lo tapa del todo, se quita
-  const medio = malla({
-    nx: cerca.nx, nz: cerca.nz, dibujo: 9,
-    sitio(i, j) {
-      const [x, z] = [cerca.x + i * cerca.paso, cerca.z + j * cerca.paso];
-      const alto = via.monte(x, z);
-      const p = cerca.paso;
-      const tapado = [[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].every(([a, b]) => cubierto(x + a, z + b));
-      return [x, alto <= 0.6 ? -4 : alto - (tapado ? 30 : 0.4), z];
-    },
-    tono: (x, z) => tonoDelCampo(via, x, z, via.monte(x, z)),
-  });
-  medio.computeVertexNormals();
+  const p = cerca.paso;
+  const tapados = new Set();
+  const cubierto = (x, z) => tapados.has(`${Math.floor(x / LADO)},${Math.floor(z / LADO)}`);
+  const altura = (x, z) => {
+    const alto = via.monte(x, z);
+    if (alto <= 0.6) return -4;
+    return alto - ([[0, 0], [p, 0], [-p, 0], [0, p], [0, -p]].every(([a, b]) => cubierto(x + a, z + b)) ? 30 : 0.4);
+  };
+  const placas = new Map();
+  const normal = new T.Vector3();
+  for (let a = 0; a * PLACA < cerca.nx - 1; a += 1) {
+    for (let b = 0; b * PLACA < cerca.nz - 1; b += 1) {
+      const [nx, nz] = [Math.min(PLACA, cerca.nx - 1 - a * PLACA) + 1, Math.min(PLACA, cerca.nz - 1 - b * PLACA) + 1];
+      const [x0, z0] = [cerca.x + a * PLACA * p, cerca.z + b * PLACA * p];
+      const g = malla({
+        nx, nz, dibujo: 9,
+        sitio: (i, j) => [x0 + i * p, altura(x0 + i * p, z0 + j * p), z0 + j * p],
+        tono: (x, z) => tonoDelCampo(via, x, z, via.monte(x, z)),
+      });
+      const normales = new Float32Array(nx * nz * 3);
+      for (let k = 0; k < nx * nz; k += 1) {
+        const [x, z] = [x0 + (k % nx) * p, z0 + Math.floor(k / nx) * p];
+        normal.set(via.monte(x - p, z) - via.monte(x + p, z), 2 * p, via.monte(x, z - p) - via.monte(x, z + p)).normalize().toArray(normales, k * 3);
+      }
+      g.setAttribute('normal', new T.BufferAttribute(normales, 3));
+      g.computeBoundingSphere();
+      g.boundingSphere.radius += 30;
+      grupo.add(new T.Mesh(g, material));
+      placas.set(`${a},${b}`, { g, nx, nz, x0, z0 });
+    }
+  }
+  const tapar = (a, b, si) => {
+    tapados[si ? 'add' : 'delete'](`${a},${b}`);
+    const [x0, x1, z0, z1] = [a * LADO - p, (a + 1) * LADO + p, b * LADO - p, (b + 1) * LADO + p];
+    const placa = (x, desde) => Math.floor((x - desde) / (PLACA * p));
+    for (let m = placa(x0, cerca.x); m <= placa(x1, cerca.x); m += 1) {
+      for (let n = placa(z0, cerca.z); n <= placa(z1, cerca.z); n += 1) {
+        const q = placas.get(`${m},${n}`);
+        if (!q) continue;
+        const { position } = q.g.attributes;
+        for (let i = Math.max(0, Math.ceil((x0 - q.x0) / p)); i < q.nx && q.x0 + i * p <= x1; i += 1) {
+          for (let j = Math.max(0, Math.ceil((z0 - q.z0) / p)); j < q.nz && q.z0 + j * p <= z1; j += 1) position.setY(j * q.nx + i, altura(q.x0 + i * p, q.z0 + j * p));
+        }
+        position.needsUpdate = true;
+      }
+    }
+  };
   const [x0, x1, z0, z1] = [cerca.x, cerca.x + (cerca.nx - 1) * cerca.paso, cerca.z, cerca.z + (cerca.nz - 1) * cerca.paso];
   const verde = color('#6fa54a');
   const monte = color('#8a9a80');
+  // Bajo el terreno de cerca, las montañas de lejos van más hondas que el valle más hondo de alrededor
+  const fondoDelValle = (x, z) => {
+    let hondo = Infinity;
+    for (let i = -lejos.paso; i <= lejos.paso; i += 2 * p) {
+      for (let j = -lejos.paso; j <= lejos.paso; j += 2 * p) hondo = Math.min(hondo, via.monte(x + i, z + j));
+    }
+    return hondo;
+  };
   const remoto = malla({
     nx: lejos.nx, nz: lejos.nz, dibujo: 200,
     sitio(i, j) {
       const [x, z] = [lejos.x + i * lejos.paso, lejos.z + j * lejos.paso];
       const alto = via.lejania(x, z);
       const dentro = x > x0 + 500 && x < x1 - 500 && z > z0 + 500 && z < z1 - 500;
-      return [x, dentro ? alto - 90 : alto <= 1 ? -8 : alto - 3, z];
+      return [x, dentro ? fondoDelValle(x, z) - 40 : alto <= 1 ? -8 : alto - 3, z];
     },
     tono: (x, z, alto) => mezcla.copy(verde).lerp(monte, suave(500, 1500, alto)),
   });
   remoto.computeVertexNormals();
   const liso = new T.MeshLambertMaterial({ vertexColors: true });
-  grupo.add(new T.Mesh(medio, material), new T.Mesh(remoto, liso));
+  grupo.add(new T.Mesh(remoto, liso));
   const mar = new T.Mesh(new T.PlaneGeometry(160000, 60000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
   mar.position.set(0, 0, -37000);
   grupo.add(mar);
-  return grupo;
+  return { grupo, tapar };
 }
 
 // ---------- La calzada ----------
@@ -309,9 +344,14 @@ function crearCalzada(via) {
     const borde = (p, l) => [p.x - Math.cos(p.rumbo) * l, p.y + 0.02, p.z + Math.sin(p.rumbo) * l];
     poner(tira(cada.map((p) => [borde(p, -1.6), borde(p, 1.9)]), { uvs: cada.map((_, i) => [[0, i / 8], [0.5, i / 8]]) }), liso);
   }
-  // Las otras carreteras, sin rayas, tumbadas sobre el terreno. Van juntas por zonas, que dibujarlas de una en una cuesta más
-  const zonas = new Map();
-  for (const [ancho, ...puntos] of via.ficha.otras) {
+  return grupo;
+}
+
+/** Las otras carreteras, sin rayas, tumbadas sobre el terreno. Van juntas, que dibujarlas de una en una cuesta más. */
+function* crearCalles(via, calles, material) {
+  const piezas = [];
+  for (const [ancho, ...puntos] of calles) {
+    yield;
     const linea = [];
     for (let i = 0; i < puntos.length - 2; i += 2) {
       const [ax, az, bx, bz] = puntos.slice(i, i + 4);
@@ -333,12 +373,13 @@ function crearCalzada(via) {
         return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
       });
     });
-    const clave = `${Math.floor(linea[0][0] / 500)},${Math.floor(linea[0][1] / 500)}`;
-    if (!zonas.has(clave)) zonas.set(clave, []);
-    zonas.get(clave).push(tira(filas, { uvs }));
+    piezas.push(tira(filas, { uvs }));
   }
-  for (const calles of zonas.values()) poner(fundir(calles), liso);
-  return grupo;
+  if (!piezas.length) return null;
+  const m = new T.Mesh(fundir(piezas), material);
+  m.receiveShadow = true;
+  m.userData.hasta = 2600;
+  return m;
 }
 
 // ---------- La autovía, su puente y su paso por debajo ----------
@@ -413,58 +454,47 @@ function formasDeArbol() {
 const HOJAS = ['#5fa838', '#4f9a35', '#77b540', '#8fbf45', '#3f8a3a', '#b8b03c'].map(color);
 const OCALITOS = ['#6f9f5f', '#7fae68', '#5f9156'].map(color);
 
-/** Reparte árboles y setos por el corredor. Cada zona va en su grupo para no pintar lo que no se ve. */
-function* crearArboles(via, casas, material) {
-  const formas = formasDeArbol();
-  const grupo = new T.Group();
-  const zonas = new Map();
-  const PASO = 9;
-  const ZONA = 256;
-  const { x: xs, z: zs } = via.ficha;
-  const vistos = new Set();
+const PASO = 9;
+
+/** Los árboles y setos de una zona. */
+function* crearArboles(via, casas, material, formas, a, b) {
+  const listas = new Map();
   const colocar = (tipo, x, z, tam, giro, tono) => {
-    const clave = `${Math.floor(x / ZONA)},${Math.floor(z / ZONA)},${tipo}`;
-    if (!zonas.has(clave)) zonas.set(clave, { tipo, lista: [] });
-    zonas.get(clave).lista.push([en(x, via.suelo(x, z) - 0.15, z, { gy: giro, sx: tam, sy: tam * (0.85 + 0.3 * suerte(Math.round(x), Math.round(z), 9)), sz: tam }), tono]);
+    if (!listas.has(tipo)) listas.set(tipo, []);
+    listas.get(tipo).push([en(x, via.suelo(x, z) - 0.15, z, { gy: giro, sx: tam, sy: tam * (0.85 + 0.3 * suerte(Math.round(x), Math.round(z), 9)), sz: tam }), tono]);
   };
-  let cuenta = 0;
-  for (let n = 0; n < xs.length; n += 8) {
-    for (let i = Math.floor((xs[n] - 210) / PASO); i <= (xs[n] + 210) / PASO; i += 1) {
-      for (let j = Math.floor((zs[n] - 210) / PASO); j <= (zs[n] + 210) / PASO; j += 1) {
-        const clave = i * 100003 + j;
-        if (vistos.has(clave)) continue;
-        vistos.add(clave);
-        const x = (i + suerte(i, j, 4)) * PASO;
-        const z = (j + suerte(i, j, 5)) * PASO;
-        const uso = via.uso(x, z);
-        const { linde } = finca(x, z);
-        const tira = suerte(i, j, 6);
-        const bosque = uso === 1;
-        const seto = !bosque && uso !== 2 && linde < 5;
-        const probable = bosque ? 0.62 : seto ? 0.62 : uso === 2 ? 0.07 : uso === 3 ? 0.05 : 0.018;
-        if (tira > probable) continue;
-        const d = via.libre(x, z, 90);
-        const hueco = bosque ? 8.5 : 9.5;
-        if (d < hueco || via.distanciaAutovia(x, z) < 17 || casas.tocan(x, z, 4)) continue;
-        if (bosque && d > 120 && tira > 0.34) continue;
-        const giro = suerte(i, j, 7) * 6.28;
-        const azar = suerte(i, j, 8);
-        if (seto && azar < 0.72) {
-          colocar('mato', x, z, 0.8 + azar * 1.1, giro, HOJAS[Math.floor(azar * 60) % 5]);
-          continue;
-        }
-        if (via.esMirador(x, z)) continue;
-        const tono = suerte(Math.floor(x / 90), Math.floor(z / 90), 11);
-        const ocalito = bosque && tono > 0.62;
-        const tam = 0.85 + 0.75 * suerte(i, j, 10);
-        if (ocalito) colocar(d < 100 ? 'ocalito' : 'lejos', x, z, d < 100 ? tam * 1.15 : tam * 1.5, giro, OCALITOS[Math.floor(azar * 3)]);
-        else colocar(d < 60 ? 'carbayu' : 'lejos', x, z, tam, giro, HOJAS[Math.floor(azar * HOJAS.length)]);
+  for (let i = Math.ceil((a * LADO) / PASO); i < ((a + 1) * LADO) / PASO; i += 1) {
+    for (let j = Math.ceil((b * LADO) / PASO); j < ((b + 1) * LADO) / PASO; j += 1) {
+      const x = (i + suerte(i, j, 4)) * PASO;
+      const z = (j + suerte(i, j, 5)) * PASO;
+      if (!via.enCorredor(x, z)) continue;
+      const uso = via.uso(x, z);
+      const { linde } = finca(x, z);
+      const tira = suerte(i, j, 6);
+      const bosque = uso === 1;
+      const seto = !bosque && uso !== 2 && linde < 5;
+      const probable = bosque ? 0.62 : seto ? 0.62 : uso === 2 ? 0.07 : uso === 3 ? 0.05 : 0.018;
+      if (tira > probable) continue;
+      const d = via.libre(x, z, 90);
+      const hueco = bosque ? 8.5 : 9.5;
+      if (d < hueco || via.distanciaAutovia(x, z) < 17 || casas.tocan(x, z, 4)) continue;
+      if (bosque && d > 120 && tira > 0.34) continue;
+      const giro = suerte(i, j, 7) * 6.28;
+      const azar = suerte(i, j, 8);
+      if (seto && azar < 0.72) {
+        colocar('mato', x, z, 0.8 + azar * 1.1, giro, HOJAS[Math.floor(azar * 60) % 5]);
+        continue;
       }
+      if (via.esMirador(x, z)) continue;
+      const tono = suerte(Math.floor(x / 90), Math.floor(z / 90), 11);
+      const ocalito = bosque && tono > 0.62;
+      const tam = 0.85 + 0.75 * suerte(i, j, 10);
+      if (ocalito) colocar(d < 100 ? 'ocalito' : 'lejos', x, z, d < 100 ? tam * 1.15 : tam * 1.5, giro, OCALITOS[Math.floor(azar * 3)]);
+      else colocar(d < 60 ? 'carbayu' : 'lejos', x, z, tam, giro, HOJAS[Math.floor(azar * HOJAS.length)]);
     }
-    cuenta += 1;
-    if (cuenta % 60 === 0) yield;
+    yield;
   }
-  for (const { tipo, lista } of zonas.values()) {
+  return [...listas].map(([tipo, lista]) => {
     const m = new T.InstancedMesh(formas[tipo], material, lista.length);
     lista.forEach(([sitio, tono], k) => {
       m.setMatrixAt(k, sitio);
@@ -473,14 +503,12 @@ function* crearArboles(via, casas, material) {
     m.computeBoundingSphere();
     m.castShadow = tipo !== 'lejos';
     m.userData.hasta = tipo === 'lejos' ? 2200 : tipo === 'mato' ? 450 : 900;
-    grupo.add(m);
-  }
-  return grupo;
+    return m;
+  });
 }
 
 /** Mechones de hierba y flores en las cunetas: es lo que da sensación de velocidad. */
-function* crearHierbas(via, casas) {
-  const grupo = new T.Group();
+function formasDeHierba() {
   const hojas = [];
   for (let i = 0; i < 6; i += 1) {
     const a = i * 1.05;
@@ -493,15 +521,22 @@ function* crearHierbas(via, casas) {
   g.setAttribute('normal', new T.Float32BufferAttribute(hojas.flatMap(() => [0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
   g.setAttribute('color', new T.Float32BufferAttribute(hojas.flatMap(() => [0.62, 0.68, 0.55, 0.62, 0.68, 0.55, 1.15, 1.15, 1]), 3));
   const flor = juntar([[new T.IcosahedronGeometry(0.06, 0), '#ffffff', en(0, 0.34, 0)], [new T.CylinderGeometry(0.008, 0.008, 0.34, 3, 1, true), '#7da04a', en(0, 0.17, 0)]]);
-  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const petalos = ['#ffd23f', '#ffd23f', '#fffdf6', '#f08fb0'].map(color);
-  const LARGO = 96;
+  return { mata: g, flor, material: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }) };
+}
+
+const PETALOS = ['#ffd23f', '#ffd23f', '#fffdf6', '#f08fb0'].map(color);
+const CUNETA = 96; // metros de cuneta que se siembran de una vez
+
+/** Siembra las cunetas a partir de esos metros de la carretera. */
+function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
+  const hechas = [];
   const sitio = new T.Matrix4();
-  for (let desde = 0; desde < via.largo - 10; desde += LARGO) {
+  for (const desde of desdes) {
     const azar = dado(desde + 17);
     const [matas, flores] = [[], []];
     for (let n = 0; n < 950; n += 1) {
-      const s = desde + azar() * LARGO;
+      if (n % 120 === 0) yield;
+      const s = desde + azar() * CUNETA;
       const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
       const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
       const d = via.libre(x, z, 24);
@@ -511,7 +546,7 @@ function* crearHierbas(via, casas) {
       sitio.copy(en(x, alto, z, { gy: azar() * 6, sx: 0.7 + azar() * 0.6, sy: 0.55 + azar() * 0.7, sz: 0.7 + azar() * 0.6 }));
       (azar() < 0.86 ? matas : flores).push(sitio.clone());
     }
-    for (const [forma, lista, tonos] of [[g, matas, PRAOS], [flor, flores, petalos]]) {
+    for (const [forma, lista, tonos] of [[mata, matas, PRAOS], [flor, flores, PETALOS]]) {
       if (!lista.length) continue;
       const m = new T.InstancedMesh(forma, material, lista.length);
       lista.forEach((q, k) => {
@@ -521,11 +556,10 @@ function* crearHierbas(via, casas) {
       m.computeBoundingSphere();
       m.receiveShadow = true;
       m.userData.hasta = 95;
-      grupo.add(m);
+      hechas.push(m);
     }
-    yield;
   }
-  return grupo;
+  return hechas;
 }
 
 // ---------- Casas ----------
@@ -537,9 +571,10 @@ class Casas {
   lista = [];
   #rejilla = new Map();
 
-  constructor(datos) {
+  /** @param porMetro en cuántas partes va cada metro del sitio: en las carreteras muy grandes, en una sola */
+  constructor(datos, porMetro = 2) {
     for (let i = 0; i < datos.length; i += 6) {
-      const c = { x: datos[i] / 2, z: datos[i + 1] / 2, giro: datos[i + 2] / 1000, largo: datos[i + 3] / 10, ancho: datos[i + 4] / 10, alto: datos[i + 5] / 10 };
+      const c = { x: datos[i] / porMetro, z: datos[i + 1] / porMetro, giro: datos[i + 2] / 1000, largo: datos[i + 3] / 10, ancho: datos[i + 4] / 10, alto: datos[i + 5] / 10, numero: i / 6 };
       this.lista.push(c);
       const clave = `${Math.floor(c.x / 50)},${Math.floor(c.z / 50)}`;
       if (!this.#rejilla.has(clave)) this.#rejilla.set(clave, []);
@@ -599,27 +634,26 @@ function levantar({ x, z, giro, largo, ancho, alto }, i, via) {
   return partes;
 }
 
-function* crearCasas(via, casas, material) {
-  const grupo = new T.Group();
-  const zonas = new Map();
-  casas.lista.forEach((c, i) => {
+/** Las casas de una zona, en una sola pieza. */
+function* crearCasas(via, lista, material) {
+  const partes = [];
+  for (const c of lista) {
     const medio = Math.min(c.ancho, c.largo) / 2;
-    if (via.distancia(c.x, c.z, 40) < medio + 3.9 || via.libre(c.x, c.z, 40) < medio + 2.3 || via.distanciaAutovia(c.x, c.z) < 14) return;
-    const clave = `${Math.floor(c.x / 300)},${Math.floor(c.z / 300)}`;
-    if (!zonas.has(clave)) zonas.set(clave, []);
-    zonas.get(clave).push(...levantar(c, i, via));
-  });
-  let n = 0;
-  for (const partes of zonas.values()) {
-    const m = new T.Mesh(juntar(partes), material);
-    m.castShadow = true;
-    m.userData.hasta = 3000;
-    grupo.add(m);
-    n += 1;
-    if (n % 6 === 0) yield;
+    if (via.distancia(c.x, c.z, 40) < medio + 3.9 || via.libre(c.x, c.z, 40) < medio + 2.3 || via.distanciaAutovia(c.x, c.z) < 14) continue;
+    partes.push(...levantar(c, c.numero, via));
+    yield;
   }
+  if (!partes.length) return null;
+  const m = new T.Mesh(juntar(partes), material);
+  m.castShadow = true;
+  m.userData.hasta = 3000;
+  return m;
+}
+
+function crearCasasLejanas(via, material) {
+  const grupo = new T.Group();
   // Las de más lejos, y Gijón entero, en cajitas
-  const lejos = new Casas(via.datos.fondo).lista;
+  const lejos = new Casas(via.datos.fondo, via.ficha.porMetro).lista;
   const casina = juntar([[new T.BoxGeometry(1, 1, 1), '#ffffff', en(0, 0.5, 0)], [new T.ConeGeometry(0.76, 0.32, 4, 1, true), '#d2603c', en(0, 1.15, 0, { gy: Math.PI / 4 })]]);
   const bloque = juntar([[new T.BoxGeometry(1, 1, 1), (x, y) => (y > 0.49 ? '#cdbfae' : '#ffffff'), en(0, 0.5, 0)]]);
   for (const [forma, lista] of [[casina, lejos.filter((c) => c.alto < 9)], [bloque, lejos.filter((c) => c.alto >= 9)]]) {
@@ -805,38 +839,64 @@ function crearRebanos(via, casas, casco) {
 
 // ---------- Todo junto ----------
 
-/** Monta el paisaje a ratos, para no congelar la página. avisar(parte) recibe de 0 a 1. */
-export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
+/** Todo lo que lleva una zona del mundo, para que Zonas lo vaya montando. */
+function repartir(via, casas) {
+  const zonas = new Map();
+  const zona = (x, z) => {
+    const [a, b] = [Math.floor(x / LADO), Math.floor(z / LADO)];
+    const clave = `${a},${b}`;
+    if (!zonas.has(clave)) zonas.set(clave, { a, b, x: (a + 0.5) * LADO, z: (b + 0.5) * LADO, terreno: false, calles: [], casas: [], cunetas: [] });
+    return zonas.get(clave);
+  };
+  const { x, z } = via.ficha;
+  for (let i = 0; i < x.length; i += 6) {
+    for (let a = Math.floor((x[i] - CORREDOR) / LADO); a <= Math.floor((x[i] + CORREDOR) / LADO); a += 1) {
+      for (let b = Math.floor((z[i] - CORREDOR) / LADO); b <= Math.floor((z[i] + CORREDOR) / LADO); b += 1) zona(a * LADO, b * LADO).terreno = true;
+    }
+  }
+  for (const calle of via.ficha.otras) zona(calle[1], calle[2]).calles.push(calle);
+  for (const casa of casas.lista) zona(casa.x, casa.z).casas.push(casa);
+  for (let desde = 0; desde < via.largo - 10; desde += CUNETA) {
+    const p = via.punto(desde + CUNETA / 2);
+    zona(p.x, p.z).cunetas.push(desde);
+  }
+  return [...zonas.values()];
+}
+
+/** Prepara el paisaje: de primeras, lo que se ve desde «salida»; el resto se monta mientras se rueda. avisar(parte) recibe de 0 a 1. */
+export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {}) {
   const grupo = new T.Group();
   const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
-  const casas = new Casas(via.datos.casas);
+  const calle = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
+  const casas = new Casas(via.datos.casas, via.ficha.porMetro);
   via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via)]);
-  let hecho = 0;
-  const pasoAPaso = async (obra, peso) => {
-    let paso = obra.next();
-    let desde = performance.now();
-    while (!paso.done) {
-      if (performance.now() - desde > 60) {
-        avisar(hecho);
-        await new Promise((r) => { setTimeout(r); });
-        desde = performance.now();
-      }
-      paso = obra.next();
-    }
-    hecho += peso;
-    avisar(hecho);
-    await new Promise((r) => { setTimeout(r); });
-    return paso.value;
+  const respirar = (parte) => {
+    avisar(parte);
+    return new Promise((r) => { setTimeout(r); });
   };
-  const terreno = await pasoAPaso(terrenoCercano(via, hierba), 0.35);
+  await respirar(0);
+  const fondo = terrenoLejano(via, hierba);
+  await respirar(0.15);
   const calzada = crearCalzada(via);
-  grupo.add(terreno, terrenoLejano(via, hierba, terreno.userData.trozos), calzada, crearAutovia(via), crearCarteles(via), crearTuneles(via));
+  await respirar(0.25);
   const gijon = via.ficha.muro ? crearGijon(via) : new T.Group();
-  grupo.add(gijon);
-  const arboles = await pasoAPaso(crearArboles(via, casas, mate), 0.4);
-  const hierbas = await pasoAPaso(crearHierbas(via, casas), 0.1);
-  const edificios = await pasoAPaso(crearCasas(via, casas, mate), 0.15);
+  const [arboles, hierbas] = [formasDeArbol(), formasDeHierba()];
+  const zonas = new Zonas(repartir(via, casas), {
+    * montar({ a, b, terreno, ...de }) {
+      const piezas = [];
+      if (terreno) {
+        piezas.push(yield* trozoDeTerreno(via, hierba, a, b));
+        piezas.push(...yield* crearArboles(via, casas, mate, arboles, a, b));
+      }
+      piezas.push(yield* crearCalles(via, de.calles, calle), yield* crearCasas(via, de.casas, mate));
+      piezas.push(...yield* crearHierbas(via, casas, hierbas, de.cunetas));
+      return piezas.filter(Boolean);
+    },
+    alPoner: ({ a, b, terreno }, puesta) => { if (terreno) fondo.tapar(a, b, puesta); },
+    // Lo que se comparte entre zonas no se tira
+    compartido: new Set([...Object.values(arboles), hierbas.mata, hierbas.flor]),
+  });
   const cielo = crearCielo();
   cielo.scale.setScalar(60000);
   const rebanos = crearRebanos(via, casas, casco);
@@ -847,18 +907,24 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
     estatua.rotation.y = via.punto(r.s[0]).rumbo + Math.PI;
     return estatua;
   });
-  grupo.add(arboles, hierbas, edificios, cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
+  grupo.add(fondo.grupo, calzada, crearAutovia(via), crearCarteles(via), crearTuneles(via), gijon, crearCasasLejanas(via, mate), cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
+  grupo.add(zonas.grupo);
+  await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte));
 
   const conTope = [];
-  for (const parte of [calzada, gijon, arboles, hierbas, edificios]) parte.traverse((o) => { if (o.userData.hasta) conTope.push(o); });
+  for (const parte of [calzada, gijon]) parte.traverse((o) => { if (o.userData.hasta) conTope.push(o); });
   /** @param alcance de 0 a 1: en un PC justo se dibuja menos lejos */
   function mover(dt, ciclista, ojo, alcance = 1) {
     cielo.position.copy(ojo);
-    for (const o of conTope) {
-      const esfera = o.boundingSphere ?? (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
-      o.visible = esfera.center.distanceTo(ojo) - esfera.radius < o.userData.hasta * alcance;
+    for (const lista of [conTope, zonas.piezas]) {
+      for (const o of lista) {
+        const { hasta } = o.userData;
+        if (!hasta) continue;
+        const esfera = o.boundingSphere ?? (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere));
+        o.visible = esfera.center.distanceTo(ojo) - esfera.radius < hasta * alcance;
+      }
     }
     for (const r of rebanos) {
       r.grupo.visible = r.centro.distanceTo(ojo) < 350;
@@ -869,5 +935,5 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
   const barnizar = (reflejos) => [...rebanos.map((r) => r.grupo), ...estatuas].forEach((o) => o.traverse(({ material }) => {
     if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
   }));
-  return { grupo, mover, rebanos, barnizar, cuentas: { arboles: arboles.children.reduce((a, m) => a + m.count, 0), casas: casas.lista.length } };
+  return { grupo, mover, rebanos, barnizar, zonas };
 }
