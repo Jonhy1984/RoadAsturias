@@ -5,10 +5,17 @@ import { VUELTA } from './mundo/pista.js';
 import { guardarPeso, leerFtp, leerPeso } from './perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
+const AMBIENTE = 'roadasturias.ambiente';
+const LUZ = { dia: 'Luz: de día', noche: 'Luz: de noche' };
+
+function leerAmbiente() {
+  try { return localStorage.getItem(AMBIENTE) === 'noche' ? 'noche' : 'dia'; } catch { return 'dia'; }
+}
 
 let ftp = leerFtp();
 let vista = null;
 let abierto = false;
+let ambiente = leerAmbiente();
 let sitioPintado = 0;
 let ultimaImagen = 0;
 
@@ -51,7 +58,7 @@ async function entrar() {
     try {
       // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
       const [{ Vista }, { cargarModelo }] = await Promise.all([import('./dibujo/vista.js'), import('./dibujo/ciclista.js')]);
-      vista = new Vista($('mundo'), await cargarModelo(), anotar);
+      vista = await Vista.crear($('mundo'), await cargarModelo(), ambiente, anotar);
       anotar(`Velódromo abierto, tarjeta gráfica: ${vista.tarjeta}`);
     } catch (error) {
       anotar(`Velódromo: ${error.name}: ${error.message}`);
@@ -85,6 +92,12 @@ function pintarPeso() {
 
 $('ir-velodromo').addEventListener('click', entrar);
 $('salir-velodromo').addEventListener('click', salir);
+$('ambiente').addEventListener('click', () => {
+  ambiente = ambiente === 'dia' ? 'noche' : 'dia';
+  vista.ponerAmbiente(ambiente);
+  $('ambiente').textContent = LUZ[ambiente];
+  try { localStorage.setItem(AMBIENTE, ambiente); } catch { /* sin memoria, se queda para esta vez */ }
+});
 $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
 $('peso').addEventListener('change', () => {
   // Se queda solo en este ordenador, en el perfil de quien rueda
@@ -104,4 +117,5 @@ setInterval(() => {
     pintarPeso();
   }
 }, 1000);
+$('ambiente').textContent = LUZ[ambiente];
 pintarPeso();
