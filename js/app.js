@@ -4,6 +4,8 @@ import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
 import { leerFtp } from './entrenos/almacen.js';
+import { Marcha } from './entrenos/marcha.js';
+import { SUELTO } from './entrenos/erg.js';
 import { recuperar } from './salidas/almacen.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Sesion, formatoTiempo } from './sesion.js';
@@ -17,6 +19,9 @@ let recibia = {};
 let ritmoAnterior = FLUIDO;
 let aviso = null; // { tipo: 'corte' | 'info', texto, corteDe? }
 let pantallaDespierta = null;
+let tomando = false; // pidiendo el mando al rodillo
+let intentado = false; // si ya se ha pedido en esta conexión
+const marcha = new Marcha({ registrar: anotar, alCambiar: actualizar });
 
 const FRASES = {
   pedales: { nombre: 'los pedales', perdido: 'Se han perdido los pedales.', reintento: 'Intento recuperarlos solo.', vuelta: 'Han vuelto los pedales.' },
@@ -56,6 +61,7 @@ function elegirQuienManda(clave) {
   localStorage.setItem(GUARDADO, clave);
   anotar(`Los vatios los mandan ${clave === 'pedales' ? 'los pedales' : 'el rodillo'}`);
   aviso = null;
+  marcha.erg?.olvidarCorreccion();
   // Si no mandan, los pedales no pintan nada conectados
   if (clave === 'rodillo') aparatos.pedales.desconectar();
   actualizar();
@@ -121,6 +127,51 @@ function apuntarMinuto(ahora) {
   if (partes.length) anotar(`Último minuto: ${partes.join(' · ')}`);
 }
 
+// ---------- El mando del rodillo ----------
+
+/** Pide el mando. Devuelve si lo tiene, y si no, lo explica. */
+async function tomarMando() {
+  const { rodillo } = aparatos;
+  if (rodillo.mandando) return true;
+  tomando = true;
+  actualizar();
+  try {
+    await rodillo.tomarMando();
+    return true;
+  } catch (error) {
+    anotar(`No consigo el mando del rodillo (${error.message})`);
+    if (aviso?.tipo !== 'corte') {
+      aviso = { tipo: 'corte', texto: 'El rodillo no me deja mandar. Cierra Zwift y la app de Wahoo si están abiertas, y prueba otra vez.' };
+    }
+    return false;
+  } finally {
+    tomando = false;
+    actualizar();
+  }
+}
+
+/** Con un entreno a medias, si el rodillo deja de obedecer se pausa, y al reconectar se le pide el mando otra vez. */
+function vigilarMando(ahora) {
+  const { rodillo } = aparatos;
+  if (!rodillo.recibiendo(ahora)) { intentado = false; return; }
+  if (!marcha.erg || rodillo.mandando || tomando) return;
+  if (sesion.estado === 'en marcha') {
+    sesion.pausar(ahora);
+    intentado = true;
+    aviso = { tipo: 'corte', texto: 'El rodillo ha dejado de obedecerme. Sesión en pausa. Mira que no esté abierto Zwift y dale a Seguir.' };
+  } else if (!intentado && sesion.estado === 'pausada') {
+    intentado = true;
+    tomarMando();
+  }
+}
+
+/** Deja el rodillo suelto y se olvida del entreno, pero no de cuál era. */
+function acabarEntreno() {
+  if (!marcha.erg) return Promise.resolve();
+  marcha.acabar();
+  return aparatos.rodillo.soltarMando(SUELTO);
+}
+
 // ---------- Guardar la salida ----------
 
 const grabadora = new Grabadora({
@@ -168,8 +219,18 @@ function actualizar() {
   const ahora = performance.now();
   revisarCortes(ahora);
   revisarRitmo(ahora);
+  vigilarMando(ahora);
   sesion.avanzar(ahora);
-  grabadora.seguir(ahora, sesion, medidasSalida(ahora));
+  const medidas = medidasSalida(ahora);
+  marcha.actualizar(ahora, {
+    rodillo: aparatos.rodillo,
+    enMarcha: sesion.estado === 'en marcha',
+    conPedales: manda === 'pedales',
+    vatios: medidas.vatios,
+    cadencia: medidas.cadencia,
+    vatiosRodillo: aparatos.rodillo.valor('vatios', ahora),
+  });
+  grabadora.seguir(ahora, sesion, medidas);
   pintar(ahora);
 }
 
@@ -231,9 +292,15 @@ function pintar(ahora) {
   $('pausar').hidden = sesion.estado !== 'en marcha';
   $('seguir').hidden = sesion.estado !== 'pausada';
   $('parar').hidden = sesion.estado === 'parada';
-  const listo = aparatos[manda].recibiendo(ahora);
-  $('empezar').disabled = !listo;
-  $('seguir').disabled = !listo;
+  marcha.pintar(sesion, { tomando });
+  document.body.classList.toggle('con-entreno', Boolean(marcha.entreno));
+  const conRodillo = aparatos.rodillo.recibiendo(ahora);
+  const listo = aparatos[manda].recibiendo(ahora) && !tomando;
+  const impedimento = sesion.estado === 'parada' ? marcha.impedimento({ rodillo: conRodillo }) : null;
+  $('empezar').disabled = !listo || impedimento !== null;
+  $('empezar').textContent = tomando ? 'Avisando al rodillo…' : 'Empezar';
+  $('seguir').disabled = !listo || (marcha.erg !== null && !conRodillo);
+  $('impedimento').textContent = impedimento ?? '';
 
   const caja = $('aviso');
   const texto = aviso?.texto ?? '';
@@ -281,9 +348,11 @@ async function conectar(clave, opciones) {
   actualizar();
 }
 
-function soltar(clave) {
+async function soltar(clave) {
   sesion.pausar(performance.now());
   if (aviso?.corteDe === clave) aviso = null;
+  // Antes de irse, que no se quede frenado
+  if (clave === 'rodillo') await aparatos.rodillo.soltarMando(SUELTO);
   aparatos[clave].desconectar();
   actualizar();
 }
@@ -319,11 +388,28 @@ function accion(id, hacer) {
     actualizar();
   });
 }
-accion('empezar', (ahora) => { sesion.empezar(ahora); anotar('Sesión empezada'); });
+accion('empezar', async (ahora) => {
+  if (marcha.entreno) {
+    if (!await tomarMando()) return;
+    ahora = performance.now();
+    if (!aparatos[manda].recibiendo(ahora)) { aparatos.rodillo.soltarMando(SUELTO); return; }
+    marcha.empezar(ahora);
+  }
+  sesion.empezar(ahora);
+  anotar('Sesión empezada');
+  actualizar();
+});
 accion('pausar', (ahora) => { sesion.pausar(ahora); anotar('Pausa a mano'); });
-accion('seguir', (ahora) => { sesion.seguir(ahora); anotar('Sesión reanudada'); });
+accion('seguir', async () => {
+  if (marcha.erg && !await tomarMando()) return;
+  if (sesion.estado !== 'pausada') return;
+  sesion.seguir(performance.now());
+  anotar('Sesión reanudada');
+  actualizar();
+});
 accion('parar', (ahora) => {
   sesion.parar(ahora);
+  acabarEntreno();
   const resumen = `${formatoTiempo(sesion.milisegundos)} rodados, ${sesion.cortes} ${sesion.cortes === 1 ? 'corte' : 'cortes'}`;
   anotar(`Sesión parada: ${resumen}`);
   for (const aparato of Object.values(aparatos)) {
@@ -334,6 +420,7 @@ accion('parar', (ahora) => {
 
 accion('simular', () => {
   sesion.parar(performance.now());
+  acabarEntreno();
   simulando = true;
   crearAparatos(AparatoSimulado);
   for (const clave of Object.keys(aparatos)) {
@@ -341,6 +428,12 @@ accion('simular', () => {
   }
 });
 accion('cortar', () => aparatos[manda].simularCorte());
+let pedaleando = true;
+$('piernas').addEventListener('click', () => {
+  pedaleando = !pedaleando;
+  AparatoSimulado.pedalear(pedaleando);
+  $('piernas').textContent = pedaleando ? 'Dejar de pedalear' : 'Volver a pedalear';
+});
 $('salir-simulado').addEventListener('click', () => location.reload());
 
 $('copiar').addEventListener('click', async () => {
@@ -360,6 +453,10 @@ document.addEventListener('visibilitychange', () => {
   grabadora.guardarYa();
 });
 addEventListener('pagehide', () => grabadora.guardarYa());
+
+// Cerrar a medio entreno dejaría el rodillo como estuviera
+addEventListener('beforeunload', (evento) => { if (marcha.erg && !simulando) evento.preventDefault(); });
+addEventListener('pagehide', () => { if (marcha.erg) aparatos.rodillo.pedirVatios(SUELTO); });
 
 let ultimoRepaso = performance.now();
 let ultimoMinuto = performance.now();

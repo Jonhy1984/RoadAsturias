@@ -1,4 +1,4 @@
-// Qué es cada aparato: cómo buscarlo y qué datos pedirle. Solo lectura: no se le manda ninguna orden.
+// Qué es cada aparato: cómo buscarlo y qué datos pedirle. Las órdenes al rodillo van aparte, en mando.js.
 import { crearLectorPotencia, leerIndoorBike, leerPulso } from './lectura.js';
 
 // Los que mandan en los vatios. El rodillo también se anuncia como medidor de potencia: aquí se aparta.
