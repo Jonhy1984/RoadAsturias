@@ -97,6 +97,12 @@ export class Aparato {
     this.registrar(pedalea ? 'empieza a marcar vatios' : 'deja de marcar vatios');
   }
 
+  // Solo el rodillo obedece. Los demás aparatos se quedan con esto.
+  get mandando() { return false; }
+  async tomarMando() { throw new Error('este aparato no admite órdenes'); }
+  pedirVatios() {}
+  async soltarMando() {}
+
   recibiendo(ahora = performance.now()) {
     return this.estado === 'conectado' && ahora - this.ultimoDato <= SILENCIO_MAXIMO;
   }

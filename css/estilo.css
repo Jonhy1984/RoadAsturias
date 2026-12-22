@@ -4,6 +4,15 @@
   --amarillo: #ffd23f;
   --rojo: #c9252c;
   --verde: #2f7d32;
+  /* Un color por zona de intensidad: los de Zwift más un rojo oscuro */
+  --z1: #8b949c;
+  --z2: #2a86e0;
+  --z3: #3fae49;
+  --z4: #f7c600;
+  --z5: #f57c14;
+  --z6: #e0252d;
+  --z7: #85081a;
+  --sin-zona: #d9cfb4;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -97,6 +106,8 @@ button:disabled { opacity: .45; cursor: default; }
 }
 #tiempo { font-size: clamp(2.4rem, 5vw, 4.4rem); }
 .cortes { font-size: clamp(1.1rem, 1.8vw, 1.5rem); margin-right: auto; }
+#impedimento { flex: 1 0 100%; margin: 0; font-size: 1.1rem; text-align: right; }
+#impedimento:empty { display: none; }
 .mandos { display: flex; gap: 12px; }
 .mandos button { font-size: 1.3rem; min-height: 58px; padding: 8px 28px; }
 
@@ -122,7 +133,58 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 @keyframes girar { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
 
+/* ---------- Barras de los entrenos, aquí y en su página ---------- */
+.miniatura { height: 76px; }
+.miniatura svg, .zona svg, #perfil svg { position: static; display: block; width: 100%; height: 100%; overflow: hidden; }
+/* El borde del mismo color tapa la rendija entre dos zonas de una rampa */
+.tramo { fill: var(--color); stroke: var(--color); stroke-width: .5px; vector-effect: non-scaling-stroke; transition: opacity .12s; }
+.separa { stroke: var(--papel); vector-effect: non-scaling-stroke; }
+.z1 { --color: var(--z1); }
+.z2 { --color: var(--z2); }
+.z3 { --color: var(--z3); }
+.z4 { --color: var(--z4); }
+.z5 { --color: var(--z5); }
+.z6 { --color: var(--z6); }
+.z7 { --color: var(--z7); }
+.sin-zona { --color: var(--sin-zona); }
+
+/* ---------- Hacer un entreno ---------- */
+#elegir { justify-self: start; font-size: 1.2rem; }
+#entreno { display: grid; gap: 8px; padding: 12px 20px 14px; }
+.cabecera { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.cabecera > span { margin-right: auto; }
+.cabecera .discreto { padding: 4px 8px; }
+#ahora { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px 28px; }
+#objetivo, #tramo-queda { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; font-size: clamp(2.4rem, 5vw, 4.4rem); }
+.objetivo { padding-left: 14px; border-left: 14px solid var(--color); font-size: 1.3rem; }
+.objetivo small, #tramo-nombre { display: block; font-size: 1.15rem; font-weight: 700; }
+#luego { margin: 0; font-size: 1.2rem; }
+.intensidad { display: flex; align-items: center; gap: 8px; }
+.intensidad output { min-width: 4.2em; text-align: center; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.intensidad button { min-width: 58px; min-height: 58px; line-height: 1; }
+#menos, #mas { font-size: 1.6rem; }
+#saltar { margin-left: 12px; }
+#pista { margin: 0; font-size: 1.2rem; font-weight: 700; }
+#perfil { height: clamp(70px, 13vh, 130px); border-bottom: 2px solid var(--tinta); }
+.perfil { position: relative; }
+#hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
+#ahora[hidden] ~ .perfil #hecho { display: none; }
+/* Con un entreno puesto, Parar no se pierde de vista aunque se baje por la página */
+.con-entreno .crono { position: sticky; bottom: 10px; z-index: 5; }
+/* Y los avisos van arriba, que debajo del todo no se ven */
+.con-entreno header { order: -2; }
+.con-entreno #aviso { order: -1; position: sticky; top: 10px; z-index: 6; }
+
+dialog { width: min(1100px, 94vw); max-height: 86vh; padding: 18px 22px; color: var(--tinta); background: var(--papel); border: 4px solid var(--tinta); border-radius: 24px; }
+dialog::backdrop { background: rgb(23 50 77 / .6); }
+#entrenos-posibles { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+#entrenos-posibles button { display: block; width: 100%; text-align: left; }
+#entrenos-posibles strong, #entrenos-posibles small { display: block; overflow-wrap: anywhere; }
+#entrenos-posibles small { margin: 2px 0 8px; font-size: .95rem; font-weight: 400; }
+
 @media (max-width: 760px) {
+  #ahora { grid-template-columns: 1fr 1fr; }
+  .textos, .intensidad { grid-column: 1 / -1; }
   .numeros { grid-template-columns: 1fr 1fr; }
   .ritmo { position: static; transform: none; justify-content: center; margin: 6px 0; }
   .numero:first-child { grid-column: 1 / -1; }

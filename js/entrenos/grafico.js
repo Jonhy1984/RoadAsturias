@@ -24,7 +24,8 @@ const simbolo = (unidad) => (unidad === 'ftp' ? '%' : 'W');
 /** Clase CSS del color de una zona. Sin FTP no hay zona, y va en un color neutro. */
 export const claseZona = (n) => (n ? `z${n}` : 'sin-zona');
 
-function barras(fila, total, techo, separacion, unidad, ftp) {
+/** Las barras de una fila de tramos, para meterlas en cualquier hueco. */
+export function barras(fila, total, techo, separacion, unidad, ftp) {
   // El dibujo se estira al hueco que haya, así que las medidas son proporciones
   const dibujo = svg('svg', { viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   const x = (s) => (s / total) * 1000;

@@ -1,0 +1,207 @@
+// Hacer un entreno: elegirlo, mandar en el rodillo mientras dura y enseñar por dónde va.
+import { deSerie, leerFtp, propios } from './almacen.js';
+import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
+import { barras, claseZona, miniatura } from './grafico.js';
+import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
+import { formatoTiempo } from '../sesion.js';
+
+const $ = (id) => document.getElementById(id);
+const ENTRE_ORDENES = 500;
+const TIRON = 20; // si hay que bajar más que esto, no se espera
+
+const nombreTramo = (t) => (t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : TIPOS[t.tipo] ?? 'Descanso');
+
+export class Marcha {
+  entreno = null; // el elegido
+  erg = null; // solo mientras se hace
+  #registrar;
+  #alCambiar;
+  #serie = null;
+  #ftp;
+  #orden = { vatios: null, hora: -Infinity };
+  #tramo = null; // el que se está midiendo: { t, suma, segundos }
+  #ultimo = 0;
+
+  constructor({ registrar, alCambiar }) {
+    this.#registrar = registrar;
+    this.#alCambiar = alCambiar;
+    $('elegir').addEventListener('click', () => this.#abrirLista());
+    $('cambiar-entreno').addEventListener('click', () => this.#abrirLista());
+    $('quitar-entreno').addEventListener('click', () => this.#elegir(null));
+    $('cerrar-lista').addEventListener('click', () => $('lista-entrenos').close());
+    $('menos').addEventListener('click', () => this.#intensidad(-1));
+    $('mas').addEventListener('click', () => this.#intensidad(1));
+    $('saltar').addEventListener('click', () => {
+      this.#registrar(`Salto: ${nombreTramo(this.erg.tramo)}`);
+      this.erg.saltar();
+      this.#alCambiar();
+    });
+    // El entreno y el FTP se cambian en otra pestaña
+    addEventListener('storage', () => { if (!this.erg) this.#refrescar(); });
+  }
+
+  // ---------- Antes ----------
+
+  async #abrirLista() {
+    const lista = $('entrenos-posibles');
+    let aviso = '';
+    let mios = [];
+    try { mios = propios(); } catch (error) { aviso = error.message; }
+    try { this.#serie ??= await deSerie(); } catch { aviso = 'No he podido cargar los entrenos de serie.'; }
+    const orden = Object.keys(CARPETAS);
+    const deCarpeta = (a, b) => orden.indexOf(a.carpeta) - orden.indexOf(b.carpeta) || a.nombre.localeCompare(b.nombre, 'es', { numeric: true });
+    lista.replaceChildren(...[...mios.sort(deCarpeta), ...[...(this.#serie ?? [])].sort(deCarpeta)].map((entreno) => {
+      const boton = document.createElement('button');
+      boton.type = 'button';
+      const nombre = document.createElement('strong');
+      nombre.textContent = entreno.nombre;
+      const datos = document.createElement('small');
+      datos.textContent = `${CARPETAS[entreno.carpeta]} · ${formatoDuracion(duracion(entreno))} · ${entreno.id ? 'tuyo' : 'de serie'}`;
+      boton.append(nombre, datos, miniatura(entreno, leerFtp()));
+      boton.addEventListener('click', () => {
+        $('lista-entrenos').close();
+        this.#elegir(entreno);
+      });
+      const fila = document.createElement('li');
+      fila.append(boton);
+      return fila;
+    }));
+    $('lista-aviso').textContent = aviso;
+    if (!$('lista-entrenos').open) $('lista-entrenos').showModal();
+  }
+
+  #elegir(entreno) {
+    this.entreno = entreno;
+    this.#refrescar();
+  }
+
+  #refrescar() {
+    if (this.entreno?.id) {
+      try { this.entreno = propios().find((e) => e.id === this.entreno.id) ?? null; } catch { /* se queda el que había */ }
+    }
+    this.#ftp = leerFtp();
+    this.#dibujar();
+    this.#alCambiar();
+  }
+
+  /** Por qué no se puede empezar el entreno elegido, o null si se puede. */
+  impedimento({ rodillo }) {
+    if (!this.entreno) return null;
+    if (!tramosEnVatios(this.entreno, this.#ftp)) return 'Este entreno va en % y me falta tu FTP. Ponlo en Entrenos, arriba del todo.';
+    return rodillo ? null : 'Para hacer un entreno tiene que estar conectado el rodillo.';
+  }
+
+  /** Empieza el entreno elegido. El mando del rodillo ya tiene que estar cogido. */
+  empezar(ahora) {
+    const tope = topeVatios(this.#ftp);
+    this.erg = new Erg(tramosEnVatios(this.entreno, this.#ftp), tope);
+    this.#orden = { vatios: null, hora: -Infinity };
+    this.#ultimo = ahora;
+    this.#tramo = null;
+    this.#registrar(`Entreno «${this.entreno.nombre}», tope ${tope} W`);
+  }
+
+  // ---------- Durante ----------
+
+  /** datos: { rodillo (el aparato), enMarcha, conPedales, vatios, cadencia, vatiosRodillo } */
+  actualizar(ahora, { rodillo, conPedales, vatiosRodillo, ...datos }) {
+    if (!this.erg) return;
+    const vatios = this.erg.paso(ahora, { ...datos, rodillo: vatiosRodillo, corregir: conPedales });
+    this.#medir(ahora, datos);
+    if (!rodillo.mandando) { this.#orden.vatios = null; return; }
+    const cambio = vatios - (this.#orden.vatios ?? Infinity);
+    const espera = ahora - this.#orden.hora;
+    if (!cambio || (espera < ENTRE_ORDENES && cambio > -TIRON) || (Math.abs(cambio) < 2 && espera < 5000)) return;
+    this.#orden = { vatios, hora: ahora };
+    rodillo.pedirVatios(vatios);
+  }
+
+  acabar() {
+    this.#cerrarTramo();
+    this.erg = null;
+    this.#dibujar();
+  }
+
+  #intensidad(pasos) {
+    this.erg.cambiarIntensidad(pasos);
+    this.#registrar(`Intensidad al ${this.erg.intensidad} %`);
+    this.#alCambiar();
+  }
+
+  /** Para el informe: si cada tramo ha salido a los vatios pedidos. */
+  #medir(ahora, { enMarcha, vatios }) {
+    const segundos = Math.min(ahora - this.#ultimo, 5000) / 1000;
+    this.#ultimo = ahora;
+    const { tramo, estado } = this.erg;
+    if (estado === 'terminado') { this.#cerrarTramo(); return; }
+    if (this.#tramo?.t !== tramo) {
+      this.#cerrarTramo();
+      this.#tramo = { t: tramo, hecho: 0, pedido: 0, segundos: 0 };
+    }
+    if (!enMarcha || estado === 'esperando' || vatios === undefined) return;
+    this.#tramo.hecho += vatios * segundos;
+    this.#tramo.pedido += this.erg.objetivo * segundos;
+    this.#tramo.segundos += segundos;
+  }
+
+  #cerrarTramo() {
+    const m = this.#tramo;
+    this.#tramo = null;
+    if (!m || m.segundos < 1) return;
+    const media = (suma) => Math.round(suma / m.segundos);
+    this.#registrar(`${nombreTramo(m.t)}: pedidos ${media(m.pedido)} W, hechos ${media(m.hecho)} W en ${Math.round(m.segundos)} s, corrección ${((this.erg.factor - 1) * 100).toFixed(1)} %`);
+  }
+
+  // ---------- Pantalla ----------
+
+  /** El gráfico se dibuja una vez; mientras se rueda solo se mueve la marca. */
+  #dibujar() {
+    const { entreno } = this;
+    if (!entreno) return;
+    const fila = tramosEnVatios(entreno, this.#ftp);
+    const unidad = fila ? 'w' : 'ftp';
+    const trozos = fila ?? tramosEnVatios({ ...entreno, unidad: 'w' });
+    const techo = Math.max(...trozos.map((t) => Math.max(t.desde, t.hasta)), this.#ftp ?? 0) * 1.05;
+    $('perfil').replaceChildren(barras(trozos, duracion(entreno), techo, 1, unidad, this.#ftp));
+    $('entreno-nombre').textContent = entreno.nombre;
+    const tope = topeVatios(this.#ftp);
+    const recortados = (fila ?? []).filter((t) => Math.max(t.desde, t.hasta) > tope).length;
+    $('entreno-datos').textContent = [
+      formatoDuracion(duracion(entreno)),
+      this.#ftp && entreno.unidad === 'ftp' && `calculado para un FTP de ${this.#ftp} W`,
+      recortados && `lo que pase de ${tope} W se queda en ${tope}`,
+    ].filter(Boolean).join(' · ');
+  }
+
+  pintar(sesion, { tomando }) {
+    const { entreno, erg } = this;
+    const parada = sesion.estado === 'parada' && !tomando;
+    $('elegir').hidden = Boolean(entreno) || !parada;
+    $('entreno').hidden = !entreno;
+    $('cambiar-entreno').hidden = !parada;
+    $('quitar-entreno').hidden = !parada;
+    $('entreno-datos').hidden = Boolean(erg);
+    $('ahora').hidden = !erg;
+    $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
+    if (!erg) return;
+
+    const { tramo, siguiente, estado } = erg;
+    const fin = estado === 'terminado';
+    $('objetivo').textContent = fin ? SUELTO : erg.objetivo;
+    $('objetivo').parentElement.className = `objetivo ${claseZona(zona(fin ? SUELTO : erg.objetivo, 'w', this.#ftp))}`;
+    $('tramo-nombre').textContent = fin ? '¡Entreno hecho!' : nombreTramo(tramo);
+    // Hacia arriba, para que llegue a 00:00 justo al cambiar
+    $('tramo-queda').textContent = fin ? '' : formatoTiempo(Math.ceil(erg.queda / 1000) * 1000);
+    const luego = siguiente && `${nombreTramo(siguiente)}, ${formatoDuracion(siguiente.segundos)} a ${erg.ajustar(siguiente.desde)}${siguiente.desde === siguiente.hasta ? '' : ` a ${erg.ajustar(siguiente.hasta)}`} W`;
+    $('luego').textContent = fin ? 'Rueda suelto lo que quieras y dale a Parar.' : `Luego: ${luego || 'se acabó'}`;
+    $('intensidad').textContent = `${erg.intensidad} %`;
+    $('menos').disabled = fin || erg.intensidad <= INTENSIDAD.min;
+    $('mas').disabled = fin || erg.intensidad >= INTENSIDAD.max;
+    $('saltar').disabled = fin;
+    const pista = sesion.estado !== 'en marcha' ? 'En pausa: el rodillo está suelto.'
+      : estado === 'esperando' ? 'Dale a los pedales y arranco. Subo la dureza poco a poco.'
+        : estado === 'aliviando' ? 'Vas atrancado: te quito dureza. Sube la cadencia por encima de 50.'
+          : erg.dispares ? 'Los pedales y el rodillo marcan vatios muy distintos. No corrijo nada: mira el informe.' : '';
+    if ($('pista').textContent !== pista) $('pista').textContent = pista;
+  }
+}
