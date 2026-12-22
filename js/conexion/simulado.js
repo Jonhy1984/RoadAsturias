@@ -48,6 +48,7 @@ export class AparatoSimulado extends Aparato {
     const fabricar = FABRICAS[this.ficha.nombre];
     const enviar = () => this.recibir(...fabricar(this.#segundo++));
     this.ultimoDato = performance.now();
+    this.empezarCuenta();
     this.ponerEstado('conectado');
     enviar();
     this.#reloj = setInterval(enviar, 1000);
