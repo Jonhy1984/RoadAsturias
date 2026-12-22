@@ -24,10 +24,13 @@ class Vuelta {
     this.s = s;
     const { x, z, y, radio } = rotonda;
     const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
-    const abrir = 19 / radio;
-    const desde = Math.atan2(entra.z - z, entra.x - x) - abrir;
-    let hasta = Math.atan2(sale.z - z, sale.x - x) + abrir;
-    while (hasta > desde - 0.2) hasta -= Math.PI * 2;
+    const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
+    const entre = (llega - deja + Math.PI * 4) % (Math.PI * 2);
+    // Si la salida es la primera a la derecha, se coge directa, sin dar la vuelta entera
+    const abrir = entre > 0.5 ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
+    const desde = llega - abrir;
+    let hasta = deja + abrir;
+    while (hasta > desde - 0.05) hasta -= Math.PI * 2;
     const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
     const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
     const puntos = [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
