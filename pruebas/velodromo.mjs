@@ -71,6 +71,11 @@ for (const id of ['objetivo', 'menos', 'mas', 'pausar', 'parar']) {
   assert.ok(aLaVista, `con entreno, #${id} se ve en la pista`);
 }
 
+// La tira de datos deja ver la pista
+const tira = await conEntreno.evaluate(() => document.querySelector('.numeros').getBoundingClientRect().bottom / innerHeight);
+assert.ok(tira < 0.15, `la tira ocupa ${tira} del alto`);
+assert.ok(await conEntreno.isHidden('#peso'));
+
 // Con un aviso de corte encima y la ventana pequeña, el botón de parar no se sale
 await conEntreno.click('text=Provocar un corte');
 await conEntreno.waitForSelector('#aviso:not([hidden])');
@@ -90,7 +95,8 @@ assert.ok(await pagina.isVisible('#pausar'));
 await pagina.waitForFunction(() => Number(document.getElementById('distancia').textContent.replace(',', '.')) > 0.02, null, { timeout: 60000 });
 await foto(pagina, 'rodando');
 
-// Peso: se guarda en el navegador y lo absurdo no vale
+// Peso: va en la pantalla de datos, se guarda en el navegador y lo absurdo no vale
+await pagina.click('#salir-velodromo');
 assert.match(await pagina.textContent('#peso-ejemplo'), /ejemplo/);
 await pagina.fill('#peso', '82.5');
 await pagina.press('#peso', 'Enter');
@@ -99,6 +105,7 @@ assert.equal(await pagina.textContent('#peso-ejemplo'), '');
 await pagina.fill('#peso', '5');
 await pagina.press('#peso', 'Enter');
 await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') === null);
+await pagina.click('#ir-velodromo');
 
 await pagina.click('#camara');
 assert.equal(await pagina.textContent('#camara'), 'Cámara: de lado');
