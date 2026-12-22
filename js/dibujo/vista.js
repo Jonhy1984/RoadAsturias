@@ -234,7 +234,7 @@ export class Vista {
     this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
     this.#colocarCamara(dt, sitio, p, carril);
-    this.peloton?.mover(dt, rivales, this.ojo);
+    this.peloton?.mover(dt, rivales, this.ojo, this.camara === PRIMERA_PERSONA);
   }
 
   #colocarCamara(dt, sitio, p, carril) {

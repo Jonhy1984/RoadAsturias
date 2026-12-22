@@ -10,8 +10,9 @@ import { LETRA, tebeo, TINTA } from './piezas.js';
 import { aligerar, estampado, lienzo } from './torno.js';
 
 const [COLUMNAS, FILAS] = [4, 6];
-/** Más cerca de la cámara que esto, un ciclista solo estorba. */
+/** Más cerca de la cámara que esto, un ciclista solo estorba. Y hasta TAPA metros, si se pone justo en medio. */
 const PEGADO = 3;
+const TAPA = 5;
 const NADA = new T.Matrix4().makeScale(0, 0, 0);
 
 /** Todos los maillots en una lámina, cada uno en su cuadro, con el nombre a la espalda. */
@@ -67,6 +68,7 @@ export class Peloton {
   #aros = [];
   #campo = new T.Frustum();
   #vision = new T.Matrix4();
+  #vistoDesdeOjo = new T.Vector3();
   #bola = new T.Sphere(new T.Vector3(), 1.1);
 
   /** @param mallas lo que devuelve cargarRivales() */
@@ -119,8 +121,9 @@ export class Peloton {
   /**
    * @param marcha por cada rival {{ sitio, carril, velocidad, metros, cadencia, vatios, dePie }}, o null si no está en la pista
    * @param ojo la cámara, ya colocada: lo que no ve no se pinta
+   * @param desdeLaBici si se mira con los ojos del ciclista: ahí hay que ver la rueda que se lleva delante
    */
-  mover(dt, marcha, ojo) {
+  mover(dt, marcha, ojo, desdeLaBici = false) {
     ojo.updateMatrixWorld();
     this.#campo.setFromProjectionMatrix(this.#vision.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
     const { molde, manchas } = this;
@@ -142,7 +145,9 @@ export class Peloton {
       molde.estado = corredor.estado;
       molde.mover(dt, { ...m, giro: Math.min(1, p.curvatura * 21) });
       this.#bola.center.copy(grupo.position).y += 0.8;
-      const visible = this.#campo.intersectsSphere(this.#bola) && this.#bola.center.distanceTo(ojo.position) > PEGADO;
+      const relativo = this.#vistoDesdeOjo.copy(this.#bola.center).applyMatrix4(ojo.matrixWorldInverse);
+      const estorba = !desdeLaBici && relativo.length() < (Math.abs(relativo.x) < 0.45 ? TAPA : PEGADO);
+      const visible = !estorba && this.#campo.intersectsSphere(this.#bola);
       llana.position.copy(grupo.position).y += 0.03;
       llana.rotation.set(0, p.rumbo, -p.peralte);
       llana.updateMatrix();
