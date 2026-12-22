@@ -221,6 +221,12 @@ function terrenoLejano(via, material) {
   const mar = new T.Mesh(new T.PlaneGeometry(160000, 70000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
   mar.position.set(0, 0, -32000);
   grupo.add(mar);
+  // Los lagos de montaña: una lámina lisa a su altura, con el fondo del terreno por debajo
+  for (const { lamina, y } of via.lagos) {
+    const lago = new T.Mesh(new T.ShapeGeometry(new T.Shape(lamina.map(([x, z]) => new T.Vector2(x, -z)))).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#2f86b8' }));
+    lago.position.y = y;
+    grupo.add(lago);
+  }
   return { grupo, tapar };
 }
 

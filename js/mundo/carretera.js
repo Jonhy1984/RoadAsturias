@@ -85,6 +85,10 @@ export class Carretera {
     const juntos = (i, j) => salto === undefined || (i <= salto) === (j <= salto);
     this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
+    this.lagos = (ficha.lagos ?? []).map((l) => {
+      const [xs, zs] = [0, 1].map((k) => l.orilla.map((p) => p[k]));
+      return { ...l, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+    });
     for (const r of this.rotondas) {
       // La rotonda es llana, y la carretera llega a ella sin escalón
       r.y = y[Math.round(r.s[0] / this.paso)];
@@ -222,7 +226,21 @@ export class Carretera {
   libre(x, z, radio) {
     let d = this.distancia(x, z, radio);
     this.pisado?.recorrer(x, z, 8, (_, dist) => { d = Math.min(d, dist); });
-    return this.orilla(x, z) === null ? d : 0;
+    return this.orilla(x, z) === null && !(this.lagoCerca(x, z)?.d < 3) ? d : 0;
+  }
+
+  /** El lago más cercano y los metros que faltan hasta su orilla, negativos dentro del agua. Null si queda lejos. */
+  lagoCerca(x, z) {
+    const lago = this.lagos.find(({ x0, x1, z0, z1 }) => x > x0 - 40 && x < x1 + 40 && z > z0 - 40 && z < z1 + 40);
+    if (!lago) return null;
+    let [dentro, d] = [false, Infinity];
+    lago.orilla.forEach(([bx, bz], i) => {
+      const [ax, az] = lago.orilla.at(i - 1);
+      if ((bz > z) !== (az > z) && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) dentro = !dentro;
+      const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+      d = Math.min(d, Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z));
+    });
+    return { y: lago.y, d: dentro ? -d : d };
   }
 
   /** Altura de la arena o del fondo del mar, o null si es tierra firme. */
@@ -272,6 +290,9 @@ export class Carretera {
     if (calle.d < 15) alto = Math.min(alto, this.linea.debajo(x, z, calle.i, this.alturas) - HUECO);
     // El terraplén de la autovía nunca se come la carretera que pasa por debajo
     if (calle.d < 40) alto = Math.min(alto, calle.y - HUECO + Math.max(0, calle.d - 12) * 0.6);
+    // La orilla de los lagos baja en rampa hasta el agua, sin comerse el borde de la carretera
+    const lago = this.lagoCerca(x, z);
+    if (lago && lago.d < 25 && calle.d > 8) alto = Math.min(alto, Math.max(lago.y + Math.max(-15, lago.d) * 0.3, calle.d < 40 ? calle.y - HUECO - (calle.d - 8) * 0.8 : -Infinity));
     return alto;
   }
 
