@@ -4,12 +4,12 @@
 // Ejes: +z hacia delante, +y arriba y +x a la izquierda del ciclista. El origen está donde pisan las ruedas.
 import * as T from '../terceros/three.module.min.js';
 import { crearBielas, crearCuadro, crearRueda, EJE_DELANTERO, EJE_TRASERO, PEDALIER, RUEDA } from './bici.js';
-import { bola, contorno, en, lamina, LETRA, pieza, tebeo, TINTA, tubo } from './piezas.js';
+import { bola, contorno, en, lamina, pieza, tebeo, TINTA, tubo } from './piezas.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z);
 
 const COLORES = {
-  casco: '#dcc5bc', cascoFranja: '#7f9bb0', hueco: '#20252d', maillot: '#fffdf6', negro: '#232a35', culote: '#2a303b',
+  casco: '#dcc5bc', cascoFranja: '#7f9bb0', hueco: '#20252d', maillot: '#262a30', turquesa: '#84e0d0', negro: '#1d2127', culote: '#23272e',
   piel: '#f0bca4', barba: '#b88a70', bigote: '#855c42', labio: '#b04a45', pelo: '#5a3d2b', blanco: '#fffdf6', rojo: '#e5383b',
 };
 
@@ -38,9 +38,73 @@ const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const PERFIL_TRONCO = [[0.02, -0.05], [0.15, -0.045], [0.158, 0.0], [0.15, 0.06], [0.146, 0.14], [0.155, 0.28], [0.158, 0.38], [0.135, 0.46], [0.085, 0.51], [0.03, 0.53]];
 const FORMA_TRONCO = { sx: 1.18, sz: 1 };
 
-// El maillot: triángulos azules y negros, siempre los mismos
-const TRIANGULOS = ['#1f74c4', '#2f8fe0', '#1a5fa8', '#1c222b', '#1c222b', '#2d3644'];
-const triangulo = (x, y, z, n) => TRIANGULOS[Math.floor(Math.abs(Math.sin(n * 12.9898 + 4.1) * 43758.5453) % 1 * TRIANGULOS.length)];
+// ---------- El maillot de TriGijón: negro arriba, turquesa abajo y un degradado de puntos ----------
+
+/** Rellena de «arriba» a «abajo» y pone los puntos entre esas dos alturas del lienzo. */
+function degradadoDePuntos(l, ancho, alto, desde, hasta, celda) {
+  l.fillStyle = COLORES.maillot;
+  l.fillRect(0, 0, ancho, alto);
+  l.fillStyle = COLORES.turquesa;
+  const mitad = (desde + hasta) / 2;
+  l.fillRect(0, mitad, ancho, alto - mitad);
+  let par = false;
+  for (let y = desde; y <= hasta; y += celda / 2) {
+    par = !par;
+    const t = (y - desde) / (hasta - desde); // 0 arriba, 1 abajo
+    const radio = celda * 0.36 * Math.sqrt(t < 0.5 ? t * 2 : (1 - t) * 2);
+    l.fillStyle = t < 0.5 ? COLORES.turquesa : COLORES.maillot;
+    for (let x = par ? 0 : celda / 2; x <= ancho; x += celda) {
+      l.beginPath();
+      l.arc(x, y, radio, 0, Math.PI * 2);
+      l.fill();
+    }
+  }
+}
+
+/** «TriGijón» a mano, como el del club: blanco y rojo, con la T corriendo. Mide unos 270 × 100. */
+function escribirTriGijon(l, x, y, escala) {
+  const trazo = (color, grosor, camino) => {
+    l.strokeStyle = color;
+    l.lineWidth = grosor;
+    l.stroke(new Path2D(camino));
+  };
+  l.save();
+  l.translate(x, y);
+  l.scale(escala, escala);
+  l.lineCap = 'round';
+  l.lineJoin = 'round';
+  l.fillStyle = COLORES.blanco;
+  l.beginPath();
+  l.arc(-83, -46, 7, 0, Math.PI * 2);
+  l.fill();
+  trazo(COLORES.blanco, 9, 'M-122 -26 Q-92 -34 -62 -30 M-86 -28 Q-86 14 -104 26 Q-120 34 -134 26');
+  trazo(COLORES.blanco, 8, 'M-56 24 L-54 -8 Q-34 -18 -32 -4 Q-33 6 -52 8 L-30 25 M-15 2 L-16 24 M-14 -14 L-14 -13');
+  trazo(COLORES.blanco, 3, 'M-134 32 Q-70 50 -6 34');
+  trazo('#f0303c', 8, 'M32 -2 Q10 -8 11 10 Q14 22 30 12 L32 -2 Q36 34 24 42 Q12 46 8 38');
+  trazo('#f0303c', 8, 'M47 2 L47 22 M47 -14 L47 -13 M66 2 Q70 32 58 42 Q50 46 44 42 M66 -14 L66 -13');
+  trazo('#f0303c', 8, 'M90 4 Q78 6 80 16 Q86 26 95 18 Q100 6 90 4 M90 -10 L97 -18 M112 24 L111 4 M112 12 Q122 0 130 8 L132 24');
+  l.restore();
+}
+
+function dibujarMaillot(l, w, h) {
+  degradadoDePuntos(l, w, h, h * 0.36, h * 0.72, 13);
+  const espalda = w * 0.25;
+  const pecho = w * 0.75;
+  escribirTriGijon(l, espalda, h * 0.27, 0.98);
+  escribirTriGijon(l, pecho, h * 0.32, 0.86);
+  // La cremallera y la Cruz de la Victoria
+  l.fillStyle = COLORES.negro;
+  l.fillRect(pecho - 1.5, 0, 3, h);
+  l.strokeStyle = COLORES.blanco;
+  l.lineWidth = 5;
+  l.stroke(new Path2D(`M${pecho - 62} ${h * 0.07} v44 M${pecho - 78} ${h * 0.07 + 17} h32`));
+  // Los bolsillos de atrás y la goma de abajo
+  l.strokeStyle = '#5fbcad';
+  l.lineWidth = 3;
+  l.stroke(new Path2D(`M${espalda - 110} ${h * 0.95} V${h * 0.76} H${espalda + 110} V${h * 0.95} M${espalda - 37} ${h * 0.76} V${h * 0.95} M${espalda + 37} ${h * 0.76} V${h * 0.95}`));
+  l.fillStyle = COLORES.negro;
+  l.fillRect(0, h * 0.965, w, h);
+}
 
 /** Radio del tronco a esa altura. */
 function radioTronco(y) {
@@ -50,45 +114,25 @@ function radioTronco(y) {
   return ra + ((rb - ra) * (y - ya)) / (yb - ya);
 }
 
+const telaDe = (dibujo) => new T.MeshToonMaterial({ map: dibujo, gradientMap: tebeo.gradientMap });
+
 function crearTronco(tinta) {
   const c = COLORES;
-  const torno = (desde, hasta, filas, color, gordo = 0) => {
+  const torno = (desde, hasta, filas) => {
     const puntos = Array.from({ length: filas + 1 }, (_, i) => {
       const y = desde + ((hasta - desde) * i) / filas;
-      return new T.Vector2(radioTronco(y) + gordo, y);
+      return new T.Vector2(radioTronco(y), y);
     });
-    return [new T.LatheGeometry(puntos, 20), color, en(0, 0, 0, FORMA_TRONCO)];
+    // La costura del dibujo cae en un costado: la espalda queda a un cuarto y el pecho a tres
+    const forma = new T.LatheGeometry(puntos, 28, Math.PI / 2);
+    return forma.scale(FORMA_TRONCO.sx, 1, FORMA_TRONCO.sz);
   };
-  const tronco = pieza([
-    torno(-0.05, -0.02, 1, c.negro), torno(-0.02, 0.37, 7, triangulo), torno(0.37, 0.48, 4, c.maillot), torno(0.48, 0.53, 2, c.negro),
-    // Los costados, negros
-    ...[-1, 1].map((lado) => [new T.CapsuleGeometry(0.03, 0.28, 3, 8), c.negro, en(0.163 * lado, 0.17, 0, { sx: 0.6, sz: 1.1 })]),
+  const tela = torno(-0.05, 0.5, 14);
+  const tronco = new T.Mesh(tela, telaDe(lamina(1024, 512, dibujarMaillot)));
+  tronco.add(new T.Mesh(tela, tinta), pieza([
     bola(0.075, c.maillot, en(0.15, 0.44, 0)), bola(0.075, c.maillot, en(-0.15, 0.44, 0)),
     tubo([0, 0.47, 0.01], [0, 0.53, 0.025], 0.068, c.negro), tubo([0, 0.5, 0.015], [0, 0.6, 0.035], 0.055, c.piel),
-  ], tinta);
-
-  const dorsal = new T.Mesh(
-    new T.LatheGeometry([[0.157, 0.05], [0.152, 0.14], [0.161, 0.28], [0.163, 0.32]].map(([r, y]) => new T.Vector2(r, y)), 10, Math.PI - 0.62, 1.24),
-    new T.MeshToonMaterial({
-      map: lamina(256, 256, (l, w, h) => {
-        l.fillStyle = COLORES.blanco;
-        l.fillRect(0, 0, w, h);
-        l.strokeStyle = TINTA;
-        l.lineWidth = 14;
-        l.strokeRect(0, 0, w, h);
-        l.fillStyle = TINTA;
-        l.textAlign = 'center';
-        l.font = `900 140px ${LETRA}`;
-        l.fillText('33', w / 2, 138);
-        l.fillStyle = COLORES.rojo;
-        l.font = `900 62px ${LETRA}`;
-        l.fillText('¡PUXA!', w / 2, 216, 220);
-      }),
-      side: T.DoubleSide,
-    }),
-  );
-  dorsal.scale.set(FORMA_TRONCO.sx, 1, FORMA_TRONCO.sz);
-  tronco.add(dorsal);
+  ], tinta));
   return tronco;
 }
 
@@ -231,19 +275,27 @@ export class Ciclista {
         tubo([0, -0.09, -0.03], [0, -0.09, 0.16], 0.018, c.negro),
       ], tinta),
       brazo: miembro(BRAZO, (m) => [
-        bola(0.066, c.maillot, en(0, -m, 0)), cono(0.066, 0.058, -m, m * 0.4, c.maillot),
-        cono(0.0595, 0.0585, m * 0.28, m * 0.42, '#2f8fe0'), cono(0.046, 0.042, m * 0.4, m, c.piel), bola(0.042, c.piel, en(0, m, 0)),
+        bola(0.066, c.maillot, en(0, -m, 0)), cono(0.064, 0.056, -m, m * 0.38, c.turquesa),
+        cono(0.046, 0.042, m * 0.4, m, c.piel), bola(0.042, c.piel, en(0, m, 0)),
       ], tinta),
       antebrazo: miembro(ANTEBRAZO, (m) => [
         bola(0.042, c.piel, en(0, -m, 0)), cono(0.042, 0.036, -m, m * 0.8, c.piel),
         bola(0.052, c.culote, en(0, m, 0, { sy: 1.15 })),
       ], tinta),
     }));
+    // Las mangas llevan el mismo degradado de puntos
+    const manga = new T.CylinderGeometry(0.0585, 0.0665, BRAZO * 0.7, 16, 1, true).translate(0, -BRAZO * 0.15, 0);
+    const telaManga = telaDe(lamina(256, 256, (l, w, h) => {
+      l.translate(0, h);
+      l.scale(1, -1);
+      degradadoDePuntos(l, w, h, h * 0.25, h * 0.8, 21);
+    }));
+    for (const { brazo } of this.lados) brazo.add(new T.Mesh(manga, telaManga));
 
     this.grupo.add(this.bici, this.pelvis, this.tronco, this.cabeza);
     for (const l of this.lados) this.grupo.add(l.muslo, l.pierna, l.pie, l.brazo, l.antebrazo);
     // Con las piezas gordas basta para la sombra; el contorno no proyecta
-    this.grupo.traverse((o) => { if (o.isMesh && o.material === tebeo) o.castShadow = true; });
+    this.grupo.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
     this.mover(0, {});
   }
 
