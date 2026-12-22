@@ -3,12 +3,13 @@ import * as T from '../terceros/three.module.min.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
 import { enMadera, junto, punto } from '../mundo/pista.js';
 import { Levantarse } from '../fisica/levantarse.js';
-import { Ciclista } from './ciclista.js';
+import { Ciclista, crearCasco } from './ciclista.js';
 import { TINTA } from './piezas.js';
 
 /** Por dónde se rueda, en metros desde la línea negra. */
 const CARRIL = 0.42;
-export const CAMARAS = ['detrás', 'de lado', 'de frente'];
+export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos'];
+const PRIMERA_PERSONA = 3;
 
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón, y no se vuelve a subir para que no baile.
 // Excepción: si bajar del todo no ha servido de nada, el tope es la propia pantalla y se deja lo bonito.
@@ -52,6 +53,7 @@ export class Vista {
   #primerTiempo = null; // lo que tardaba cada imagen antes de bajar la calidad
   #topeDePantalla = false;
   #inclinacion = 0;
+  #altoOjos = 0;
 
   /**
    * @param modelo el ciclista, de cargarModelo()
@@ -71,9 +73,11 @@ export class Vista {
     Object.assign(this.sol.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 20 });
     this.sol.shadow.bias = -0.0006;
     this.sol.shadow.normalBias = 0.008;
-    this.velodromo = crearVelodromo();
+    this.velodromo = crearVelodromo(() => crearCasco(modelo));
     this.ciclista = new Ciclista(modelo);
-    this.ciclista.barnizar(crearReflejos(this.pintor));
+    const reflejos = crearReflejos(this.pintor);
+    this.ciclista.barnizar(reflejos);
+    this.velodromo.barnizar(reflejos);
     this.ciclista.grupo.rotation.order = 'YXZ';
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
     // La sombra de los PC modestos: una mancha debajo de la bici
@@ -100,13 +104,23 @@ export class Vista {
   medir(ancho, alto) {
     this.pintor.setSize(ancho, alto, false);
     this.ojo.aspect = ancho / alto;
-    this.ojo.fov = this.ojo.aspect < 1 ? 66 : 48;
+    this.#abrirOjo();
     // Los números van arriba: se baja el dibujo para que no tapen la cabeza
     this.ojo.setViewOffset(ancho, alto, 0, -alto * 0.02, ancho, alto);
   }
 
+  /** Desde encima de la bici hace falta ver más ancho: la carretera delante y el manillar abajo. */
+  #abrirOjo() {
+    const vertical = this.ojo.aspect < 1;
+    if (this.camara === PRIMERA_PERSONA) this.ojo.fov = vertical ? 82 : 74;
+    else this.ojo.fov = vertical ? 66 : 48;
+    this.ojo.updateProjectionMatrix();
+  }
+
   cambiarCamara() {
     this.camara = (this.camara + 1) % CAMARAS.length;
+    this.ciclista.verDesdeDentro(this.camara === PRIMERA_PERSONA);
+    this.#abrirOjo();
     this.#colocada = false;
     return CAMARAS[this.camara];
   }
@@ -145,6 +159,19 @@ export class Vista {
       const [dx, dz] = [Math.sin(p.rumbo), Math.cos(p.rumbo)];
       ojo = [c.x - dx * 5.2, c.y + 2.15, c.z - dz * 5.2];
       mira = [c.x + dx * 3.2, c.y + 0.75, c.z + dz * 3.2];
+    } else if (this.camara === PRIMERA_PERSONA) {
+      // A la altura de los ojos, pero sin los meneos de la cabeza: el cabeceo del pedaleo, visto desde dentro, marea.
+      // Y sin adelantarse al ponerse de pie, que dejaría el manillar fuera de la vista
+      const { grupo, cabeza } = this.ciclista;
+      const alto = T.MathUtils.lerp(1.53, cabeza.position.y + 0.05, 0.5);
+      this.#altoOjos = this.#colocada ? T.MathUtils.lerp(this.#altoOjos, alto, 1 - Math.exp(-dt * 3)) : alto;
+      grupo.updateMatrix();
+      ojo = new T.Vector3(0, this.#altoOjos, 0.03).applyMatrix4(grupo.matrix).toArray();
+      // Mira al frente y un poco hacia donde va la curva
+      const lejos = enMadera(sitio + 9, CARRIL);
+      const frente = [c.x + Math.sin(p.rumbo) * 9, c.y, c.z + Math.cos(p.rumbo) * 9];
+      mira = frente.map((v, i) => T.MathUtils.lerp(v, lejos[i], 0.45));
+      mira[1] = ojo[1] - 2.4;
     } else if (this.camara === 1) {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];
@@ -164,6 +191,7 @@ export class Vista {
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
     // La cámara se tumba un poco con la curva, lo justo para notarla
     if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.22);
+    if (this.camara === PRIMERA_PERSONA) this.ojo.rotateZ(this.#inclinacion * 0.6);
   }
 
   pintar() {

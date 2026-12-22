@@ -253,6 +253,18 @@ function apuntar(hueso, sitio, hasta) {
 
 const NOMBRES = ['muslo', 'pierna', 'pie', 'brazo', 'antebrazo', 'mano'];
 
+/** El casco, con su forro, a la medida de una cabeza sin agrandar. */
+export function crearCasco({ mallas, dibujo }) {
+  const casco = new T.Group();
+  pieza(casco, mallas.casco, new T.MeshStandardMaterial({ map: dibujo, roughness: 0.45, side: T.DoubleSide }));
+  pieza(casco, mallas.interior, barniz({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }));
+  for (const m of casco.children) {
+    m.scale.set(1.09, 1.01, 1.03);
+    m.position.y = 0.004;
+  }
+  return casco;
+}
+
 export class Ciclista {
   /** Se coloca y se inclina desde fuera, moviendo este grupo. */
   grupo = new T.Group();
@@ -261,6 +273,7 @@ export class Ciclista {
   #esfuerzo = 0;
   #levantado = 0; // 0 sentado, 1 de pie
   #reloj = 0;
+  #mangas;
 
   /** @param modelo lo que devuelve cargarModelo() */
   constructor(modelo) {
@@ -294,6 +307,7 @@ export class Ciclista {
         return Math.abs(v - 0.6) < 0.022 || Math.abs(v - 0.72) < 0.022 ? negro : blanco;
       }) }),
     };
+    this.#mangas = [pinturas.hombro, pinturas.brazo];
     this.lados = [1, -1].map((lado) => {
       const huesos = Object.fromEntries(NOMBRES.map((n) => [n, hueso()]));
       crearLado(huesos, lado, pinturas);
@@ -324,18 +338,22 @@ export class Ciclista {
     pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara() }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
     for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
-    const casco = pieza(this.cabeza, mallas.casco, new T.MeshStandardMaterial({ map: dibujo, roughness: 0.45, side: T.DoubleSide }));
-    const interior = pieza(this.cabeza, mallas.interior, barniz({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }));
-    for (const m of [casco, interior]) {
-      m.scale.set(1.09, 1.01, 1.03);
-      m.position.y = 0.004;
-    }
+    this.cabeza.add(crearCasco({ mallas, dibujo }));
     const lente = pieza(this.cabeza, mallas.lente, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
     const montura = pieza(this.cabeza, mallas.plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
     for (const m of [lente, montura]) {
       m.scale.set(1.24, 1.24, 1.02);
       m.position.set(0, 0.022, 0.005);
     }
+  }
+
+  /** Para mirar desde sus ojos: de los codos para atrás no se pinta nada, pero sigue dando sombra. */
+  verDesdeDentro(dentro) {
+    const ocultas = new Set(this.#mangas);
+    for (const parte of [this.cabeza, this.tronco]) parte.traverse(({ material }) => material && ocultas.add(material));
+    for (const m of ocultas) m.colorWrite = m.depthWrite = !dentro;
+    // El gran angular encoge lo cercano: se ensancha la bici, y las manos van detrás
+    this.bici.scale.x = dentro ? 1.55 : 1;
   }
 
   /** Pone al muñeco a reflejar lo que hay alrededor. La pista no lo lleva: es de dibujo plano. */
