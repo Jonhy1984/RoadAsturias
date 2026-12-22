@@ -101,6 +101,11 @@ await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') ===
 
 await pagina.click('#camara');
 assert.equal(await pagina.textContent('#camara'), 'Cámara: de lado');
+// La vuelta entera de cámaras, pasando por la de primera persona, y sin errores
+for (const nombre of ['de frente', 'en tus ojos', 'detrás', 'de lado']) {
+  await pagina.click('#camara');
+  assert.equal(await pagina.textContent('#camara'), `Cámara: ${nombre}`);
+}
 
 // Un corte: avisa, pausa y el ciclista se para
 await pagina.evaluate(() => document.getElementById('cortar').click());

@@ -273,6 +273,7 @@ export class Ciclista {
   #esfuerzo = 0;
   #levantado = 0; // 0 sentado, 1 de pie
   #reloj = 0;
+  #mangas;
 
   /** @param modelo lo que devuelve cargarModelo() */
   constructor(modelo) {
@@ -306,6 +307,7 @@ export class Ciclista {
         return Math.abs(v - 0.6) < 0.022 || Math.abs(v - 0.72) < 0.022 ? negro : blanco;
       }) }),
     };
+    this.#mangas = [pinturas.hombro, pinturas.brazo];
     this.lados = [1, -1].map((lado) => {
       const huesos = Object.fromEntries(NOMBRES.map((n) => [n, hueso()]));
       crearLado(huesos, lado, pinturas);
@@ -343,6 +345,13 @@ export class Ciclista {
       m.scale.set(1.24, 1.24, 1.02);
       m.position.set(0, 0.022, 0.005);
     }
+  }
+
+  /** Para mirar desde sus ojos: de los codos para atrás no se pinta nada, pero sigue dando sombra. */
+  verDesdeDentro(dentro) {
+    const ocultas = new Set(this.#mangas);
+    for (const parte of [this.cabeza, this.tronco]) parte.traverse(({ material }) => material && ocultas.add(material));
+    for (const m of ocultas) m.colorWrite = m.depthWrite = !dentro;
   }
 
   /** Pone al muñeco a reflejar lo que hay alrededor. La pista no lo lleva: es de dibujo plano. */
