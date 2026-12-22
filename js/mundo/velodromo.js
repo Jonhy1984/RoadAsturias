@@ -3,6 +3,7 @@
 import * as T from '../terceros/three.module.min.js';
 import { bola, caja, contorno, en, geometria, juntar, lamina, LETRA, pieza, tebeo, TINTA, tubo } from '../dibujo/piezas.js';
 import { ALTO_CARTEL, ANCHO_CARTEL, CUANTOS_CARTELES, pintarCartel } from './marcas.js';
+import { crearPaisanaje } from './paisanaje.js';
 import { ANCHO, enMadera, junto, punto, VUELTA } from './pista.js';
 
 /** Azar siempre igual, para que la grada no cambie de un día a otro. */
@@ -255,43 +256,6 @@ function crearPublico() {
 
 // ---------- El prau ----------
 
-function crearVaca(tinta, conCasco) {
-  const pelo = '#b5652f';
-  const oscuro = '#8f4a20';
-  const claro = '#f3d9bd';
-  const vaca = new T.Group();
-  const cuerpo = pieza([
-    [new T.CapsuleGeometry(0.46, 0.85, 5, 16), pelo, en(0, 1.0, 0, { gx: Math.PI / 2, sy: 1.0, sx: 1.05 })],
-    bola(0.24, '#f0a9a0', en(0, 0.56, -0.28, { sy: 0.75 })), bola(0.04, '#f0a9a0', en(0.1, 0.38, -0.25, { sy: 1.6 })), bola(0.04, '#f0a9a0', en(-0.1, 0.38, -0.25, { sy: 1.6 })),
-    ...[[-0.24, 0.5], [0.24, 0.5], [-0.24, -0.5], [0.24, -0.5]].flatMap(([x, z]) => [
-      tubo([x, 0.62, z], [x, 0.16, z], 0.1, pelo), [new T.CylinderGeometry(0.11, 0.12, 0.12, 9), TINTA, en(x, 0.06, z)],
-    ]),
-    tubo([0, 1.2, -0.88], [0.05, 0.62, -0.98], 0.03, oscuro), bola(0.075, oscuro, en(0.05, 0.56, -0.98, { sy: 1.4 })),
-  ], tinta);
-  const partes = [
-    bola(0.29, pelo, en(0, 0, 0.1, { sz: 1.1 }), 18), bola(0.2, claro, en(0, -0.1, 0.36, { sx: 1.1, sy: 0.85 }), 16),
-    bola(0.03, TINTA, en(0.075, -0.05, 0.53)), bola(0.03, TINTA, en(-0.075, -0.05, 0.53)),
-    tubo([0.12, -0.32, 0.05], [-0.12, -0.32, 0.05], 0.035, '#e5383b'), bola(0.075, '#ffd23f', en(0, -0.38, 0.12)),
-  ];
-  for (const lado of [-1, 1]) {
-    partes.push(
-      bola(0.12, oscuro, en(0.34 * lado, 0.0, 0.0, { sx: 1.3, sy: 0.6, sz: 0.5 })),
-      tubo([0.2 * lado, 0.16, 0.04], [0.4 * lado, 0.24, 0.06], 0.045, claro), tubo([0.4 * lado, 0.24, 0.06], [0.46 * lado, 0.44, 0.12], 0.035, claro),
-      bola(0.06, '#ffffff', en(0.12 * lado, 0.09, 0.35, { sy: 1.25, sz: 0.7 })),
-      bola(0.03, TINTA, en(0.115 * lado, 0.08, 0.395, { sy: 1.3, sz: 0.6 })),
-    );
-  }
-  if (conCasco) {
-    partes.push([new T.SphereGeometry(0.24, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#1f6fd1', en(0, 0.17, 0.08, { sz: 1.2 })]);
-    partes.push(tubo([0, 0.41, -0.05], [0, 0.4, 0.2], 0.03, '#ffd23f'));
-  }
-  const cabeza = pieza(partes, tinta);
-  cabeza.position.set(0, 1.5, 0.92);
-  vaca.add(cuerpo, cabeza);
-  vaca.userData.cabeza = cabeza;
-  return vaca;
-}
-
 function crearHorreo(tinta) {
   const partes = [];
   for (const x of [-1.9, 1.9]) {
@@ -324,26 +288,6 @@ function crearHorreo(tinta) {
   cartel.position.set(0, 2.78, 2.68);
   horreo.add(cartel);
   return horreo;
-}
-
-/** El escanciador: brazo arriba, vaso abajo y un chorro que nunca se acaba. */
-function crearEscanciador(tinta) {
-  const piel = '#f2b48c';
-  return pieza([
-    tubo([0.11, 0.75, 0], [0.13, 0.1, 0], 0.1, '#24466b'), tubo([-0.11, 0.75, 0], [-0.13, 0.1, 0], 0.1, '#24466b'),
-    bola(0.11, TINTA, en(0.13, 0.06, 0.06, { sz: 1.5, sy: 0.7 })), bola(0.11, TINTA, en(-0.13, 0.06, 0.06, { sz: 1.5, sy: 0.7 })),
-    [new T.CapsuleGeometry(0.24, 0.45, 5, 16), '#fffdf6', en(0, 1.05, 0)],
-    [new T.CylinderGeometry(0.255, 0.26, 0.5, 16), '#2f8f4e', en(0, 0.85, 0.01)],
-    bola(0.22, piel, en(0, 1.62, 0), 18), bola(0.05, piel, en(0, 1.6, 0.22)),
-    [new T.CylinderGeometry(0.2, 0.24, 0.12, 14), TINTA, en(0, 1.82, 0)],
-    tubo([0.09, 1.54, 0.2], [-0.09, 1.54, 0.2], 0.025, '#6b4226'),
-    bola(0.028, TINTA, en(0.08, 1.67, 0.2)), bola(0.028, TINTA, en(-0.08, 1.67, 0.2)),
-    tubo([0.24, 1.3, 0], [0.42, 1.75, 0.05], 0.075, '#fffdf6'), tubo([0.42, 1.75, 0.05], [0.4, 2.15, 0.15], 0.055, piel),
-    tubo([0.42, 2.2, 0.16], [0.24, 2.25, 0.28], 0.06, '#2f8f4e'), tubo([0.2, 2.24, 0.3], [0.1, 2.2, 0.34], 0.026, '#2f8f4e'),
-    tubo([-0.24, 1.3, 0], [-0.32, 0.95, 0.1], 0.075, '#fffdf6'), tubo([-0.32, 0.95, 0.1], [-0.05, 0.72, 0.36], 0.055, piel),
-    [new T.CylinderGeometry(0.08, 0.06, 0.2, 12), '#d5f0f5', en(0.05, 0.76, 0.38)],
-    [new T.CylinderGeometry(0.012, 0.012, 1.4, 5), '#f7d95c', en(0.075, 1.5, 0.36, { gz: -0.02 })],
-  ], tinta);
 }
 
 const arbol = (x, z, t) => [
@@ -489,7 +433,8 @@ function crearLejania() {
 
 // ---------- Todo junto ----------
 
-export function crearVelodromo() {
+/** @param casco función que da un casco nuevo, para la vaca que lo quiera */
+export function crearVelodromo(casco) {
   const grupo = new T.Group();
   const mate = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const tinta = contorno(0.03);
@@ -500,18 +445,14 @@ export function crearVelodromo() {
   const horreo = crearHorreo(tinta);
   horreo.position.set(3, 0, 26);
   horreo.rotation.y = -Math.PI / 2;
-  const vacas = [[-9, 14, 0.6, true], [-12, -8, 2.2, false], [6, 5, -0.7, false], [10, -24, 1.2, false], [-5, -30, -0.4, true], [-3, 38, 2.6, false]]
-    .map(([x, z, giro, casco]) => {
-      const vaca = crearVaca(tinta, casco);
-      vaca.position.set(x, 0, z);
-      vaca.rotation.y = giro;
-      return vaca;
-    });
-  const escanciador = crearEscanciador(contorno(0.018));
-  escanciador.position.set(...junto(9, -7));
-  escanciador.rotation.y = -Math.PI / 2;
+  const [x, , z] = junto(9, -7);
+  const paisanaje = crearPaisanaje(
+    [[-9, 14, 0.6, true], [-12, -8, 2.2, false], [6, 5, -0.7, false], [10, -24, 1.2, false], [-5, -30, -0.4, true], [-3, 38, 2.6, false]],
+    [x, z, -Math.PI / 2],
+    casco,
+  );
 
-  grupo.add(crearLejania(), ...crearPrau(mate), crearMadera(mate), ...obra, crearCarteles(), palos, banderas, ...publico, horreo, ...vacas, escanciador);
+  grupo.add(crearLejania(), ...crearPrau(mate), crearMadera(mate), ...obra, crearCarteles(), palos, banderas, ...publico, horreo, paisanaje.grupo);
   grupo.traverse((o) => { o.updateMatrix(); });
 
   let segundos = 0;
@@ -520,14 +461,7 @@ export function crearVelodromo() {
     segundos += dt * (1 + animo * 0.8);
     reloj.value += dt;
     publico.forEach((p, i) => { p.position.y = Math.max(0, Math.sin(segundos * 6 + i * 1.7)) * (0.05 + 0.2 * animo); });
-    // Las vacas siguen la carrera con la cabeza
-    for (const vaca of vacas) {
-      const hacia = Math.atan2(ciclista.x - vaca.position.x, ciclista.z - vaca.position.z) - vaca.rotation.y;
-      const giro = Math.atan2(Math.sin(hacia), Math.cos(hacia));
-      const meta = Math.min(1.25, Math.max(-1.25, giro));
-      const { cabeza } = vaca.userData;
-      cabeza.rotation.y += (meta - cabeza.rotation.y) * Math.min(1, dt * 3);
-    }
+    paisanaje.mover(dt, ciclista);
   }
-  return { grupo, mover };
+  return { grupo, mover, barnizar: paisanaje.barnizar };
 }

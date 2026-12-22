@@ -3,7 +3,7 @@ import * as T from '../terceros/three.module.min.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
 import { enMadera, junto, punto } from '../mundo/pista.js';
 import { Levantarse } from '../fisica/levantarse.js';
-import { Ciclista } from './ciclista.js';
+import { Ciclista, crearCasco } from './ciclista.js';
 import { TINTA } from './piezas.js';
 
 /** Por dónde se rueda, en metros desde la línea negra. */
@@ -71,9 +71,11 @@ export class Vista {
     Object.assign(this.sol.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 20 });
     this.sol.shadow.bias = -0.0006;
     this.sol.shadow.normalBias = 0.008;
-    this.velodromo = crearVelodromo();
+    this.velodromo = crearVelodromo(() => crearCasco(modelo));
     this.ciclista = new Ciclista(modelo);
-    this.ciclista.barnizar(crearReflejos(this.pintor));
+    const reflejos = crearReflejos(this.pintor);
+    this.ciclista.barnizar(reflejos);
+    this.velodromo.barnizar(reflejos);
     this.ciclista.grupo.rotation.order = 'YXZ';
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
     // La sombra de los PC modestos: una mancha debajo de la bici

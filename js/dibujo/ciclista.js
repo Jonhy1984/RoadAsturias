@@ -253,6 +253,18 @@ function apuntar(hueso, sitio, hasta) {
 
 const NOMBRES = ['muslo', 'pierna', 'pie', 'brazo', 'antebrazo', 'mano'];
 
+/** El casco, con su forro, a la medida de una cabeza sin agrandar. */
+export function crearCasco({ mallas, dibujo }) {
+  const casco = new T.Group();
+  pieza(casco, mallas.casco, new T.MeshStandardMaterial({ map: dibujo, roughness: 0.45, side: T.DoubleSide }));
+  pieza(casco, mallas.interior, barniz({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }));
+  for (const m of casco.children) {
+    m.scale.set(1.09, 1.01, 1.03);
+    m.position.y = 0.004;
+  }
+  return casco;
+}
+
 export class Ciclista {
   /** Se coloca y se inclina desde fuera, moviendo este grupo. */
   grupo = new T.Group();
@@ -324,12 +336,7 @@ export class Ciclista {
     pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara() }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
     for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
-    const casco = pieza(this.cabeza, mallas.casco, new T.MeshStandardMaterial({ map: dibujo, roughness: 0.45, side: T.DoubleSide }));
-    const interior = pieza(this.cabeza, mallas.interior, barniz({ vertexColors: true, roughness: 0.9, side: T.DoubleSide }));
-    for (const m of [casco, interior]) {
-      m.scale.set(1.09, 1.01, 1.03);
-      m.position.y = 0.004;
-    }
+    this.cabeza.add(crearCasco({ mallas, dibujo }));
     const lente = pieza(this.cabeza, mallas.lente, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
     const montura = pieza(this.cabeza, mallas.plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
     for (const m of [lente, montura]) {
