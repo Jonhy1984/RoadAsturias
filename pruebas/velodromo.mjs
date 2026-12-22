@@ -69,6 +69,13 @@ for (const id of ['objetivo', 'menos', 'mas', 'pausar', 'parar']) {
   }, id);
   assert.ok(aLaVista, `con entreno, #${id} se ve en la pista`);
 }
+
+// Con un aviso de corte encima y la ventana pequeña, el botón de parar no se sale
+await conEntreno.click('text=Provocar un corte');
+await conEntreno.waitForSelector('#aviso:not([hidden])');
+const [bajoParar, altoVentana] = await conEntreno.evaluate(() => [document.getElementById('parar').getBoundingClientRect().bottom, innerHeight]);
+assert.ok(bajoParar <= altoVentana, `el botón de parar acaba en ${bajoParar} y la ventana en ${altoVentana}`);
+await foto(conEntreno, 'entreno_corte');
 await conEntreno.close();
 
 // Con el simulador, en marcha
