@@ -54,6 +54,12 @@ try {
   await p.click('#nuevo');
   assert.equal(await p.inputValue('#carpeta'), 'umbral');
   assert.equal(await p.textContent('#total'), '49 min');
+  await p.setViewportSize({ width: 1366, height: 650 });
+  for (const boton of await p.locator('#tipos button').all()) {
+    const { y, height } = await boton.boundingBox();
+    assert.equal(y + height <= 650, true, 'Los botones de añadir se ven sin bajar, también en un portátil');
+  }
+  await p.setViewportSize({ width: 1920, height: 950 });
   const antes = await p.innerHTML('#grafico svg');
   await fila(p, 1).getByLabel('Número de series').fill('5');
   await fila(p, 1).getByLabel('Potencia de la serie').fill('105');
@@ -122,6 +128,12 @@ try {
   await fila(p, 3).getByLabel('Número de series').fill('1');
   assert.equal(await fila(p, 3).getByText('de descanso a').isVisible(), false);
   await fila(p, 3).getByLabel('Número de series').fill('5');
+  await p.click('#tipos button:has-text("Ritmo constante")');
+  assert.deepEqual((await orden()).slice(-2), ['Ritmo constante', 'Vuelta a la calma']);
+  assert.equal(await fila(p, 4).getByLabel('Duración, minutos').inputValue(), '45');
+  await fila(p, 4).getByLabel('Potencia').fill('65');
+  assert.equal((await zonas(p)).filter((z) => z === 'z2').length, 3); // el bloque y las dos rampas
+  await fila(p, 4).getByRole('button', { name: 'Quitar' }).click();
   paso('Añadir, duplicar, mover, quitar y deshacer');
 
   await p.click('#guardar');
