@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nombre": "VO2 5×3",
+  "carpeta": "vo2",
+  "unidad": "ftp",
+  "bloques": [
+    {
+      "tipo": "calentamiento",
+      "segundos": 900,
+      "desde": 50,
+      "hasta": 85
+    },
+    {
+      "tipo": "series",
+      "repeticiones": 5,
+      "segundos": 180,
+      "valor": 115,
+      "descanso": {
+        "segundos": 180,
+        "valor": 50
+      }
+    },
+    {
+      "tipo": "calma",
+      "segundos": 600,
+      "desde": 65,
+      "hasta": 40
+    }
+  ]
+}

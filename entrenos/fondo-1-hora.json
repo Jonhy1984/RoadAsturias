@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nombre": "Fondo de 1 hora",
+  "carpeta": "fondo",
+  "unidad": "ftp",
+  "bloques": [
+    {
+      "tipo": "calentamiento",
+      "segundos": 600,
+      "desde": 50,
+      "hasta": 65
+    },
+    {
+      "tipo": "series",
+      "repeticiones": 1,
+      "segundos": 2400,
+      "valor": 68,
+      "descanso": {
+        "segundos": 0,
+        "valor": 50
+      }
+    },
+    {
+      "tipo": "calma",
+      "segundos": 600,
+      "desde": 65,
+      "hasta": 40
+    }
+  ]
+}

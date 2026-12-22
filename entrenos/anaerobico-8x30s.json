@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nombre": "Anaeróbico 8×30 s",
+  "carpeta": "anaerobico",
+  "unidad": "ftp",
+  "bloques": [
+    {
+      "tipo": "calentamiento",
+      "segundos": 900,
+      "desde": 50,
+      "hasta": 85
+    },
+    {
+      "tipo": "series",
+      "repeticiones": 8,
+      "segundos": 30,
+      "valor": 150,
+      "descanso": {
+        "segundos": 210,
+        "valor": 50
+      }
+    },
+    {
+      "tipo": "calma",
+      "segundos": 600,
+      "desde": 65,
+      "hasta": 40
+    }
+  ]
+}

@@ -1,0 +1,169 @@
+// Qué es un entreno: la ficha, sus límites y las cuentas. Sin pantalla ni almacén.
+//
+// { version, nombre, carpeta, unidad: 'ftp' | 'w', bloques: [...] }, y cada bloque es uno de:
+//   { tipo: 'calentamiento' | 'calma', segundos, desde, hasta }
+//   { tipo: 'series', repeticiones, segundos, valor, descanso: { segundos, valor } }
+//   { tipo: 'descanso', segundos, valor }
+// Las potencias van todas en la unidad del entreno: % de FTP o vatios.
+
+export const VERSION = 1;
+
+export const CARPETAS = {
+  recuperacion: 'Recuperación',
+  fondo: 'Fondo',
+  tempo: 'Tempo',
+  sweetspot: 'Sweet spot',
+  umbral: 'Umbral',
+  vo2: 'VO2 máx',
+  anaerobico: 'Anaeróbico',
+  otros: 'Otros',
+};
+
+export const TIPOS = {
+  calentamiento: 'Calentamiento',
+  series: 'Series',
+  descanso: 'Descanso',
+  calma: 'Vuelta a la calma',
+};
+
+export const LIMITES = {
+  ftp: { min: 20, max: 300 },
+  w: { min: 20, max: 1500 },
+  segundos: { min: 1, max: 6 * 3600 },
+  entreSeries: { min: 0, max: 3600 },
+  repeticiones: { min: 1, max: 99 },
+  fichaFtp: { min: 50, max: 600 },
+  bloques: 50,
+  nombre: 60,
+};
+
+const esRampa = (tipo) => tipo === 'calentamiento' || tipo === 'calma';
+export const encajar = (n, { min, max }) => Math.min(max, Math.max(min, Math.round(n)));
+export const dentro = (n, { min, max }) => Number.isInteger(n) && n >= min && n <= max;
+
+// ---------- Crear ----------
+
+/** Bloque nuevo con valores de partida. Con unidad en vatios hace falta el FTP. */
+export function bloqueNuevo(tipo, unidad = 'ftp', ftp) {
+  const bloque = {
+    calentamiento: { tipo, segundos: 600, desde: 50, hasta: 75 },
+    series: { tipo, repeticiones: 4, segundos: 300, valor: 100, descanso: { segundos: 180, valor: 50 } },
+    descanso: { tipo, segundos: 300, valor: 50 },
+    calma: { tipo, segundos: 600, desde: 65, hasta: 40 },
+  }[tipo];
+  return unidad === 'w' ? convertirBloque(bloque, (v) => encajar((v * (ftp ?? 200)) / 100, LIMITES.w)) : bloque;
+}
+
+export function entrenoNuevo(carpeta = 'otros') {
+  return {
+    version: VERSION,
+    nombre: '',
+    carpeta,
+    unidad: 'ftp',
+    bloques: ['calentamiento', 'series', 'calma'].map((tipo) => bloqueNuevo(tipo)),
+  };
+}
+
+// ---------- Comprobar ----------
+
+function numero(valor, limites, que) {
+  if (!dentro(valor, limites)) throw new Error(`${que} tiene que estar entre ${limites.min} y ${limites.max}`);
+  return valor;
+}
+
+function leerBloque(dato, unidad) {
+  const potencia = (v) => numero(v, LIMITES[unidad], 'La potencia');
+  const segundos = numero(dato?.segundos, LIMITES.segundos, 'La duración en segundos');
+  const { tipo } = dato;
+  if (esRampa(tipo)) return { tipo, segundos, desde: potencia(dato.desde), hasta: potencia(dato.hasta) };
+  if (tipo === 'descanso') return { tipo, segundos, valor: potencia(dato.valor) };
+  if (tipo === 'series') {
+    return {
+      tipo,
+      repeticiones: numero(dato.repeticiones, LIMITES.repeticiones, 'El número de series'),
+      segundos,
+      valor: potencia(dato.valor),
+      descanso: {
+        segundos: numero(dato.descanso?.segundos, LIMITES.entreSeries, 'El descanso en segundos'),
+        valor: potencia(dato.descanso.valor),
+      },
+    };
+  }
+  throw new Error('Hay un bloque de un tipo que no conozco');
+}
+
+/** Devuelve una copia limpia de una ficha venida de fuera, o falla explicando por qué. */
+export function leerEntreno(dato) {
+  if (!dato || typeof dato !== 'object' || !Array.isArray(dato.bloques)) throw new Error('No es un entreno de RoadAsturias');
+  if (dato.version !== VERSION) throw new Error('Es de otra versión del programa');
+  if (!Object.hasOwn(LIMITES, dato.unidad) || !['ftp', 'w'].includes(dato.unidad)) throw new Error('No dice si va en vatios o en % de FTP');
+  if (!dato.bloques.length || dato.bloques.length > LIMITES.bloques) throw new Error(`Tiene que tener entre 1 y ${LIMITES.bloques} bloques`);
+  const nombre = typeof dato.nombre === 'string' ? dato.nombre.trim().slice(0, LIMITES.nombre) : '';
+  if (!nombre) throw new Error('No tiene nombre');
+  return {
+    version: VERSION,
+    nombre,
+    carpeta: Object.hasOwn(CARPETAS, dato.carpeta) ? dato.carpeta : 'otros',
+    unidad: dato.unidad,
+    bloques: dato.bloques.map((bloque) => leerBloque(bloque, dato.unidad)),
+  };
+}
+
+// ---------- Cuentas ----------
+
+/**
+ * El entreno en fila, trozo a trozo, tal como se va a pedalear:
+ * { bloque, tipo, inicio, segundos, desde, hasta, serie?, series? }.
+ * Entre series hay descanso; después de la última, no: se pasa al bloque siguiente.
+ */
+export function tramos({ bloques }) {
+  const fila = [];
+  let inicio = 0;
+  const poner = (bloque, tipo, segundos, desde, hasta = desde, extra = {}) => {
+    if (!segundos) return;
+    fila.push({ bloque, tipo, inicio, segundos, desde, hasta, ...extra });
+    inicio += segundos;
+  };
+  bloques.forEach((b, i) => {
+    if (esRampa(b.tipo)) poner(i, b.tipo, b.segundos, b.desde, b.hasta);
+    else if (b.tipo === 'descanso') poner(i, b.tipo, b.segundos, b.valor);
+    else {
+      for (let serie = 1; serie <= b.repeticiones; serie += 1) {
+        poner(i, 'series', b.segundos, b.valor, b.valor, { serie, series: b.repeticiones });
+        if (serie < b.repeticiones) poner(i, 'descanso', b.descanso.segundos, b.descanso.valor);
+      }
+    }
+  });
+  return fila;
+}
+
+export function duracion(entreno) {
+  return tramos(entreno).reduce((total, t) => total + t.segundos, 0);
+}
+
+function convertirBloque(b, pasar) {
+  if (esRampa(b.tipo)) return { ...b, desde: pasar(b.desde), hasta: pasar(b.hasta) };
+  if (b.tipo === 'descanso') return { ...b, valor: pasar(b.valor) };
+  return { ...b, valor: pasar(b.valor), descanso: { ...b.descanso, valor: pasar(b.descanso.valor) } };
+}
+
+/** Pasa una potencia de una unidad a la otra. Sin FTP no se puede: devuelve undefined. */
+export function enLaOtra(valor, unidad, ftp) {
+  if (!ftp) return undefined;
+  return Math.round(unidad === 'ftp' ? (valor * ftp) / 100 : (valor * 100) / ftp);
+}
+
+/** El mismo entreno en la otra unidad, redondeado y dentro de los límites. */
+export function cambiarUnidad(entreno, unidad, ftp) {
+  if (unidad === entreno.unidad) return entreno;
+  if (!ftp) throw new Error('Sin FTP no se puede pasar de una unidad a otra');
+  const pasar = (v) => encajar(enLaOtra(v, entreno.unidad, ftp), LIMITES[unidad]);
+  return { ...entreno, unidad, bloques: entreno.bloques.map((b) => convertirBloque(b, pasar)) };
+}
+
+export function formatoDuracion(segundos) {
+  const horas = Math.floor(segundos / 3600);
+  const minutos = Math.floor(segundos / 60) % 60;
+  const resto = segundos % 60;
+  return [horas && `${horas} h`, minutos && `${minutos} min`, resto && `${resto} s`].filter(Boolean).join(' ') || '0 min';
+}

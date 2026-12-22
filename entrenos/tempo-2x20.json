@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "nombre": "Tempo 2×20",
+  "carpeta": "tempo",
+  "unidad": "ftp",
+  "bloques": [
+    {
+      "tipo": "calentamiento",
+      "segundos": 600,
+      "desde": 50,
+      "hasta": 75
+    },
+    {
+      "tipo": "series",
+      "repeticiones": 2,
+      "segundos": 1200,
+      "valor": 83,
+      "descanso": {
+        "segundos": 300,
+        "valor": 55
+      }
+    },
+    {
+      "tipo": "calma",
+      "segundos": 600,
+      "desde": 65,
+      "hasta": 40
+    }
+  ]
+}
