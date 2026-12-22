@@ -15,7 +15,7 @@ const SEPARACION_PIES = 0.125;
 const MANETA = [0.2, 1.05, 0.655]; // donde apoya la palma
 
 const POSTURAS = {
-  sentado: { cadera: V(0, 1.03, -0.215), inclinacion: 0.83 },
+  sentado: { cadera: V(0, 1.035, -0.245), inclinacion: 0.83 },
   dePie: { cadera: V(0, 1.1, 0.03), inclinacion: 0.7 },
 };
 // Cuánto se inclina cada tramo de la espalda respecto a la inclinación general: la espalda se curva
@@ -29,6 +29,7 @@ const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
 const MATERIALES = {
   casco: { roughness: 0.32, metalness: 0.12 },
+  interior: { roughness: 0.9 },
   lente: { roughness: 0.08, metalness: 0.45 },
   plastico: { roughness: 0.4 },
   tela: { roughness: 0.9 },
@@ -43,14 +44,17 @@ export async function cargarModelo(carpeta = 'modelos/') {
     return r;
   };
   const lector = new T.TextureLoader();
-  const [ficha, datos, piel, relieve] = await Promise.all([
+  const [ficha, datos, piel, relieve, casco] = await Promise.all([
     pedir('ciclista.json').then((r) => r.json()),
     pedir('ciclista.bin').then((r) => r.arrayBuffer()),
     lector.loadAsync(carpeta + 'piel.jpg'),
     lector.loadAsync(carpeta + 'relieve.jpg'),
+    lector.loadAsync(carpeta + 'casco.jpg'),
   ]);
-  piel.colorSpace = T.SRGBColorSpace;
-  piel.anisotropy = 8;
+  for (const dibujo of [piel, casco]) {
+    dibujo.colorSpace = T.SRGBColorSpace;
+    dibujo.anisotropy = 8;
+  }
   const mallas = ficha.mallas.map((m) => {
     const g = new T.BufferGeometry();
     const poner = (nombre, trozo, Tipo, cuantos, normalizado = false) => trozo && g.setAttribute(nombre, new T.BufferAttribute(new Tipo(datos, ...trozo), cuantos, normalizado));
@@ -62,9 +66,9 @@ export async function cargarModelo(carpeta = 'modelos/') {
     poner('skinWeight', m.pes, Uint8Array, 4, true);
     g.setIndex(new T.BufferAttribute(new Uint16Array(datos, ...m.tri), 1));
     if (m.color) aLineal(g.attributes.color);
-    const material = m.uv
+    const material = m.material === 'cuerpo'
       ? new T.MeshStandardMaterial({ map: piel, roughnessMap: relieve, bumpMap: relieve, bumpScale: 1.2 })
-      : new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, ...MATERIALES[m.material] });
+      : new T.MeshStandardMaterial({ vertexColors: Boolean(m.color), map: m.uv ? casco : null, side: T.DoubleSide, ...MATERIALES[m.material] });
     return { nombre: m.material, geometria: g, material };
   });
   const vector = ([clave, v]) => [clave, V(...v)];
@@ -260,6 +264,8 @@ export class Ciclista {
     const pierna = V(0, 0, 0).subVectors(tobillo, rodilla);
     const bisagraPierna = V(0, 0, 0).crossVectors(pierna, muslo).normalize().lerp(V(1, 0, 0), 0.3);
     this.#poner(`muslo${s}`, ingle, giroEntre(reposo.muslo, base(muslo, bisagraPierna)));
+    // El glúteo se reparte el giro entre la cadera y el muslo
+    for (const k of [1, 2, 3]) this.#poner(`gluteo${k}${s}`, ingle, this.#giros.pelvis.clone().slerp(this.#giros[`muslo${s}`], k / 4));
     this.#poner(`pierna${s}`, rodilla, giroEntre(reposo.pierna, base(pierna, bisagraPierna)));
 
     // El hombro se adelanta al estirarse hacia el manillar
