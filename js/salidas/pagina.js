@@ -4,10 +4,13 @@ import * as almacen from './almacen.js';
 import { hacerCopia, recuperarCopia } from './copia.js';
 import { crearFit } from './fit.js';
 import { pintarGrafica } from './grafica.js';
-import { limpiarNombre } from './modelo.js';
+import { limpiarNombre, mismoNombre } from './modelo.js';
+import { perfilActual, perfiles } from '../perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
+const TODAS = Symbol('todas');
 let fichas = [];
+let filtro; // de quién se ven: un nombre, null las que no tienen, o TODAS
 let abierta = null; // la salida que se está viendo: { ficha, trozos }
 
 function crear(etiqueta, propiedades = {}, ...hijos) {
@@ -117,17 +120,51 @@ function fila(ficha) {
 
 async function refrescar() {
   fichas = await almacen.listar();
-  $('lista').replaceChildren(...fichas.map(fila));
-  $('vacia').hidden = fichas.length > 0;
+  // Al llegar se ven las de quien rueda, si tiene alguna
+  const actual = perfilActual()?.nombre;
+  if (filtro === undefined && fichas.length) filtro = actual && suyas(actual).length ? actual : TODAS;
+  pintarLista();
+}
+
+/** Los nombres que hay, sin repetir: primero los perfiles y luego los que solo salgan en alguna salida. */
+function nombres() {
+  const deSalidas = fichas.map((f) => f.persona).filter(Boolean).sort((a, b) => a.localeCompare(b, 'es'));
+  return [...perfiles().map((p) => p.nombre), ...deSalidas]
+    .filter((n, i, todos) => todos.findIndex((x) => mismoNombre(x, n)) === i);
+}
+
+const suyas = (quien) => (quien === TODAS ? fichas : fichas.filter((f) => mismoNombre(f.persona, quien)));
+
+function pintarLista() {
+  const grupos = [...nombres().map((n) => [n, n]), [null, 'Sin nombre'], [TODAS, 'Todas']]
+    .filter(([quien]) => typeof quien === 'string' || suyas(quien).length);
+  // El grupo que se estaba viendo puede haberse quedado sin salidas o sin nombre
+  if (filtro !== undefined && !grupos.some(([quien]) => quien === filtro)) filtro = TODAS;
+  const ver = filtro === undefined ? TODAS : filtro;
+  $('de-quienes').replaceChildren(...(fichas.length && nombres().length ? grupos : []).map(([quien, texto]) => {
+    const boton = crear('button', { type: 'button' }, texto, crear('span', { className: 'cuantos', textContent: suyas(quien).length }));
+    boton.setAttribute('aria-pressed', quien === ver);
+    boton.addEventListener('click', () => {
+      filtro = quien;
+      avisar('');
+      pintarLista();
+      $('de-quienes').querySelector('[aria-pressed=true]').focus();
+    });
+    return boton;
+  }));
+  $('lista').replaceChildren(...suyas(ver).map(fila));
+  $('vacia').hidden = suyas(ver).length > 0;
+  $('vacia').textContent = typeof ver === 'string'
+    ? `${ver} no tiene ninguna salida todavía.`
+    : 'Ni una salida todavía. Dale a Empezar en la pantalla de rodar y aparecerá aquí sola al Parar.';
 }
 
 // ---------- Detalle ----------
 
 function pintarPersonas() {
   const { ficha } = abierta;
-  const nombres = [...new Set(fichas.map((f) => f.persona).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-  $('personas').replaceChildren(...nombres.map((nombre) => {
-    const suya = nombre === ficha.persona;
+  $('personas').replaceChildren(...nombres().map((nombre) => {
+    const suya = mismoNombre(nombre, ficha.persona);
     const boton = crear('button', { type: 'button', textContent: nombre });
     boton.setAttribute('aria-pressed', suya);
     boton.addEventListener('click', () => intentar(() => ponerPersona(suya ? null : nombre)));
@@ -149,7 +186,7 @@ $('otra').addEventListener('submit', (evento) => {
   if (!nombre) return;
   $('nombre').value = '';
   // Si solo cambia en mayúsculas o tildes, es la misma persona
-  const igual = fichas.map((f) => f.persona).find((p) => p?.localeCompare(nombre, 'es', { sensitivity: 'base' }) === 0);
+  const igual = nombres().find((n) => mismoNombre(n, nombre));
   intentar(() => ponerPersona(igual ?? nombre));
 });
 
@@ -206,10 +243,11 @@ $('archivo').addEventListener('change', () => intentar(async () => {
   const [archivo] = $('archivo').files;
   const texto = await archivo.text();
   $('archivo').value = '';
-  const { salidas, repetidas, entrenos } = await recuperarCopia(texto);
+  const { salidas, repetidas, entrenos, perfiles: personas } = await recuperarCopia(texto);
   await refrescar();
   avisar([
     `Copia recuperada: ${salidas} ${salidas === 1 ? 'salida nueva' : 'salidas nuevas'} y ${entrenos} ${entrenos === 1 ? 'entreno nuevo' : 'entrenos nuevos'}.`,
+    personas && `${personas === 1 ? 'Un perfil nuevo' : `${personas} perfiles nuevos`}.`,
     repetidas && `${repetidas} ${repetidas === 1 ? 'salida ya estaba y se queda' : 'salidas ya estaban y se quedan'} como ${repetidas === 1 ? 'estaba' : 'estaban'}.`,
   ].filter(Boolean).join(' '));
 }));

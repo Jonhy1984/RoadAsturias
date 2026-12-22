@@ -1,5 +1,6 @@
 // La página de entrenos: la biblioteca por carpetas y el editor de bloques.
-import { borrar, deSerie, guardar, guardarFtp, leerFtp, propios } from './almacen.js';
+import { guardarFtp, leerFtp, perfilActual, perfiles } from '../perfiles/almacen.js';
+import { borrar, deSerie, guardar, propios } from './almacen.js';
 import { arrastrable } from './arrastrar.js';
 import { Grafico, claseZona, miniatura } from './grafico.js';
 import {
@@ -46,9 +47,13 @@ function intentar(hacer) {
 // ---------- FTP ----------
 
 function pintarFtp() {
+  const persona = perfilActual()?.nombre;
+  const sinElegir = !persona && perfiles().length > 0;
+  $('ftp-de').textContent = persona ? `FTP de ${persona}` : 'Tu FTP';
+  $('ftp').disabled = sinElegir;
   $('ftp').value = ftp ?? '';
   $('ftp').removeAttribute('aria-invalid');
-  $('ftp-nota').textContent = ftp
+  $('ftp-nota').textContent = sinElegir ? 'Di antes quién va a rodar, en la pantalla de rodar.' : ftp
     ? 'Se queda guardado solo en este ordenador.'
     : 'Ponlo y verás los vatios de cada bloque. Se queda solo en este ordenador.';
 }

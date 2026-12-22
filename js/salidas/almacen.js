@@ -1,5 +1,5 @@
 // Dónde viven las salidas: en la base de datos de este Chrome (IndexedDB). No salen de este ordenador.
-import { resumir } from './modelo.js';
+import { mismoNombre, resumir } from './modelo.js';
 
 const BASE = 'roadasturias-salidas';
 const VERSION_BASE = 1;
@@ -76,6 +76,17 @@ export async function leer(id) {
 export function ponerPersona(id, persona) {
   return operar('readwrite', (fichas) => {
     fichas.get(id).onsuccess = (e) => { if (e.target.result) fichas.put({ ...e.target.result, persona }); };
+  });
+}
+
+/** Pasa todas las salidas de una persona a otro nombre. Con de = null, las que no tienen nombre. */
+export function cambiarPersona(de, a) {
+  return operar('readwrite', (fichas) => {
+    fichas.getAll().onsuccess = (e) => {
+      for (const ficha of e.target.result) {
+        if (mismoNombre(ficha.persona, de) && ficha.persona !== a) fichas.put({ ...ficha, persona: a });
+      }
+    };
   });
 }
 

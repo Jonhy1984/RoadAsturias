@@ -2,17 +2,12 @@
 import { anotar, medidas } from './app.js';
 import { PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { VUELTA } from './mundo/pista.js';
+import { guardarPeso, leerPeso } from './perfiles/almacen.js';
 import { Rodada } from './rodada.js';
 
 const $ = (id) => document.getElementById(id);
-const GUARDADO = 'roadasturias.peso';
 
-function leerPeso(texto) {
-  const peso = Number.parseFloat(String(texto).replace(',', '.'));
-  return peso >= 30 && peso <= 200 ? peso : null;
-}
-
-const rodada = new Rodada(performance.now(), leerPeso(localStorage.getItem(GUARDADO)));
+const rodada = new Rodada(performance.now(), leerPeso());
 let vista = null;
 let abierto = false;
 let sitioPintado = 0;
@@ -93,14 +88,20 @@ $('ir-velodromo').addEventListener('click', entrar);
 $('salir-velodromo').addEventListener('click', salir);
 $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
 $('peso').addEventListener('change', () => {
-  rodada.peso = leerPeso($('peso').value);
-  // Se queda solo en este ordenador
-  if (rodada.peso) localStorage.setItem(GUARDADO, String(rodada.peso));
-  else localStorage.removeItem(GUARDADO);
+  // Se queda solo en este ordenador, en el perfil de quien rueda
+  try { guardarPeso(Number.parseFloat($('peso').value.replace(',', '.'))); } catch (error) { anotar(`Peso sin guardar: ${error.message}`); }
+  rodada.peso = leerPeso();
   pintarPeso();
 });
 addEventListener('resize', () => { if (abierto) vista.medir(innerWidth, innerHeight); });
 
 // Los metros siguen contando aunque se esté mirando la pantalla de datos
-setInterval(() => rodar(performance.now()), 1000);
+setInterval(() => {
+  const { estado } = rodar(performance.now());
+  // Con el cronómetro parado puede haber cambiado quién rueda
+  if (estado === 'parada' && leerPeso() !== rodada.peso) {
+    rodada.peso = leerPeso();
+    pintarPeso();
+  }
+}, 1000);
 pintarPeso();

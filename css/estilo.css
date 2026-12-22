@@ -183,6 +183,28 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #entrenos-posibles strong, #entrenos-posibles small { display: block; overflow-wrap: anywhere; }
 #entrenos-posibles small { margin: 2px 0 8px; font-size: .95rem; font-weight: 400; }
 
+/* ---------- Quién rueda ---------- */
+#quien { font-size: 1.3rem; }
+#quien small { font-size: 1rem; font-weight: 400; }
+#quien small:empty { display: none; }
+#quien:disabled { opacity: 1; } /* rodando no se cambia, pero se tiene que leer */
+#dialogo-quien { width: min(720px, 94vw); }
+#personas-posibles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 8px; padding: 0; list-style: none; text-align: center; }
+.persona-posible { display: block; width: 100%; min-height: 120px; }
+.persona-posible[aria-pressed=true] { background: var(--amarillo); }
+.persona-posible strong { display: block; font-size: 1.8rem; overflow-wrap: anywhere; }
+.persona-posible small { font-size: 1rem; font-weight: 400; }
+#ficha-persona { display: grid; justify-items: start; gap: 12px; margin-top: 14px; font-size: 1.1rem; }
+#ficha-persona p { margin: 0; }
+#ficha-persona .manda { justify-content: flex-start; }
+.dato-persona { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-weight: 700; }
+.dato-persona input { min-height: 44px; padding: 6px 10px; font: inherit; color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
+.dato-persona input:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 1px; }
+.dato-persona [type=number] { width: 6em; text-align: right; }
+#ficha-huerfanas input { width: 1.3em; height: 1.3em; vertical-align: -.25em; }
+#ficha-aviso { font-weight: 700; color: var(--rojo); }
+#ficha-aviso:empty { display: none; }
+
 @media (max-width: 760px) {
   #ahora { grid-template-columns: 1fr 1fr; }
   .textos, .intensidad { grid-column: 1 / -1; }

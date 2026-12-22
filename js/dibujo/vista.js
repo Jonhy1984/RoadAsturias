@@ -42,6 +42,25 @@ export class Levantarse {
   }
 }
 
+/** Lo que se refleja en el barniz del muñeco: un cielo claro, el suelo de madera y un foco. Se pinta una sola vez. */
+function crearReflejos(pintor) {
+  const sala = new T.Scene();
+  const cielo = new T.SphereGeometry(10, 24, 16);
+  const colores = [];
+  const [arriba, abajo] = [new T.Color('#a9cfee'), new T.Color('#6b4a28')];
+  const { position } = cielo.attributes;
+  for (let i = 0; i < position.count; i++) colores.push(...abajo.clone().lerp(arriba, T.MathUtils.smoothstep(position.getY(i), -2, 2)));
+  cielo.setAttribute('color', new T.Float32BufferAttribute(colores, 3));
+  sala.add(new T.Mesh(cielo, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+  const foco = new T.Mesh(new T.SphereGeometry(1.6, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(40, 37, 30) }));
+  foco.position.set(-3, 7, 3.5);
+  sala.add(foco);
+  const taller = new T.PMREMGenerator(pintor);
+  const { texture } = taller.fromScene(sala, 0.03);
+  taller.dispose();
+  return texture;
+}
+
 export class Vista {
   camara = 0;
   calidad = 0;
@@ -75,6 +94,7 @@ export class Vista {
     this.sol.shadow.normalBias = 0.008;
     this.velodromo = crearVelodromo();
     this.ciclista = new Ciclista(modelo);
+    this.ciclista.barnizar(crearReflejos(this.pintor));
     this.ciclista.grupo.rotation.order = 'YXZ';
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
     // La sombra de los PC modestos: una mancha debajo de la bici
