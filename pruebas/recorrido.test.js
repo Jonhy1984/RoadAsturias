@@ -68,6 +68,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-aviles', 1, ['El Molinón']],
   ['vuelta-pravia', 2, ['El Molinón', 'Avilés']],
   ['vuelta-la-colladiella', 2, ['El Molinón', 'El Berrón']],
+  ['vuelta-la-cobertoria', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo']],
 ]) {
   const vuelta = leer(ficha);
   const redonda = new Recorrido(vuelta);
@@ -115,3 +116,21 @@ for (const [ficha, tuneles, dosVeces] of [
     for (const [nombre, s] of vuelta.ficha.sitios) assert.ok(Math.abs(redonda.punto(redonda.alPasar(s)).s - s) < 1, nombre);
   });
 }
+
+test('vuelta-la-cobertoria: se sube al puerto, se da la vuelta arriba y se baja por el otro carril hasta Figaredo', () => {
+  const via = leer('vuelta-la-cobertoria');
+  const recorrido = new Recorrido(via);
+  const { ramal } = via.ficha;
+  const [arriba, abajo] = [via.rotondas[ramal.arriba], via.rotondas[ramal.desde]];
+  const cima = recorrido.alPasar(arriba.s[0] - 100);
+  const [sube, baja] = [recorrido.punto(cima - 3000), Array.from({ length: 400 }, (_, i) => recorrido.punto(cima + 3000 + i)).find((p) => p.vuelve && Math.abs(p.s - recorrido.punto(cima - 3000).s) < 1)];
+  assert.equal(sube.vuelve, false);
+  assert.ok(Math.abs(Math.hypot(sube.x - baja.x, sube.z - baja.z) - 3.8) < 1.1);
+  assert.ok(sube.pendiente > 4 && baja.pendiente < -4);
+  // Después de bajar se sigue por la carretera nueva, sin volver a contar la vuelta como hecha
+  const sigue = recorrido.alPasar((ramal.salto + 1) * via.paso + 500);
+  assert.ok(sigue < recorrido.mitad);
+  assert.equal(recorrido.punto(sigue).vuelve, false);
+  const antes = recorrido.punto(sigue - 600);
+  assert.ok(antes.vuelve && Math.hypot(antes.x - abajo.x, antes.z - abajo.z) < 200);
+});
