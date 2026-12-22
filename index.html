@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoadAsturias</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    overflow: hidden;
+    background: #8fd8f5;
+    color: #17324d;
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    text-align: center;
+  }
+  main { position: relative; z-index: 1; padding: 6vh 20px 0; }
+  h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 6.5rem); line-height: 1; }
+  p { margin: 1rem auto 0; max-width: 32em; text-wrap: balance; font-size: clamp(1.1rem, 2.2vw, 1.6rem); }
+  .version { font-size: 1rem; }
+  svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 62vh; overflow: visible; }
+  .rueda { animation: girar 1.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes girar { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>RoadAsturias</h1>
+  <p>¡Puxa! Si lees esto, la página funciona. Ahora falta lo fácil: construir Asturias entera.</p>
+  <p class="version">Versión 0.1</p>
+</main>
+
+<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+  <!-- Montañas -->
+  <path d="M-400 500 L-120 210 L60 360 L300 110 L520 330 L760 70 L1010 340 L1230 180 L1600 500Z" fill="#7d9cc0"/>
+  <path d="M300 110 L352 162 L318 178 L296 160 L262 150Z M760 70 L814 128.3 L776 146 L750 122 L707 125Z" fill="#fff"/>
+  <!-- Prados -->
+  <path d="M-400 500 V370 Q-100 250 220 340 T820 320 T1600 330 V500Z" fill="#6cc05a"/>
+  <path d="M-400 500 V420 Q100 340 600 400 T1600 390 V500Z" fill="#4da647"/>
+  <!-- Carretera -->
+  <rect x="-400" y="440" width="2000" height="60" fill="#4a5058"/>
+  <path d="M-400 472 H1600" stroke="#fff" stroke-width="5" stroke-dasharray="44 30"/>
+  <!-- Ciclista -->
+  <g transform="translate(600 396)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g id="rueda-trasera" class="rueda" stroke="#17324d">
+      <circle cx="-62" cy="14" r="40" stroke-width="8"/>
+      <path d="M-62 -26 V54 M-102 14 H-22" stroke-width="2.5"/>
+    </g>
+    <g id="rueda-delantera" class="rueda" stroke="#17324d">
+      <circle cx="68" cy="14" r="40" stroke-width="8"/>
+      <path d="M68 -26 V54 M28 14 H108" stroke-width="2.5"/>
+    </g>
+    <path d="M-62 14 L-30 -46 L44 -46 L0 18 Z M0 18 L-34 -58 M68 14 L42 -60 L60 -64" stroke="#e5383b" stroke-width="8"/>
+    <path d="M-34 -66 L12 -28 L4 24 L20 24" stroke="#17324d" stroke-width="15"/>
+    <path d="M-34 -70 L18 -116" stroke="#ffd23f" stroke-width="32"/>
+    <path d="M18 -112 L36 -80 L60 -68" stroke="#f2b48c" stroke-width="12"/>
+    <circle cx="42" cy="-142" r="21" fill="#f2b48c"/>
+    <path d="M18 -146 A25 25 0 0 1 68 -146 Z" fill="#e5383b" stroke="#e5383b" stroke-width="5"/>
+    <circle cx="53" cy="-138" r="3" fill="#17324d"/>
+    <path d="M48 -129 Q54 -125 59 -130" stroke="#17324d" stroke-width="3"/>
+  </g>
+</svg>
+</body>
+</html>
