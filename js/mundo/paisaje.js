@@ -2,7 +2,9 @@
 import * as T from '../terceros/three.module.min.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
+import { crearEstatua } from './estatua.js';
 import { crearPaisanaje } from './paisanaje.js';
+import { Recorrido } from './recorrido.js';
 
 /** Azar siempre igual: el mismo sitio sale igual todos los días. */
 function dado(semilla) {
@@ -237,13 +239,18 @@ function crearCalzada(via) {
   const asfalto = new T.MeshLambertMaterial({ map: texturaAsfalto(true) });
   const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
   const cuneta = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const { rotonda } = via.ficha;
   const poner = (g, m, sombra = true) => {
     const o = new T.Mesh(g, m);
     o.receiveShadow = sombra;
     grupo.add(o);
   };
-  const tramos = rotonda ? [[0, rotonda.s[0] + 9], [rotonda.s[1] - 9, via.largo]] : [[0, via.largo]];
+  // Cada rotonda parte la carretera; si está al final, ahí se acaba
+  const tramos = [[0, via.largo]];
+  for (const { s: [entra, sale] } of via.rotondas) {
+    const [desde] = tramos.pop();
+    tramos.push([desde, sale >= via.largo - 1 ? via.largo : entra + 9]);
+    if (sale < via.largo - 1) tramos.push([sale - 9, via.largo]);
+  }
   for (const [desde, hasta] of tramos) {
     for (let a = desde; a < hasta - 0.5; a += 240) {
       const b = Math.min(hasta, a + 240);
@@ -260,19 +267,25 @@ function crearCalzada(via) {
       }
     }
   }
-  if (rotonda) {
-    const { x, z, y, radio } = rotonda;
+  for (const { x, z, y, radio, dentro, fuera } of via.rotondas) {
+    const isleta = radio - dentro;
     const vuelta = Array.from({ length: 97 }, (_, i) => (i / 96) * Math.PI * 2);
     const aro = (rs, ys) => vuelta.map((a) => rs.map((r, i) => [x + Math.cos(a) * r, y + ys[i], z + Math.sin(a) * r]).reverse());
-    poner(tira(aro([radio - 5, radio + 6], [0.03, 0.03]), { uvs: vuelta.map((a) => [[0, (a * radio) / 12], [1, (a * radio) / 12]]) }), liso);
+    poner(tira(aro([isleta, radio + fuera], [0.03, 0.03]), { uvs: vuelta.map((a) => [[0, (a * radio) / 12], [1, (a * radio) / 12]]) }), liso);
     const raya = new T.MeshLambertMaterial({ color: '#fbf8ee' });
-    poner(tira(aro([radio - 4.7, radio - 4.5], [0.045, 0.045])), raya);
-    poner(tira(aro([radio + 6, radio + 9.5], [0, -0.75]), { colores: ['#79b03e', '#a9a583'] }), cuneta);
-    poner(tira(aro([radio - 5.4, radio - 5.4, radio - 5], [0.25, 0.25, 0.25]), { colores: ['#fffdf6', '#fffdf6', '#fffdf6'] }), cuneta);
-    poner(tira(aro([radio - 5, radio - 5], [0.25, 0]), { colores: ['#d8d2c4', '#d8d2c4'] }), cuneta);
+    poner(tira(aro([isleta + 0.3, isleta + 0.5], [0.045, 0.045])), raya);
+    poner(tira(aro([radio + fuera - 0.05, radio + fuera + 3.5], [-0.07, -0.75]), { colores: ['#79b03e', '#a9a583'] }), cuneta);
+    poner(tira(aro([isleta - 0.4, isleta - 0.4, isleta], [0.25, 0.25, 0.25]), { colores: ['#fffdf6', '#fffdf6', '#fffdf6'] }), cuneta);
+    poner(tira(aro([isleta, isleta], [0.25, 0]), { colores: ['#d8d2c4', '#d8d2c4'] }), cuneta);
     // La isleta: un montículo verde
-    const isla = [0, 4, 9, 15, 21, radio - 5.4];
-    poner(tira(aro(isla, isla.map((r) => 0.25 + 1.9 * (1 - suave(3, radio - 6, r)))), { colores: isla.map((_, i) => (i < 2 ? '#e8667a' : i === 2 ? '#ffd23f' : '#8cc63f')).reverse() }), cuneta);
+    const isla = [0, 0.15, 0.33, 0.55, 0.78, 1].map((k) => k * (isleta - 0.4));
+    poner(tira(aro(isla, isla.map((r) => 0.25 + 1.9 * (1 - suave(3, isleta - 1, r)))), { colores: isla.map((_, i) => (i < 2 ? '#e8667a' : i === 2 ? '#ffd23f' : '#8cc63f')).reverse() }), cuneta);
+  }
+  // Las entradas y salidas de las rotondas, asfaltadas por donde pasa la bici
+  for (const puntos of new Recorrido(via).giros) {
+    const cada = puntos.filter((_, i) => i % 3 === 0 || i === puntos.length - 1);
+    const borde = (p, l) => [p.x - Math.cos(p.rumbo) * l, p.y + 0.02, p.z + Math.sin(p.rumbo) * l];
+    poner(tira(cada.map((p) => [borde(p, -1.6), borde(p, 1.9)]), { uvs: cada.map((_, i) => [[0, i / 8], [0.5, i / 8]]) }), liso);
   }
   // Las otras carreteras, sin rayas, tumbadas sobre el terreno
   for (const [ancho, ...puntos] of via.ficha.otras) {
@@ -637,6 +650,45 @@ function crearCarteles(via) {
     cartel.rotation.y = p.rumbo + Math.PI + 0.12;
     grupo.add(cartel);
   }
+  // En la rotonda del final, una flecha en la esquina de cada salida que se sabe adónde va
+  for (const [nombre, cual, angulo] of via.ficha.flechas ?? []) {
+    const r = via.rotondas[cual];
+    const a = angulo - 7 / r.radio;
+    const flecha = crearFlecha(nombre);
+    const [x, z] = [r.x + Math.cos(a) * (r.radio + r.fuera + 2.6), r.z + Math.sin(a) * (r.radio + r.fuera + 2.6)];
+    flecha.position.set(x, Math.max(r.y - 0.5, via.suelo(x, z)), z);
+    flecha.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+    grupo.add(flecha);
+  }
+  return grupo;
+}
+
+/** Flecha de dirección, blanca y apuntando a la derecha. */
+function crearFlecha(nombre) {
+  const grupo = new T.Group();
+  const [ancho, alto] = [nombre.length * 0.2 + 1, 0.56];
+  const dibujo = lamina(Math.round(ancho * 300), Math.round(alto * 300), (l, w, h) => {
+    const silueta = (m) => {
+      l.beginPath();
+      [[m, m], [w - h * 0.5, m], [w - m * 1.4, h / 2], [w - h * 0.5, h - m], [m, h - m]].forEach(([x, y], i) => (i ? l.lineTo(x, y) : l.moveTo(x, y)));
+      l.closePath();
+      l.fill();
+    };
+    l.fillStyle = '#15181d';
+    silueta(0);
+    l.fillStyle = '#ffffff';
+    silueta(11);
+    l.fillStyle = '#15181d';
+    l.textAlign = 'center';
+    l.textBaseline = 'middle';
+    l.font = `800 98px ${LETRA}`;
+    l.fillText(nombre, (w - h * 0.35) / 2, h / 2 + 5, w - h);
+  });
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5, side: T.DoubleSide }));
+  chapa.position.set(0, 2.2, 0.06);
+  const poste = new T.Mesh(juntar([caja(0.09, 3.4, 0.07, '#9aa3ac', en(-ancho * 0.2, 0.75, 0))]), new T.MeshLambertMaterial({ vertexColors: true }));
+  poste.castShadow = true;
+  grupo.add(chapa, poste);
   return grupo;
 }
 
@@ -720,6 +772,7 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
   const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
   const casas = new Casas(via.datos.casas);
+  via.pavimentar(new Recorrido(via).giros.flat());
   let hecho = 0;
   const pasoAPaso = async (obra, peso) => {
     let paso = obra.next();
@@ -745,7 +798,14 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
   const cielo = crearCielo();
   cielo.scale.setScalar(60000);
   const rebanos = crearRebanos(via, casas, casco);
-  grupo.add(arboles, hierbas, edificios, cielo, ...rebanos.map((r) => r.grupo));
+  const estatuas = via.rotondas.filter((r) => r.estatua).map((r) => {
+    const estatua = crearEstatua(r.estatua);
+    // Sobre el montículo de la isleta y mirando a quien viene de la Madera
+    estatua.position.set(r.x, r.y + 3.4, r.z);
+    estatua.rotation.y = via.punto(r.s[0]).rumbo + Math.PI;
+    return estatua;
+  });
+  grupo.add(arboles, hierbas, edificios, cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
 
@@ -762,8 +822,8 @@ export async function crearPaisaje(via, { casco, avisar = () => {} } = {}) {
       if (r.grupo.visible) r.mover(dt, ciclista);
     }
   }
-  /** Pone a las vacas y al paisano a reflejar lo que hay alrededor. */
-  const barnizar = (reflejos) => rebanos.forEach((r) => r.grupo.traverse(({ material }) => {
+  /** Pone a las vacas, al paisano y a la estatua a reflejar lo que hay alrededor. */
+  const barnizar = (reflejos) => [...rebanos.map((r) => r.grupo), ...estatuas].forEach((o) => o.traverse(({ material }) => {
     if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
   }));
   return { grupo, mover, rebanos, barnizar, cuentas: { arboles: arboles.children.reduce((a, m) => a + m.count, 0), casas: casas.lista.length } };
