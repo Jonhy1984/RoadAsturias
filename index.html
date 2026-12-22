@@ -37,17 +37,22 @@
   </div>
 
   <div class="aparatos">
-    <section id="caja-pedales" class="caja aparato" aria-label="Pedales">
-      <span id="estado-pedales" class="estado">Sin conectar</span>
-      <button id="conectar-pedales" class="principal" type="button">Conectar pedales</button>
-      <button id="todos-pedales" class="discreto" type="button">¿No sale en la lista?</button>
-      <button id="soltar-pedales" class="discreto" type="button" hidden>Desconectar</button>
-    </section>
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
       <span id="estado-rodillo" class="estado">Sin conectar</span>
       <button id="conectar-rodillo" class="principal" type="button">Conectar rodillo</button>
       <button id="todos-rodillo" class="discreto" type="button">¿No sale en la lista?</button>
       <button id="soltar-rodillo" class="discreto" type="button" hidden>Desconectar</button>
+    </section>
+    <section id="caja-pedales" class="caja aparato" aria-label="Quién manda en los vatios">
+      <fieldset class="manda">
+        <legend>Los vatios los mandan</legend>
+        <label><input type="radio" name="manda" value="pedales"><span>Pedales</span></label>
+        <label><input type="radio" name="manda" value="rodillo"><span>Rodillo</span></label>
+      </fieldset>
+      <span id="estado-pedales" class="estado">Sin conectar</span>
+      <button id="conectar-pedales" class="principal" type="button">Conectar pedales</button>
+      <button id="todos-pedales" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-pedales" class="discreto" type="button" hidden>Desconectar</button>
     </section>
     <section id="caja-pulso" class="caja aparato" aria-label="Pulso">
       <span id="estado-pulso" class="estado">Sin conectar</span>

@@ -39,18 +39,27 @@ function crearAparatos(Clase) {
 
 // ---------- De dónde sale cada dato ----------
 
-/**
- * Los pedales mandan desde que se eligen hasta que se desconectan a mano. Si se cortan no se
- * cambia a los vatios del rodillo: se queda sin dato, para no mezclar dos medidores sin avisar.
- */
-function mandaEnVatios() {
-  return aparatos.pedales.estado === 'desconectado' ? 'rodillo' : 'pedales';
+// Se elige a mano, como en Zwift. Si lo elegido se corta no se cambia a lo otro: se queda sin
+// dato, para no mezclar dos medidores sin avisar.
+const GUARDADO = 'roadasturias.manda';
+let manda = localStorage.getItem(GUARDADO) === 'rodillo' ? 'rodillo' : 'pedales';
+
+function elegirQuienManda(clave) {
+  sesion.pausar(performance.now());
+  manda = clave;
+  localStorage.setItem(GUARDADO, clave);
+  anotar(`Los vatios los mandan ${clave === 'pedales' ? 'los pedales' : 'el rodillo'}`);
+  aviso = null;
+  // Si no mandan, los pedales no pintan nada conectados
+  if (clave === 'rodillo') aparatos.pedales.desconectar();
+  actualizar();
 }
 
 function mandaEnCadencia(ahora) {
+  if (manda === 'rodillo') return 'rodillo';
   const { pedales } = aparatos;
   const sinCadencia = pedales.recibiendo(ahora) && pedales.valor('cadencia', ahora) === undefined;
-  return sinCadencia ? 'rodillo' : mandaEnVatios();
+  return sinCadencia ? 'rodillo' : 'pedales';
 }
 
 // ---------- Vigilancia ----------
@@ -101,29 +110,30 @@ function pintarDato(id, valor) {
 }
 
 function textoOrigen(clave) {
-  if (aparatos[clave].estado === 'desconectado') return '';
   return clave === 'pedales' ? 'de los pedales' : 'del rodillo';
 }
 
 function pintar(ahora) {
   const { rodillo, pulso } = aparatos;
-  const deVatios = mandaEnVatios();
   const deCadencia = mandaEnCadencia(ahora);
-  pintarDato('vatios', aparatos[deVatios].valor('vatios', ahora));
+  pintarDato('vatios', aparatos[manda].valor('vatios', ahora));
   pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
-  $('origen-vatios').textContent = textoOrigen(deVatios);
+  $('origen-vatios').textContent = textoOrigen(manda);
   $('origen-cadencia').textContent = textoOrigen(deCadencia);
-  const otros = deVatios === 'pedales' ? rodillo.valor('vatios', ahora) : undefined;
+  const otros = manda === 'pedales' ? rodillo.valor('vatios', ahora) : undefined;
   $('comparar').textContent = otros === undefined ? '' : ` (el rodillo marca ${Math.round(otros)})`;
   pintarDato('pulso', pulso.valor('contacto', ahora) === false ? undefined : pulso.valor('pulso', ahora));
 
+  document.querySelector(`[name=manda][value=${manda}]`).checked = true;
   for (const [clave, aparato] of Object.entries(aparatos)) {
+    const sobra = clave === 'pedales' && manda === 'rodillo';
     const suelto = aparato.estado === 'desconectado';
     const caja = $(`caja-${clave}`);
     caja.dataset.estado = aparato.estado === 'conectado' && !aparato.recibiendo(ahora) ? 'mudo' : aparato.estado;
     $(`estado-${clave}`).textContent = textoEstado(aparato, ahora);
-    $(`conectar-${clave}`).hidden = !suelto;
-    $(`todos-${clave}`).hidden = !suelto || simulando;
+    $(`estado-${clave}`).hidden = sobra;
+    $(`conectar-${clave}`).hidden = !suelto || sobra;
+    $(`todos-${clave}`).hidden = !suelto || simulando || sobra;
     $(`soltar-${clave}`).hidden = suelto;
   }
 
@@ -133,7 +143,7 @@ function pintar(ahora) {
   $('pausar').hidden = sesion.estado !== 'en marcha';
   $('seguir').hidden = sesion.estado !== 'pausada';
   $('parar').hidden = sesion.estado === 'parada';
-  const listo = aparatos[deVatios].recibiendo(ahora);
+  const listo = aparatos[manda].recibiendo(ahora);
   $('empezar').disabled = !listo;
   $('seguir').disabled = !listo;
 
@@ -210,6 +220,10 @@ for (const clave of Object.keys(FRASES)) {
   $(`soltar-${clave}`).addEventListener('click', () => soltar(clave));
 }
 
+for (const opcion of document.querySelectorAll('[name=manda]')) {
+  opcion.addEventListener('change', () => elegirQuienManda(opcion.value));
+}
+
 function accion(id, hacer) {
   $(id).addEventListener('click', () => {
     aviso = null;
@@ -231,9 +245,11 @@ accion('simular', () => {
   sesion.parar(performance.now());
   simulando = true;
   crearAparatos(AparatoSimulado);
-  for (const clave of Object.keys(aparatos)) conectar(clave);
+  for (const clave of Object.keys(aparatos)) {
+    if (clave !== 'pedales' || manda === 'pedales') conectar(clave);
+  }
 });
-accion('cortar', () => aparatos[mandaEnVatios()].simularCorte());
+accion('cortar', () => aparatos[manda].simularCorte());
 $('salir-simulado').addEventListener('click', () => location.reload());
 
 $('copiar').addEventListener('click', async () => {

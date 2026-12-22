@@ -107,6 +107,8 @@ try {
   await p.evaluate(() => { falso.cancelar = false; });
   paso('Cerrar la ventana sin elegir no da error');
 
+  await p.check('[name=manda][value=rodillo]', { force: true });
+  assert.equal(await p.isVisible('#conectar-pedales'), false);
   await p.click('#conectar-rodillo');
   await p.click('#conectar-pulso');
   await texto(p, 'vatios', '^250$');
@@ -142,8 +144,13 @@ try {
   assert.equal(await p.textContent('#cortes'), '2');
   paso('Una banda muda cuenta como corte, deja seguir sin ella y se rehace la conexión');
 
+  await p.check('[name=manda][value=pedales]', { force: true });
+  await texto(p, 'vatios', '^--$'); // aún sin conectar: no se cuelan los del rodillo
+  assert.equal(await p.isVisible('#seguir'), true);
+  assert.equal(await p.isDisabled('#seguir'), true);
   await p.click('#conectar-pedales');
   await texto(p, 'vatios', '^260$');
+  await p.click('#seguir');
   await texto(p, 'origen-vatios', 'de los pedales');
   await texto(p, 'comparar', 'el rodillo marca 250');
   await texto(p, 'cadencia', '^90$');
@@ -161,9 +168,14 @@ try {
   await p.click('#seguir');
   assert.equal(await p.textContent('#cortes'), '3');
   await p.click('#soltar-pedales');
+  await texto(p, 'vatios', '^--$');
+  await p.click('#conectar-pedales');
+  await texto(p, 'vatios', '^260$');
+  await p.check('[name=manda][value=rodillo]', { force: true });
   await texto(p, 'vatios', '^250$');
+  assert.equal(await p.evaluate(() => falso.aparatos.pedales.gatt.connected), false);
   await texto(p, 'origen-vatios', 'del rodillo');
-  paso('Si se cortan los pedales no se cuelan los vatios del rodillo, salvo que se desconecten a mano');
+  paso('Si se cortan los pedales no se cuelan los vatios del rodillo, salvo que se elija el rodillo');
 
   await p.click('#soltar-rodillo');
   await texto(p, 'estado-rodillo', 'Sin conectar');
@@ -180,6 +192,8 @@ try {
   assert.equal(await p.evaluate(() => falso.peticiones.at(-1).acceptAllDevices), true);
   await p.click('#conectar-rodillo');
   await texto(p, 'vatios', '^250$');
+  await p.reload();
+  assert.equal(await p.isChecked('[name=manda][value=rodillo]'), true);
   assert.deepEqual(p.errores, []);
   paso('Tras tres intentos fallidos se explica, y se puede volver a probar');
   await p.close();
@@ -204,7 +218,7 @@ try {
   p = await abrir({ viewport: { width: 390, height: 844 } });
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.click('#conectar-rodillo');
-  await texto(p, 'vatios', '^250$');
+  await texto(p, 'comparar', '250');
   await foto(p, 'movil');
   paso('Cabe en el móvil');
 } finally {
