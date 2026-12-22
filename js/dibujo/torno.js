@@ -32,6 +32,7 @@ export function superficie(sitio, vueltas, anillos) {
   g.setAttribute('position', new T.Float32BufferAttribute(puntos, 3));
   g.setAttribute('uv', new T.Float32BufferAttribute(dibujo, 2));
   g.setIndex(caras);
+  g.userData.rejilla = { vueltas, anillos };
   g.computeVertexNormals();
   // La costura, donde se juntan el principio y el final de la vuelta, no se tiene que notar
   const n = g.attributes.normal;
@@ -44,6 +45,22 @@ export function superficie(sitio, vueltas, anillos) {
     n.setXYZ(a + vueltas, ...suma);
   }
   return g;
+}
+
+/** La misma pieza con la cuarta parte de triángulos, para lo que se ve de lejos o se repite mucho. */
+export function aligerar(g) {
+  const { vueltas, anillos } = g.userData.rejilla;
+  const caras = [];
+  for (let i = 0; i < anillos; i += 2) {
+    for (let j = 0; j < vueltas; j += 2) {
+      const a = i * (vueltas + 1) + j;
+      const b = a + 2 * (vueltas + 1);
+      caras.push(a, b, a + 2, b, b + 2, a + 2);
+    }
+  }
+  const ligera = g.clone();
+  ligera.setIndex(caras);
+  return ligera;
 }
 
 /**
