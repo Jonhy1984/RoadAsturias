@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import {
-  LIMITES, TIPOS, bloqueNuevo, cambiarUnidad, duracion, entrenoNuevo, formatoDuracion, leerEntreno, tramos,
+  LIMITES, TIPOS, bloqueNuevo, cambiarUnidad, duracion, entrenoNuevo, formatoDuracion, leerEntreno, porZonas, tramos, zona,
 } from '../js/entrenos/modelo.js';
 
 const base = (bloques, unidad = 'ftp') => ({ version: 1, nombre: 'Prueba', carpeta: 'umbral', unidad, bloques });
@@ -61,6 +61,26 @@ test('Los de serie valen, van en % de FTP y están todos en el índice', async (
     assert.deepEqual(leerEntreno(dato), dato);
     assert.equal(dato.unidad, 'ftp');
   }
+});
+
+test('Las zonas cortan donde las de Zwift, y la séptima pasa del 150 %', () => {
+  const bordes = [[20, 1], [59, 1], [60, 2], [75, 2], [76, 3], [89, 3], [90, 4], [104, 4], [105, 5], [118, 5], [119, 6], [150, 6], [151, 7], [300, 7]];
+  for (const [valor, esperada] of bordes) {
+    assert.equal(zona(valor, 'ftp'), esperada, `${valor} %`);
+    assert.equal(zona(valor * 2, 'w', 200), esperada, `${valor * 2} W con FTP 200`);
+  }
+  assert.equal(zona(200, 'w', undefined), undefined);
+});
+
+test('Una rampa se parte donde cambia de zona, suba o baje, sin huecos', () => {
+  const rampa = { inicio: 100, segundos: 600, desde: 50, hasta: 100 };
+  const sube = porZonas(rampa, 'ftp');
+  assert.deepEqual(sube.map((t) => t.zona), [1, 2, 3, 4]);
+  assert.deepEqual(sube.map((t) => Math.round(t.inicio)), [100, 220, 412, 580]);
+  assert.equal(sube.reduce((s, t) => s + t.segundos, 0).toFixed(6), '600.000000');
+  assert.deepEqual(porZonas({ ...rampa, desde: 200, hasta: 100 }, 'w', 200).map((t) => t.zona), [4, 3, 2, 1]);
+  assert.deepEqual(porZonas({ ...rampa, hasta: 50 }, 'ftp').map((t) => t.zona), [1]);
+  assert.deepEqual(porZonas({ ...rampa, desde: 200, hasta: 100 }, 'w').map((t) => t.zona), [undefined]);
 });
 
 test('Duraciones legibles', () => {
