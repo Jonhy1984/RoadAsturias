@@ -95,8 +95,8 @@ export function crearCuadro(tinta) {
       tubo([0.17 * lado, 0.995, 0.545], [0.2 * lado, 0.995, 0.585], 0.018, GOMA), tubo([0.2 * lado, 0.995, 0.585], [0.2 * lado, 0.96, 0.645], 0.018, GOMA),
       tubo([0.2 * lado, 0.96, 0.645], [0.2 * lado, 0.895, 0.645], 0.018, GOMA), tubo([0.2 * lado, 0.895, 0.645], [0.2 * lado, 0.855, 0.595], 0.018, GOMA),
       tubo([0.2 * lado, 0.855, 0.595], [0.2 * lado, 0.85, 0.52], 0.018, GOMA),
-      tubo([0.2 * lado, 1.0, 0.59], [0.2 * lado, 1.02, 0.665], 0.022, NEGRO), tubo([0.2 * lado, 1.03, 0.67], [0.2 * lado, 1.055, 0.68], 0.02, NEGRO),
-      perfil([0.205 * lado, 1.01, 0.69], [0.21 * lado, 0.9, 0.7], 0.007, 0.011, PLATA),
+      tubo([0.2 * lado, 0.995, 0.6], [0.2 * lado, 1.015, 0.7], 0.0185, GOMA), tubo([0.2 * lado, 1.018, 0.7], [0.2 * lado, 1.06, 0.722], 0.017, GOMA),
+      perfil([0.2 * lado, 1.02, 0.722], [0.212 * lado, 0.9, 0.7], 0.006, 0.01, NEGRO_CLARO),
     );
   }
   const cuadro = pieza(partes, tinta);
@@ -117,9 +117,9 @@ export function crearRueda(tinta, trasera) {
     // El disco de freno, a la izquierda
     [new T.TorusGeometry(0.066, 0.009, 5, 24), PLATA, en(0.036, 0, 0, { gy: Math.PI / 2, sz: 0.4 })],
   ];
-  for (let i = 0; i < 12; i += 1) {
-    const a = (i * Math.PI) / 6;
-    partes.push([new T.CylinderGeometry(0.0035, 0.0035, 0.23, 4), PLATA, en(0, Math.cos(a) * 0.125, Math.sin(a) * 0.125, { gx: a })]);
+  for (let i = 0; i < 20; i += 1) {
+    const a = (i * Math.PI) / 10;
+    partes.push([new T.CylinderGeometry(0.0022, 0.0022, 0.23, 4), PLATA, en(0, Math.cos(a) * 0.125, Math.sin(a) * 0.125, { gx: a })]);
   }
   // Dos vinilos claros en la llanta, para que se vea girar
   for (const giro of [0.3, 0.3 + Math.PI]) {

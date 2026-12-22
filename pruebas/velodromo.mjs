@@ -32,7 +32,7 @@ const foto = (pagina, nombre) => capturas && pagina.screenshot({ path: join(capt
 
 const pagina = await abrir();
 const pide3D = [];
-pagina.on('request', (p) => { if (/three|dibujo/.test(p.url())) pide3D.push(p.url()); });
+pagina.on('request', (p) => { if (/three|dibujo|modelos/.test(p.url())) pide3D.push(p.url()); });
 await pagina.reload();
 await pagina.waitForTimeout(500);
 assert.equal(pide3D.length, 0, 'el 3D no se carga hasta entrar');

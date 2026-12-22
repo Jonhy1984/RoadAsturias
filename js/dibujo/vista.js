@@ -55,8 +55,11 @@ export class Vista {
   #topeDePantalla = false;
   #inclinacion = 0;
 
-  /** @param avisar se llama con un texto cuando hay algo que apuntar en el informe */
-  constructor(lienzo, avisar = () => {}) {
+  /**
+   * @param modelo el ciclista, de cargarModelo()
+   * @param avisar se llama con un texto cuando hay algo que apuntar en el informe
+   */
+  constructor(lienzo, modelo, avisar = () => {}) {
     this.avisar = avisar;
     this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     this.pintor.shadowMap.enabled = true;
@@ -71,7 +74,7 @@ export class Vista {
     this.sol.shadow.bias = -0.0006;
     this.sol.shadow.normalBias = 0.008;
     this.velodromo = crearVelodromo();
-    this.ciclista = new Ciclista();
+    this.ciclista = new Ciclista(modelo);
     this.ciclista.grupo.rotation.order = 'YXZ';
     this.ojo = new T.PerspectiveCamera(50, 1, 0.1, 900);
     // La sombra de los PC modestos: una mancha debajo de la bici

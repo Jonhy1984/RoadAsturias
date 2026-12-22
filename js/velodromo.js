@@ -56,8 +56,8 @@ async function entrar() {
     boton.textContent = 'Montando la pista…';
     try {
       // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
-      const { Vista } = await import('./dibujo/vista.js');
-      vista = new Vista($('mundo'), anotar);
+      const [{ Vista }, { cargarModelo }] = await Promise.all([import('./dibujo/vista.js'), import('./dibujo/ciclista.js')]);
+      vista = new Vista($('mundo'), await cargarModelo(), anotar);
       anotar(`Velódromo abierto, tarjeta gráfica: ${vista.tarjeta}`);
     } catch (error) {
       anotar(`Velódromo: ${error.name}: ${error.message}`);
