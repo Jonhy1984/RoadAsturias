@@ -1,5 +1,5 @@
 // La salida: a qué velocidad se va, cuántos metros van y en qué punto de la pista.
-import { avanzar, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
+import { avanzar, BICI, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 
 /** Tope por salto, igual que el del cronómetro, para no sumar el rato que el PC estuvo dormido. */
 const SALTO_MAXIMO = 5;
@@ -8,6 +8,8 @@ export class Rodada {
   velocidad = 0; // m/s
   metros = 0; // de la sesión: solo cuenta en marcha
   sitio = 0; // metros desde la meta, sin dar la vuelta al contador
+  /** En carrera: { quieta: en la parrilla o en pausa, rebufo: parte del aire que se nota yendo a rueda }. Si no, null. */
+  carrera = null;
   #estadoAnterior = 'parada';
   #ultimo;
 
@@ -20,6 +22,12 @@ export class Rodada {
 
   vueltas(largo) { return Math.floor(this.metros / largo + 1e-6); }
 
+  /** Parado en un punto de la pista. Los metros de la sesión no se tocan. */
+  colocar(sitio) {
+    this.sitio = sitio;
+    this.velocidad = 0;
+  }
+
   /** @param datos {{ vatios?: number, estado: string, pendiente?: number }} estado del cronómetro: parada, en marcha o pausada; pendiente en % */
   avanzar(ahora, { vatios = 0, estado, pendiente = 0 }) {
     const segundos = Math.min(Math.max(0, (ahora - this.#ultimo) / 1000), SALTO_MAXIMO);
@@ -30,8 +38,11 @@ export class Rodada {
       this.sitio = 0;
     }
     this.#estadoAnterior = estado;
+    // Una carrera en pausa se congela entera: al volver se sigue a la misma velocidad que los rivales
+    if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
+    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? 1) };
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
-    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada' });
+    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
     this.velocidad = paso.velocidad;
     this.sitio += paso.metros;
     if (estado === 'en marcha') this.metros += paso.metros;

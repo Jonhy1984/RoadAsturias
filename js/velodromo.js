@@ -1,5 +1,6 @@
 // Enseña el velódromo detrás de los números y lleva la cuenta de velocidad y vueltas.
 import { anotar, medidas, rodada } from './app.js';
+import { Carreras } from './carreras/pantalla.js';
 import { PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { VUELTA } from './mundo/pista.js';
 import { guardarPeso, leerFtp, leerPeso } from './perfiles/almacen.js';
@@ -28,6 +29,7 @@ function escribir(id, texto) {
 function rodar(ahora) {
   const datos = medidas(ahora);
   rodada.avanzar(ahora, datos);
+  carreras.avanzar(ahora, datos.estado);
   escribir('velocidad', conComa(rodada.velocidad * 3.6, 0));
   escribir('distancia', conComa(rodada.metros / 1000, 2));
   escribir('vueltas', String(rodada.vueltas(VUELTA)));
@@ -45,10 +47,36 @@ function imagen(ahora) {
   // Tras un salto a la meta no hay metros que girar
   const metros = Math.max(0, rodada.sitio - sitioPintado);
   sitioPintado = rodada.sitio;
-  vista.mover(Math.min(milisegundos / 1000, 0.1), { ...datos, ftp, sitio: rodada.sitio, velocidad: rodada.velocidad, metros });
+  vista.mover(Math.min(milisegundos / 1000, 0.1), { ...datos, ftp, sitio: rodada.sitio, velocidad: rodada.velocidad, metros, carril: carreras.carril }, carreras.marcha());
   vista.pintar();
   vista.vigilarFluidez(milisegundos);
 }
+
+/** Los rivales se cargan solo para correr, y una vez. */
+let rivales = null;
+function traerRivales() {
+  rivales ??= (async () => {
+    const [{ cargarRivales }, { cargarModelo }] = await Promise.all([import('./dibujo/peloton.js'), import('./dibujo/ciclista.js')]);
+    const [modelo, mallas] = await Promise.all([cargarModelo(), cargarRivales()]);
+    await vista.ponerRivales(modelo, mallas);
+  })();
+  rivales.catch(() => { rivales = null; });
+  return rivales;
+}
+
+/** Lo que impide tomar la salida, o null. Si el cronómetro está parado, lo pone en marcha. */
+function pegaDeCarrera() {
+  const { conEntreno, estado } = medidas();
+  if (conEntreno) return 'Tienes un entreno puesto y manda él en el rodillo. Quítalo en la pantalla de datos y vuelve.';
+  if (estado === 'pausada') return 'La sesión está en pausa. Dale antes a Seguir.';
+  if (estado === 'parada') {
+    if ($('empezar').disabled) return $('impedimento').textContent || 'No llegan vatios. Conecta los aparatos en la pantalla de datos, o pulsa allí «Probar sin rodillo».';
+    $('empezar').click();
+  }
+  return null;
+}
+
+const carreras = new Carreras({ rodada, traerRivales, pega: pegaDeCarrera, ftp: leerFtp, registrar: anotar });
 
 async function entrar() {
   const boton = $('ir-velodromo');

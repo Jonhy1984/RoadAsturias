@@ -370,6 +370,7 @@ export function medidas(ahora = performance.now()) {
     cadencia: aparatos[mandaEnCadencia(ahora)].valor('cadencia', ahora),
     estado: sesion.estado,
     pendiente: cuestas.pendienteEn(rodada.metros),
+    conEntreno: Boolean(marcha.entreno),
   };
 }
 

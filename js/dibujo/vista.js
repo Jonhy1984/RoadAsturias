@@ -212,12 +212,12 @@ export class Vista {
    * @param datos {{ sitio, velocidad, vatios, cadencia, metros, ftp }} metros: los avanzados desde la última vez
    * @param rivales uno por corredor, como los pide Peloton.mover()
    */
-  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros, ftp }, rivales = []) {
+  mover(dt, { sitio, velocidad, vatios = 0, cadencia, metros, ftp, carril = CARRIL }, rivales = []) {
     const p = punto(sitio);
     // Si no llega cadencia, se le pone una de paseo para que no ruede tieso
     const giros = cadencia ?? (vatios > 20 ? 85 : 0);
     const { grupo } = this.ciclista;
-    grupo.position.set(...enMadera(sitio, CARRIL));
+    grupo.position.set(...enMadera(sitio, carril));
     // La inclinación que pide la curva a esa velocidad, sin despegarse mucho del peralte
     const justa = Math.atan((velocidad ** 2 * p.curvatura) / 9.81);
     const meta = Math.max(justa, p.peralte * 0.55 * Math.min(1, p.curvatura * 21));
@@ -233,11 +233,11 @@ export class Vista {
     this.velodromo.mover(dt, grupo.position, Math.min(1, vatios / 400));
     this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
-    this.#colocarCamara(dt, sitio, p);
+    this.#colocarCamara(dt, sitio, p, carril);
     this.peloton?.mover(dt, rivales, this.ojo);
   }
 
-  #colocarCamara(dt, sitio, p) {
+  #colocarCamara(dt, sitio, p, carril) {
     const c = this.ciclista.grupo.position;
     let ojo;
     let mira;
@@ -255,7 +255,7 @@ export class Vista {
       grupo.updateMatrix();
       ojo = new T.Vector3(0, this.#altoOjos, 0.03).applyMatrix4(grupo.matrix).toArray();
       // Mira al frente y un poco hacia donde va la curva
-      const lejos = enMadera(sitio + 9, CARRIL);
+      const lejos = enMadera(sitio + 9, carril);
       const frente = [c.x + Math.sin(p.rumbo) * 9, c.y, c.z + Math.cos(p.rumbo) * 9];
       mira = frente.map((v, i) => T.MathUtils.lerp(v, lejos[i], 0.45));
       mira[1] = ojo[1] - 2.4;
@@ -263,7 +263,7 @@ export class Vista {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];
     } else {
-      const [x, y, z] = enMadera(sitio + 4.7, CARRIL - 0.6);
+      const [x, y, z] = enMadera(sitio + 4.7, carril - 0.6);
       ojo = [x, y + 1.35, z];
       mira = [c.x, c.y + 0.95, c.z];
     }
