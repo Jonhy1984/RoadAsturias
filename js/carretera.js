@@ -13,6 +13,7 @@ const estado = { rodado: 0, velocidad: 0, parado: false };
 const RUTAS = [
   { nombre: 'La Madera', archivo: 'gijon-la-pola', hasta: 'La Pola, por El Berrón', km: '47,5', alto: 'Punto más alto: 335 m' },
   { nombre: 'El Infanzón', archivo: 'gijon-la-villa', hasta: 'La Villa, por el Pedroso', km: '58,3', alto: 'Punto más alto: 245 m' },
+  { nombre: 'La Campa', archivo: 'vuelta-la-campa', hasta: 'La Villa, La Pola y la Madera', km: '78,4', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'Avilés', hasta: 'Próximamente' },
 ];
 let via;
@@ -20,7 +21,9 @@ let vista;
 let antes = 0;
 
 function pintarPerfil() {
-  const { y } = via.ficha;
+  const { recorrido } = vista;
+  // La vuelta redonda se enseña según se rueda; las demás, de una punta a otra de la carretera
+  const y = via.ficha.vuelta ? Array.from({ length: 6000 }, (_, i) => recorrido.punto((i / 5999) * recorrido.largo).y) : via.ficha.y;
   const [min, max] = [Math.min(...y) - 15, Math.max(...y) + 10];
   const puntos = [];
   for (let i = 0; i < y.length; i += 20) puntos.push(`${((i / (y.length - 1)) * 1000).toFixed(1)},${(100 - ((y[i] - min) / (max - min)) * 100).toFixed(1)}`);
@@ -47,10 +50,12 @@ function cifras() {
   $('pendiente').textContent = conComa(Math.round(p.pendiente * 10) / 10 + 0, 1);
   $('kilometro').textContent = conComa(estado.rodado / 1000, 1);
   $('altura').textContent = conComa(p.y, 0);
-  const x = (p.s / via.largo) * 1000;
+  const { vuelta, metas } = via.ficha;
+  const x = (vuelta ? estado.rodado / vista.recorrido.largo : p.s / via.largo) * 1000;
   $('aqui').setAttribute('x1', x);
   $('aqui').setAttribute('x2', x);
-  $('sentido').textContent = p.vuelve ? '← de vuelta a Gijón' : `hacia ${via.ficha.destino} →`;
+  if (vuelta) $('sentido').textContent = `hacia ${(p.vuelve ? metas.at(-1) : metas.find(([, s]) => s > p.s) ?? metas.at(-1))[0]} →`;
+  else $('sentido').textContent = p.vuelve ? '← de vuelta a Gijón' : `hacia ${via.ficha.destino} →`;
 }
 
 function imagen(ahora) {
@@ -79,7 +84,7 @@ function elegirRuta() {
       const boton = document.createElement('button');
       boton.type = 'button';
       boton.disabled = !ruta.archivo;
-      for (const [etiqueta, texto] of [['b', ruta.nombre], ['span', ruta.hasta], ['span', ruta.km ? `${ruta.km} km, ida y vuelta` : ''], ['span', ruta.alto ?? '']]) {
+      for (const [etiqueta, texto] of [['b', ruta.nombre], ['span', ruta.hasta], ['span', ruta.km ? `${ruta.km} km, ${ruta.como ?? 'ida y vuelta'}` : ''], ['span', ruta.alto ?? '']]) {
         if (!texto) continue;
         const linea = document.createElement(etiqueta);
         linea.textContent = texto;
@@ -103,8 +108,8 @@ async function empezar() {
   vista = await VistaCarretera.crear($('mundo'), via, modelo, (parte) => { $('cargando').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; });
   pintarPerfil();
   $('total').textContent = `de ${conComa(vista.recorrido.largo / 1000, 1)} km`;
-  for (const [nombre, s] of via.ficha.sitios) $('sitios').add(new Option(nombre, s));
-  $('sitios').add(new Option(`${via.ficha.destino}, para volver`, Math.round(vista.recorrido.mitad)));
+  for (const [nombre, s] of via.ficha.sitios) $('sitios').add(new Option(nombre, Math.round(vista.recorrido.alPasar(s))));
+  $('sitios').add(new Option(via.ficha.vuelta ? 'El Molinón, ya de vuelta' : `${via.ficha.destino}, para volver`, Math.round(vista.recorrido.mitad)));
   $('sitios').addEventListener('change', () => ir(Number($('sitios').value)));
   $('vatios').addEventListener('input', () => { $('vatios-texto').textContent = $('vatios').value; });
   $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });

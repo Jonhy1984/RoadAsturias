@@ -60,3 +60,49 @@ for (const nombre of ['gijon-la-pola', 'gijon-la-villa']) {
     assert.ok(recorrido.punto(recorrido.largo).s < 13);
   });
 }
+
+const vuelta = leer('vuelta-la-campa');
+const redonda = new Recorrido(vuelta);
+
+test('vuelta-la-campa: todo el camino sin saltos, sin quiebros y sin escalones', () => {
+  let antes = redonda.punto(0);
+  let cambios = 0;
+  for (let m = 1; m <= redonda.largo; m += 1) {
+    const p = redonda.punto(m);
+    const paso = Math.hypot(p.x - antes.x, p.z - antes.z);
+    const enTunel = Math.abs(p.s - vuelta.saltoEn) < 3 && paso > 100;
+    if (enTunel) cambios += 1;
+    else {
+      assert.ok(paso < 1.35 && paso > 0.6, `salto de ${paso} m en ${m}`);
+      assert.ok(Math.abs(p.y - antes.y) < 0.16, `escalón en ${m}`);
+      assert.ok(Math.abs(Math.atan2(Math.sin(p.rumbo - antes.rumbo), Math.cos(p.rumbo - antes.rumbo))) < 0.3, `quiebro en ${m}`);
+    }
+    antes = p;
+  }
+  assert.equal(cambios, 1);
+});
+
+test('vuelta-la-campa: isletas a la izquierda, y El Molinón se pisa a la salida y a la llegada', () => {
+  for (const r of vuelta.rotondas) {
+    const pasadas = [];
+    for (let m = 1; m <= redonda.largo; m += 1) {
+      const p = redonda.punto(m);
+      const d = Math.hypot(p.x - r.x, p.z - r.z);
+      assert.ok(d > r.radio - r.dentro + 1, `por encima de la isleta en ${m}`);
+      if (d > r.radio + 2.5) continue;
+      assert.ok((r.x - p.x) * Math.cos(p.rumbo) - (r.z - p.z) * Math.sin(p.rumbo) > 0, `al revés en ${m}`);
+      if (!pasadas.length || m - pasadas.at(-1) > 100) pasadas.push(m);
+      else pasadas[pasadas.length - 1] = m;
+    }
+    assert.equal(pasadas.length, r.nombre === 'El Molinón' ? 2 : 1, r.nombre);
+  }
+});
+
+test('vuelta-la-campa: se acaba en la salida, por el otro carril del Muro', () => {
+  const [ida, llegada] = [redonda.punto(1000), redonda.punto(redonda.largo - 988)];
+  assert.equal(ida.vuelve, false);
+  assert.equal(llegada.vuelve, true);
+  assert.ok(Math.abs(Math.hypot(ida.x - llegada.x, ida.z - llegada.z) - 3.8) < 0.1);
+  assert.ok(redonda.punto(redonda.largo).s < 13);
+  for (const [nombre, s] of vuelta.ficha.sitios) assert.ok(Math.abs(redonda.punto(redonda.alPasar(s)).s - s) < 1, nombre);
+});
