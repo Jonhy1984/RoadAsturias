@@ -1,0 +1,129 @@
+// Un aparato Bluetooth de verdad, a través de Chrome.
+import { Aparato } from './aparato.js';
+
+const LIMITE_CONEXION = 20000;
+const INTENTOS_PRIMERA_VEZ = 3;
+/** Si está conectado pero mudo este tiempo, se rehace la conexión una vez. */
+const MUDO = 15000;
+
+const esperar = (ms) => new Promise((listo) => setTimeout(listo, ms));
+
+function conLimite(promesa, ms) {
+  let reloj;
+  const limite = new Promise((_, fallo) => {
+    reloj = setTimeout(() => fallo(new Error(`sin respuesta en ${ms / 1000} segundos`)), ms);
+  });
+  return Promise.race([promesa, limite]).finally(() => clearTimeout(reloj));
+}
+
+export class AparatoBluetooth extends Aparato {
+  #dispositivo = null;
+  #turno = 0; // cambia al desconectar o elegir otro aparato, y así lo antiguo se descarta
+  #enlazando = false;
+  #rehechoPorMudo = false;
+
+  /** Abre la ventana de Chrome para elegir aparato. Tiene que venir de una pulsación. */
+  async elegir({ todos = false } = {}) {
+    const servicios = this.ficha.fuentes.map((f) => f.servicio);
+    const dispositivo = await navigator.bluetooth.requestDevice(
+      todos
+        ? { acceptAllDevices: true, optionalServices: servicios }
+        : { filters: this.ficha.filtros, optionalServices: servicios },
+    );
+    this.desconectar();
+    this.#dispositivo = dispositivo;
+    this.nombreReal = dispositivo.name || 'sin nombre';
+    this.registrar(`elegido «${this.nombreReal}»`);
+    dispositivo.addEventListener('gattserverdisconnected', this.#alCaer);
+    this.reiniciarLectura();
+    this.ponerEstado('conectando');
+    await this.#enlazar(INTENTOS_PRIMERA_VEZ);
+  }
+
+  desconectar() {
+    this.#turno += 1;
+    this.#enlazando = false;
+    const dispositivo = this.#dispositivo;
+    if (!dispositivo) return;
+    this.#dispositivo = null;
+    dispositivo.removeEventListener('gattserverdisconnected', this.#alCaer);
+    dispositivo.gatt.disconnect();
+    this.registrar('desconectado');
+    this.ponerEstado('desconectado');
+  }
+
+  /** Se llama cada segundo. */
+  vigilar(ahora = performance.now()) {
+    if (this.estado !== 'conectado') return;
+    if (ahora - this.ultimoDato < MUDO) { this.#rehechoPorMudo = false; return; }
+    if (this.#rehechoPorMudo) return;
+    this.#rehechoPorMudo = true;
+    this.registrar('conectado pero mudo: rehago la conexión');
+    this.#reconectar();
+  }
+
+  #alCaer = () => {
+    if (this.#enlazando) return; // el intento en curso ya se entera por su cuenta
+    this.registrar('conexión perdida');
+    this.#reconectar();
+  };
+
+  #reconectar() {
+    this.ponerEstado('reconectando');
+    this.#enlazar(Infinity).catch((error) => this.registrar(`error al reconectar (${error.message})`));
+  }
+
+  async #enlazar(maximo) {
+    const turno = ++this.#turno;
+    const dispositivo = this.#dispositivo;
+    this.#enlazando = true;
+    for (let intento = 1; ; intento += 1) {
+      this.intento = intento;
+      this.avisos.cambio();
+      const prueba = { vigente: true };
+      try {
+        await conLimite(this.#abrir(dispositivo, prueba), LIMITE_CONEXION);
+        if (turno !== this.#turno) return;
+        if (!dispositivo.gatt.connected) throw new Error('se cortó nada más conectar');
+        this.#enlazando = false;
+        this.ultimoDato = performance.now();
+        this.registrar(`conectado (intento ${intento})`);
+        this.ponerEstado('conectado');
+        return;
+      } catch (error) {
+        prueba.vigente = false;
+        if (turno !== this.#turno) return;
+        this.registrar(`intento ${intento} fallido: ${error.name}: ${error.message}`);
+        dispositivo.gatt.disconnect();
+        if (intento >= maximo) {
+          this.desconectar();
+          throw error;
+        }
+        await esperar(Math.min(1000 * 2 ** (intento - 1), 10000));
+        if (turno !== this.#turno) return;
+      }
+    }
+  }
+
+  async #abrir(dispositivo, prueba) {
+    const servidor = await dispositivo.gatt.connect();
+    let enganchadas = 0;
+    let ultimoError;
+    // De una en una: Chrome no admite dos operaciones a la vez con el mismo aparato
+    for (const { id, servicio, caracteristica } of this.ficha.fuentes) {
+      if (!prueba.vigente) return;
+      try {
+        const canal = await (await servidor.getPrimaryService(servicio)).getCharacteristic(caracteristica);
+        canal.addEventListener('characteristicvaluechanged', () => {
+          if (prueba.vigente && dispositivo === this.#dispositivo) this.recibir(id, canal.value);
+        });
+        await canal.startNotifications();
+        enganchadas += 1;
+      } catch (error) {
+        ultimoError = error;
+        this.registrar(`${id} no disponible (${error.name}: ${error.message})`);
+      }
+    }
+    if (!enganchadas) throw ultimoError;
+  }
+}

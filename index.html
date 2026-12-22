@@ -4,35 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoadAsturias</title>
-<style>
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    min-height: 100vh;
-    overflow: hidden;
-    background: #8fd8f5;
-    color: #17324d;
-    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
-    text-align: center;
-  }
-  main { position: relative; z-index: 1; padding: 6vh 20px 0; }
-  h1 { margin: 0; font-size: clamp(2.6rem, 9vw, 6.5rem); line-height: 1; }
-  p { margin: 1rem auto 0; max-width: 32em; text-wrap: balance; font-size: clamp(1.1rem, 2.2vw, 1.6rem); }
-  .version { font-size: 1rem; }
-  svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 62vh; overflow: visible; }
-  .rueda { animation: girar 1.6s linear infinite; transform-box: fill-box; transform-origin: center; }
-  @keyframes girar { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
-</style>
+<link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
 <main>
-  <h1>RoadAsturias</h1>
-  <p>¡Puxa! Si lees esto, la página funciona. Ahora falta lo fácil: construir Asturias entera.</p>
-  <p class="version">Versión 0.1</p>
+  <header>
+    <h1>RoadAsturias</h1>
+    <span id="version">Versión 0.2</span>
+  </header>
+
+  <p id="simulado" class="cinta" hidden>
+    <strong>Simulador: estos datos son de mentira.</strong>
+    <button id="cortar" type="button">Provocar un corte</button>
+    <button id="salir-simulado" type="button">Salir del simulador</button>
+  </p>
+
+  <div class="cajas">
+    <section id="caja-rodillo" class="caja" aria-label="Rodillo">
+      <div class="numeros">
+        <div class="numero"><h2>Vatios</h2><output id="vatios">--</output></div>
+        <div class="numero"><h2>Cadencia</h2><output id="cadencia">--</output></div>
+      </div>
+      <div class="enlace">
+        <span id="estado-rodillo" class="estado">Sin conectar</span>
+        <button id="conectar-rodillo" class="principal" type="button">Conectar rodillo</button>
+        <button id="todos-rodillo" class="discreto" type="button">¿No sale en la lista?</button>
+        <button id="soltar-rodillo" class="discreto" type="button" hidden>Desconectar</button>
+      </div>
+    </section>
+
+    <section id="caja-pulso" class="caja" aria-label="Pulso">
+      <div class="numeros">
+        <div class="numero"><h2>Pulso</h2><output id="pulso">--</output></div>
+      </div>
+      <div class="enlace">
+        <span id="estado-pulso" class="estado">Sin conectar</span>
+        <button id="conectar-pulso" class="principal" type="button">Conectar pulso</button>
+        <button id="todos-pulso" class="discreto" type="button">¿No sale en la lista?</button>
+        <button id="soltar-pulso" class="discreto" type="button" hidden>Desconectar</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="caja crono" aria-label="Cronómetro">
+    <output id="tiempo">00:00</output>
+    <span class="cortes">Cortes: <b id="cortes">0</b></span>
+    <div class="mandos">
+      <button id="empezar" class="principal" type="button" disabled>Empezar</button>
+      <button id="pausar" type="button" hidden>Pausar</button>
+      <button id="seguir" class="principal" type="button" hidden>Seguir</button>
+      <button id="parar" class="parar" type="button" hidden>Parar</button>
+    </div>
+  </section>
+
+  <p id="aviso" role="alert" hidden></p>
+
+  <footer>
+    <button id="simular" class="discreto" type="button">Probar sin rodillo</button>
+    <details>
+      <summary>Detalles técnicos</summary>
+      <button id="copiar" type="button">Copiar informe</button>
+      <pre id="registro"></pre>
+    </details>
+  </footer>
 </main>
 
-<svg viewBox="0 0 1200 500" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <!-- Montañas -->
   <path d="M-400 500 L-120 210 L60 360 L300 110 L520 330 L760 70 L1010 340 L1230 180 L1600 500Z" fill="#7d9cc0"/>
   <path d="M300 110 L352 162 L318 178 L296 160 L262 150Z M760 70 L814 128.3 L776 146 L750 122 L707 125Z" fill="#fff"/>
@@ -62,5 +99,6 @@
     <path d="M48 -129 Q54 -125 59 -130" stroke="#17324d" stroke-width="3"/>
   </g>
 </svg>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>

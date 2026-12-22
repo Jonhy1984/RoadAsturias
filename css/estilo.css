@@ -1,0 +1,98 @@
+:root {
+  --tinta: #17324d;
+  --papel: #fffdf6;
+  --amarillo: #ffd23f;
+  --rojo: #c9252c;
+  --verde: #2f7d32;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #8fd8f5;
+  color: var(--tinta);
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+}
+main {
+  position: relative;
+  z-index: 1;
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: clamp(12px, 2vh, 24px) clamp(12px, 2vw, 32px) 24px;
+  display: grid;
+  gap: clamp(10px, 1.6vh, 18px);
+}
+
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+h1 { margin: 0; font-size: clamp(1.7rem, 3.4vw, 3rem); line-height: 1; }
+h2 { margin: 0; font-size: clamp(1rem, 1.7vw, 1.6rem); }
+
+.caja { background: var(--papel); border: 4px solid var(--tinta); border-radius: 24px; }
+.cajas { display: grid; grid-template-columns: 2fr 1fr; gap: inherit; }
+.numeros { display: flex; text-align: center; }
+.numero { flex: 1 1 0; min-width: 0; padding: clamp(10px, 1.6vh, 18px) 8px 0; }
+.numero output, #tiempo { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+/* Se tiene que leer desde el sillín */
+.numero output { display: block; font-size: clamp(3.6rem, 13vw, 12rem); }
+
+.enlace {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 6px 14px; min-height: 68px; padding: 8px 14px 12px;
+}
+.estado { font-size: 1.05rem; }
+.estado::before {
+  content: ""; display: inline-block; width: .75em; height: .75em; margin-right: .5em; vertical-align: -.06em;
+  border: 2px solid var(--tinta); border-radius: 50%; background: transparent;
+}
+[data-estado="conectado"] .estado::before { background: var(--verde); }
+[data-estado="conectando"] .estado::before { background: var(--amarillo); }
+[data-estado="reconectando"] .estado::before, [data-estado="mudo"] .estado::before { background: var(--rojo); }
+[data-estado="reconectando"], [data-estado="mudo"] { border-color: var(--rojo); }
+
+button {
+  min-height: 44px; padding: 8px 18px; font: inherit; font-size: 1.05rem; font-weight: 700;
+  color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 14px; cursor: pointer;
+}
+button:hover:not(:disabled) { filter: brightness(.94); }
+button:focus-visible, summary:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinta); }
+button:disabled { opacity: .45; cursor: default; }
+.principal { background: var(--amarillo); }
+.parar { background: var(--rojo); color: #fff; }
+.discreto { background: none; border: 0; padding: 8px; font-weight: 400; text-decoration: underline; }
+
+.crono {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px 28px; padding: 10px 20px;
+}
+#tiempo { font-size: clamp(2.4rem, 5vw, 4.4rem); }
+.cortes { font-size: clamp(1.1rem, 1.8vw, 1.5rem); margin-right: auto; }
+.mandos { display: flex; gap: 12px; }
+.mandos button { font-size: 1.3rem; min-height: 58px; padding: 8px 28px; }
+
+#aviso {
+  margin: 0; padding: 14px 20px; border-radius: 18px; border: 4px solid var(--tinta);
+  font-size: clamp(1.2rem, 2.2vw, 1.8rem); font-weight: 700; background: var(--papel);
+}
+#aviso[data-tipo="corte"] { background: var(--rojo); color: #fff; }
+.cinta {
+  margin: 0; padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  background: var(--amarillo); border: 4px dashed var(--tinta); border-radius: 18px;
+}
+
+footer .discreto, details { background: var(--papel); border-radius: 14px; }
+footer .discreto, summary { padding: 11px 14px; }
+footer { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 18px; }
+summary { cursor: pointer; }
+details[open] { flex: 1 1 320px; min-width: 0; background: var(--papel); border: 3px solid var(--tinta); border-radius: 14px; padding: 0 12px 12px; }
+pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
+
+svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: visible; }
+.rueda { animation: girar 1.6s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
+
+@media (max-width: 760px) {
+  .cajas { grid-template-columns: 1fr; }
+  .numero output { font-size: clamp(3.6rem, 23vw, 7rem); }
+}
