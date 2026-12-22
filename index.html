@@ -10,9 +10,10 @@
 <main>
   <header>
     <h1>RoadAsturias</h1>
+    <button id="quien" type="button" aria-haspopup="dialog"><span id="quien-nombre"></span> <small id="quien-datos"></small></button>
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
-    <span id="version">Versión 0.11.1</span>
+    <span id="version">Versión 0.12</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -121,6 +122,39 @@
     <button id="cerrar-lista" type="button">Cerrar</button>
   </div>
   <ul id="entrenos-posibles"></ul>
+</dialog>
+
+<dialog id="dialogo-quien" aria-labelledby="quien-titulo">
+  <div class="cabecera">
+    <h2 id="quien-titulo"></h2>
+    <span></span>
+    <button id="cerrar-quien" type="button">Cerrar</button>
+  </div>
+  <ul id="personas-posibles"></ul>
+  <button id="otra-persona" class="discreto" type="button">+ Otra persona</button>
+  <form id="ficha-persona" novalidate hidden>
+    <label class="dato-persona">Nombre <input id="ficha-nombre" type="text" maxlength="30" autocomplete="off"></label>
+    <label class="dato-persona">FTP en vatios <input id="ficha-ftp" type="number" inputmode="numeric" min="50" max="600" placeholder="--"></label>
+    <p>Si no lo sabes, déjalo vacío. Sin él se puede rodar, pero no hacer entrenos en %.</p>
+    <p id="ficha-antes"><strong>Este FTP es el que ya estaba guardado en este ordenador.</strong> Si no es tuyo, cámbialo.</p>
+    <fieldset class="manda">
+      <legend>Los vatios los mandan</legend>
+      <label><input type="radio" name="ficha-manda" value="pedales"><span>Pedales</span></label>
+      <label><input type="radio" name="ficha-manda" value="rodillo"><span>Rodillo</span></label>
+    </fieldset>
+    <label id="ficha-huerfanas"><input id="ficha-adoptar" type="checkbox"> <span id="ficha-cuantas"></span></label>
+    <p id="ficha-aviso" role="alert"></p>
+    <div class="mandos">
+      <button id="ficha-guardar" class="principal" type="submit">Guardar</button>
+      <button id="ficha-volver" type="button">Volver</button>
+      <button id="ficha-quitar" class="discreto" type="button">Quitar este perfil</button>
+    </div>
+    <div id="seguro-quitar" class="cinta">
+      <strong>Se borran su FTP y sus ajustes. Sus salidas se quedan, con su nombre.</strong>
+      <button id="si-quitar" type="button">Quitar</button>
+      <button id="no-quitar" type="button">No, déjalo</button>
+    </div>
+  </form>
 </dialog>
 
 <svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">

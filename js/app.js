@@ -3,9 +3,10 @@ import { PEDALES, PULSO, RODILLO } from './conexion/aparatos.js';
 import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
-import { leerFtp } from './entrenos/almacen.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
+import { guardarManda, leerFtp, leerManda } from './perfiles/almacen.js';
+import { Quien } from './perfiles/pantalla.js';
 import { recuperar } from './salidas/almacen.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Sesion, formatoTiempo } from './sesion.js';
@@ -22,6 +23,8 @@ let pantallaDespierta = null;
 let tomando = false; // pidiendo el mando al rodillo
 let intentado = false; // si ya se ha pedido en esta conexión
 const marcha = new Marcha({ registrar: anotar, alCambiar: actualizar });
+const quien = new Quien({ alCambiar: cambiarPersona });
+let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
 const FRASES = {
   pedales: { nombre: 'los pedales', perdido: 'Se han perdido los pedales.', reintento: 'Intento recuperarlos solo.', vuelta: 'Han vuelto los pedales.' },
@@ -52,19 +55,38 @@ function crearAparatos(Clase) {
 
 // Se elige a mano, como en Zwift. Si lo elegido se corta no se cambia a lo otro: se queda sin
 // dato, para no mezclar dos medidores sin avisar.
-const GUARDADO = 'roadasturias.manda';
-let manda = localStorage.getItem(GUARDADO) === 'rodillo' ? 'rodillo' : 'pedales';
+let manda = leerManda();
 
 function elegirQuienManda(clave) {
   sesion.pausar(performance.now());
-  manda = clave;
-  localStorage.setItem(GUARDADO, clave);
-  anotar(`Los vatios los mandan ${clave === 'pedales' ? 'los pedales' : 'el rodillo'}`);
   aviso = null;
+  if (!quien.falta) {
+    try { guardarManda(clave); } catch (error) { aviso = { tipo: 'corte', texto: error.message }; }
+  }
+  ponerManda(clave);
+  actualizar();
+}
+
+function ponerManda(clave) {
+  manda = clave;
+  anotar(`Los vatios los mandan ${clave === 'pedales' ? 'los pedales' : 'el rodillo'}`);
   marcha.erg?.olvidarCorreccion();
   // Si no mandan, los pedales no pintan nada conectados
   if (clave === 'rodillo') aparatos.pedales.desconectar();
-  actualizar();
+}
+
+// ---------- Quién rueda ----------
+
+/** Pone el FTP y los vatios de quien se haya elegido. El nombre no va al informe, que se copia y se pega fuera. */
+function cambiarPersona() {
+  persona = quien.perfil?.nombre;
+  if (persona && leerManda() !== manda) ponerManda(leerManda());
+  marcha.refrescar();
+}
+
+/** Con el cronómetro parado, manda lo que diga el almacén: se ha podido cambiar en otra pestaña. */
+function vigilarPersona() {
+  if (sesion.estado === 'parada' && !tomando && quien.perfil?.nombre !== persona) cambiarPersona();
 }
 
 function mandaEnCadencia(ahora) {
@@ -198,6 +220,7 @@ function medidasSalida(ahora) {
     fuente: manda,
     simulada: simulando,
     ftp: leerFtp() ?? null,
+    persona: persona ?? null,
   };
 }
 
@@ -216,6 +239,7 @@ async function recuperarAMedias() {
 
 function actualizar() {
   if (!aparatos.rodillo) return;
+  vigilarPersona();
   const ahora = performance.now();
   revisarCortes(ahora);
   revisarRitmo(ahora);
@@ -294,11 +318,13 @@ function pintar(ahora) {
   $('parar').hidden = sesion.estado === 'parada';
   marcha.pintar(sesion, { tomando });
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno));
+  quien.pintar({ parada: sesion.estado === 'parada' && !tomando });
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
-  const impedimento = sesion.estado === 'parada' ? marcha.impedimento({ rodillo: conRodillo }) : null;
+  const impedimento = sesion.estado !== 'parada' ? null
+    : quien.falta ? 'Antes de empezar, dime arriba quién va a rodar.' : marcha.impedimento({ rodillo: conRodillo });
   $('empezar').disabled = !listo || impedimento !== null;
-  $('empezar').textContent = tomando ? 'Avisando al rodillo…' : 'Empezar';
+  $('empezar').textContent = tomando ? 'Avisando al rodillo…' : persona ? `Empezar como ${persona}` : 'Empezar';
   $('seguir').disabled = !listo || (marcha.erg !== null && !conRodillo);
   $('impedimento').textContent = impedimento ?? '';
 
@@ -477,4 +503,5 @@ crearAparatos(AparatoBluetooth);
 anotar('Página abierta');
 navigator.bluetooth?.getAvailability?.().then((hay) => anotar(`Bluetooth en este PC: ${hay ? 'sí' : 'no o apagado'}`));
 actualizar();
+if (quien.falta) quien.abrir();
 recuperarAMedias();

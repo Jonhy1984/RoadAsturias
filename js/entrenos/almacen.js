@@ -1,8 +1,7 @@
-// Dónde viven los entrenos: los propios y el FTP, en este Chrome; los de serie, en la carpeta entrenos/.
-import { LIMITES, dentro, leerEntreno } from './modelo.js';
+// Dónde viven los entrenos: los propios, en este Chrome y comunes a todos; los de serie, en la carpeta entrenos/.
+import { leerEntreno } from './modelo.js';
 
 const ENTRENOS = 'roadasturias.entrenos';
-const FTP = 'roadasturias.ftp';
 
 /** Los propios, con su id. Se lee cada vez, por si hay otra pestaña abierta. */
 export function propios() {
@@ -43,14 +42,4 @@ export async function deSerie() {
   };
   const archivos = await leer('indice.json');
   return Promise.all(archivos.map(async (archivo) => leerEntreno(await leer(archivo))));
-}
-
-export function leerFtp() {
-  const ftp = Number(localStorage.getItem(FTP));
-  return dentro(ftp, LIMITES.fichaFtp) ? ftp : undefined;
-}
-
-export function guardarFtp(ftp) {
-  if (ftp === undefined) localStorage.removeItem(FTP);
-  else localStorage.setItem(FTP, ftp);
 }

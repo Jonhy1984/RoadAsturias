@@ -1,5 +1,6 @@
 // Hacer un entreno: elegirlo, mandar en el rodillo mientras dura y enseñar por dónde va.
-import { deSerie, leerFtp, propios } from './almacen.js';
+import { leerFtp } from '../perfiles/almacen.js';
+import { deSerie, propios } from './almacen.js';
 import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
 import { barras, claseZona, miniatura } from './grafico.js';
 import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
@@ -38,7 +39,7 @@ export class Marcha {
       this.#alCambiar();
     });
     // El entreno y el FTP se cambian en otra pestaña
-    addEventListener('storage', () => { if (!this.erg) this.#refrescar(); });
+    addEventListener('storage', () => { if (!this.erg) this.refrescar(); });
   }
 
   // ---------- Antes ----------
@@ -57,7 +58,7 @@ export class Marcha {
       const nombre = document.createElement('strong');
       nombre.textContent = entreno.nombre;
       const datos = document.createElement('small');
-      datos.textContent = `${CARPETAS[entreno.carpeta]} · ${formatoDuracion(duracion(entreno))} · ${entreno.id ? 'tuyo' : 'de serie'}`;
+      datos.textContent = `${CARPETAS[entreno.carpeta]} · ${formatoDuracion(duracion(entreno))} · ${entreno.id ? 'vuestro' : 'de serie'}`;
       boton.append(nombre, datos, miniatura(entreno, leerFtp()));
       boton.addEventListener('click', () => {
         $('lista-entrenos').close();
@@ -73,10 +74,11 @@ export class Marcha {
 
   #elegir(entreno) {
     this.entreno = entreno;
-    this.#refrescar();
+    this.refrescar();
   }
 
-  #refrescar() {
+  /** Vuelve a mirar el entreno y el FTP: han cambiado, o rueda otra persona. */
+  refrescar() {
     if (this.entreno?.id) {
       try { this.entreno = propios().find((e) => e.id === this.entreno.id) ?? null; } catch { /* se queda el que había */ }
     }
@@ -173,6 +175,7 @@ export class Marcha {
     $('entreno-datos').textContent = [
       formatoDuracion(duracion(entreno)),
       this.#ftp && entreno.unidad === 'ftp' && `calculado para un FTP de ${this.#ftp} W`,
+      entreno.unidad === 'w' && 'en vatios fijos, los mismos para cualquiera',
       recortados && `lo que pase de ${tope} W se queda en ${tope}`,
     ].filter(Boolean).join(' · ');
   }
