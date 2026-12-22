@@ -1,5 +1,6 @@
 // Por dónde se rueda: ida por la derecha, vuelta a la rotonda del final y regreso por el otro carril.
 // Las que son una vuelta redonda acaban en una rotonda por la que ya se pasó, y de ahí se vuelve a la salida por el otro carril.
+// Con un ramal, a mitad de vuelta se sube a un puerto, se da la vuelta arriba y se baja a la rotonda de la que salía, para seguir por otra carretera.
 // «m» son los metros rodados desde la salida; «s», los metros de la carretera, que a la vuelta van para atrás.
 
 export const CARRIL = 1.9;
@@ -104,7 +105,12 @@ export class Recorrido {
 
   #redonda(rotondas) {
     let s = 0;
-    for (const r of rotondas) {
+    const { ramal } = this.via.ficha;
+    for (const [i, r] of rotondas.entries()) {
+      if (i === ramal?.arriba) {
+        s = this.#subirYBajar(s, r, rotondas[ramal.desde], (ramal.salto + 1) * this.via.paso + COGER);
+        continue;
+      }
       const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
       this.#poner({ tipo: 'ida', desde: s, largo: a - s });
       const paso = new Vuelta(r, this.#ida(a), this.#ida(b), (a + b) / 2);
@@ -118,6 +124,18 @@ export class Recorrido {
     this.mitad = this.largo;
     this.#poner({ tipo: 'giro', giro: cierre, largo: cierre.largo });
     this.#volver(sale, rotondas.slice(0, cierra));
+  }
+
+  /** Del metro «s» a la rotonda de arriba, media vuelta y abajo otra vez, para coger en la otra rotonda la carretera que sigue en «sigue». */
+  #subirYBajar(s, arriba, abajo, sigue) {
+    const [tope, pie] = [arriba.s[1] - COGER, abajo.s[1] + COGER];
+    this.#poner({ tipo: 'ida', desde: s, largo: tope - s });
+    const alto = new Vuelta(arriba, this.#ida(tope), this.#regreso(tope), tope);
+    this.#poner({ tipo: 'giro', giro: alto, largo: alto.largo, vuelve: true });
+    this.#poner({ tipo: 'regreso', desde: tope, largo: tope - pie });
+    const cruce = new Vuelta(abajo, this.#regreso(pie), this.#ida(sigue), pie);
+    this.#poner({ tipo: 'giro', giro: cruce, largo: cruce.largo, vuelve: true });
+    return sigue;
   }
 
   /** Metros rodados al pasar, a la ida, por el metro «s» de la carretera. */
@@ -150,7 +168,7 @@ export class Recorrido {
     const dentro = limitar(m - t.inicio, 0, t.largo);
     if (t.tipo === 'ida') return { ...this.#ida(t.desde + dentro), s: t.desde + dentro, vuelve: false };
     if (t.tipo === 'regreso') return { ...this.#regreso(t.desde - dentro), s: t.desde - dentro, vuelve: true };
-    return { ...t.giro.punto(dentro), s: t.giro.s, vuelve: m > this.mitad };
+    return { ...t.giro.punto(dentro), s: t.giro.s, vuelve: t.vuelve ?? m > this.mitad };
   }
 
   /** Punto a «lado» metros a la derecha del ciclista y «alto» sobre el asfalto. */

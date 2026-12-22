@@ -81,8 +81,11 @@ export class Carretera {
     this.paso = ficha.largo / (x.length - 1);
     const n = x.length;
     // En el túnel que lleva de El Molinón a Roces la carretera salta de un sitio a otro, entre los puntos «salto» y «salto + 1»
-    const { salto } = ficha;
-    const juntos = (i, j) => salto === undefined || (i <= salto) === (j <= salto);
+    const { salto, ramal } = ficha;
+    // Y si hay un ramal (subir a un puerto y bajar por donde se subió), otra vez: de lo alto del puerto a la rotonda de la que salía
+    this.saltos = [salto, ramal?.salto].filter((s) => s !== undefined);
+    const pieza = (i) => this.saltos.filter((s) => i > s).length;
+    const juntos = (i, j) => pieza(i) === pieza(j);
     this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
     this.lagos = (ficha.lagos ?? []).map((l) => {
@@ -147,8 +150,8 @@ export class Carretera {
 
   /** Valor k de una lista visto desde el punto i: al otro lado del salto, lo que habría si siguiera recta. */
   #vecino(lista, k, i) {
-    const { salto } = this.ficha;
-    if (salto === undefined || (k <= salto) === (i <= salto)) return lista[k];
+    const salto = this.saltos.find((s) => (k <= s) !== (i <= s));
+    if (salto === undefined) return lista[k];
     return k > salto ? lista[salto] + (lista[salto] - lista[salto - 1]) * (k - salto) : lista[salto + 1] - (lista[salto + 2] - lista[salto + 1]) * (salto + 1 - k);
   }
 

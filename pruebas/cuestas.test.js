@@ -98,7 +98,8 @@ for (const archivo of readdirSync(carpeta).filter((n) => n.endsWith('.json'))) {
       const pide = dureza.paso(s * 1000, { enMarcha: true, pendiente, vatios: 200, cadencia: 85 });
       if (ultimas.length === 2) assert.ok(pide - ultimas.shift() <= 1.11, `tirón en el metro ${Math.round(m)}`);
       ultimas.push(pide);
-      if (s > 20) lejos.push(Math.abs(pide - pendiente));
+      // En las bajadas de más del 10 % el rodillo no da para más: ahí lo suyo es quedarse en su límite
+      if (s > 20) lejos.push(Math.abs(pide - Math.min(LIMITE.max, Math.max(LIMITE.min, pendiente))));
       maxima = Math.max(maxima, pide);
     }
     lejos.sort((x, y) => x - y);
