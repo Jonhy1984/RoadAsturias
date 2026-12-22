@@ -1,4 +1,5 @@
 // Por dónde se rueda: ida por la derecha, vuelta a la rotonda del final y regreso por el otro carril.
+// Las carreteras que son una vuelta redonda acaban en su primera rotonda, y de ahí se vuelve a la salida.
 // «m» son los metros rodados desde la salida; «s», los metros de la carretera, que a la vuelta van para atrás.
 
 export const CARRIL = 1.9;
@@ -70,6 +71,10 @@ export class Recorrido {
   constructor(via) {
     this.via = via;
     const { rotondas = [] } = via.ficha;
+    if (via.ficha.vuelta) {
+      this.#redonda(rotondas);
+      return;
+    }
     const final = rotondas.find((r) => r.s[1] >= via.largo - 1);
     const tope = final ? final.s[1] - COGER : via.largo - 12;
     this.#poner({ tipo: 'ida', desde: 0, largo: tope });
@@ -87,6 +92,29 @@ export class Recorrido {
       s = a;
     }
     this.#poner({ tipo: 'regreso', desde: s, largo: s - 12 });
+  }
+
+  #redonda(rotondas) {
+    let s = 0;
+    for (const r of rotondas) {
+      const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
+      this.#poner({ tipo: 'ida', desde: s, largo: a - s });
+      const paso = new Vuelta(r, this.#ida(a), this.#ida(b), (a + b) / 2);
+      this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo });
+      s = b;
+    }
+    const [llega, sale] = [this.via.largo - COGER, rotondas[0].s[0] - COGER];
+    this.#poner({ tipo: 'ida', desde: s, largo: llega - s });
+    const cierre = new Vuelta(rotondas[0], this.#ida(llega), this.#regreso(sale), sale);
+    this.mitad = this.largo;
+    this.#poner({ tipo: 'giro', giro: cierre, largo: cierre.largo });
+    this.#poner({ tipo: 'regreso', desde: sale, largo: sale - 12 });
+  }
+
+  /** Metros rodados al pasar, a la ida, por el metro «s» de la carretera. */
+  alPasar(s) {
+    const t = this.#tramos.findLast((o) => o.tipo === 'ida' && o.desde <= s);
+    return t.inicio + Math.min(s - t.desde, t.largo);
   }
 
   /** Las vueltas a las rotondas, punto a punto, para asfaltar por donde se pasa. */
@@ -111,7 +139,7 @@ export class Recorrido {
   punto(m) {
     const t = this.#tramos.findLast((o) => m >= o.inicio) ?? this.#tramos[0];
     const dentro = limitar(m - t.inicio, 0, t.largo);
-    if (t.tipo === 'ida') return { ...this.#ida(dentro), s: dentro, vuelve: false };
+    if (t.tipo === 'ida') return { ...this.#ida(t.desde + dentro), s: t.desde + dentro, vuelve: false };
     if (t.tipo === 'regreso') return { ...this.#regreso(t.desde - dentro), s: t.desde - dentro, vuelve: true };
     return { ...t.giro.punto(dentro), s: t.giro.s, vuelve: m > this.mitad };
   }

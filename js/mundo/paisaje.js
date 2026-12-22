@@ -280,10 +280,9 @@ function crearCalzada(via) {
       const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
       const borde = MEDIO_ANCHO + 0.1;
       poner(tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l) => via.junto(s, l))), { uvs: cortes.map((s) => [[0, s / 12], [1, s / 12]]) }), asfalto);
-      const enPuente = (s) => via.puente && s > via.puente[0] && s < via.puente[1];
       for (const lado of urbano(b - 1) ? [] : [-1, 1]) {
         // Borde de gravilla y hierba que baja hasta meterse en el prau
-        const fila = (s) => [[MEDIO_ANCHO - 0.05, -0.01], [borde + 0.5, -0.05], [borde + 1.4, -0.14], [enPuente(s) ? borde + 1.4 : 8.6, enPuente(s) ? -0.2 : -0.75]].map(([l, y]) => via.junto(s, l * lado, y));
+        const fila = (s) => [[MEDIO_ANCHO - 0.05, -0.01], [borde + 0.5, -0.05], [borde + 1.4, -0.14], [via.enPuente(s) ? borde + 1.4 : 8.6, via.enPuente(s) ? -0.2 : -0.75]].map(([l, y]) => via.junto(s, l * lado, y));
         const orden = (f) => (lado > 0 ? f : f.reverse());
         const tonos = orden(['#b7ad95', '#a9a583', '#86ba45', '#79b03e']);
         poner(tira(cortes.map((s) => orden(fila(s))), { colores: tonos }), cuneta);
@@ -373,9 +372,8 @@ function crearAutovia(via) {
       if (a.y[i] - pie > 2.4) partes.push([new T.CylinderGeometry(0.8, 0.9, a.y[i] - pie, 12), hormigon, en(x, (a.y[i] + pie) / 2 - 0.9, a.z[i])]);
     });
   }
-  if (via.puente) {
+  for (const [desde, hasta] of via.puentes) {
     // El puente por el que pasa la carretera: losa, pretiles y pilas
-    const [desde, hasta] = via.puente;
     const cortes = Array.from({ length: Math.ceil((hasta - desde) / 3) + 1 }, (_, i) => Math.min(hasta, desde + i * 3));
     const l = MEDIO_ANCHO + 1.5;
     grupo.add(new T.Mesh(tira(cortes.map((s) => [[-l, 0.95], [-l, -1.3], [l, -1.3], [l, 0.95]].map(([a, y]) => via.junto(s, a, y))), { colores: [hormigon, '#b4ae9f', '#8f897b', hormigon] }), obra));
@@ -505,10 +503,9 @@ function* crearHierbas(via, casas) {
     for (let n = 0; n < 950; n += 1) {
       const s = desde + azar() * LARGO;
       const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
-      const enPuente = via.puente && s > via.puente[0] - 4 && s < via.puente[1] + 4;
       const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
       const d = via.libre(x, z, 24);
-      if (enPuente || d < 4.9 || via.distanciaAutovia(x, z) < 8 || casas.tocan(x, z, 0.3)) continue;
+      if (via.enPuente(s, 4) || d < 4.9 || via.distanciaAutovia(x, z) < 8 || casas.tocan(x, z, 0.3)) continue;
       // En la cuneta mandan sus propias medidas; más allá, el terreno
       const alto = Math.max(via.suelo(x, z), d < 8.6 ? y - 0.14 - ((d - 5.1) / 3.5) * 0.61 : -99) - 0.03;
       sitio.copy(en(x, alto, z, { gy: azar() * 6, sx: 0.7 + azar() * 0.6, sy: 0.55 + azar() * 0.7, sz: 0.7 + azar() * 0.6 }));
