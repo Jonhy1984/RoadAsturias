@@ -423,9 +423,11 @@ export class Ciclista {
     });
   }
 
-  /** @param datos {{ metros, cadencia, vatios, dePie, giro }} giro: hacia dónde va la curva, de −1 a 1 */
-  mover(dt, { metros = 0, cadencia = 0, vatios = 0, dePie = false, giro = 0 }) {
+  /** @param datos {{ metros, cadencia, vatios, dePie, giro, mareo }} giro: hacia dónde va la curva, de −1 a 1; mareo: lo mal que va, de 0 a 1 */
+  mover(dt, { metros = 0, cadencia = 0, vatios = 0, dePie = false, giro = 0, mareo = 0 }) {
     const e = this.estado;
+    // Por si se había bajado de la bici
+    for (const parte of [this.bici, this.cuerpo]) { parte.position.set(0, 0, 0); parte.rotation.set(0, 0, 0); }
     e.reloj += dt;
     const acercar = (ahora, meta, segundos) => mezclar(meta, ahora, Math.exp(-dt / segundos));
     e.cadencia = acercar(e.cadencia, cadencia, 0.35);
@@ -461,7 +463,7 @@ export class Ciclista {
     cadera.x += -empujaDerecha * dando * 0.028 * alzado;
     cadera.y += golpe * 0.018 * alzado + Math.sin(alzado * Math.PI) * 0.02;
     const inclinacion = mezclar(POSTURAS.sentado.inclinacion, POSTURAS.dePie.inclinacion, alzado)
-      + 0.1 * limitar(esfuerzo - 0.45, 0, 0.8) * (1 - alzado) + golpe * 0.02 * alzado + respira * 0.006;
+      + 0.1 * limitar(esfuerzo - 0.45, 0, 0.8) * (1 - alzado) + golpe * 0.02 * alzado + respira * 0.006 + 0.14 * mareo;
     const ladeo = empujaDerecha * dando * mezclar(0.012 + 0.02 * esfuerzo, 0.05, alzado);
 
     this.pelvis.position.copy(cadera);
@@ -472,31 +474,71 @@ export class Ciclista {
     this.tronco.updateMatrix();
     // La cabeza va por su cuenta: mira al frente, o a la salida de la curva
     this.cabeza.position.copy(CABEZA.sitio).applyMatrix4(this.tronco.matrix);
-    this.cabeza.rotation.set(0.07 + golpe * (0.012 + 0.02 * alzado), giro * 0.28, giro * 0.14);
+    // y con una pájara se le va para los lados
+    this.cabeza.rotation.set(
+      0.07 + golpe * (0.012 + 0.02 * alzado) + mareo * (0.3 + 0.12 * Math.sin(e.reloj * 1.9)),
+      giro * 0.28 + mareo * 0.3 * Math.sin(e.reloj * 1.3), giro * 0.14 + mareo * 0.34 * Math.sin(e.reloj * 1.7),
+    );
 
     if (this.coleta) this.#moverColeta(dt, metros, Math.sin(fase - 0.7) * dando * mezclar(0.45, 1, alzado), golpe);
     for (const l of this.lados) this.#moverLado(l, fase, dando, alzado, esfuerzo);
   }
 
-  #moverLado({ lado, muslo, pierna, pie, brazo, antebrazo, mano }, fase, dando, alzado, esfuerzo) {
+  /**
+   * Lo saca de la bici y lo pone en otra postura. Va siempre después de mover(), que es quien lo deja montado.
+   * Todo en metros desde donde pisa la bici, menos lo del cuerpo, que va desde donde pisa él.
+   * @param postura {{ sitio: [x, y, z], mira, cadera: [x, y, z], inclinacion, ladeo, cabeza: [x, y, z], pies, manos }} mira: hacia dónde, girando a la izquierda;
+   *   pies: sus dos tobillos, y manos, sus dos muñecas, el izquierdo primero: [x, y, z]
+   * @param cuanto de 0, montado, a 1, en la postura
+   */
+  posar({ sitio, mira, cadera, inclinacion = 0, ladeo = 0, cabeza = [0, 0, 0], pies, manos }, cuanto) {
+    const ir = (punto, meta) => punto.lerp(V(...meta), cuanto);
+    const girar = (hueso, ...meta) => { for (const [i, eje] of ['x', 'y', 'z'].entries()) hueso.rotation[eje] = mezclar(hueso.rotation[eje], meta[i], cuanto); };
+    this.cuerpo.position.set(...sitio).multiplyScalar(cuanto);
+    this.cuerpo.rotation.y = mira * cuanto;
+    ir(this.pelvis.position, cadera);
+    girar(this.pelvis, inclinacion * 0.5, 0, ladeo);
+    this.tronco.position.copy(this.pelvis.position);
+    girar(this.tronco, inclinacion, 0, -ladeo * 0.5);
+    this.pelvis.updateMatrix();
+    this.tronco.updateMatrix();
+    this.cabeza.position.copy(CABEZA.sitio).applyMatrix4(this.tronco.matrix);
+    girar(this.cabeza, ...cabeza);
+    const [plano, recto] = [new T.Quaternion(), V(0, 0, 1)];
+    this.lados.forEach((l, i) => {
+      ir(l.pie.position, pies[i]);
+      l.pie.quaternion.slerp(plano.setFromAxisAngle(V(0, 1, 0), 0.2 * l.lado), cuanto);
+      ir(l.mano.position, manos[i]);
+      this.#doblarLado(l, V(0.06 * l.lado, mezclar(0.25, 0, cuanto), 1), V(mezclar(0.42, 0.75, cuanto) * l.lado, -0.9, mezclar(-0.25, -0.5, cuanto)));
+      // La mano sigue la línea del antebrazo
+      const brazo = V(0, 0, 0).subVectors(l.mano.position, l.antebrazo.position).normalize();
+      l.mano.quaternion.slerp(plano.setFromUnitVectors(recto, brazo), cuanto);
+    });
+  }
+
+  /** Con el pie y la mano ya en su sitio, dobla la rodilla y el codo hacia esas guías. */
+  #doblarLado({ lado, muslo, pierna, pie, brazo, antebrazo, mano }, haciaRodilla, haciaCodo) {
+    const ingle = V(INGLE.x * lado, INGLE.y, INGLE.z).applyMatrix4(this.pelvis.matrix);
+    const rodilla = doblar(ingle, pie.position, LARGO.muslo, LARGO.pierna, haciaRodilla);
+    apuntar(muslo, ingle, rodilla);
+    apuntar(pierna, rodilla, pie.position);
+    const hombro = V(HOMBRO.x * lado, HOMBRO.y, HOMBRO.z).applyMatrix4(this.tronco.matrix);
+    const flexion = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, haciaCodo);
+    apuntar(brazo, hombro, flexion);
+    apuntar(antebrazo, flexion, mano.position);
+  }
+
+  #moverLado(huesos, fase, dando, alzado, esfuerzo) {
+    const { lado, pie, mano } = huesos;
     const f = lado < 0 ? fase : fase + Math.PI;
-    const aSuLado = (v) => V(v.x * lado, v.y, v.z);
     // Tobillo: el talón baja al empujar y sube al recoger
     const punta = mezclar(0.2, 0.2 - 0.26 * Math.sin(f - 0.35), dando) + 0.12 * alzado;
     pie.quaternion.setFromAxisAngle(LADO, punta);
     pie.position.copy(TOBILLO).applyQuaternion(pie.quaternion)
       .add(V(SEPARACION_PIES * lado, PEDALIER[1] + Math.cos(f) * BIELA, Math.sin(f) * BIELA)).applyMatrix4(this.bici.matrix);
     pie.quaternion.premultiply(this.bici.quaternion);
-    const ingle = aSuLado(INGLE).applyMatrix4(this.pelvis.matrix);
-    const rodilla = doblar(ingle, pie.position, LARGO.muslo, LARGO.pierna, V(0.06 * lado, 0.25, 1));
-    apuntar(muslo, ingle, rodilla);
-    apuntar(pierna, rodilla, pie.position);
-
-    mano.position.copy(aSuLado(MUNECA)).applyMatrix4(this.bici.matrix);
+    mano.position.set(MUNECA.x * lado, MUNECA.y, MUNECA.z).applyMatrix4(this.bici.matrix);
     mano.quaternion.copy(this.bici.quaternion);
-    const hombro = aSuLado(HOMBRO).applyMatrix4(this.tronco.matrix);
-    const flexion = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, V((0.42 + 0.4 * alzado) * lado, -0.9, -0.25 - 0.1 * esfuerzo));
-    apuntar(brazo, hombro, flexion);
-    apuntar(antebrazo, flexion, mano.position);
+    this.#doblarLado(huesos, V(0.06 * lado, 0.25, 1), V((0.42 + 0.4 * alzado) * lado, -0.9, -0.25 - 0.1 * esfuerzo));
   }
 }
