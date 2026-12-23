@@ -1,6 +1,5 @@
 // El mundo por zonas: se monta lo que hay alrededor del ciclista y lo que viene, y se tira lo que queda muy atrás.
 import * as T from '../terceros/three.module.min.js';
-import { Turno } from './turno.js';
 
 const DE_PRIMERAS = 1500; // metros a la redonda que tienen que estar antes de echar a rodar
 const MONTAR = 4500;
@@ -76,9 +75,14 @@ export class Zonas {
   faltan(sitio, radio = DE_PRIMERAS) { return this.#zonas.filter((z) => !z.piezas && this.#lejos(z, [sitio]) < radio).length; }
 
   /** Deja listo todo lo que rodea a un sitio. */
-  preparar(sitio, avisar = () => {}, turno = new Turno()) {
+  async preparar(sitio, avisar = () => {}) {
     const total = this.faltan(sitio);
-    const zonas = this;
-    return turno.hacer((function* obra() { while (zonas.#avanzar([sitio], DE_PRIMERAS)) yield; }()), () => avisar(1 - this.faltan(sitio) / total));
+    let desde = performance.now();
+    while (this.#avanzar([sitio], DE_PRIMERAS)) {
+      if (performance.now() - desde < 60) continue;
+      avisar(1 - this.faltan(sitio) / total);
+      await new Promise((r) => { setTimeout(r); });
+      desde = performance.now();
+    }
   }
 }
