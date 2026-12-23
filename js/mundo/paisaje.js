@@ -10,6 +10,7 @@ import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { traerFiestas } from './fechas.js';
 import { crearEscanciador, crearFigura } from './figuras.js';
+import { crearLugar } from './lugar/lugar.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido, apartar } from './recorrido.js';
 import { Turno } from './turno.js';
@@ -1005,8 +1006,9 @@ function* armar(via, casco, fiestas) {
   yield 0;
   // Tampoco en medio de las otras carreteras
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
-  const pisado = [...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas];
-  via.pavimentar(pisado);
+  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
+  // Antes que el terreno, que se allana donde van
+  const lugar = crearLugar(via, casas);
   yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
@@ -1018,7 +1020,7 @@ function* armar(via, casco, fiestas) {
   // Lo de las fiestas busca sitio antes que los árboles
   const repartos = [];
   for (const { repartir: buscar, toca } of fiestas) repartos.push(yield* parte(sinRomper(buscar(via, casas, toca), { pisado: [] }), 0.02));
-  if (repartos.length) via.pavimentar([...pisado, ...repartos.flatMap((r) => r.pisado)]);
+  for (const { x, z } of repartos.flatMap((r) => r.pisado)) via.pisado.anadir(x, z);
   const fondo = yield* parte(terrenoLejano(via, hierba), 0.08);
   const { grupo: calzada, asfaltar } = yield* parte(crearCalzada(via), 0.2);
   const gijon = via.ficha.muro ? crearGijon(via) : new T.Group();
@@ -1047,6 +1049,7 @@ function* armar(via, casco, fiestas) {
   const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
+  rebanos.push(...yield* parte(lugar.montar(), 0.26));
   for (const [i, { crear }] of fiestas.entries()) rebanos.push(...yield* parte(sinRomper(crear(via, casas, repartos[i]), []), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
