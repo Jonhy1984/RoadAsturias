@@ -4,6 +4,7 @@ import { bola, caja, en, entre, tubo } from './piezas.js';
 import * as T from '../terceros/three.module.min.js';
 
 const [BLANCO, NEGRO, HAYA, MIMBRE, ROJO, PLATA] = ['#ffffff', '#1b1e24', '#e2b27c', '#c79a56', '#d8322c', '#c3ccd6'];
+const ROSA_CLARO = '#ff9ccb';
 const deLado = (hacer) => [-1, 1].flatMap(hacer);
 const cono = (radio, alto, color, matriz, lados = 12) => [new T.ConeGeometry(radio, alto, lados), color, matriz];
 const rosca = (radio, grueso, color, matriz) => [new T.TorusGeometry(radio, grueso, 8, 24), color, matriz];
@@ -18,7 +19,7 @@ export const ACCESORIOS = {
   boina: { en: 'cabeza', partes: () => [bola(0.15, NEGRO, en(0.012, 0.075, -0.012, { sx: 1, sy: 0.36, sz: 1, gz: -0.12 }), 20), bola(0.012, NEGRO, en(0.02, 0.135, -0.012))] },
   toca: { en: 'cabeza', partes: () => [
     // La cofia blanca, un aro que enmarca la cara, y el velo por detrás
-    rosca(0.098, 0.022, '#fbf8f2', en(0, 0.008, 0.012, { gx: -0.12, sy: 1.12 })),
+    rosca(0.103, 0.024, '#fbf8f2', en(0, 0.008, 0.012, { gx: -0.12, sy: 1.12 })),
     bola(0.122, NEGRO, en(0, 0.022, -0.035, { sy: 1.1 }), 22),
     [new T.CylinderGeometry(0.11, 0.17, 0.24, 16), NEGRO, en(0, -0.09, -0.085, { gx: 0.35, sz: 0.55 })],
   ] },
@@ -48,4 +49,41 @@ export const ACCESORIOS = {
   bateria: { en: 'bici', partes: () => [[new T.CapsuleGeometry(0.052, 0.3, 4, 12), NEGRO, entre([0, 0.4, 0.13], [0, 0.66, 0.39])], bola(0.085, NEGRO, en(0, 0.3, 0, { sx: 0.6 }), 16), caja(0.112, 0.03, 0.05, '#6be36b', entre([0, 0.52, 0.27], [0, 0.56, 0.31]))] },
   pantallona: { en: 'bici', partes: () => [caja(0.46, 0.3, 0.03, NEGRO, en(0, 1.2, 0.66, { gx: -0.35 })), caja(0.42, 0.26, 0.01, '#bfe6f5', en(0, 1.206, 0.644, { gx: -0.35 })), tubo([0, 1.0, 0.58], [0, 1.12, 0.67], 0.018, NEGRO, 7), ...[0.05, 0.1, 0.07, 0.14, 0.09, 0.17].map((alto, i) => caja(0.045, alto, 0.008, ['#2a86e0', '#3fae49', '#f7c600', '#f57c14', '#3fae49', '#e0252d'][i], en(-0.15 + i * 0.06, 1.1 + alto / 2, 0.674 - alto * 0.18, { gx: -0.35 })))] },
   molinillo: { en: 'bici', partes: () => [tubo([0.2, 0.98, 0.58], [0.23, 1.3, 0.6], 0.008, BLANCO, 5), ...[0, 1, 2, 3, 4, 5].map((i) => cono(0.045, 0.13, ['#e2382f', '#ffd23f', '#2a86e0'][i % 3], en(0.23 + Math.sin(i * 1.047) * 0.075, 1.3 + Math.cos(i * 1.047) * 0.075, 0.585, { gz: Math.PI - i * 1.047, sz: 0.25 }), 6))] },
+  // ---------- Más cosas de la cabeza ----------
+  cuernos: { en: 'cabeza', partes: () => deLado((x) => [tubo([0.075 * x, 0.085, 0], [0.13 * x, 0.105, 0.01], 0.017, '#efe4cc'), cono(0.018, 0.075, '#4a3a2c', en(0.143 * x, 0.14, 0.012, { gz: -0.25 * x })), bola(0.035, '#e8a0a0', en(0.13 * x, 0.045, -0.01, { sy: 0.55, sz: 0.5, gz: -0.3 * x }))]) },
+  cresta: { en: 'cabeza', partes: () => [...[[0.075, 0.105, 0.03], [0.03, 0.125, 0.038], [-0.02, 0.128, 0.036], [-0.065, 0.112, 0.028]].map(([z, y, r]) => bola(r, ROJO, en(0, y, z, { sx: 0.4 }))), cono(0.026, 0.075, '#f57c14', en(0, -0.028, 0.135, { gx: Math.PI / 2 })), bola(0.02, ROJO, en(0, -0.075, 0.1, { sy: 1.5 }))] },
+  corona: { en: 'cabeza', partes: () => [[new T.CylinderGeometry(0.075, 0.07, 0.035, 18, 1), '#f7c600', en(0, 0.125, -0.005)], ...[0, 1, 2, 3, 4, 5].map((i) => cono(0.02, 0.05, '#f7c600', en(Math.sin(i * 1.047) * 0.063, 0.162, Math.cos(i * 1.047) * 0.063 - 0.005), 6)), ...[0, 2, 4].map((i) => bola(0.01, ROJO, en(Math.sin(i * 1.047) * 0.075, 0.125, Math.cos(i * 1.047) * 0.075 - 0.005)))] },
+  pluma: { en: 'cabeza', partes: () => [bola(0.03, '#fffdf6', en(0.07, 0.15, -0.045, { sx: 0.3, sy: 2.9, gx: -0.5 })), bola(0.02, ROJO, en(0.07, 0.095, -0.015))] },
+  lampara: { en: 'cabeza', partes: () => [[new T.CylinderGeometry(0.032, 0.026, 0.035, 14), PLATA, en(0, 0.075, 0.115, { gx: Math.PI / 2 - 0.25 })], bola(0.026, '#fff6b8', en(0, 0.079, 0.128, { sz: 0.5 }))] },
+  velo: { en: 'cabeza', partes: () => [[new T.CylinderGeometry(0.1, 0.19, 0.42, 18, 1), '#fffdf6', en(0, -0.12, -0.13, { gx: 0.55, sz: 0.4 })], ...[-0.07, -0.035, 0, 0.035, 0.07].map((x) => bola(0.021, x % 0.07 ? ROSA_CLARO : '#fffdf6', en(x, 0.118 - Math.abs(x) * 0.35, 0.05)))] },
+  flor: { en: 'cabeza', partes: () => [0, 1, 2, 3, 4].map((i) => bola(0.018, ROSA_CLARO, en(0.088 + Math.cos(i * 1.257) * 0.0, 0.07 + Math.sin(i * 1.257) * 0.022, 0.03 + Math.cos(i * 1.257) * 0.022, { sx: 0.5 }))).concat([bola(0.013, '#ffd23f', en(0.096, 0.07, 0.03))]) },
+
+  // ---------- Más cosas a la espalda ----------
+  mochilon: { en: 'tronco', partes: () => [caja(0.4, 0.42, 0.36, '#19b5a5', en(0, 0.24, -0.33)), caja(0.41, 0.04, 0.37, NEGRO, en(0, 0.4, -0.33)), caja(0.2, 0.12, 0.012, '#ffd23f', en(0, 0.22, -0.516)), ...deLado((x) => [tubo([0.11 * x, 0.42, -0.1], [0.11 * x, 0.1, -0.13], 0.016, NEGRO, 6)])] },
+  llave: { en: 'tronco', partes: () => [tubo([0.13, 0.04, -0.17], [-0.1, 0.38, -0.17], 0.02, PLATA), rosca(0.042, 0.017, PLATA, en(0.15, 0.01, -0.17)), ...deLado((x) => [tubo([-0.12 + 0.018 * x, 0.4 + 0.013 * x, -0.17], [-0.145 + 0.036 * x, 0.45 + 0.022 * x, -0.17], 0.015, PLATA, 7)])] },
+  fonendo: { en: 'tronco', partes: () => [rosca(0.09, 0.012, '#1b2433', en(0, 0.45, 0.01, { gx: Math.PI / 2 - 0.27 })), tubo([0.05, 0.41, 0.1], [0.03, 0.22, 0.165], 0.009, '#1b2433', 6), [new T.CylinderGeometry(0.028, 0.028, 0.014, 14), PLATA, en(0.03, 0.2, 0.168, { gx: Math.PI / 2 })]] },
+  gaita: { en: 'tronco', partes: () => [bola(0.15, '#9c1c2b', en(0.12, 0.17, -0.2, { sx: 1.15, sy: 1.25, sz: 0.7 }), 18), tubo([0.05, 0.3, -0.2], [-0.13, 0.95, -0.3], 0.02, '#3a2417'), tubo([-0.11, 0.86, -0.29], [-0.13, 0.95, -0.3], 0.034, '#f1ede4'), tubo([0.19, 0.02, -0.18], [0.27, -0.2, -0.1], 0.016, '#3a2417'), ...[0, 1, 2].map((i) => bola(0.022, '#ffd23f', en(-0.02 - i * 0.022, 0.52 + i * 0.09, -0.27)))] },
+  cencerro: { en: 'tronco', partes: () => [rosca(0.085, 0.015, '#7a3f22', en(0, 0.44, 0.015, { gx: Math.PI / 2 - 0.27 })), [new T.CylinderGeometry(0.035, 0.055, 0.1, 12), '#d4a72c', en(0, 0.33, 0.165, { gx: -0.6 })], bola(0.018, NEGRO, en(0, 0.29, 0.19))] },
+  cana: { en: 'tronco', partes: () => [tubo([0.13, 0.0, -0.17], [-0.16, 1.45, -0.62], 0.011, '#7a5230', 6), tubo([-0.16, 1.45, -0.62], [-0.16, 1.02, -0.85], 0.0035, PLATA, 4), bola(0.05, '#74a7c9', en(-0.16, 0.95, -0.86, { sx: 0.4, sy: 1.6 })), cono(0.035, 0.06, '#74a7c9', en(-0.16, 0.86, -0.86, { sx: 0.4 })), [new T.CylinderGeometry(0.032, 0.032, 0.05, 12), NEGRO, en(0.1, 0.13, -0.2, { gz: Math.PI / 2 })]] },
+  capa: { en: 'tronco', partes: () => [[new T.CylinderGeometry(0.16, 0.36, 0.72, 16, 1, false), ROJO, en(0, 0.13, -0.32, { gx: 0.62, sz: 0.14 })], rosca(0.085, 0.022, ROJO, en(0, 0.45, 0.005, { gx: Math.PI / 2 - 0.27 }))] },
+  flotador: { en: 'tronco', partes: () => [rosca(0.2, 0.062, '#ffd23f', en(0, 0.04, 0.0, { gx: Math.PI / 2, sy: 1.05 })), bola(0.075, '#ffd23f', en(0, 0.18, 0.27)), tubo([0, 0.04, 0.25], [0, 0.15, 0.27], 0.035, '#ffd23f'), cono(0.028, 0.07, '#f57c14', en(0, 0.17, 0.355, { gx: Math.PI / 2 }))] },
+
+  // ---------- Más cosas de la bici ----------
+  cafe: { en: 'bici', partes: () => [[new T.CylinderGeometry(0.05, 0.036, 0.11, 14), '#fffdf6', en(0, 1.09, 0.6)], [new T.CylinderGeometry(0.046, 0.046, 0.006, 14), '#5a3a24', en(0, 1.146, 0.6)], [new T.CylinderGeometry(0.049, 0.043, 0.045, 14), '#7a5230', en(0, 1.085, 0.6, { sx: 1.05, sz: 1.05 })], rosca(0.026, 0.008, '#fffdf6', en(0.055, 1.09, 0.6))] },
+  despertador: { en: 'bici', partes: () => [[new T.CylinderGeometry(0.075, 0.075, 0.05, 20), ROJO, en(0, 1.12, 0.6, { gx: Math.PI / 2 - 0.35 })], ...[1, -1].map((z) => [new T.CylinderGeometry(0.062, 0.062, 0.054, 20), '#fffdf6', en(0, 1.12, 0.6, { gx: Math.PI / 2 - 0.35, sx: 0.98 * z * z })]), ...deLado((x) => [bola(0.032, PLATA, en(0.05 * x, 1.195, 0.57, { sy: 0.7 }))]), tubo([0, 1.12, 0.572], [0, 1.155, 0.56], 0.005, NEGRO, 4), tubo([0, 1.12, 0.572], [0.025, 1.12, 0.572], 0.005, NEGRO, 4)] },
+  timbre: { en: 'bici', partes: () => [bola(0.052, PLATA, en(0.1, 1.04, 0.56, { sy: 0.75 }), 16), bola(0.012, ROJO, en(0.1, 1.085, 0.56))] },
+  placa: { en: 'bici', partes: () => [caja(0.24, 0.24, 0.014, '#2f9e44', en(0, 0.72, -0.5)), caja(0.035, 0.15, 0.02, BLANCO, en(0.04, 0.72, -0.503)), caja(0.1, 0.035, 0.02, BLANCO, en(0.008, 0.662, -0.503)), tubo([0, 0.84, -0.47], [0, 0.86, -0.3], 0.01, PLATA, 5)] },
+  lecheres: { en: 'bici', partes: () => deLado((x) => [[new T.CylinderGeometry(0.095, 0.105, 0.3, 16), PLATA, en(0.17 * x, 0.52, -0.5)], [new T.CylinderGeometry(0.055, 0.09, 0.07, 16), PLATA, en(0.17 * x, 0.7, -0.5)], [new T.CylinderGeometry(0.066, 0.066, 0.035, 16), '#8b949c', en(0.17 * x, 0.75, -0.5)]]) },
+  tabla: { en: 'bici', partes: () => [bola(0.24, '#fffdf6', en(0.3, 0.78, -0.05, { sx: 0.12, sy: 1, sz: 4.1 }), 24), bola(0.1, '#ff5a3c', en(0.315, 0.78, -0.05, { sx: 0.24, sy: 0.6, sz: 8.6 }), 18), cono(0.06, 0.14, NEGRO, en(0.35, 0.8, -0.86, { gz: -Math.PI / 2, sz: 0.3 }))] },
+  selfie: { en: 'bici', partes: () => [tubo([-0.12, 1.0, 0.56], [-0.3, 1.72, 1.05], 0.01, PLATA, 6), caja(0.1, 0.19, 0.016, NEGRO, en(-0.3, 1.78, 1.08, { gx: 0.25, gy: 0.2 })), caja(0.086, 0.165, 0.004, '#bfe6f5', en(-0.302, 1.78, 1.07, { gx: 0.25, gy: 0.2 }))] },
+  pota: { en: 'bici', partes: () => [[new T.CylinderGeometry(0.2, 0.18, 0.22, 20), '#b5202b', en(0, 0.95, -0.62)], [new T.CylinderGeometry(0.205, 0.205, 0.025, 20), '#8f1d1d', en(0, 1.065, -0.62)], [new T.CylinderGeometry(0.03, 0.03, 0.04, 10), NEGRO, en(0, 1.095, -0.62)], ...deLado((x) => [rosca(0.035, 0.011, '#8f1d1d', en(0.21 * x, 0.98, -0.62)), tubo([0.06 * x, 0.34, -0.43], [0.09 * x, 0.84, -0.6], 0.008, PLATA, 5)]), caja(0.26, 0.015, 0.34, PLATA, en(0, 0.835, -0.6))] },
+  ruedines: { en: 'bici', partes: () => deLado((x) => [rosca(0.075, 0.022, NEGRO, en(0.24 * x, 0.1, -0.45, { gy: Math.PI / 2 })), [new T.CylinderGeometry(0.06, 0.06, 0.02, 14), '#ffd23f', en(0.24 * x, 0.1, -0.45, { gz: Math.PI / 2 })], tubo([0.06 * x, 0.34, -0.43], [0.22 * x, 0.11, -0.45], 0.011, PLATA, 6)]) },
+  barraTandem: { en: 'bici', tinte: 'bici', partes: () => [tubo([0, 0.29, -0.02], [0, 0.29, -0.76], 0.026, BLANCO), tubo([0, 0.8, -0.155], [0, 0.88, -0.36], 0.022, BLANCO)] },
+
+  // ---------- Lo que llevan en la mano los de la cuneta ----------
+  movil: { en: 'mano', partes: () => [caja(0.09, 0.17, 0.016, NEGRO, en(0, 0.09, 0.07)), caja(0.076, 0.145, 0.004, '#bfe6f5', en(0, 0.09, 0.06))] },
+  mapa: { en: 'mano', partes: () => [caja(0.46, 0.32, 0.008, '#f3ead2', en(-0.2, 0.1, 0.1, { gx: -0.5 })), ...[[-0.3, 0.13], [-0.18, 0.05], [-0.08, 0.14]].map(([x, y], i) => caja(0.11, 0.05, 0.012, ['#8fce6b', '#74c0fc', '#e2382f'][i], en(x, y, 0.1, { gx: -0.5 })))] },
+  bocata: { en: 'mano', partes: () => [tubo([-0.14, 0.03, 0.09], [0.1, 0.03, 0.09], 0.05, '#d99a4a', 12), caja(0.26, 0.018, 0.1, ROJO, en(-0.02, 0.035, 0.105))] },
+  camara: { en: 'mano', partes: () => [caja(0.17, 0.11, 0.07, NEGRO, en(-0.06, 0.04, 0.08)), [new T.CylinderGeometry(0.04, 0.045, 0.09, 16), '#374151', en(-0.06, 0.04, 0.15, { gx: Math.PI / 2 })], caja(0.05, 0.03, 0.04, PLATA, en(-0.06, 0.11, 0.08))] },
+  bomba: { en: 'mano', partes: () => [tubo([0, -0.3, 0.05], [0, 0.02, 0.05], 0.022, '#8b949c'), tubo([-0.08, 0.04, 0.05], [0.08, 0.04, 0.05], 0.016, NEGRO, 8)] },
 };

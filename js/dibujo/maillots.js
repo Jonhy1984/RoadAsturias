@@ -3,9 +3,10 @@ import { PERSONAJES } from '../compania/personajes.js';
 import { LETRA } from './piezas.js';
 import { estampado, lienzo } from './torno.js';
 
-export const COLUMNAS = 4;
+export const COLUMNAS = 8;
 export const FILAS = Math.ceil(PERSONAJES.length / COLUMNAS);
 const [W, H] = [512, 256];
+const MEDIDA = 0.75; // son muchos: así la lámina entera cabe bien en la tarjeta gráfica
 const [PECHO, ESPALDA] = [W * 0.25, W * 0.75];
 const DESDE = H * 0.5; // por encima va el letrero
 
@@ -63,6 +64,15 @@ const DIBUJOS = {
     for (let x = 0; x <= W; x += 16) l.lineTo(x, H * 0.72 + [0, -26, 12, -8, 22, -34, 6, 16][(x / 16) % 8]);
     l.stroke();
   },
+  olas(l, c) {
+    l.fillStyle = c;
+    for (const y of [0.6, 0.76, 0.92]) for (let x = 0; x < W; x += 64) { l.beginPath(); l.ellipse(x + 32, H * y, 32, 17, 0, 0, Math.PI); l.fill(); }
+  },
+  manchas(l, c) { l.fillStyle = c; for (const [x, y, a, b] of [[60, 150, 40, 26], [170, 90, 30, 20], [150, 210, 44, 24], [260, 160, 34, 38], [330, 215, 40, 22], [430, 165, 46, 28], [490, 80, 34, 24], [390, 60, 26, 16], [20, 230, 30, 18]]) { l.beginPath(); l.ellipse(x, y, a, b, x, 0, 7); l.fill(); } },
+  copos(l, c) { l.strokeStyle = c; l.lineWidth = 3; sembrar(50, (x, y) => { l.beginPath(); for (let i = 0; i < 3; i += 1) { const [a, b] = [Math.cos(i * 1.047) * 12, Math.sin(i * 1.047) * 12]; l.moveTo(x - a, y - b); l.lineTo(x + a, y + b); } l.stroke(); }); },
+  cruz(l, c) { l.fillStyle = c; dosCaras((x) => { l.fillRect(x - 14, H * 0.54, 28, 84); l.fillRect(x - 42, H * 0.54 + 28, 84, 28); }); },
+  // El chaleco rojo por delante, con su camisa blanca
+  chaleco(l, c) { l.fillStyle = c; l.fillRect(0, 0, W * 0.5, H); l.fillStyle = '#fffdf6'; l.fillRect(PECHO - 22, 0, 44, H); l.fillStyle = '#ffd23f'; for (const y of [0.35, 0.5, 0.65, 0.8]) for (const x of [-32, 32]) redondo(l, PECHO + x, H * y, 5); },
   reflectante(l, c) { franja(l, 0.56, 0.1, c); franja(l, 0.76, 0.1, c); },
   habito(l, c) { l.fillStyle = c; dosCaras((x) => { l.beginPath(); l.ellipse(x, 0, 74, 100, 0, 0, 7); l.fill(); }); },
 };
@@ -70,8 +80,9 @@ const DIBUJOS = {
 const oscuro = (color) => { const n = parseInt(color.slice(1), 16); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) < 120; };
 
 export function pintarMaillots() {
-  const c = lienzo(W * COLUMNAS, H * FILAS);
+  const c = lienzo(W * COLUMNAS * MEDIDA, H * FILAS * MEDIDA);
   const l = c.getContext('2d');
+  l.scale(MEDIDA, MEDIDA);
   PERSONAJES.forEach(({ maillot: [fondo, segundo, dibujo, letrero] }, i) => {
     l.save();
     l.translate((i % COLUMNAS) * W, Math.floor(i / COLUMNAS) * H);
