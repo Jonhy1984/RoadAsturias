@@ -49,7 +49,7 @@ export const SALIDAS = [
 export const alto = (pasa) => { const puerto = pasa.find((n) => n.startsWith('Alto ')); return puerto && corto(puerto); };
 
 /** «Alto de la Colladiella» se queda en «La Colladiella». */
-const corto = (n) => n.replace(/^Alto (de )?/, '').replace(/^l/, 'L');
+const corto = (n) => n.replace(/^Alto del /, 'El ').replace(/^Alto (de )?/, '').replace(/^l/, 'L');
 
 export class Red {
   constructor({ caminos }) { this.caminos = caminos; }

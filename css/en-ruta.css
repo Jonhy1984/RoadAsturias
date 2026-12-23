@@ -49,11 +49,15 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 .en-ruta #ruta p { font-size: 1.05rem; }
 .velodromo:not(.en-ruta) #cruce { display: none; }
 .en-ruta #cruce {
-  grid-area: 5 / 1 / 6 / -1; place-self: start end; z-index: 1; width: min(330px, 40vw); margin-top: 62px; padding: 8px 10px 10px;
+  grid-area: 5 / 1 / 6 / -1; place-self: start; z-index: 1; width: min(330px, 40vw); margin-top: 112px; padding: 8px 10px 10px;
   background: rgb(255 253 246 / .9); border-width: 3px; border-radius: 16px;
 }
 .en-ruta #cruce h2 { font-size: 1.15rem; white-space: normal; }
 .en-ruta #cruce-opciones { grid-template-columns: 1fr; gap: 6px; }
+@media (max-height: 820px) {
+  .en-ruta #cruce-opciones { gap: 4px; }
+  .en-ruta #cruce button { min-height: 0; padding: 2px 10px; }
+}
 @media (max-width: 760px) {
   .en-ruta #cruce { width: 100%; margin-top: 170px; }
   .en-ruta #cruce button { min-height: 0; padding: 3px 10px; }
