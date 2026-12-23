@@ -1,64 +1,14 @@
 // Lo que hay en el último kilómetro antes de las rotondas de salida: la ría en Avilés, el mercado de La Pola en la fiesta de
-// los güevos pintos, una mina en Langreo, piraguas en el Sella y la bienvenida de Pola de Lena. Todo de madera pintada.
+// los güevos pintos, una mina en Langreo, la fábrica de sidra de la Villa, piraguas en el Sella y la bienvenida de Pola de Lena. Todo de madera pintada.
 // Las ideas son de Jonathan; las formas y los sitios exactos, inventados.
 import * as T from '../terceros/three.module.min.js';
 import { bola, curvo, ensamblar, palo, pintura, tono, unaVez } from '../dibujo/juguete.js';
 import { en, lamina, LETRA } from '../dibujo/piezas.js';
 import { esfera, mezclar, torneado } from '../dibujo/torno.js';
+import { AMARILLO, AZUL, BLANCO, CARBON, GRIS, MADERA, OSCURO, PIEL, ROJO, VERDE, VIVOS, caja, gente, repetida, uno } from './adornos-piezas.js';
 import { castillete } from './figuras.js';
+import { llagar } from './llagar.js';
 import { tramoDeSalida } from './salidas.js';
-
-const [BLANCO, MADERA, OSCURO, GRIS, CARBON, PIEL, ROJO, AMARILLO, AZUL, VERDE] = ['#fffdf6', '#b98247', '#3a3d45', '#a9a294', '#22201f', '#e2b27c', '#d8342b', '#ffc83d', '#1f5fa8', '#3f9b3c'].map(tono);
-const VIVOS = [ROJO, AMARILLO, AZUL, VERDE, tono('#e8742c'), tono('#a44bb0'), tono('#22a7a0')];
-const caja = (x, y, z, color, matriz) => [new T.BoxGeometry(x, y, z), color, matriz];
-const uno = (forma, material) => { const m = new T.Mesh(forma, material); m.castShadow = true; m.receiveShadow = true; return m; };
-
-/** Una forma repetida en varios sitios: [matriz, color]. */
-function repetida(forma, material, sitios) {
-  const m = new T.InstancedMesh(forma, material, sitios.length);
-  sitios.forEach(([sitio, color], i) => { m.setMatrixAt(i, sitio); if (color) m.setColorAt(i, color); });
-  m.computeBoundingSphere();
-  m.castShadow = true;
-  return m;
-}
-
-// ---------- Gente ----------
-
-const formasDeGente = unaVez(() => ({
-  camisa: ensamblar([[torneado(0.78, 1.42, (v) => 0.19 * Math.sin(Math.PI * mezclar(0.24, 0.86, v)) ** 0.6, { vueltas: 16, anillos: 8 }), BLANCO]]),
-  resto: ensamblar([
-    ...[-0.09, 0.09].map((x) => palo([x, 0.82, 0], [x, 0.04, 0], 0.09, 0.075, OSCURO)),
-    bola(0.15, PIEL, en(0, 1.6, 0), 14), [esfera(0.155, 0.1, 0.155, 14, 8), CARBON, en(0, 1.68, -0.02)],
-  ]),
-  brazo: ensamblar([palo([0, 0, 0], [0, 0.55, 0], 0.055, 0.045, PIEL)]),
-}));
-
-/** Gente de pie: [x, y, z, hacia dónde mira]. Con «animan», levantan los brazos y botan. */
-function gente(sitios, barniz, animan = false) {
-  const { camisa, resto, brazo } = formasDeGente();
-  const cuerpos = sitios.map(([x, y, z, giro]) => en(x, y, z, { gy: giro }));
-  const camisas = repetida(camisa, barniz, cuerpos.map((c, i) => [c, VIVOS[(i * 5) % VIVOS.length]]));
-  const demas = repetida(resto, barniz, cuerpos.map((c) => [c]));
-  const suelto = (lado, t) => en(0.2 * lado, 1.3, 0, animan ? { gz: -lado * (0.25 + 0.3 * Math.sin(t)) } : { gz: -lado * 2.75, gx: 0.3 });
-  const brazos = repetida(brazo, barniz, cuerpos.flatMap((c, i) => [-1, 1].map((lado) => [c.clone().multiply(suelto(lado, i))])));
-  const mallas = [camisas, demas, brazos];
-  for (const m of mallas) m.frustumCulled = false;
-  let reloj = 0;
-  const bote = new T.Matrix4();
-  const mover = (dt) => {
-    if (!animan) return;
-    reloj += dt;
-    cuerpos.forEach((c, i) => {
-      bote.copy(c);
-      bote.elements[13] += Math.abs(Math.sin(reloj * 5 + i * 1.7)) * 0.13;
-      camisas.setMatrixAt(i, bote);
-      demas.setMatrixAt(i, bote);
-      [-1, 1].forEach((lado, k) => brazos.setMatrixAt(i * 2 + k, bote.clone().multiply(suelto(lado, reloj * 9 + i))));
-    });
-    for (const m of mallas) m.instanceMatrix.needsUpdate = true;
-  };
-  return { mallas, mover };
-}
 
 // ---------- Carteles ----------
 
@@ -216,7 +166,7 @@ function* laPola(via, tramo, barniz) {
     for (let i = 0; i < 7; i += 1) {
       for (const k of [-1, 1]) {
         const m = desde + 10 + i * 16 + (k > 0 ? 7 : 0);
-        const mira = tramo.rumbo(m) + (k > 0 ? -Math.PI / 2 : Math.PI / 2) * -1;
+        const mira = tramo.rumbo(m) - (k * Math.PI) / 2;
         const aLaCalle = mira + Math.PI;
         porClase[(i + (k > 0 ? 2 : 0)) % 4].push([en(...enSuelo(m, 10.4 * k), { gy: aLaCalle })]);
         personas.push([...enSuelo(m + 0.5, 11.2 * k), aLaCalle], [...enSuelo(m - 0.9, 7.9 * k), mira + 0.3], [...enSuelo(m + 1.2 + (i % 3) * 0.4, 7.6 * k), mira - 0.4]);
@@ -289,7 +239,7 @@ function* langreo(via, tramo, barniz) {
   tren.frustumCulled = false;
   const montones = ensamblar([[new T.ConeGeometry(4.2, 3.6, 22, 5), CARBON, en(0, 1.4, 0)], ...Array.from({ length: 26 }, (_, i) => bola(0.3 + (i % 4) * 0.09, CARBON, en(Math.cos(i * 2.4) * (4.3 - (i % 5) * 0.7), 0.1 + (i % 5) * 0.62, Math.sin(i * 2.4) * (4.3 - (i % 5) * 0.7)), 8))]);
   grupo.add(tren, repetida(montones, barniz, [[MEDIO - 30, 31], [MEDIO - 42, 34], [MEDIO + 34, 32]].map(([m, l]) => [en(...enSuelo(m, l))])));
-  const mineros = [[-52, 17.5], [-47, 17.8], [-20, 17.4], [6, 17.6], [9, 18], [38, 17.4], [52, 17.6]].map(([d, l], i) => [...enSuelo(MEDIO + d, l), tramo.rumbo(MEDIO + d) - Math.PI / 2 + ((i % 3) - 1) * 0.5]);
+  const mineros = [[-52, 17.5], [-47, 17.8], [-20, 17.4], [6, 17.6], [9, 18], [38, 17.4], [52, 17.6]].map(([d, l], i) => [...enSuelo(MEDIO + d, l), tramo.rumbo(MEDIO + d) + Math.PI / 2 + ((i % 3) - 1) * 0.5]);
   const { mallas } = gente(mineros, barniz);
   grupo.add(...mallas, repetida(casco(), barniz, mineros.map(([x, y, z, giro]) => [en(x, y, z, { gy: giro })])));
   let reloj = 0;
@@ -446,7 +396,7 @@ function* lena(via, tramo, barniz) {
     const g = gente(Array.from({ length: 22 }, (_, i) => {
       const k = i % 2 ? 1 : -1;
       const m = desde + 6 + i * 3.4 + ((i * 7) % 5) * 0.4;
-      return [...enSuelo(m, k * (6.4 + (i % 3) * 0.6)), tramo.rumbo(m) - (k * Math.PI) / 2 - k * 0.5];
+      return [...enSuelo(m, k * (6.4 + (i % 3) * 0.6)), tramo.rumbo(m) + (k * Math.PI) / 2 + k * 0.5];
     }), barniz, true);
     grupo.add(letras, ...g.mallas);
     const [x, y, z] = tramo.junto(desde + 40, 0);
@@ -458,9 +408,10 @@ function* lena(via, tramo, barniz) {
 
 // ---------- Reparto ----------
 
-const DE = { Avilés: aviles, 'La Pola': laPola, Langreo: langreo, Arriondas: arriondas, 'Pola de Lena': lena };
+const DE = { 'La Villa': llagar, Avilés: aviles, 'La Pola': laPola, Langreo: langreo, Arriondas: arriondas, 'Pola de Lena': lena };
 /** Lo que hay que dejar despejado en cada sitio: [de qué metro, a cuál, a qué distancias de la carretera]. */
 const DESPEJAR = {
+  'La Villa': [[110, 470, [-41, -36, -31, -26, -21, -16, -11, 8, 13, 18, 23, 28, 33, 38, 43, 48, 53, 58, 63, 68, 73]]],
   Avilés: [[0, 800, [8, 13, 18]]],
   'La Pola': [[45, 480, [-16, -11, -7, 7, 11, 16]]],
   Langreo: [[340, 555, [8, 13, 18, 23, 28, 33, 38, 43, 48, 53]]],
