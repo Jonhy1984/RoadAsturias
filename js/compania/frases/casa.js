@@ -19,12 +19,12 @@ export const CASA = {
     siempre: [
       'Voy a por el pan y vuelvo', '¿Tas malu o vas así siempre?', 'Esta bici ye de cuando la mili', 'Yo cambios nun tengo. Ganes, sí', '¿Pa qué quies tanta pantallina?',
       'Aparta, guaje, que tengo la pota al fuego', 'Con setenta ya andaba yo así', 'La boina ye aerodinámica. Mírala', 'Traigo berces. ¿Quies una?',
-      'Nun corro, ye que voy tarde a misa', 'A la vuelta paso otra vez. Saluda', 'Tú lo que tienes ye falta de potaxe', '¿De quién yes tú?',
+      'Nun corro, ye que voy tarde a misa', 'A la vuelta paso otra vez. Saluda', 'Tú lo que tienes ye falta de pote', '¿De quién yes tú?',
       'Tengo que ir a sallar. Quédate con Dios', 'Yo carbono, namás el de la cocina', 'Eso que lleves, ¿ye pijama?', 'Fui a La Pola y vine, y aún nun desayuné',
       'Tas flacu, fíu. ¿Nun te den de comer?', 'El freno ye la zapatilla', 'Dixo-y la sartén al cazu: ¡quítate pallá!', '¿Trescientos vatios? Eso ye una bombilla',
     ],
     cuesta: [
-      '¡Venga, ho, que ye llano!', 'Por aquí subía yo la vaca', 'Esto antes yera más pindio', '¿Paro y t’espero? Nun, que se me quema', '¿Quies que te lleve algo, home?',
+      '¡Venga, ho, que ye llano!', 'Por aquí subía yo la vaca', 'Esto antes yera más pindio', '¿Paro y t’espero? Non, que se me quema', '¿Quies que te lleve algo, home?',
       'Sube a caldu, que a gel nun se llega',
     ],
   },
@@ -252,7 +252,7 @@ export const CASA = {
     siempre: [
       'Yo bajaba más que tú subes', '¡Qué lujo, trabayar con luz!', 'Aire hay de sobra. Aprovecha', 'Llevo la lámpara por costumbre',
       'En el pozu nun había viento en contra', '¿Dura la bici? Dura ye la rampla', 'Traigo el bocadillo como entonces: de tortilla y grande',
-      'Yo al relevo llego siempre', 'Nun toy sucio, ye historia', 'La jaula sí que bajaba rápido', 'Compañeru, a rueda nun se queda nadie',
+      'Yo al relevo llego siempre', 'Nun toi sucio, ye historia', 'La jaula sí que bajaba rápido', 'Compañeru, a rueda nun se queda nadie',
       '¿Oscuro? Esto pa mí ye mediodía', 'A les seis de la mañana ya taba yo abajo', 'Más duro que el carbón, y brillo igual',
     ],
     cuesta: [
