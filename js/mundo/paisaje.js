@@ -1,6 +1,7 @@
 // Lo que se ve alrededor de una carretera: el terreno de verdad, praos, árboles, casas, carteles y la autovía.
 import * as T from '../terceros/three.module.min.js';
 import { crearAdornos, pisadoEnSalidas } from './adornos.js';
+import { crearAficion } from './aficion.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
 import { crearCanoa } from './canoa.js';
@@ -295,9 +296,9 @@ export function tira(filas, { colores, uvs } = {}) {
 }
 
 /** Junta varias tiras en una sola pieza. */
-function fundir(piezas) {
+export function fundir(piezas, datos = [['position', 3], ['normal', 3], ['uv', 2]]) {
   const g = new T.BufferGeometry();
-  for (const [nombre, tam] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+  for (const [nombre, tam] of datos) {
     g.setAttribute(nombre, new T.Float32BufferAttribute(piezas.flatMap((p) => Array.from(p.attributes[nombre].array)), tam));
   }
   let antes = 0;
@@ -1065,6 +1066,7 @@ function* armar(via, casco) {
   const nava = via.rotondas.find((r) => r.nombre === 'Nava');
   const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
+  rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
   const estatuas = [];
