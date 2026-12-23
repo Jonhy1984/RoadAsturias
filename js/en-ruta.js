@@ -81,11 +81,12 @@ function imagen(ahora) {
   if (Math.abs(rodado - sitioPintado) > 100) vista.saltar();
   sitioPintado = rodado;
   const { vatios = 0, cadencia = 0 } = datos;
-  vista.mover(Math.min(ms / 1000, 0.1), { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp });
+  const dt = Math.min(ms / 1000, 0.1);
   const carrera = ruta.fantasma.carrera(performance.now(), rodada.metros);
   // Lejos no se ve, y detrás solo si está cerca
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
-  vista.moverFantasma(Math.min(ms / 1000, 0.1), cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
+  vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
+  vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp });
   vista.pintar();
   vista.vigilarFluidez(ms);
   // El mundo se monta en el rato que sobra entre imagen e imagen
@@ -113,6 +114,7 @@ async function entrar() {
       if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
     }
     await vista.ponerMuneco(munecoActual());
+    vista.prepararFantasma();
     corrida = suya;
   } catch (error) {
     anotar(`Carretera: ${error.name}: ${error.message}`);

@@ -4,9 +4,11 @@ import test from 'node:test';
 import { Carretera } from '../js/mundo/carretera.js';
 import { puertosDe } from '../js/mundo/puertos.js';
 import { Recorrido } from '../js/mundo/recorrido.js';
+import { Red, SALIDAS } from '../js/mundo/red.js';
 import { RUTAS } from '../js/mundo/rutas.js';
 import { Rodada } from '../js/rodada.js';
 import { Fantasma } from '../js/ruta/fantasma.js';
+import { Libre } from '../js/ruta/libre.js';
 import { Grabadora } from '../js/salidas/grabadora.js';
 import { leerSalida } from '../js/salidas/modelo.js';
 import { elegirSubida, mismaSubida } from '../js/salidas/subidas.js';
@@ -42,10 +44,10 @@ function almacenDePrueba() {
 let fecha = 1.7e12;
 /**
  * Rueda de verdad, con el cronómetro, la velocidad y la grabadora del programa, de un metro del recorrido a otro.
- * mirar(carrera, { fantasma, metros, segundos }) se llama en cada dato.
+ * Con «libre», por donde vaya eligiendo él. mirar(carrera, { fantasma, metros, segundos }) se llama en cada dato.
  */
-async function rodar(almacen, { ruta, desde, hasta, vatios, persona = 'Ana', simulada = false, cual = 'mejor', paso = 330, pausa = null, mirar = () => {} }) {
-  const recorrido = new Recorrido(via(ruta));
+async function rodar(almacen, { ruta, libre = null, desde, hasta, vatios, persona = 'Ana', simulada = false, cual = 'mejor', paso = 330, pausa = null, mirar = () => {} }) {
+  const recorrido = libre ? libre.camino : new Recorrido(via(ruta));
   const sesion = new Sesion();
   const rodada = new Rodada(0, 75);
   const fantasma = new Fantasma({ almacen });
@@ -57,11 +59,12 @@ async function rodar(almacen, { ruta, desde, hasta, vatios, persona = 'Ana', sim
   sesion.empezar(0);
   let ahora = 0;
   const dato = () => {
+    libre?.avanzar(rodada.metros);
     const punto = recorrido.punto(desde + rodada.metros);
     sesion.avanzar(ahora);
     rodada.avanzar(ahora, { vatios, estado: sesion.estado, pendiente: punto.pendiente, enRuta: true });
     const { metros, velocidad } = rodada;
-    fantasma.actualizar(ahora, recorrido.via, recorrido.punto(desde + metros), { enMarcha: sesion.estado === 'en marcha', metros, velocidad, tiempo: sesion.milisegundos });
+    fantasma.actualizar(ahora, libre ? recorrido.pieza(metros).via : recorrido.via, recorrido.punto(desde + metros), { enMarcha: sesion.estado === 'en marcha', metros, velocidad, tiempo: sesion.milisegundos });
     grabadora.seguir(ahora, sesion, { vatios, cadencia: 85, fuente: 'pedales', simulada, ftp: 200, persona, ruta, metros, velocidad, altura: punto.y, subidas: fantasma.subidas });
     mirar(fantasma.carrera(ahora, metros), { fantasma, metros, segundos: sesion.milisegundos / 1000 });
   };
@@ -151,6 +154,22 @@ test('en otra carretera que pasa por el mismo puerto sale el mismo fantasma', as
   const { fantasma } = await rodar(almacen, { ruta: 'vuelta-el-angliru', desde: metro('vuelta-el-angliru', b.pie - 300), hasta: metro('vuelta-el-angliru', b.cima) + 100, vatios: 220, mirar: (c) => { if (c) peor = Math.max(peor, Math.abs(c.diferencia)); } });
   // Uno salió parado del pie y el otro llegaba lanzado
   assert.ok(fantasma.resultado.diferencia !== null && peor < 25000, `${peor}`);
+});
+
+test('rodando libre también: de la Villa a Gijón, por el Pedroso', async () => {
+  const almacen = almacenDePrueba();
+  const red = new Red(JSON.parse(readFileSync(new URL('red/red.json', carpeta))));
+  const salir = async () => {
+    const libre = new Libre(red, { cargar: async (archivo) => via(archivo) });
+    await libre.preparar(red.salida(SALIDAS.find(([sitio]) => sitio === 'La Villa')));
+    libre.oferta.marcada = libre.oferta.opciones.findIndex((o) => o.nombre === 'Gijón');
+    return libre;
+  };
+  const { ficha } = await rodar(almacen, { libre: await salir(), ruta: 'Rodar libre', desde: 0, hasta: 8500, vatios: 220 });
+  assert.deepEqual(ficha.subidas.map((s) => s.puerto), ['El Pedroso']);
+  const { fantasma, ficha: segunda } = await rodar(almacen, { libre: await salir(), ruta: 'Rodar libre', desde: 0, hasta: 8300, vatios: 200, mirar: (c) => assert.ok(!c || c.diferencia < 1500) });
+  assert.equal(segunda.subidas.length, 1);
+  assert.ok(fantasma.subidas[0].tiempo > ficha.subidas[0].tiempo + 30000);
 });
 
 test('una pausa a media subida no cuenta, y el fantasma espera', async () => {
