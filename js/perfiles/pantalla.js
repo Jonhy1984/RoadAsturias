@@ -1,6 +1,7 @@
 // Elegir quién rueda: las tarjetas de la portada, el botón de arriba y la ventana con los datos de cada uno.
 import { moverCuenta, quitarCuenta } from '../intervals/cuenta.js';
 import { FichaIntervals } from '../intervals/ficha.js';
+import { moverEnlace, quitarEnlace } from '../nube/enlaces.js';
 import { cambiarPersona, listar } from '../salidas/almacen.js';
 import { ir } from '../pantallas.js';
 import { limpiarNombre } from '../salidas/modelo.js';
@@ -50,6 +51,9 @@ export class Quien {
   get perfil() {
     return this.falta ? undefined : perfilActual();
   }
+
+  /** Ya se sabe quién rueda sin preguntarlo: acaba de traer su perfil de Drive. */
+  poner(nombre) { this.#elegir(nombre); }
 
   /** Directo a los datos de quien rueda. */
   abrirDatos() { this.#abrirFicha(this.perfil ?? null); }
@@ -158,6 +162,7 @@ export class Quien {
       if (anterior) {
         cambiarPerfil(anterior, datos);
         moverCuenta(anterior, datos.nombre);
+        moverEnlace(anterior, datos.nombre);
       } else crearPerfil(datos);
     } catch (error) {
       $('ficha-aviso').textContent = `No se ha guardado: ${error.message}`;
@@ -180,6 +185,7 @@ export class Quien {
     try {
       quitarPerfil(nombre);
       quitarCuenta(nombre);
+      quitarEnlace(nombre);
     } catch (error) {
       $('ficha-aviso').textContent = error.message;
       return;

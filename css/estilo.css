@@ -244,3 +244,9 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
   .numero output { font-size: clamp(3.6rem, 22vw, 7rem); }
   .numero:first-child output { font-size: clamp(5rem, 34vw, 9rem); }
 }
+
+/* Google Drive */
+#dialogo-nube { width: min(640px, 94vw); }
+#nube-nota { font-weight: 700; }
+#nube-nota:empty { display: none; }
+#nube-opciones { flex-wrap: wrap; justify-content: flex-start; }
