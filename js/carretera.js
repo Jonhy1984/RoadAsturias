@@ -20,6 +20,7 @@ const RUTAS = [
   { nombre: 'La Encrucijada', archivo: 'vuelta-la-encrucijada', hasta: 'La Pola, Nava, la Villa y el Infanzón', km: '96,1', como: 'vuelta redonda', alto: 'Punto más alto: 343 m' },
   { nombre: 'La Llama', archivo: 'vuelta-la-llama', hasta: 'La Pola, Nava, Colunga y la Villa', km: '120,9', como: 'vuelta redonda', alto: 'Punto más alto: 424 m' },
   { nombre: 'La Faya los Lobos', archivo: 'vuelta-la-faya', hasta: 'Langreo, Barredos, Bimenes y Nava', km: '104,8', como: 'vuelta redonda', alto: 'Punto más alto: 652 m' },
+  { nombre: 'Santo Emiliano', archivo: 'vuelta-santo-emiliano', hasta: 'Langreo, Mieres y San Tirso', km: '92,4', como: 'vuelta redonda', alto: 'Punto más alto: 517 m' },
   { nombre: 'La Colladiella', archivo: 'vuelta-la-colladiella', hasta: 'San Tirso, Turón y la Camperona', km: '123,7', como: 'vuelta redonda', alto: 'Punto más alto: 838 m' },
   { nombre: 'La Cobertoria', archivo: 'vuelta-la-cobertoria', hasta: 'San Tirso, Pola de Lena y la Mozqueta', km: '152,9', como: 'vuelta redonda', alto: 'Punto más alto: 1.174 m' },
   { nombre: 'El Escamplero', archivo: 'vuelta-el-escamplero', hasta: 'Posada, Trubia, Quirós y la Cobertoria', km: '182,3', como: 'vuelta redonda', alto: 'Punto más alto: 1.173 m' },
