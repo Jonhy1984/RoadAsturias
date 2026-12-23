@@ -1,7 +1,7 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
 import { anotar, medidas, rodada, ruta } from './app.js';
 import { alIr, pantalla } from './pantallas.js';
-import { leerFtp } from './perfiles/almacen.js';
+import { leerFtp, munecoActual } from './perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -102,12 +102,13 @@ async function entrar() {
     if (!vista) {
       // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
       const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
-      vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio() });
+      vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio(), muneco: munecoActual() });
     } else if (vista.via !== via) await vista.ponerCarretera(via, montando, { recorrido, inicio: inicio() });
     else {
       vista.recorrido = recorrido;
       if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
     }
+    await vista.ponerMuneco(munecoActual());
     corrida = suya;
   } catch (error) {
     anotar(`Carretera: ${error.name}: ${error.message}`);
