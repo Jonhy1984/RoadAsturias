@@ -30,6 +30,7 @@ export function enCarril(via, s, vuelve = false) {
 export class Vuelta {
   constructor(rotonda, entra, sale, s) {
     this.s = s;
+    this.rotonda = rotonda;
     const { x, z, y, radio } = rotonda;
     const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
     const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
@@ -174,6 +175,17 @@ export class Recorrido {
   get largo() { return this.#tramos.reduce((n, t) => Math.max(n, t.inicio + t.largo), 0); }
 
   #poner(tramo) { this.#tramos.push({ ...tramo, inicio: this.largo }); }
+
+  /** Las rotondas según se pasan: { rotonda, inicio, largo }. A la ida puede no haber vuelta: es la propia carretera la que las rodea. */
+  get cruces() {
+    return this.#tramos.flatMap(({ tipo, giro, desde, inicio, largo }) => {
+      if (giro) return [{ rotonda: giro.rotonda, inicio, largo }];
+      if (tipo !== 'ida') return [];
+      return this.via.rotondas.map((rotonda) => ({ rotonda, a: rotonda.s[0] - COGER, b: rotonda.s[1] + COGER }))
+        .filter(({ a, b }) => a >= desde && b <= desde + largo).sort((p, q) => p.a - q.a)
+        .map(({ rotonda, a, b }) => ({ rotonda, inicio: inicio + a - desde, largo: b - a }));
+    });
+  }
 
   #ida(s) { return enCarril(this.via, s); }
 

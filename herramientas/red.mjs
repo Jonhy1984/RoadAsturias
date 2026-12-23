@@ -7,6 +7,7 @@ import { desnivel } from '../js/salidas/modelo.js';
 
 const carpeta = new URL('../carreteras/', import.meta.url);
 const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const PUNTA = 3500; // metros, lo que cabe en el minimapa al empezar a verse la rotonda
 const redondo = (n, d = 0) => Math.round(n * 10 ** d) / 10 ** d;
 
 export function leer(archivo) {
@@ -24,6 +25,40 @@ function salida(via, { s, rotonda }) {
   const [cerca] = (via.ficha.flechas ?? []).filter((f) => f[1] === cual)
     .map(([nombre, , a]) => ({ nombre, lejos: Math.abs(derecho(a - angulo)) })).sort((a, b) => a.lejos - b.lejos);
   return { angulo, rotulo: cerca?.lejos < 0.25 ? cerca.nombre : null };
+}
+
+/** Los puntos que bastan para que la línea no se separe de la buena más de «margen» metros. */
+function aligerar(puntos, margen) {
+  const [a, b] = [puntos[0], puntos.at(-1)];
+  const [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+  const separado = ([x, z]) => {
+    const t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+  };
+  let peor = 0;
+  puntos.forEach((p, i) => { if (separado(p) > separado(puntos[peor])) peor = i; });
+  if (separado(puntos[peor]) <= margen) return [a, b];
+  return [...aligerar(puntos.slice(0, peor + 1), margen), ...aligerar(puntos.slice(peor), margen).slice(1)];
+}
+
+/** Cómo sale el camino de esa punta hacia la otra, para el minimapa. */
+function punta(via, { s, rotonda }, hasta) {
+  if (!rotonda) return null;
+  const va = Math.sign(hasta - s);
+  const puntos = [];
+  let [cx, cz] = [rotonda.x, rotonda.z];
+  let antes = null;
+  for (let m = 0; m <= Math.min(PUNTA, Math.abs(hasta - s)); m += 5) {
+    const p = via.punto(s + va * m);
+    // En un túnel la carretera salta a otro sitio: se cose, como si siguiera recta
+    if (antes && Math.hypot(p.x - antes.x, p.z - antes.z) > 20) {
+      cx += p.x - antes.x - va * Math.sin(antes.rumbo) * 5;
+      cz += p.z - antes.z - va * Math.cos(antes.rumbo) * 5;
+    }
+    puntos.push([p.x - cx, p.z - cz]);
+    antes = p;
+  }
+  return aligerar(puntos, 2).flat().map((n) => Math.round(n));
 }
 
 export function hacerRed() {
@@ -57,7 +92,7 @@ export function hacerRed() {
         de, a, metros: Math.round(metros), sube: desnivel(alturas), baja: desnivel(alturas.reverse()),
         rotulos: [x.rotulo, y.rotulo], angulos: [x.angulo, y.angulo].map((n) => (n === null ? null : redondo(n, 3))),
         pasa: via.ficha.sitios.filter(([n, s]) => s > puntas[0].s + 300 && s < puntas[1].s - 300 && !puntas.some((p) => p.nombre === n)).map(([n]) => n),
-        fichas: [[archivo, s0, s1]], medio: desde,
+        fichas: [[archivo, s0, s1]], puntas: [punta(via, puntas[0], puntas[1].s), punta(via, puntas[1], puntas[0].s)], medio: desde,
       });
     }
   }

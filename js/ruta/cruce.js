@@ -6,6 +6,9 @@ const $ = (id) => document.getElementById(id);
 const km = (m) => (m / 1000).toLocaleString('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
+/** «a 350 m», «a 1,2 km». */
+export const aCuanto = (metros) => `a ${metros < 1000 ? `${Math.round(metros / 50) * 50} m` : `${km(metros)} km`}`;
+
 /** Adónde lleva una opción, para la letra pequeña. */
 export function explicar({ nombre, destino, pasa, metros, sube }) {
   const puerto = alto(pasa);
@@ -51,7 +54,7 @@ export class Cruce {
       $('cruce-opciones').replaceChildren(...(opciones ?? []).map((o, i) => this.#boton(o, i)));
     }
     if (oferta) {
-      escribir('cruce-titulo', `${oferta.sitio}, a ${oferta.metros < 1000 ? `${Math.round(oferta.metros / 50) * 50} m` : `${km(oferta.metros)} km`}`);
+      escribir('cruce-titulo', `${oferta.sitio}, ${aCuanto(oferta.metros)}`);
       [...$('cruce-opciones').children].forEach((b, i) => b.setAttribute('aria-pressed', i === oferta.marcada));
     } else if (decidido) escribir('cruce-titulo', `En ${decidido.sitio}: ${decidido.opcion.nombre}`);
   }
