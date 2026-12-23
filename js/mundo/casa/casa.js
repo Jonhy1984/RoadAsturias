@@ -222,7 +222,7 @@ function vapor([x, y, z], { alto = 1.4, tam = 0.2, color = '#ffffff', cuantos = 
 const CERCA = 120; // metros: a menos, se les ve lo que hacen y ya no cambian
 const LEJOS = 260;
 
-/** Función con descansos que da { cosas, mover, casa }, como los monumentos. «datos», los de leerCasa(). */
+/** Función con descansos que da { cosas, mover, casa }, como los monumentos. «datos», como LA_CASA. */
 export function* crearCasa(datos, barniz, azar = Math.random) {
   const cosas = [malla(formaCasa(), barniz)];
   yield;

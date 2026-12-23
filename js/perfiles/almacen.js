@@ -1,9 +1,8 @@
 // Quién rueda: el FTP de cada persona y qué manda en sus vatios. Vive en este Chrome y no sale de él.
 //
 // Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo', peso?: kilos o null, estatura?: centímetros o null,
-// muneco?: 1 o 2, fantasma?: 'mejor' | 'ultima' | 'no', casa?: la de la familia, como en mundo/casa/datos.js }. El nombre es también la llave: es lo que llevan apuntado las salidas (el campo persona).
+// muneco?: 1 o 2, fantasma?: 'mejor' | 'ultima' | 'no' }. El nombre es también la llave: es lo que llevan apuntado las salidas (el campo persona).
 import { LIMITES, dentro } from '../entrenos/modelo.js';
-import { leerCasa as casaBuena } from '../mundo/casa/datos.js';
 import { limpiarNombre, mismoNombre } from '../salidas/modelo.js';
 
 const PERFILES = 'roadasturias.perfiles';
@@ -146,9 +145,6 @@ export function guardarPeso(peso) {
   } else if (bueno === null) localStorage.removeItem(PESO);
   else localStorage.setItem(PESO, bueno);
 }
-
-/** La casa de la familia de quien rueda, o null si no tiene ninguna. */
-export const leerCasa = () => casaBuena(perfilActual()?.casa);
 
 /** Contra quién se corre en los puertos: la mejor subida, la última o nadie. */
 export function leerFantasma() {

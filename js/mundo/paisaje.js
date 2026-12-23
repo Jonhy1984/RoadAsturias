@@ -996,7 +996,7 @@ function* sinRomper(obra, nada) {
 }
 
 /** La obra de lo que no va por zonas. Cada descanso dice por qué parte va. */
-function* armar(via, casco, fiestas, casa) {
+function* armar(via, casco, fiestas) {
   const grupo = new T.Group();
   const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
@@ -1008,7 +1008,7 @@ function* armar(via, casco, fiestas, casa) {
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
   via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
   // Antes que el terreno, que se allana donde van
-  const lugar = crearLugar(via, casas, casa);
+  const lugar = crearLugar(via, casas);
   yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
@@ -1080,12 +1080,12 @@ function* armar(via, casco, fiestas, casa) {
 
 /**
  * Prepara el paisaje: de primeras, lo que se ve desde «salida»; el resto se monta mientras se rueda.
- * «casa» es la de la familia de quien rueda, como en casa/datos.js, o null. avisar(parte) recibe de 0 a 1. El turno dice cuánto se trabaja de un tirón: rodando, muy poco.
+ * avisar(parte) recibe de 0 a 1. El turno dice cuánto se trabaja de un tirón: rodando, muy poco.
  */
-export async function crearPaisaje(via, { casco, salida, casa = null, avisar = () => {}, turno = new Turno() } = {}) {
+export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turno = new Turno() } = {}) {
   const fiestas = await traerFiestas();
   const gorro = fiestas.find((f) => f.toca.has('gorros'))?.gorro;
-  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, gorro ?? casco, fiestas, casa), avisar);
+  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, gorro ?? casco, fiestas), avisar);
   await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte), turno);
 
   const conTope = [];

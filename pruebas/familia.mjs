@@ -1,4 +1,4 @@
-// Prueba la casa de la familia en Chromium: se trae de un archivo en «Mis datos», sale en su carretera y te llaman al pasar.
+// Prueba la casa de la familia en Chromium: sale en su carretera y te llaman al pasar.
 // Uso: node pruebas/familia.mjs [carpeta para capturas]
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { Carretera } from '../js/mundo/carretera.js';
+import { LA_CASA, casaDe } from '../js/mundo/casa/datos.js';
 import { irA, parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -22,14 +23,8 @@ const servidor = createServer(async (peticion, respuesta) => {
 const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const errores = [];
 
-// Una casa inventada, un kilómetro después de una rotonda
 const [ficha, bruto] = await Promise.all(['json', 'bin'].map((tipo) => readFile(join(raiz, `carreteras/vuelta-el-fito.${tipo}`))));
-const via = new Carretera(JSON.parse(ficha), bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.length));
-const rotonda = via.rotondas.find(({ nombre }) => nombre === 'Arriondas');
-const s = rotonda.s[1] + 1000;
-const [x, , z] = via.junto(s, -20.5);
-const { rumbo } = via.punto(s);
-const casa = { rotulo: 'Casa Prueba', rotonda: rotonda.nombre, dx: x - rotonda.x, dz: z - rotonda.z, giro: Math.atan2(-Math.cos(rumbo), Math.sin(rumbo)), el: { nombre: 'Fulano' }, ella: { nombre: 'Mengana' } };
+const { s } = casaDe(new Carretera(JSON.parse(ficha), bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.length)));
 const paso = (nombre) => console.log(`✓ ${nombre}`);
 
 try {
@@ -39,22 +34,6 @@ try {
   await p.addInitScript(ponerFalsos);
   await p.addInitScript(() => localStorage.getItem('roadasturias.perfiles') ?? localStorage.setItem('roadasturias.perfiles', JSON.stringify([{ nombre: 'Ana', ftp: 200, manda: 'pedales', muneco: 2 }])));
   await p.goto(`http://localhost:${servidor.address().port}/`);
-
-  // Traerla
-  await p.click('.persona-posible + .discreto');
-  assert.equal(await p.isVisible('#casa-quitar'), false);
-  const traer = (contenido) => p.setInputFiles('#casa-archivo', { name: 'casa.json', mimeType: 'application/json', buffer: Buffer.from(contenido) });
-  const nota = (texto) => p.waitForFunction((t) => document.getElementById('casa-nota').textContent.includes(t), texto, { timeout: 5000 });
-  await traer('esto no es');
-  await nota('no es el de la casa');
-  await traer(JSON.stringify(casa));
-  await nota('Casa puesta');
-  assert.equal(await p.isVisible('#casa-quitar'), true);
-  if (capturas) await p.screenshot({ path: join(capturas, 'mis-datos.png') });
-  await p.click('#ficha-guardar');
-  const guardada = await p.evaluate(() => JSON.parse(localStorage.getItem('roadasturias.perfiles'))[0].casa);
-  assert.deepEqual(guardada, casa);
-  paso('La casa se trae de un archivo y se queda en el perfil al guardar');
 
   // Rodar hasta ella
   if (await p.isVisible('.persona-posible')) await p.click('.persona-posible');
@@ -77,7 +56,7 @@ try {
     rodada.metros += ruta.elegida.recorrido.alPasar(m) - ruta.sitio(rodada.metros);
   }, s - 60);
   await p.waitForSelector('#vineta:not([hidden])', { timeout: 60000 });
-  assert.equal(await p.textContent('#vineta b'), 'Fulano');
+  assert.equal(await p.textContent('#vineta b'), LA_CASA.el.nombre);
   if (capturas) await p.screenshot({ path: join(capturas, 'llama.png') });
   assert.ok(await p.isVisible('#parar'));
   paso('Al pasar cerca, te llama por la viñeta');
