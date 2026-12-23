@@ -76,3 +76,9 @@ export function ponerFalsos() {
     requestDevice: async (o) => (o.optionalServices.includes('fitness_machine') ? falso.rodillo : falso.pedales),
   } });
 }
+
+/** Da a Parar y cierra el cuadro del final sin marcar nada. */
+export async function parar(p) {
+  await p.click('#parar');
+  await p.click('#final-hacer:text-is("Solo guardarla")');
+}

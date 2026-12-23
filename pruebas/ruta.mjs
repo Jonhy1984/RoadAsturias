@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { ponerFalsos } from './falsos.mjs';
+import { parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -67,12 +67,12 @@ const pruebas = [
     await p.evaluate(() => { falso.rodillo.gatt.disconnect(); });
     await texto(p, 'aviso', 'Se ha perdido el rodillo.*en pausa');
     assert.equal(await p.isVisible('#parar'), true);
-    await p.click('#parar');
+    await parar(p);
     await texto(p, 'aviso', 'Salida guardada');
     const [ficha] = await p.evaluate(async () => (await import('./js/salidas/almacen.js')).listar());
     assert.equal(ficha.ruta, 'El Angliru');
     const { metros, desnivel } = ficha.resumen;
-  assert.ok(metros > 5 && desnivel <= metros * 0.24 + 1 && desnivel >= metros * 0.1, `${desnivel} m subidos en ${metros}`);
+    assert.ok(metros > 5 && desnivel <= metros * 0.24 + 1 && desnivel >= metros * 0.1, `${desnivel} m subidos en ${metros}`);
     assert.match(await p.textContent('#registro'), /Km \d+: cuesta del [\d,]+ % \(en el rodillo, [\d,]+ %\)/);
     assert.equal(await p.evaluate(() => falso.solapes), 0);
     paso('En pausa suelta, un corte pausa, y la salida se guarda con la ruta y el desnivel');
@@ -90,7 +90,7 @@ const pruebas = [
     assert.ok((await ordenes(p, 5)).length > 0);
     assert.deepEqual(await ordenes(p, 17), []);
     await foto(p, 'con_entreno');
-    await p.click('#parar');
+    await parar(p);
     paso('Con un entreno manda el entreno, y no se mezclan las órdenes');
     await p.click('#quitar-entreno');
     await p.click('#quitar-ruta');
@@ -110,7 +110,7 @@ const pruebas = [
     await texto(p, 'distancia', '0,0[1-9]', 30000);
     await foto(p, 'movil_carretera');
     await p.click('#camara-carretera');
-    await p.click('#parar');
+    await parar(p);
     await p.click('#salir-carretera');
     assert.equal(await p.isVisible('#conectar-rodillo') || await p.isVisible('#soltar-rodillo'), true);
     paso('La carretera se ve y se rueda, también en el móvil');

@@ -42,7 +42,7 @@ const aviso = (p) => p.textContent('#aviso-texto');
 try {
   let p = await abrir();
   assert.equal(await p.locator('#lista li').count(), 7);
-  assert.equal(await p.locator('#lista .pie').count(), 0);
+  assert.equal(await p.locator('#lista button:text-is("Borrar")').count(), 0);
   await foto(p, 'biblioteca');
   await p.click('#carpetas button:has-text("Umbral")');
   assert.equal(await p.locator('#lista li').count(), 1);

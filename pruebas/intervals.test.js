@@ -12,6 +12,8 @@ const { traducir } = await import('../js/intervals/traducir.js');
 const { otraALaVez } = await import('../js/intervals/subir.js');
 const { preparar } = await import('../js/intervals/calendario.js');
 const { dia, limpiarClave } = await import('../js/intervals/api.js');
+const { escribirEntreno } = await import('../js/intervals/escribir.js');
+const { leerSalida } = await import('../js/salidas/modelo.js');
 const { Erg, SUELTO, tramosEnVatios } = await import('../js/entrenos/erg.js');
 const { duracion } = await import('../js/entrenos/modelo.js');
 
@@ -140,4 +142,62 @@ test('Si se deja de pedalear en un tramo libre, espera igual que siempre', () =>
   for (let t = 5250; t <= 9000; t += 250) erg.paso(t, { enMarcha: true, vatios: 0, cadencia: 0 });
   assert.equal(erg.estado, 'esperando');
   assert.equal(erg.libre, false);
+});
+
+test('Un entreno nuestro se escribe como los de Intervals, sin descanso tras la última serie', () => {
+  const bloques = [
+    { tipo: 'calentamiento', segundos: 600, desde: 50, hasta: 75 },
+    { tipo: 'series', repeticiones: 4, segundos: 90, valor: 110, descanso: { segundos: 45, valor: 50 } },
+    { tipo: 'series', repeticiones: 2, segundos: 60, valor: 120, descanso: { segundos: 60, valor: 40 } },
+    { tipo: 'series', repeticiones: 3, segundos: 30, valor: 90, descanso: { segundos: 0, valor: 50 } },
+    { tipo: 'series', repeticiones: 1, segundos: 30, valor: 90, descanso: { segundos: 60, valor: 50 } },
+    { tipo: 'constante', segundos: 5400, valor: 70 },
+    { tipo: 'calma', segundos: 300, desde: 50, hasta: 50 },
+  ];
+  assert.equal(escribirEntreno({ unidad: 'ftp', bloques }), `- Calentamiento 10m ramp 50-75%
+
+3x
+- Serie 1m30s 110%
+- Descanso 45s 50%
+
+- Última serie 1m30s 110%
+
+- Serie 1m 120%
+- Descanso 1m 40%
+
+- Última serie 1m 120%
+
+3x
+- Serie 30s 90%
+
+- Serie 30s 90%
+
+- Rodaje 90m 70%
+
+- Vuelta a la calma 5m 50%`);
+  assert.equal(escribirEntreno({ unidad: 'w', bloques: bloques.slice(0, 1) }), '- Calentamiento 10m ramp 50-75w');
+});
+
+test('Lo escrito dura lo mismo que el entreno', () => {
+  const bloques = [
+    { tipo: 'series', repeticiones: 5, segundos: 95, valor: 110, descanso: { segundos: 20, valor: 50 } },
+    { tipo: 'constante', segundos: 59, valor: 70 },
+  ];
+  let veces = 1;
+  let total = 0;
+  for (const linea of escribirEntreno({ unidad: 'w', bloques }).split('\n')) {
+    if (!linea) veces = 1;
+    const [, m = 0, s = 0] = linea.match(/ (?:(\d+)m)?(?:(\d+)s)? \S+$/) ?? [];
+    if (/^\d+x$/.test(linea)) veces = parseInt(linea, 10);
+    else total += veces * (m * 60 + Number(s));
+  }
+  assert.equal(total, duracion({ bloques }));
+});
+
+test('Las sensaciones entran en la copia, y las que no valen se quitan sin tirar la salida', () => {
+  const con = (sensacion) => leerSalida({ ficha: { version: 1, id: 'a', inicio: 1, sensacion }, trozos: [{ tramo: 0, fuente: 'rodillo', puntos: [[0, 100, 90, null]] }] }).ficha.sensacion;
+  assert.deepEqual(con({ animo: 1, esfuerzo: 10 }), { animo: 1, esfuerzo: 10 });
+  assert.deepEqual(con({ esfuerzo: 3, animo: 9 }), { esfuerzo: 3 });
+  assert.equal(con({ animo: 'bien' }), undefined);
+  assert.equal(con(undefined), undefined);
 });

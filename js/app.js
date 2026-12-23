@@ -365,10 +365,7 @@ function pintar(ahora) {
   $('ir-velodromo').hidden = cuestas.elegida || Boolean(ruta.elegida);
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno || ruta.elegida) || cuestas.elegida);
   quien.pintar({ parada: libre });
-  if (libre) {
-    calendario.mirar(persona);
-    final.repasar();
-  }
+  if (libre) calendario.mirar(persona);
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
   const impedimento = sesion.estado !== 'parada' ? null

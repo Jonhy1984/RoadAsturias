@@ -73,6 +73,8 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-la-encrucijada', 1, ['El Molinón']],
   ['vuelta-la-faya', 2, ['El Molinón', 'El Berrón']],
   ['vuelta-el-escamplero', 2, ['El Molinón', 'El Berrón']],
+  ['bucle-cangas', 0, ['Cangas de Onís']],
+  ['vuelta-santo-emiliano', 2, ['El Molinón', 'El Berrón', 'Langreo']],
   ['vuelta-el-angliru', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Riosa']],
 ]) {
   // El Angliru llega de verdad al 23,5 %; en las demás, nada pasa del 16
@@ -114,8 +116,10 @@ for (const [ficha, tuneles, dosVeces] of [
     }
   });
 
-  test(`${ficha}: se acaba en la salida, por el otro carril del Muro`, () => {
-    const [ida, llegada] = [redonda.punto(1000), redonda.punto(redonda.largo - 988)];
+  test(`${ficha}: se acaba en la salida, por el otro carril`, () => {
+    // Un sitio por el que se pasa a la ida y a la vuelta, antes de la primera rotonda
+    const comun = Math.min(1000, vuelta.rotondas[0].s[0] - 100);
+    const [ida, llegada] = [redonda.punto(comun), redonda.punto(redonda.largo - comun + 12)];
     assert.equal(ida.vuelve, false);
     assert.equal(llegada.vuelve, true);
     assert.ok(Math.abs(Math.hypot(ida.x - llegada.x, ida.z - llegada.z) - 3.8) < 0.1);
