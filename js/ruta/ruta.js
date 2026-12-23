@@ -31,7 +31,8 @@ export class Ruta {
   fantasma;
   #cartel = new CartelFantasma();
   #cruce;
-  #red = null;
+  /** La red de carreteras, para saber adónde lleva cada salida. Null si no se ha podido traer. */
+  red = null;
   #salida = 0; // cuál de las SALIDAS, rodando libre
   #registrar;
   #alCambiar;
@@ -81,7 +82,12 @@ export class Ruta {
 
   #elegir({ nombre, archivo }) {
     return this.#traer(nombre, archivo, async () => {
-      const via = await cargarCarretera(archivo);
+      const [via, red] = await Promise.all([cargarCarretera(archivo), this.#traerRed().catch((error) => {
+        // Sin ella se rueda igual: solo faltan los nombres de las salidas en el minimapa
+        this.#registrar(`Minimapa: ${error.message}`);
+        return null;
+      })]);
+      this.red = red;
       this.elegida = { nombre, archivo, via, recorrido: new Recorrido(via) };
       this.inicio = 0;
       this.#parado = null;
@@ -91,19 +97,23 @@ export class Ruta {
 
   #elegirLibre() {
     return this.#traer(LIBRE, LIBRE, async () => {
-      // «no-cache»: que no se quede con la red de antes de añadir una carretera
-      const respuesta = await fetch('carreteras/red/red.json', { cache: 'no-cache' });
-      if (!respuesta.ok) throw new Error(`No se pudo descargar la red (${respuesta.status})`);
-      this.#red = new Red(await respuesta.json());
+      this.red = await this.#traerRed();
       await this.#ponerLibre(SALIDAS[0]);
       $('ruta-desde').replaceChildren(...SALIDAS.map(([sitio], i) => new Option(sitio, i)));
       $('ruta-desde').value = '0';
     });
   }
 
+  async #traerRed() {
+    // «no-cache»: que no se quede con la red de antes de añadir una carretera
+    const respuesta = await fetch('carreteras/red/red.json', { cache: 'no-cache' });
+    if (!respuesta.ok) throw new Error(`No se pudo descargar la red (${respuesta.status})`);
+    return new Red(await respuesta.json());
+  }
+
   async #ponerLibre(salida) {
-    const libre = new Libre(this.#red, { cargar: cargarCarretera, registrar: this.#registrar });
-    await libre.preparar(this.#red.salida(salida));
+    const libre = new Libre(this.red, { cargar: cargarCarretera, registrar: this.#registrar });
+    await libre.preparar(this.red.salida(salida));
     if (this.#rodando) return; // se ha empezado mientras se traía: ya no se cambia
     this.elegida = { nombre: LIBRE, libre, get recorrido() { return libre.camino; } };
     this.inicio = 0;
