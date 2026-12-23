@@ -1,6 +1,8 @@
 // Una carretera de verdad: por dónde va, cuánto sube y cómo es el terreno de alrededor. Solo números.
 // Metros, con x al este, z al sur e y la altura. «s» son los metros desde la salida y «lado», hacia la derecha del ciclista.
 
+import { aguaDeSalida } from './salidas.js';
+
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 export const suave = (a, b, x) => {
   const t = limitar((x - a) / (b - a), 0, 1);
@@ -138,6 +140,7 @@ export class Carretera {
       const cruce = this.punto(a.s);
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
     });
+    this.lagos.push(...aguaDeSalida(this));
     // Donde la carretera salta por encima de la autovía hay puente
     this.puentes = [];
     for (const { s } of this.autovias.filter((a) => !a.sobre).sort((a, b) => a.s - b.s)) {
@@ -243,7 +246,7 @@ export class Carretera {
       const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
       d = Math.min(d, Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z));
     });
-    return { y: lago.y, d: dentro ? -d : d };
+    return { y: lago.y, d: dentro ? -d : d, corta: lago.corta };
   }
 
   /** Altura de la arena o del fondo del mar, o null si es tierra firme. */

@@ -2,7 +2,7 @@
 // Todas comparten las mismas piezas, así que cuestan lo mismo de dibujar seis que una.
 // Ejes de cada una: +z hacia delante, +y arriba y +x a su izquierda.
 import * as T from '../terceros/three.module.min.js';
-import { bola, curvo, ensamblar, palo, tono, tumbado, V } from '../dibujo/juguete.js';
+import { bola, curvo, ensamblar, palo, tono, tumbado, unaVez, V } from '../dibujo/juguete.js';
 import { en } from '../dibujo/piezas.js';
 import { esfera, limitar, mezclar, redondeo, suave, torneado } from '../dibujo/torno.js';
 
@@ -271,6 +271,9 @@ class Vaca {
 // ---------- El rebaño ----------
 
 /** @param sitios [x, z, si lleva casco] */
+/** Las piezas de una vaca, en el orden en que se montan abajo. */
+const piezas = unaVez(() => [formaCuerpo, formaPescuezo, formaCabeza, formaQuijada, formaBocado, formaRabo, formaMuslo, formaCana].map((forma) => forma()));
+
 export function crearRebano(sitios, barniz, sombra, casco) {
   const grupo = new T.Group();
   const vacas = sitios.map((sitio, i) => new Vaca(sitio, i));
@@ -285,10 +288,11 @@ export function crearRebano(sitios, barniz, sombra, casco) {
     grupo.add(vaca.grupo);
   });
   const mancha = new T.CircleGeometry(1, 24).rotateX(-Math.PI / 2).applyMatrix4(en(0, 0.012, 0, { sx: 0.52, sz: 1.1 }));
+  const [cuerpo, pescuezo, cabeza, quijada, bocado, rabo, muslo, cana] = piezas();
   const tandas = [
-    [formaCuerpo(), (v) => [v.cuerpo]], [formaPescuezo(), (v) => [v.pescuezo]], [formaCabeza(), (v) => [v.cabeza]],
-    [formaQuijada(), (v) => [v.quijada]], [formaBocado(), (v) => [v.bocado]], [formaRabo(), (v) => [v.rabo]],
-    [formaMuslo(), (v) => v.patas.map((p) => p.muslo)], [formaCana(), (v) => v.patas.map((p) => p.cana)],
+    [cuerpo, (v) => [v.cuerpo]], [pescuezo, (v) => [v.pescuezo]], [cabeza, (v) => [v.cabeza]],
+    [quijada, (v) => [v.quijada]], [bocado, (v) => [v.bocado]], [rabo, (v) => [v.rabo]],
+    [muslo, (v) => v.patas.map((p) => p.muslo)], [cana, (v) => v.patas.map((p) => p.cana)],
     [mancha, (v) => [v.sombra], sombra],
   ].map(([forma, cuales, material = barniz]) => {
     const huesos = vacas.flatMap(cuales);

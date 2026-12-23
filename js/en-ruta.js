@@ -13,6 +13,58 @@ let ultimaImagen = 0;
 let metrosPintados = 0;
 let sitioPintado = 0;
 let ftp;
+let corrida = null; // rodando libre, lo que está movida la carretera que se ve respecto a la de la salida
+
+/** La carretera que toca dibujar en ese metro y el recorrido visto desde ella. */
+function aqui(m) {
+  const { via, recorrido, libre } = ruta.elegida;
+  if (!libre) return { via, recorrido };
+  const pieza = recorrido.pieza(m);
+  return { via: pieza.via, recorrido: recorrido.desde(pieza), corrida: pieza.corrida };
+}
+
+/** Funde lo que se veía con lo que viene, para que el cambio de carretera no sea un corte. */
+function fundir() {
+  const [lienzo, foto] = [$('carretera'), $('carretera-foto')];
+  Object.assign(foto, { width: lienzo.width, height: lienzo.height, hidden: false });
+  vista.pintar();
+  foto.getContext('2d').drawImage(lienzo, 0, 0);
+  foto.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700 }).finished.finally(() => { foto.hidden = true; });
+}
+
+/** Rodando libre: monta con tiempo la carretera que viene y cambia a ella en la rotonda. Devuelve si hay algo que pintar. «ms» es lo que tardó la última imagen. */
+function seguirCamino(m, ms) {
+  const { libre, recorrido: camino } = ruta.elegida;
+  const pieza = camino.pieza(m);
+  if (pieza.via !== vista.via) {
+    vista.encargar(pieza.via, camino.punto(m));
+    if (vista.pegaDelEncargo) {
+      anotar(`Carretera: ${vista.pegaDelEncargo.message}`);
+      salir();
+      escribir('ruta-pega', 'La carretera que viene no se deja dibujar. Sigues rodando igual, con los números.');
+      return false;
+    }
+    const parte = vista.montada(pieza.via);
+    vista.dedicar(60); // ya se ha llegado y no está: a toda prisa
+    $('carretera-espera').hidden = parte === 1;
+    escribir('carretera-espera', `Montando la carretera… ${Math.round(parte * 100)} %`);
+    if (parte < 1) return false;
+    fundir();
+    vista.pasar(camino.desde(pieza));
+    corrida = pieza.corrida;
+  } else if (pieza.corrida !== corrida) {
+    vista.recorrido = camino.desde(pieza);
+    corrida = pieza.corrida;
+  }
+  const otra = camino.piezas.find((p) => p.inicio > m && p.via !== vista.via);
+  const luego = otra ? { via: otra.via, sitio: camino.punto(otra.inicio) } : libre.siguiente;
+  if (luego) vista.encargar(luego.via, luego.sitio);
+  else if (!libre.oferta.aLaVista) vista.soltarEncargo();
+  // En un ordenador lento cada imagen ya tarda lo suyo, y un poco más no se nota
+  vista.dedicar(Math.min(40, Math.max(4, ms / 5)));
+  for (const { giro, via } of camino.piezas) if (giro && via === vista.via) vista.abrirPaso(giro);
+  return true;
+}
 
 function imagen(ahora) {
   if (!abierta) return;
@@ -24,6 +76,7 @@ function imagen(ahora) {
   const metros = Math.max(0, rodada.metros - metrosPintados);
   metrosPintados = rodada.metros;
   const rodado = ruta.sitio(rodada.metros);
+  if (ruta.elegida.libre && !seguirCamino(rodado, ms)) return;
   // Al empezar se sale de donde se haya elegido, y al dar la vuelta entera, otra vez del principio
   if (Math.abs(rodado - sitioPintado) > 100) vista.saltar();
   sitioPintado = rodado;
@@ -40,8 +93,8 @@ function imagen(ahora) {
 const montando = (parte) => { $('ir-carretera').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; };
 
 async function entrar() {
-  const { via, recorrido } = ruta.elegida;
   const inicio = () => ruta.sitio(rodada.metros);
+  const { via, recorrido, corrida: suya } = aqui(inicio());
   // Mientras se monta no se cambia nada
   for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = true;
   montando(0);
@@ -51,8 +104,12 @@ async function entrar() {
       const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
       vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio(), muneco: munecoActual() });
     } else if (vista.via !== via) await vista.ponerCarretera(via, montando, { recorrido, inicio: inicio() });
-    else if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
+    else {
+      vista.recorrido = recorrido;
+      if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
+    }
     await vista.ponerMuneco(munecoActual());
+    corrida = suya;
   } catch (error) {
     anotar(`Carretera: ${error.name}: ${error.message}`);
     escribir('ruta-pega', 'La carretera no se deja dibujar en este ordenador. Puedes rodarla igual desde aquí, con los números. El motivo está en Detalles técnicos.');
@@ -78,6 +135,8 @@ function salir() {
   abierta = false;
   document.body.classList.remove('velodromo', 'en-ruta');
   $('carretera').hidden = true;
+  $('carretera-espera').hidden = true;
+  vista.soltarEncargo();
   anotar(`Carretera cerrada: ${vista.resumen}`);
 }
 
