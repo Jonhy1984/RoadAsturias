@@ -32,6 +32,13 @@ const GORROS = {
   ],
 };
 
+GORROS.minero = () => [
+  ...PEINADOS.corto(), ...bigote(), deCabeza(esfera(0.19, 0.15, 0.2, 18, 10), tono('#f2f2f2'), en(0, 1.73, -0.01)), deCabeza(esfera(0.23, 0.02, 0.25, 18, 5), tono('#f2f2f2'), en(0, 1.71, 0.01)),
+  deCabeza(new T.CylinderGeometry(0.045, 0.05, 0.05, 14), tono('#ffe88a'), en(0, 1.78, 0.19, { gx: Math.PI / 2 })),
+];
+// La minera, sin bigote
+GORROS.minera = () => [...PEINADOS.coleta(), ...GORROS.minero().slice(3)];
+
 export class Persona {
   grupo = new T.Group();
   #reloj = Math.random() * 9;

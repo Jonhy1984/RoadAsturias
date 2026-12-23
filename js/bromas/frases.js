@@ -178,3 +178,23 @@ export const DEPRISA = {
 /** Cuando afloja a tiempo, y cuando no. */
 export const PERDONADO = ['Por esta vez, pase. Pero invita a un culín.', 'Así me gusta. Circule.', 'Bueno, venga. Que hoy ye fiesta en Pola.', 'Queda avisáu. Y guapa la bici.'];
 export const MULTADO = ['Multa: 200 euros o 40 cachopos.', 'Tres puntos menos. De sutura, si sigue así.', 'Apuntada queda. A nombre de su suegra.', 'Multa por exceso de gravedad.', 'Quítole dos piñones del carné.'];
+
+// ---------- Más cosas de la orilla ----------
+
+export const GUAJES = 'Los guajes';
+/** Según lo que tiren: un balón, una piedrina o un globo de agua. */
+export const GUAJADA = {
+  balon: ['¡Goool!', '¡Perdón! ¿Devuélvenos el balón?', '¡Fue Pelayo! ¡Fue él!', '¡Al palo! Digo, al casco.'],
+  piedra: ['¡Diez puntos!', '¡Corre, corre, que se da la vuelta!', 'Yo nun fui, fue la gravedad.', '¡Taba apuntando al árbol!'],
+  globo: ['¡Agua va! ¡Y fue!', '¡Pa refrescate, home!', '¡Quedaben tres! ¡Vuelve!', '¡Ducha gratis!'],
+};
+export const GOLPE = {
+  balon: ['¡Penalti! ¡Eso ye penalti!', '¿Eso fue un balón?', 'De cabeza, y yo sin contrato.'],
+  piedra: ['¡Clonc! Menos mal del casco.', '¡Que conozco a la tu madre!', '¿Quién me llama?'],
+  globo: ['Bueno… pues taba fresquina.', '¡Ya me duchara al llegar!', 'Refrigeración líquida.'],
+};
+
+/** Con cariño: aquí al ciclista se le deja pasar siempre. */
+export const PIQUETE = ['¡Abríi paso, que esti ye de los nuestros!', '¡Tranquilu, fíu, que a ti pasámoste!', '¡Quitái les ruedes, que lleva prisa!', '¡Puxa la mina, y puxa tú!', '¡Pasa, home, y saluda en casa!'];
+export const PIRAGUA = ['¿El Sella ye per ahí?', 'Esto en l’agua pesa menos.', 'Entreno pa’l descensu. Toi nel ascensu.', '¿Quies cambiar? Tú la piragua, yo la bici.'];
+export const CACA = ['Dicen que da suerte.', '¡Gaviota! ¡Que lo vi!', 'Casco nuevo. Yera.', '¿Llueve? Nun ye lluvia.'];

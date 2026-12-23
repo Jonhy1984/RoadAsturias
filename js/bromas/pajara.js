@@ -22,10 +22,15 @@ export class Pajara {
   /** @param alDar() se llama cuando le da */
   constructor({ alDar } = {}) { this.#alDar = alDar; }
 
-  /** Sin FTP no se sabe qué es mucho para cada uno, así que no hay pájara. */
-  avanzar(dt, { vatios = 0, ftp, enMarcha }) {
+  /**
+   * Sin FTP no se sabe qué es mucho para cada uno, así que no hay pájara.
+   * @param datos {{ vatios, ftp, enMarcha, objetivo }} objetivo: los vatios que pide el entreno, o null. Cumplir una serie no cansa: solo cuenta lo que la pase
+   */
+  avanzar(dt, { vatios = 0, ftp, enMarcha, objetivo = null }) {
     if (enMarcha && ftp) {
-      this.queda = Math.min(1, Math.max(0, this.queda - ((vatios / ftp - 1) * dt) / DEPOSITO));
+      // Con un 5 % de margen, que nadie clava los vatios
+      const pasa = objetivo > ftp && vatios > ftp ? Math.max(0, vatios - objetivo * 1.05) : vatios - ftp;
+      this.queda = Math.min(1, Math.max(0, this.queda - ((pasa / ftp) * dt) / DEPOSITO));
       this.#espera = Math.max(0, this.#espera - dt);
       if (this.#dentro) {
         this.#dentro += dt;

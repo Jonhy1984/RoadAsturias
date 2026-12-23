@@ -308,6 +308,7 @@ export class Ciclista {
     this.bici.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
 
     this.cuerpo = new T.Group();
+    this.cuerpo.rotation.order = 'YXZ';
     const hueso = () => {
       const h = new T.Group();
       h.rotation.order = 'YXZ';
@@ -489,13 +490,14 @@ export class Ciclista {
    * Todo en metros desde donde pisa la bici, menos lo del cuerpo, que va desde donde pisa él.
    * @param postura {{ sitio: [x, y, z], mira, cadera: [x, y, z], inclinacion, ladeo, cabeza: [x, y, z], pies, manos }} mira: hacia dónde, girando a la izquierda;
    *   pies: sus dos tobillos, y manos, sus dos muñecas, el izquierdo primero: [x, y, z]
+   *   tumbado: 0, derecho, o 1, boca arriba con los pies en su sitio
    * @param cuanto de 0, montado, a 1, en la postura
    */
-  posar({ sitio, mira, cadera, inclinacion = 0, ladeo = 0, cabeza = [0, 0, 0], pies, manos }, cuanto) {
+  posar({ sitio, mira, cadera, inclinacion = 0, ladeo = 0, cabeza = [0, 0, 0], pies, manos, tumbado = 0 }, cuanto) {
     const ir = (punto, meta) => punto.lerp(V(...meta), cuanto);
     const girar = (hueso, ...meta) => { for (const [i, eje] of ['x', 'y', 'z'].entries()) hueso.rotation[eje] = mezclar(hueso.rotation[eje], meta[i], cuanto); };
     this.cuerpo.position.set(...sitio).multiplyScalar(cuanto);
-    this.cuerpo.rotation.y = mira * cuanto;
+    this.cuerpo.rotation.set((-tumbado * cuanto * Math.PI) / 2, mira * cuanto, 0);
     ir(this.pelvis.position, cadera);
     girar(this.pelvis, inclinacion * 0.5, 0, ladeo);
     this.tronco.position.copy(this.pelvis.position);
@@ -516,12 +518,30 @@ export class Ciclista {
     });
   }
 
+  /**
+   * Suelta una mano del manillar y la lleva a otro sitio, desde donde pisa la bici. Va después de mover().
+   * @param cual 0 la izquierda, 1 la derecha
+   */
+  soltarMano(cual, sitio, cuanto) {
+    const huesos = this.lados[cual];
+    const { lado, mano, antebrazo } = huesos;
+    mano.position.lerp(V(...sitio), cuanto);
+    this.#doblarBrazo(huesos, V(mezclar(0.42, 0.9, cuanto) * lado, mezclar(-0.9, -0.5, cuanto), -0.25));
+    const brazo = V(0, 0, 0).subVectors(mano.position, antebrazo.position).normalize();
+    mano.quaternion.slerp(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), brazo), cuanto);
+  }
+
   /** Con el pie y la mano ya en su sitio, dobla la rodilla y el codo hacia esas guías. */
-  #doblarLado({ lado, muslo, pierna, pie, brazo, antebrazo, mano }, haciaRodilla, haciaCodo) {
+  #doblarLado(huesos, haciaRodilla, haciaCodo) {
+    const { lado, muslo, pierna, pie } = huesos;
     const ingle = V(INGLE.x * lado, INGLE.y, INGLE.z).applyMatrix4(this.pelvis.matrix);
     const rodilla = doblar(ingle, pie.position, LARGO.muslo, LARGO.pierna, haciaRodilla);
     apuntar(muslo, ingle, rodilla);
     apuntar(pierna, rodilla, pie.position);
+    this.#doblarBrazo(huesos, haciaCodo);
+  }
+
+  #doblarBrazo({ lado, brazo, antebrazo, mano }, haciaCodo) {
     const hombro = V(HOMBRO.x * lado, HOMBRO.y, HOMBRO.z).applyMatrix4(this.tronco.matrix);
     const flexion = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, haciaCodo);
     apuntar(brazo, hombro, flexion);

@@ -13,10 +13,11 @@ const LENTO = { cuesta: 4, velocidad: 7 * KMH, bajon: 0.6, tope: 12 * KMH, rato:
 /** Deprisa: la velocidad de cada nivel, o los segundos seguidos que hay que llevar por encima de la primera. */
 const RAPIDO = { velocidad: [52, 64, 76].map((v) => v * KMH), rato: [4, 24, 48], afloja: 42 * KMH };
 const DESCANSO = 420; // segundos entre un lío y otro
-const DURA = { caracol: 24, telarana: 26, andarina: 22, carretilla: 20, buitres: 30, sofa: 26, mosca: 7, radar: 9 }; // segundos
+const DURA = { caracol: 24, telarana: 26, andarina: 22, carretilla: 20, buitres: 30, sofa: 26, mosca: 7, radar: 12 }; // segundos
 const PERSECUCION = 45; // segundos que aguantan, como mucho, desde que sale el último
+export const LLEGA_RADAR = 60; // metros por delante a los que se planta el radar fijo
 export const ADIOS = 5; // segundos que tardan en marcharse
-const DICE = { caracol: 7, telarana: 6, andarina: 5, carretilla: 5, buitres: 6, sofa: 5, mosca: 3.5, radar: 0.4, moto: 6, patinete: 6, helicoptero: 5, ovni: 5 };
+const DICE = { caracol: 7, telarana: 6, andarina: 5, carretilla: 5, buitres: 6, sofa: 5, mosca: 3.5, moto: 6, patinete: 6, helicoptero: 5, ovni: 5 };
 const MIAS = ['telarana', 'buitres', 'mosca']; // aquí el que habla es él
 
 export class Excesos {
@@ -49,11 +50,12 @@ export class Excesos {
   }
 
   avanzar(dt, datos) {
-    const { velocidad, recorrido, rodado, liado } = datos;
+    const { velocidad, recorrido, rodado, liado, conEntreno = false } = datos;
     const { pendiente } = recorrido.punto(rodado);
     const rato = this.#rato;
     const media = this.#media ?? velocidad;
-    const lento = pendiente > LENTO.cuesta && velocidad > 0.5 && (velocidad < LENTO.velocidad || (velocidad < LENTO.tope && velocidad < media * LENTO.bajon));
+    // Con un entreno puesto se va a lo que mande él: ir despacio no es culpa suya
+    const lento = !conEntreno && pendiente > LENTO.cuesta && velocidad > 0.5 && (velocidad < LENTO.velocidad || (velocidad < LENTO.tope && velocidad < media * LENTO.bajon));
     // Lo que se traía se olvida despacio, y no se toca mientras dura el bajón
     this.#media = lento ? media : media + (velocidad - media) * (1 - Math.exp(-dt / 40));
     rato.despacio = lento ? rato.despacio + dt : 0;
@@ -67,7 +69,8 @@ export class Excesos {
     for (const [cosa, h] of Object.entries(this.hay)) {
       h.lleva += dt;
       if (h.seVa !== null) h.seVa += dt;
-      if (!h.dicho && h.lleva > DICE[cosa]) {
+      // El radar salta al pasar por delante, sea cuando sea
+      if (!h.dicho && (cosa === 'radar' ? rodado > h.sitio + LLEGA_RADAR - 6 : h.lleva > DICE[cosa])) {
         h.dicho = true;
         this.#hablar(cosa, velocidad);
       }

@@ -37,6 +37,7 @@ export class Bromas {
 
   /**
    * @param datos {{ estado, corte, rodado, metros, velocidad, vatios, cadencia, ftp, muneco, recorrido, ocupado }}
+   *   y del esfuerzo, si se saben: conEntreno, fuerte, objetivo y cambia.
    *   estado: el del cronómetro; corte: si hay a la vista un aviso de que algo se ha perdido
    */
   avanzar(dt, datos) {
