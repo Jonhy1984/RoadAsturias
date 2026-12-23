@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoadAsturias</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="imagenes/icono/icono-48.png" sizes="48x48">
+<link rel="icon" href="imagenes/icono/icono-192.png" sizes="192x192">
+<meta name="theme-color" content="#8fd8f5">
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/velodromo.css">
 <link rel="stylesheet" href="css/carreras.css">
@@ -25,7 +29,10 @@
       <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
     </div>
   </div>
-  <span id="version">Versión 0.31.1</span>
+  <div class="pie">
+    <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
+    <span id="version">Versión 0.32</span>
+  </div>
 </section>
 
 <main>
@@ -35,6 +42,7 @@
     <button id="quien" class="chip" type="button"><img id="quien-foto" alt="" hidden> <span id="quien-nombre"></span> <small id="quien-cambiar">Cambiar</small></button>
     <button id="nube" class="chip" type="button" aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38h21a9 9 0 0 0 1-18 13 13 0 0 0-25-1 10 10 0 0 0 3 19z"/></svg> <span id="nube-texto"></span></button>
     <button id="mis-datos" class="chip" type="button" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h22M38 14h4M6 34h4M20 34h22"/><circle cx="33" cy="14" r="5"/><circle cx="15" cy="34" r="5"/></svg> Mis datos</button>
+    <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
   </header>
 
   <nav id="menu" data-en="menu" aria-label="Menú">
@@ -279,10 +287,12 @@
     <button id="ambiente" type="button">Luz: de día</button>
     <button id="camara" type="button">Cámara: detrás</button>
     <button id="entreno-pista" type="button"></button>
+    <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
     <button id="salir-velodromo" type="button">‹ Menú</button>
   </div>
   <div class="solo-ruta esquina">
     <button id="camara-carretera" type="button">Cámara: detrás</button>
+    <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
     <button id="salir-carretera" type="button">Volver a los datos</button>
     <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
   </div>
@@ -414,5 +424,6 @@
 <script type="module" src="js/velodromo.js"></script>
 <script type="module" src="js/en-ruta.js"></script>
 <script type="module" src="js/menu.js"></script>
+<script type="module" src="js/pantalla-completa.js"></script>
 </body>
 </html>

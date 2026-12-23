@@ -55,7 +55,7 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 .en-ruta #cruce h2 { font-size: 1.15rem; white-space: normal; }
 .en-ruta #cruce-opciones { grid-template-columns: 1fr; gap: 6px; }
 /* El minimapa, debajo de los botones de la esquina */
-.en-ruta .solo-ruta.esquina { display: grid; grid-template-columns: auto auto; }
+.en-ruta .solo-ruta.esquina { display: grid; grid-template-columns: repeat(3, auto); }
 #minimapa {
   grid-column: 1 / -1; justify-self: end; width: clamp(210px, 17vw, 330px); overflow: hidden; pointer-events: none;
   background: rgb(255 253 246 / .92); border: 3px solid var(--tinta); border-radius: 16px;
