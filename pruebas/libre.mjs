@@ -46,6 +46,16 @@ const elegir = async (p, desde) => {
 /** Pone la salida en ese metro, para no tener que rodarlos todos. */
 const saltar = (p, metros) => p.evaluate(async (m) => { (await import('./js/app.js')).rodada.metros = m; }, metros);
 const marcada = (p) => p.textContent('#cruce button[aria-pressed=true] strong');
+/** Que el minimapa no pise nada de lo que haya en pantalla. */
+const sinPisar = async (p) => assert.deepEqual(await p.evaluate(() => {
+  const caja = (id) => document.getElementById(id).getBoundingClientRect();
+  const mapa = caja('minimapa');
+  if (!mapa.width || mapa.bottom > innerHeight || mapa.right > innerWidth) return ['fuera'];
+  return ['cruce', 'ruta', 'parar', 'pausar', 'camara-carretera', 'salir-carretera', 'tiempo', 'aviso'].filter((id) => {
+    const c = caja(id);
+    return c.width && c.left < mapa.right && c.right > mapa.left && c.top < mapa.bottom && c.bottom > mapa.top;
+  });
+}), []);
 const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
 
@@ -105,6 +115,14 @@ const pruebas = [
     await p.click('#cruce button:has(strong:text-is("Avilés"))');
     await p.waitForTimeout(1000);
     await foto(p, 'cruce_en_la_carretera');
+    await texto(p, 'minimapa', 'El Molinón, a .*Sales hacia Avilés');
+    await sinPisar(p);
+    for (const [width, height] of [[1920, 950], [1366, 650], [390, 844], [1280, 720]]) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await sinPisar(p);
+      await foto(p, `minimapa_${width}`);
+    }
     // Se llega sin haber dado tiempo a montarla: se avisa, y se sigue rodando
     await saltar(p, 2100);
     await texto(p, 'cruce-titulo', 'En El Molinón: Avilés');
@@ -113,6 +131,16 @@ const pruebas = [
     await p.waitForSelector('#carretera-espera', { state: 'hidden', timeout: 60000 });
     assert.equal(await p.isVisible('body.en-ruta #carretera'), true);
     await foto(p, 'otra_carretera');
+    // Lo que tarda en pintarse, para que no quite fluidez
+    const tarda = await p.evaluate(async () => {
+      const [{ Minimapa }, { ruta }] = await Promise.all([import('./js/dibujo/minimapa.js'), import('./js/app.js')]);
+      const mapa = new Minimapa(document.getElementById('minimapa'));
+      const antes = performance.now();
+      for (let i = 0; i < 100; i += 1) mapa.pintar(40, ruta.elegida, ruta.red, 2300 + i);
+      return (performance.now() - antes) / 100;
+    });
+    console.log(`  El minimapa tarda ${tarda.toFixed(2)} ms en pintarse`);
+    assert.ok(tarda < 8, `${tarda} ms`);
     await parar(p);
     await p.click('#salir-carretera');
     paso('Se pasa de una carretera a otra sin salir del paisaje');

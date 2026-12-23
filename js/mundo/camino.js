@@ -8,7 +8,7 @@ const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const correr = (p, x, y, z) => ({ ...p, x: p.x + x, y: p.y + y, z: p.z + z });
 
 /** La rotonda de esa ficha en la que está el metro «s», que es donde se empieza o se acaba de rodearla. */
-const rotondaEn = (via, nombre, s) => via.rotondas.filter((r) => r.nombre === nombre)
+export const rotondaEn = (via, nombre, s) => via.rotondas.filter((r) => r.nombre === nombre)
   .sort((a, b) => lejos(via, a, s) - lejos(via, b, s))[0];
 const lejos = (via, r, s) => { const p = via.punto(s); return Math.hypot(p.x - r.x, p.z - r.z); };
 
