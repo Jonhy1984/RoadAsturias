@@ -36,8 +36,15 @@ input[aria-invalid=true] { border-color: var(--rojo); background: #fdeaea; }
 .abrir strong, .abrir small { display: block; overflow-wrap: anywhere; }
 .abrir strong { font-size: 1.25rem; }
 .abrir small { margin: 2px 0 12px; font-size: 1rem; font-weight: 400; }
-.pie { display: flex; gap: 2px; margin-top: auto; padding: 0 8px 6px; }
+.pie { display: flex; flex-wrap: wrap; gap: 2px; margin-top: auto; padding: 0 8px 6px; }
 .pie .discreto { font-size: 1rem; }
+#mandar { width: min(560px, 94vw); }
+#mandar-ficha { display: grid; justify-items: start; gap: 12px; font-size: 1.1rem; }
+#mandar p { margin: 0; }
+#mandar p:empty { display: none; }
+#mandar label { font-weight: 700; }
+#mandar input { min-height: 44px; margin-left: 8px; padding: 6px 10px; font: inherit; color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
+#mandar-nota { font-weight: 700; }
 #vacia { margin: 0; padding: 28px; text-align: center; font-size: 1.15rem; }
 
 /* ---------- Gráfico ---------- */

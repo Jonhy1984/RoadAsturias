@@ -197,11 +197,22 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #de-intervals p:empty { display: none; }
 #entreno-explica { border-width: 2px; }
 #entreno-notas { margin: 0; white-space: pre-line; overflow-wrap: anywhere; max-height: 30vh; overflow: auto; }
-#final { display: grid; gap: 10px; padding: 12px 20px 14px; }
-#final p { margin: 0; font-size: 1.1rem; }
+#final { width: min(620px, 94vw); }
+#final-ficha { display: grid; justify-items: start; gap: 12px; font-size: 1.15rem; }
+#final p { margin: 0; font-size: 1.05rem; }
 #final p:empty { display: none; }
-#final .botones { justify-content: flex-start; align-items: center; }
-#final a { padding: 10px 18px; color: inherit; font-size: 1.05rem; font-weight: 700; }
+#final label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700; cursor: pointer; }
+#final label:has(:disabled) { cursor: default; }
+#final label input { width: 1.6em; height: 1.6em; margin: 0; accent-color: var(--tinta); }
+#final #final-pega { margin-top: -10px; }
+#final-nota { font-weight: 700; }
+#final a { padding: 10px 18px; color: inherit; font-weight: 700; }
+.escala { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.escala strong { flex: 1 0 100%; }
+.escala small { font-size: 1rem; font-weight: 400; }
+.escala button { flex: 1 0 auto; padding: 6px 10px; }
+.escala button[aria-pressed=true] { background: var(--amarillo); }
+@media (max-width: 760px) { #final-esfuerzo button { flex-basis: 16%; } } /* en dos filas de cinco */
 #ficha-intervals { display: grid; justify-items: start; gap: 8px; width: 100%; padding: 12px 16px; border: 3px solid var(--tinta); border-radius: 18px; }
 #ficha-intervals:not([hidden]) > div:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 #ficha-intervals p { font-size: 1rem; }

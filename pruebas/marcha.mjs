@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { ponerFalsos } from './falsos.mjs';
+import { parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -103,7 +103,7 @@ const pruebas = [
     await texto(p, 'tramo-nombre', 'Entreno hecho', 15000);
     await pedido(p, 50);
     await foto(p, 'hecho');
-    await p.click('#parar');
+    await parar(p);
     await p.waitForFunction(() => falso.ordenes.at(-1).codigo === 1);
     assert.match(await p.textContent('#registro'), /Rodaje tortura: pedidos \d+ W, hechos \d+ W en \d+ s/);
     paso('Series, descanso, saltar, intensidad y final. Al parar devuelve el mando');

@@ -17,7 +17,7 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.23</span>
+    <span id="version">Versión 0.24</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -26,20 +26,6 @@
     <button id="piernas" type="button">Dejar de pedalear</button>
     <button id="salir-simulado" type="button">Salir del simulador</button>
   </p>
-
-  <section id="final" class="caja" aria-labelledby="final-titulo" hidden>
-    <div class="cabecera">
-      <h2 id="final-titulo">¿Dónde la llevamos?</h2>
-      <span id="final-datos"></span>
-      <button id="final-cerrar" class="discreto" type="button">Cerrar</button>
-    </div>
-    <div class="botones">
-      <button id="final-subir" class="principal" type="button">Subir a Intervals</button>
-      <a id="final-enlace" target="_blank" rel="noopener" hidden>Verla en Intervals</a>
-      <button id="final-fit" type="button">Descargar FIT para Garmin</button>
-    </div>
-    <p id="final-nota" role="status"></p>
-  </section>
 
   <div class="caja numeros">
     <div class="numero">
@@ -216,6 +202,24 @@
     </details>
   </footer>
 </main>
+
+<dialog id="final" aria-labelledby="final-titulo">
+  <form id="final-ficha">
+    <h2 id="final-titulo">¿Qué hacemos con la salida?</h2>
+    <p id="final-datos"></p>
+    <div id="final-animo" class="escala" role="group" aria-labelledby="final-animo-titulo"><strong id="final-animo-titulo">¿Cómo te has sentido?</strong></div>
+    <div id="final-esfuerzo" class="escala" role="group" aria-labelledby="final-esfuerzo-titulo"><strong id="final-esfuerzo-titulo">¿Cuánto te ha costado? <small>1, de paseo. 10, a muerte.</small></strong></div>
+    <label><input id="final-intervals" type="checkbox" aria-describedby="final-pega"> Subir a Intervals</label>
+    <p id="final-pega"></p>
+    <label><input id="final-descargar" type="checkbox"> Descargar el FIT para Garmin</label>
+    <p id="final-nota" role="status"></p>
+    <div class="mandos">
+      <button id="final-hacer" class="principal" type="submit"></button>
+      <a id="final-enlace" target="_blank" rel="noopener" hidden>Verla en Intervals</a>
+    </div>
+    <p>Marques lo que marques, se queda guardada en Salidas.</p>
+  </form>
+</dialog>
 
 <dialog id="lista-entrenos" aria-labelledby="lista-titulo">
   <div class="cabecera">
