@@ -4,12 +4,14 @@ import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
 import { Cuestas } from './cuestas/cuestas.js';
+import { Calendario } from './intervals/calendario.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
 import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
 import { recuperar } from './salidas/almacen.js';
+import { Final } from './salidas/final.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 
@@ -29,6 +31,8 @@ let intentado = false; // si ya se ha pedido en esta conexión
 const marcha = new Marcha({ registrar: anotar, alCambiar: actualizar });
 const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 const quien = new Quien({ alCambiar: cambiarPersona });
+const calendario = new Calendario({ elegir: (entreno) => marcha.elegir(entreno), conectar: () => quien.abrirDatos(), registrar: anotar });
+const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar() });
 let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
 const FRASES = {
@@ -210,6 +214,7 @@ const grabadora = new Grabadora({
     anotar(`Salida guardada: ${formatoTiempo(ficha.duracion)}`);
     if (sesion.estado === 'parada' && aviso?.tipo !== 'corte') {
       aviso = { tipo: 'info', texto: `Salida guardada: ${formatoTiempo(ficha.duracion)} rodados, ${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}. La tienes arriba, en Salidas.` };
+      final.abrir(ficha);
       actualizar();
     }
   },
@@ -230,6 +235,8 @@ function medidasSalida(ahora) {
     simulada: simulando,
     ftp: leerFtp() ?? null,
     persona: persona ?? null,
+    entreno: marcha.erg ? marcha.entreno.nombre : null,
+    evento: (marcha.erg && marcha.entreno.evento) || null,
   };
 }
 
@@ -343,6 +350,10 @@ function pintar(ahora) {
   $('ir-velodromo').hidden = cuestas.elegida;
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno) || cuestas.elegida);
   quien.pintar({ parada: libre });
+  if (libre) {
+    calendario.mirar(persona);
+    final.repasar();
+  }
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
   const impedimento = sesion.estado !== 'parada' ? null
@@ -458,6 +469,7 @@ accion('empezar', async (ahora) => {
     if (marcha.entreno) marcha.empezar(ahora);
     else cuestas.empezar(ahora);
   }
+  final.cerrar();
   sesion.empezar(ahora);
   anotar('Sesión empezada');
   actualizar();

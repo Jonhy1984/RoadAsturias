@@ -79,6 +79,13 @@ export function ponerPersona(id, persona) {
   });
 }
 
+/** Apunta que ya está en Intervals: { id, atleta }. */
+export function apuntarIntervals(id, intervals) {
+  return operar('readwrite', (fichas) => {
+    fichas.get(id).onsuccess = (e) => { if (e.target.result) fichas.put({ ...e.target.result, intervals }); };
+  });
+}
+
 /** Pasa todas las salidas de una persona a otro nombre. Con de = null, las que no tienen nombre. */
 export function cambiarPersona(de, a) {
   return operar('readwrite', (fichas) => {

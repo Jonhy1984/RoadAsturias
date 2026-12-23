@@ -24,10 +24,10 @@ class Grabacion {
   #guardando = null;
   #cerrojo;
 
-  constructor(ahora, { simulada, ftp, persona }, partes) {
+  constructor(ahora, { simulada, ftp, persona, entreno, evento }, partes) {
     this.partes = partes;
     this.empieza = ahora;
-    this.ficha = fichaNueva({ id: crypto.randomUUID(), inicio: Math.round(partes.reloj()), simulada, ftp, persona });
+    this.ficha = fichaNueva({ id: crypto.randomUUID(), inicio: Math.round(partes.reloj()), simulada, ftp, persona, entreno, evento });
     this.#ultimoGuardado = ahora;
     // Primero el cerrojo y después la ficha: así nadie la toma por una salida a medias
     this.#cerrojo = partes.cerrar(partes.almacen.cerrojo(this.ficha.id));
@@ -113,7 +113,7 @@ export class Grabadora {
 
   /**
    * Se llama a menudo, con el cronómetro y lo que se mide ahora mismo.
-   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null }}
+   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
    */
   seguir(ahora, sesion, medidas) {
     const { estado } = sesion;

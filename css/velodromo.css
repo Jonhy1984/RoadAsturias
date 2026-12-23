@@ -21,7 +21,7 @@ body:not(.velodromo) .en-pista { display: none; }
   background: rgb(255 253 246 / .94); border-bottom: 4px solid var(--tinta);
 }
 .velodromo #entreno, .velodromo #ahora, .velodromo .crono { display: contents; }
-.velodromo #que-hacer, .velodromo #cuestas, .velodromo #entreno:has(#ahora[hidden]), .velodromo #entreno .cabecera, .velodromo #entreno .perfil,
+.velodromo #que-hacer, .velodromo #cuestas, .velodromo #entreno:has(#ahora[hidden]), .velodromo #entreno .cabecera, .velodromo #entreno .perfil, .velodromo #entreno-explica,
 .velodromo .origen, .velodromo #ritmo-texto, .velodromo #luego, .velodromo .cortes, .velodromo .peso, .velodromo #simulado span { display: none; }
 
 /* ---------- La tira ---------- */
@@ -54,6 +54,9 @@ body:not(.velodromo) .en-pista { display: none; }
 }
 .velodromo #pista:empty { display: none; }
 .velodromo #aviso { position: static; font-size: clamp(1.1rem, 1.8vw, 1.6rem); }
+
+/* Al terminar, encima de los mandos y sin tapar al ciclista más de lo justo */
+.velodromo #final { grid-area: 5 / 1 / 6 / -1; place-self: end center; z-index: 3; margin-bottom: 10px; max-width: min(760px, 100%); }
 
 /* ---------- Botones ---------- */
 .esquina { grid-area: 5 / 1 / 6 / -1; place-self: start end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }

@@ -131,8 +131,11 @@ export function leerEntreno(dato) {
  * { bloque, tipo, inicio, segundos, desde, hasta, serie?, series? }.
  * El tipo es el del bloque, y 'descanso' en los huecos entre series.
  * Entre series hay descanso; después de la última, no: se pasa al bloque siguiente.
+ * Los que vienen de Intervals traen la fila ya hecha. Sus tramos pueden llevar además un texto para quien
+ * pedalea, y «libre»: sin vatios pedidos, con desde y hasta solo para dibujarlo.
  */
-export function tramos({ bloques }) {
+export function tramos({ bloques, fila: hecha }) {
+  if (hecha) return hecha;
   const fila = [];
   let inicio = 0;
   const poner = (bloque, tipo, segundos, desde, hasta = desde, extra = {}) => {
@@ -193,7 +196,7 @@ export function porZonas(tramo, unidad, ftp) {
     segundos: segundos * (fin - cortes[i]),
     desde: potencia(cortes[i]),
     hasta: potencia(fin),
-    zona: zona(potencia((cortes[i] + fin) / 2), unidad, ftp),
+    zona: tramo.libre ? undefined : zona(potencia((cortes[i] + fin) / 2), unidad, ftp),
   }));
 }
 

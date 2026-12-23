@@ -1,10 +1,12 @@
 // Qué es una salida guardada: la ficha, sus puntos y las cuentas. Sin pantalla ni almacén.
 //
 // Ficha: { version, id, inicio, estado: 'abierta' | 'terminada', duracion, cortes, persona, simulada,
-//          ftp, interrumpida, resumen }
+//          ftp, interrumpida, resumen, entreno?, evento?, intervals? }
 //   inicio en milisegundos de reloj; duracion en milisegundos de cronómetro (sin pausas).
 //   persona es el nombre del perfil de quien rueda, o el que se le ponga después, o null si no se ha dicho.
 //   ftp es el que había puesto en este Chrome ese día, para los colores, o null.
+//   entreno es el nombre del que se estaba haciendo, si lo había. evento, si venía del calendario de Intervals, es
+//   { id, atleta }, para emparejarlos al subirla. intervals está cuando ya se ha subido: { id, atleta }.
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
 // Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
 //   El tramo sube de uno en uno con cada pausa, y la fuente es la que mandaba en los vatios.
@@ -16,10 +18,11 @@ export const VERSION = 1;
 export const PUNTOS_POR_TROZO = 60;
 export const LARGO_NOMBRE = 30;
 
-export function fichaNueva({ id, inicio, simulada = false, ftp = null, persona = null }) {
+export function fichaNueva({ id, inicio, simulada = false, ftp = null, persona = null, entreno = null, evento = null }) {
   return {
     version: VERSION, id, inicio, estado: 'abierta', duracion: 0, cortes: 0,
     persona, simulada, ftp, interrumpida: false, resumen: null,
+    ...(entreno && { entreno }), ...(evento && { evento }),
   };
 }
 
@@ -99,6 +102,10 @@ function leerTrozo(trozo, n) {
   return { n, tramo: trozo.tramo, fuente: trozo.fuente, puntos };
 }
 
+const textoCorto = (texto) => (typeof texto === 'string' && texto ? texto.slice(0, 120) : null);
+/** Un par { id, atleta } de Intervals, o null si no lo es. */
+const deIntervals = (dato, tipo) => (typeof dato?.id === tipo && typeof dato.atleta === 'string' ? { id: dato.id, atleta: dato.atleta } : null);
+
 /** Devuelve { ficha, trozos } limpios a partir de una salida venida de fuera, o falla explicando por qué. */
 export function leerSalida(dato) {
   const ficha = dato?.ficha;
@@ -119,6 +126,8 @@ export function leerSalida(dato) {
         inicio: ficha.inicio,
         simulada: ficha.simulada === true,
         ftp: entero(ficha.ftp, 1, 2000) ? ficha.ftp : null,
+        entreno: textoCorto(ficha.entreno),
+        evento: deIntervals(ficha.evento, 'number'),
       }),
       estado: 'terminada',
       duracion: ficha.duracion >= 0 && ficha.duracion <= SEGUNDOS_MAXIMOS * 1000 ? ficha.duracion : enFila(trozos).length * 1000,
@@ -126,6 +135,7 @@ export function leerSalida(dato) {
       persona: limpiarNombre(ficha.persona),
       interrumpida: ficha.interrumpida === true,
       resumen: resumir(trozos),
+      ...(deIntervals(ficha.intervals, 'string') && { intervals: deIntervals(ficha.intervals, 'string') }),
     },
     trozos,
   };

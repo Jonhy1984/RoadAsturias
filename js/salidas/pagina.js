@@ -2,9 +2,11 @@
 import { formatoTiempo } from '../sesion.js';
 import * as almacen from './almacen.js';
 import { hacerCopia, recuperarCopia } from './copia.js';
-import { crearFit } from './fit.js';
+import { descargar, descargarFit, sello } from './descargar.js';
 import { pintarGrafica } from './grafica.js';
 import { limpiarNombre, mismoNombre } from './modelo.js';
+import { cuentaDe } from '../intervals/cuenta.js';
+import { enlace, subirSalida, yaSubida } from '../intervals/subir.js';
 import { perfilActual, perfiles } from '../perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,11 +21,12 @@ function crear(etiqueta, propiedades = {}, ...hijos) {
   return nodo;
 }
 
-function avisar(texto, { malo = false, deshacer } = {}) {
+function avisar(texto, { malo = false, deshacer, boton = 'Deshacer' } = {}) {
   $('aviso').hidden = !texto;
   $('aviso').dataset.tipo = malo ? 'corte' : 'info';
   $('aviso-texto').textContent = texto;
   $('deshacer').hidden = !deshacer;
+  $('deshacer').textContent = boton;
   $('deshacer').onclick = deshacer ?? null;
 }
 
@@ -34,12 +37,6 @@ async function intentar(hacer) {
   } catch (error) {
     avisar(`No ha salido bien: ${error.message}.`, { malo: true });
   }
-}
-
-function descargar(archivo, nombre) {
-  const direccion = URL.createObjectURL(archivo);
-  crear('a', { href: direccion, download: nombre }).click();
-  setTimeout(() => URL.revokeObjectURL(direccion), 60000);
 }
 
 // ---------- Textos ----------
@@ -56,13 +53,6 @@ const porHora = (velocidad) => `${decimales(velocidad * 3.6, 1)} km/h`;
 const conMetros = ({ resumen }) => (resumen.metros ?? null) !== null;
 const kilojulios = (julios) => (julios === null ? null : Math.round(julios / 1000));
 
-/** 2026-12-22_18-30, en hora de aquí, para los nombres de archivo. */
-function sello(milisegundos) {
-  const d = new Date(milisegundos);
-  const dos = (n) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}_${dos(d.getHours())}-${dos(d.getMinutes())}`;
-}
-
 function textoFuente(fuentes) {
   if (fuentes.length > 1) return 'De los pedales y del rodillo, a ratos';
   return fuentes[0] === 'pedales' ? 'De los pedales' : 'Del rodillo';
@@ -78,11 +68,29 @@ function etiquetas(ficha) {
 
 // ---------- Historial ----------
 
-function descargarFit(salida) {
-  const nombre = `RoadAsturias_${sello(salida.ficha.inicio)}${salida.ficha.simulada ? '_simulador' : ''}.fit`;
-  descargar(new Blob([crearFit(salida)], { type: 'application/octet-stream' }), nombre);
-  avisar(`Descargado ${nombre}. Está en tu carpeta de Descargas.`);
+function bajarFit(salida) {
+  avisar(`Descargado ${descargarFit(salida)}. Está en tu carpeta de Descargas.`);
 }
+
+async function subir(id, opciones) {
+  avisar('Subiendo a Intervals…');
+  const r = await subirSalida(id, opciones);
+  if (r.estado === 'duda') {
+    avisar(`En Intervals ya hay «${r.otra}» a esa misma hora. Si subo esta, el entreno contará dos veces.`, {
+      boton: 'Subirla igualmente', deshacer: () => intentar(() => subir(id, { aunqueHaya: true })),
+    });
+    return;
+  }
+  avisar(r.estado === 'estaba' ? 'Ya estaba en Intervals.' : 'Subida a Intervals.');
+  await refrescar();
+  if (abierta?.ficha.id === id) {
+    abierta = await almacen.leer(id);
+    pintarSubir();
+  }
+}
+
+/** El enlace a la actividad si ya está en Intervals. Se abre en otra pestaña. */
+const aIntervals = (id) => crear('a', { href: enlace(id), target: '_blank', rel: 'noopener', textContent: 'En Intervals ✓' });
 
 async function borrar(id) {
   const salida = await almacen.leer(id);
@@ -119,7 +127,9 @@ function fila(ficha) {
     return boton;
   };
   return crear('li', { className: 'caja' }, abrir, crear('div', { className: 'mandos' },
-    accion('Descargar FIT', '', async () => descargarFit(await almacen.leer(ficha.id))),
+    accion('Descargar FIT', '', async () => bajarFit(await almacen.leer(ficha.id))),
+    ...(yaSubida(ficha) ? [aIntervals(yaSubida(ficha))]
+      : !ficha.simulada && cuentaDe(ficha.persona) ? [accion('Subir a Intervals', '', () => subir(ficha.id))] : []),
     accion('Borrar', 'discreto', () => borrar(ficha.id))));
 }
 
@@ -177,12 +187,21 @@ function pintarPersonas() {
   }));
 }
 
+function pintarSubir() {
+  const { ficha } = abierta;
+  const id = yaSubida(ficha);
+  $('subir').hidden = ficha.simulada || Boolean(id);
+  $('ya-subida').hidden = !id;
+  if (id) $('ya-subida').href = enlace(id);
+}
+
 async function ponerPersona(persona) {
   const { ficha } = abierta;
   await almacen.ponerPersona(ficha.id, persona);
   ficha.persona = persona;
   await refrescar();
   pintarPersonas();
+  pintarSubir();
 }
 
 $('otra').addEventListener('submit', (evento) => {
@@ -223,12 +242,14 @@ async function ver(id) {
     abierta.trozos.at(-1).tramo > 0 && 'Las rayas de puntos son las pausas.',
   ].filter(Boolean).join(' ');
   pintarPersonas();
+  pintarSubir();
   enseñar(true);
   pintarGrafica($('grafica'), abierta);
   $('titulo').focus({ preventScroll: true });
 }
 
-$('fit').addEventListener('click', () => intentar(() => descargarFit(abierta)));
+$('fit').addEventListener('click', () => intentar(() => bajarFit(abierta)));
+$('subir').addEventListener('click', () => intentar(() => subir(abierta.ficha.id)));
 $('volver').addEventListener('click', () => {
   abierta = null;
   avisar('');
