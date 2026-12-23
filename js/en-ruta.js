@@ -90,7 +90,7 @@ function seguirCamino(m, ms) {
 function acompanar(dt, rodado, enMarcha, conFantasma) {
   const { recorrido } = vista;
   const { libre, recorrido: camino } = ruta.elegida;
-  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma, esfuerzo, cerrado: bromas.activas });
+  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma, esfuerzo, pedaleado: rodada.pedaleado, cerrado: bromas.activas });
   rodada.rebufo = compania.rebufo;
   // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
   const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);

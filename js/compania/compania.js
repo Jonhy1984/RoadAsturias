@@ -1,7 +1,7 @@
 // Quién anda por la carretera contigo: cuándo sale cada uno, por dónde va, cuándo habla y cuánto aire te quita. Solo cuentas, sin pantalla.
 // Cada uno va a su ritmo comparado con el tuyo, así que hay a quien pasar y quien te pase tanto a 8 por hora como a 50.
 import { loQueDura } from '../ruta/vineta.js';
-import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, RESPUESTAS } from './frases.js';
+import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, REGALOS, RESPUESTAS } from './frases.js';
 import { PERSONAJES } from './personajes.js';
 
 const entre = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -24,7 +24,10 @@ const A_DOS = 0.4; // y de las que en la grupeta se contestan
 /** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón. */
 const TURNOS = { globero: 29, pro: 22, gallo: 13, grupeta: 12, parado: 11, tandem: 6, fuga: 7 };
 const POR_DETRAS = ['pro', 'gallo', 'fuga'];
-const PASA = ['pro', 'gallo', 'peloton'];
+const PASA = ['pro', 'gallo', 'peloton', 'regala'];
+// En las salidas largas, alguien te trae de comer: segundos pedaleados hasta el primero, y los que pasan hasta el siguiente
+const [HAMBRE, OTRO_REGALO] = [3600, [1500, 2400]];
+const A_TU_LADO = 1; // metros que te lleva mientras te lo da
 /** Metros a la derecha de ti: el globero, pegado al arcén; el que adelanta, por tu izquierda, y más abierto si va ahí tu fantasma. */
 const [ARCEN, ADELANTAR, ABIERTO] = [0.9, -1.5, -2.3];
 const CUNETA = 1.5; // el que está parado, al borde del asfalto
@@ -64,6 +67,8 @@ export class Compania {
   #juntos = null; // la grupeta: { llegan: si ya los has cogido, queda, charla, seVan }
   #esfuerzo = null;
   #avisado = false;
+  #pedaleado = 0;
+  #regalo = HAMBRE; // a los cuántos segundos pedaleados toca
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
 
   /**
@@ -92,10 +97,12 @@ export class Compania {
   }
 
   /**
-   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora; esfuerzo: un Esfuerzo
+   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo, pedaleado }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora; esfuerzo: un Esfuerzo; pedaleado: segundos de pedaleo de esta salida
    */
-  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null }) {
+  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null, pedaleado = 0 }) {
     this.#esfuerzo = esfuerzo;
+    if (pedaleado < this.#pedaleado) this.#regalo = HAMBRE; // otra salida
+    this.#pedaleado = pedaleado;
     // Parado o en pausa, los demás siguen a lo que ibas tú
     if (enMarcha && velocidad > 1.2) this.#ritmo = this.#ritmo === null ? velocidad : this.#ritmo + (velocidad - this.#ritmo) * (1 - Math.exp(-dt / 5));
     if (this.#ritmo === null) return;
@@ -111,7 +118,8 @@ export class Compania {
       uno.delante += uno.metros - velocidad * dt;
       const lado = this.#carril(uno, conFantasma);
       uno.lado += entre(lado - uno.lado, -dt * 0.9, dt * 0.9);
-      this.#quizaHable(uno, cuesta, velocidad);
+      if (uno.papel === 'regala') this.#regalar(uno);
+      else this.#quizaHable(uno, cuesta, velocidad);
     }
     this.gente = this.gente.filter((uno) => this.#sigue(uno, rodado, recorrido));
   }
@@ -124,6 +132,7 @@ export class Compania {
     this.#espera -= dt * this.#prisa;
     if (this.#espera > 0 || this.#esfuerzo?.yaViene) return;
     this.#espera = this.#entre(DESCANSO);
+    if (this.#tocaRegalo && rodado > DETRAS + 5) { this.#sacarRegalo(); return; }
     const turnos = Object.entries(TURNOS).filter(([papel]) => (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
     let bola = this.#azar() * turnos.reduce((n, [, t]) => n + t, 0);
     const [papel] = turnos.find(([, t]) => (bola -= t) <= 0) ?? turnos[0];
@@ -158,6 +167,39 @@ export class Compania {
     detras.reloj = delante.reloj;
     delante.pareja = detras;
     detras.llevado = delante;
+  }
+
+  /** Con la boca llena no se hacen series: solo yendo suave si hay entreno, y nunca en lo fuerte. */
+  get #tocaRegalo() {
+    const e = this.#esfuerzo;
+    return this.#pedaleado >= this.#regalo && !this.#juntos && !e?.fuerte && !e?.cambia && (!e?.conEntreno || e.suave);
+  }
+
+  #sacarRegalo() {
+    this.#regalo = this.#pedaleado + this.#entre(OTRO_REGALO);
+    const nombre = this.#memoria.sacar('regalan', PERSONAJES.filter((p) => ['pro', 'gallo', 'globero'].includes(p.papel)).map((p) => p.nombre));
+    this.#poner(PERSONAJES.find((p) => p.nombre === nombre), -DETRAS, 0, { papel: 'regala', da: this.#memoria.sacar('regalos', Object.keys(REGALOS)) });
+  }
+
+  /** Se pone a tu lado, te lo ofrece, te lo da y se va. */
+  #regalar(uno) {
+    if (uno.seVa || !uno.junto) {
+      if (!uno.junto && Math.abs(uno.delante - A_TU_LADO) < 0.6) {
+        uno.junto = uno.hablo = true;
+        const lista = REGALOS[uno.da];
+        const primera = this.#memoria.sacar(`regalo, ${uno.da}`, lista.map(([ofrece]) => ofrece));
+        const luego = loQueDura(primera) + 0.3;
+        const segunda = lista.find(([ofrece]) => ofrece === primera)[1];
+        this.#charla = [{ uno, frase: primera, falta: 0 }, { uno, frase: segunda, falta: luego }, { falta: luego + loQueDura(segunda) }];
+      }
+      return;
+    }
+    if (this.#charla.length < 2) uno.da = null; // ya lo tienes tú
+    if (!this.#charla.length || this.#esfuerzo?.fuerte) {
+      this.#callar();
+      uno.da = null;
+      uno.seVa = true;
+    }
   }
 
   #sacarFuga() {
@@ -204,6 +246,10 @@ export class Compania {
       // Mientras discuten van a lo tuyo, para que no te lo pierdas. Luego se quedan
       if (llevado.discuten) return Math.max(0, tuya + entre((EL_TANDEM.hueco - llevado.delante) * 0.5, -2.5, 2.5));
       return Math.max(0.9, v * (0.55 + 0.2 * suave(60, 15, llevado.delante)));
+    }
+    if (papel === 'regala') {
+      if (uno.seVa) return v + 3.5;
+      return uno.junto || Math.abs(delante - A_TU_LADO) < 6 ? Math.max(0, tuya + entre((A_TU_LADO - delante) * 0.6, -2.5, 2.5)) : v + 4.5;
     }
     if (papel === 'peloton') {
       // Todos a la vez, según por dónde vaya el primero: así no se amontonan
@@ -353,7 +399,7 @@ export class Compania {
       const [x, y, z] = recorrido.junto(m, uno.lado * entre(1 - (Math.abs(p.curvatura) - 0.03) * 12, 0.5, 1));
       uno.reloj += dt;
       const deja = p.pendiente < -4 || uno.papel === 'parado';
-      const fuerte = uno.papel === 'pro' || uno.papel === 'peloton';
+      const fuerte = ['pro', 'peloton', 'regala'].includes(uno.papel);
       const vatios = deja ? 0 : fuerte ? 320 : 190;
       Object.assign(uno, {
         x, y, z, rumbo: p.rumbo, cuesta: Math.atan(p.pendiente / 100), inclinacion: entre(Math.atan((uno.velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5), giro: entre(p.curvatura * 21, -1, 1),

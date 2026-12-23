@@ -4,7 +4,7 @@ import * as T from '../terceros/three.module.min.js';
 import { PERSONAJES } from '../compania/personajes.js';
 import { ACCESORIOS } from './accesorios.js';
 import { Ciclista, leerMallas } from './ciclista.js';
-import { enLaCuneta, recoger } from './cuneta.js';
+import { alargarLaMano, enLaCuneta, recoger } from './cuneta.js';
 import { COLUMNAS, FILAS, pintarMaillots } from './maillots.js';
 import { juntar, tebeo } from './piezas.js';
 import { aligerar } from './torno.js';
@@ -117,12 +117,13 @@ export class Acompanantes {
       recoger(molde);
       molde.mover(dt, uno);
       if (uno.quien.pose) enLaCuneta(molde, uno.quien.pose, uno.estado.reloj);
+      if (uno.da && uno.junto) alargarLaMano(molde);
       uno.vuelo = molde.coleta.vuelo;
       this.#bola.center.copy(grupo.position).y += 0.9;
       if (!this.#campo.intersectsSphere(this.#bola)) continue;
       grupo.updateMatrixWorld(true);
       for (const { pieza, muchas, tinte, cosa, rueda, deMaillot, delTronco } of this.#piezas) {
-        if ((cosa && !ficha.cosas.has(cosa)) || ficha.sin.has(rueda)) continue;
+        if ((cosa && !ficha.cosas.has(cosa) && !(uno.junto && uno.da === cosa)) || ficha.sin.has(rueda)) continue;
         const n = muchas.count;
         muchas.count += 1;
         muchas.setMatrixAt(n, delTronco ? this.#sitio.multiplyMatrices(pieza.matrixWorld, ficha.cuerpo) : pieza.matrixWorld);

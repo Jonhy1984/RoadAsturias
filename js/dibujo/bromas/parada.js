@@ -242,10 +242,10 @@ export class ParadaDibujada {
     this.cuanto = limitar(this.cuanto + (escena ? dt / BAJAR : -dt / MONTAR), 0, 1);
     this.#moverSetas(dt, parada, ciclista);
     if (!this.cuanto) this.#escena = null;
-    if (this.grupo.visible) this.#moverTrastos(dt, parada, ciclista);
-    if (!this.#escena) return;
     if (escena) this.#postura = POSTURAS[escena](parada.lleva, parada.habla === 'yo');
-    this.#colocar(dt, ciclista);
+    if (this.#escena) this.#colocar(dt, ciclista);
+    // Después, que lo de las manos va con ellas
+    if (this.grupo.visible) this.#moverTrastos(dt, parada, ciclista);
   }
 
   /** Apunta dónde se ha parado. */
@@ -305,7 +305,7 @@ export class ParadaDibujada {
     this.caja.position.y = 0.75 * this.#cuesta;
     this.#moverVecino(dt, parada);
     this.#moverPerro(dt, parada);
-    this.vende.visible = parada.tiene('cartel');
+    this.vende.visible = parada.tiene('cartel') > 0;
     this.vende.position.set(...this.#suelo(-1.35, -1.75)).y += 0.45;
     this.vende.rotation.set(-0.35, 2.9, 0.06);
     if (!escena && lejos > DESPEDIDA) {
