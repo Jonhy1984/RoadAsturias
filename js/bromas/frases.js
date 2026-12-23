@@ -109,6 +109,16 @@ export const CIMA = [
   'Ahora, p’abajo, que ye gratis.',
 ];
 
+// ---------- Al batir su propia marca en un puerto ----------
+
+export const MEDICO = 'Un médico muy serio';
+export const RECETA = ['Tranquilu, son vitamines.', 'Nun mires… ¡ya ta!', '¿Alergia a la fabada? ¿No? Pues p’adentro.', 'Yo nun tuve aquí.', 'Esto ye caldu de la mi güela.', 'Firma aquí. Bueno, mejor nun firmes.'];
+export const PINCHAZO = ['¡AY! ¿Eso qué yera?', '¡Que yo la marca hícela a pan y chorizu!', '¡Ay, ay, ay! ¿De dónde salió esto?', '¡En esa cacha no, que ye la buena!'];
+/** Un organismo que no existe. */
+export const CONTROL = 'Control de la O.C.A.';
+export const MUESTRA = ['Oficina de Controles Absurdos. ¡Sople, tosa y llene el bote!', '¿Esi tiempu ye suyu? Una muestra, por favor.', '¡Récord sospechosu! El bote, hasta la raya.', 'Vengo a mexar. Digo, a que mexe usté.'];
+export const VEREDICTO = ['Positivu… en fabada. Circule.', 'Resultáu: 90 % sidra. Lo normal aquí.', 'Limpiu. Bueno, limpiu, lo que ye limpiu…', 'Dio positivu en cachopu. Tres veces.', 'Negativu. Pero dúchese.', 'Nivel de chorizu: ilegal en 14 países.'];
+
 /** La nube que lo sigue: al empezar a mojarse y cuando para, con el chubasquero ya puesto. */
 export const LLUEVE = ['¡Orbayu no, home, orbayu no!', '¿Pero nun daben sol?', '¡Solo me llueve a mí!', 'Quieta, que saco’l chubasqueru…', 'Acabo de lavar la bici. ¡Cómo no!'];
 export const ESCAMPA = ['¡Pues ahora que lu puse!', '¡Cagüen la nube!', 'Ye que lo sabía.', '¿En serio? ¿EN SERIO?', 'Pues ahora nun lu quito.'];

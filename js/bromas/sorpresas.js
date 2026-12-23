@@ -1,6 +1,8 @@
 // Lo que pasa rodando, de vez en cuando y al azar: quién sale, dónde, cuándo habla y cuándo se va. Solo cuentas, sin pantalla.
 import { categoria, subidas } from '../mundo/cimas.js';
-import { AGENTE, BOCADILLO, BOCADO, CACA, CARTELES, CIMA, ESCAMPA, GOLPE, GUAJADA, GUAJES, GUELAS, LLUEVE, PIQUETE, PIRAGUA, RADAR, SACUDE, TRASGADA, TRASGU } from './frases.js';
+import {
+  AGENTE, BOCADILLO, BOCADO, CACA, CARTELES, CIMA, CONTROL, ESCAMPA, GOLPE, GUAJADA, GUAJES, GUELAS, LLUEVE, MEDICO, MUESTRA, PINCHAZO, PIQUETE, PIRAGUA, RADAR, RECETA, SACUDE, TRASGADA, TRASGU, VEREDICTO,
+} from './frases.js';
 
 const PRIMERA = [150, 330]; // segundos rodando hasta la primera
 const DESCANSO = [240, 480]; // y entre una y otra
@@ -29,6 +31,10 @@ export const NUBE = { llega: 3, saca: 7, puesto: 9.5, escampa: 10.5, seVa: 15, g
 export const MONTADO = { sube: 1.2, baja: 24, fin: 25.2 };
 export const MORDISCOS = 14;
 export const CELEBRA = 5.5;
+export const PINCHA = { jeringa: 4.5, medico: 8 }; // cuándo clava la aguja
+export const CONTROLA = { llega: 5, dice: 15, seVa: 20, fin: 25 };
+/** Después de batir una marca: segundos hasta que lo pinchan, y de ahí al control. */
+const DOPAJE = [9, 25];
 
 /** En qué comarca cae ese metro de la carretera, por el pueblo conocido más cercano: 'cuencas', 'costa', 'sella' o null. */
 export function comarca({ ficha }, s) {
@@ -51,7 +57,7 @@ export function hayOrilla(recorrido, m, altos) {
 }
 
 export class Sorpresas {
-  /** Lo que hay en marcha, por nombre: { nube, trasgu, guela, bocadillo, radar, carteles, guajes, golpe, piquete, piragua, caca, cima }. Cada una, con «lleva» en segundos. */
+  /** Lo que hay en marcha, por nombre: { nube, trasgu, guela, bocadillo, radar, carteles, guajes, golpe, piquete, piragua, caca, cima, jeringa, medico, control }. Cada una, con «lleva» en segundos. */
   hay = {};
   /** El último alto coronado: { s, metros }, por si se para allí mismo. */
   coronado = null;
@@ -61,6 +67,7 @@ export class Sorpresas {
   #espera;
   #via = null;
   #altos = [];
+  #dopaje = null; // tras una marca: { falta: segundos, va: por dónde va la broma }
   #antes = null; // el metro de la carretera en el que se estaba
 
   /**
@@ -81,12 +88,13 @@ export class Sorpresas {
   vaciar() {
     this.hay = {};
     this.coronado = null;
+    this.#dopaje = null;
     this.#antes = null;
     this.#espera = this.#entre(PRIMERA);
   }
 
   /** Quita lo que lleva encima al bajarse de la bici. Lo que está en la orilla se queda. */
-  apearse() { for (const n of ['nube', 'trasgu', 'bocadillo', 'cima', 'golpe', 'caca']) delete this.hay[n]; }
+  apearse() { for (const n of ['nube', 'trasgu', 'bocadillo', 'cima', 'golpe', 'caca', 'jeringa', 'medico', 'control']) delete this.hay[n]; }
 
   /**
    * @param datos {{ rodado, metros, velocidad, recorrido, mareado, ocupado }} rodado: el metro del recorrido; metros: los de la salida;
@@ -108,8 +116,9 @@ export class Sorpresas {
       this[`_${nombre}`](h, datos);
     }
     if (velocidad < 1.5) return;
+    this.#seguirDopaje(dt, datos);
     this.#espera -= datos.fuerte ? dt / EN_SERIO : dt;
-    if (this.#espera > 0 || datos.cambia || Object.keys(this.hay).length || datos.mareado || datos.liado) return;
+    if (this.#espera > 0 || datos.cambia || Object.keys(this.hay).length || datos.mareado || datos.liado || this.#dopaje) return;
     this.#sacar(datos);
   }
 
@@ -246,6 +255,35 @@ export class Sorpresas {
   }
 
   // ---------- Lo que no va al azar ----------
+
+  /** Ha batido su marca en un puerto: eso hay que investigarlo. */
+  marca() { this.#dopaje = { falta: DOPAJE[0], va: 0 }; }
+
+  #seguirDopaje(dt, { cambia, liado, mareado }) {
+    const d = this.#dopaje;
+    if (!d) return;
+    d.falta -= dt;
+    if (d.falta > 0 || cambia || liado || mareado || Object.keys(this.hay).length) return;
+    this.hay[d.va ? 'control' : this.#frase('pinchazo', ['jeringa', 'medico'])] = { lleva: 0, dicho: 0 };
+    this.#dopaje = d.va ? null : { falta: DOPAJE[1], va: 1 };
+  }
+
+  _jeringa(h) {
+    this.#aLas(h, 0, PINCHA.jeringa + 0.4, () => this.#decir('yo', 'Tú', this.#frase('ay', PINCHAZO)));
+    if (h.lleva > 10) delete this.hay.jeringa;
+  }
+
+  _medico(h) {
+    this.#aLas(h, 0, 4, () => this.#decir('medico', MEDICO, this.#frase('receta', RECETA)));
+    this.#aLas(h, 1, PINCHA.medico + 1.2, () => this.#decir('yo', 'Tú', this.#frase('ay', PINCHAZO)));
+    if (h.lleva > 17) delete this.hay.medico;
+  }
+
+  _control(h) {
+    this.#aLas(h, 0, CONTROLA.llega + 0.5, () => this.#decir('control', CONTROL, this.#frase('muestra', MUESTRA)));
+    this.#aLas(h, 1, CONTROLA.dice, () => this.#decir('control', CONTROL, this.#frase('veredicto', VEREDICTO)));
+    if (h.lleva > CONTROLA.fin) delete this.hay.control;
+  }
 
   /** Al pasar por lo alto de un puerto después de subirlo. */
   #mirarAlto({ metros, mareado }, { s, vuelve }) {

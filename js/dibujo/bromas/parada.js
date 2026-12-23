@@ -5,6 +5,7 @@ import { bola, curvo, ensamblar, palo, pintura, tono, V } from '../juguete.js';
 import { en, lamina } from '../piezas.js';
 import { esfera, limitar, mezclar, redondeo, suave, torneado } from '../torno.js';
 import { Persona } from './gente.js';
+import { TRASTOS } from './trastos.js';
 
 const [BAJAR, MONTAR] = [1.1, 0.55]; // segundos
 const DESPEDIDA = 45; // metros a los que ya no se ve a quien se quedó allí
@@ -15,11 +16,15 @@ const [VIDRIO, SIDRA, TABLA, HIERRO, NEGRO, BLANCO, ROJO] = ['#1d6b3a', '#f2c832
 const ESCENAS = {
   mear: { sitio: [-1.55, 0], mira: -0.95, ojo: [0.5, 1.75, -3.9], hacia: [-1.5, 0.95, 0.4] },
   foto: { sitio: [-1.45, 0], mira: 2.75, ojo: [0.5, 1.6, -3.6], hacia: [-1.35, 1.05, 0.2] },
+  yoga: { sitio: [-1.45, 0], mira: 2.6, ojo: [0.5, 1.5, -3.9], hacia: [-1.4, 1.15, 0.2] },
+  suelo: { sitio: [-1.6, 1.35], alto: 0.17, mira: 0.12, ojo: [0.3, 2.35, -2.5], hacia: [-1.55, 0.25, 0.4] },
+  mojon: { sitio: [-1.6, 0.1], mira: -0.75, ojo: [0.7, 1.5, -2.9], hacia: [-1.7, 0.65, 0.3] },
   sidra: { sitio: [-1.5, 0], mira: 2.5, ojo: [0.6, 1.5, -3.5], hacia: [-1.4, 1.1, 0.1] },
   charla: { sitio: [-1.45, -0.15], mira: 0.35, ojo: [1.5, 1.6, -2.7], hacia: [-1.45, 1.1, 0.5] },
 };
 const [VECINO, SILLA, PERRO] = [[-1.7, 1.05], [-1.95, 1.3], [-0.75, 0.35]];
 const ENTRA = 15; // metros carretera adelante de los que viene el vecino
+const ABRAZO = 0.44; // metros por delante a los que queda el mojón
 const BICI = { sitio: [-2, 0.16, -1.75], tumbada: -1.35 };
 
 const DE_PIE = { cadera: [0, 0.975, 0], inclinacion: 0, cabeza: [0, 0, 0], pies: [[0.13, 0.13, -0.05], [-0.13, 0.13, -0.05]], manos: [[0.3, 0.8, 0.05], [-0.3, 0.8, 0.05]] };
@@ -46,6 +51,30 @@ const POSTURAS = {
       ...DE_PIE, cadera: [0.05 * (n - 1), 0.965, 0], ladeo: 0.1 * (n - 1), inclinacion: [0.02, -0.08, 0.12][n], cabeza: [[0.0, -0.12, 0.05][n], [0.12, -0.5, 0.1][n], [0.22, -0.1, -0.24][n]],
       manos: [[[0.36, 1.58, 0.2], [0.24, 1.0, 0.03], [0.3, 1.8, 0.12]][n], [-0.2, 1.6 + vaiven, 0.46]],
     };
+  },
+  yoga(t) {
+    // La postura del árbol, con sus temblores
+    const cae = suave(0.75, 1, Math.sin(t * 0.7)) * 0.16 * Math.sin(t * 9);
+    const sube = suave(0.8, 2.6, t);
+    return {
+      ...DE_PIE, ladeo: 0.04 * Math.sin(t * 1.1) + cae, cadera: [0.06, 0.975, 0], pies: [[0.05, 0.13, -0.05], [-0.04, mezclar(0.13, 0.56, sube), mezclar(-0.05, 0.1, sube)]],
+      cabeza: [-0.12 * sube, 0, cae], manos: [1, -1].map((k) => [mezclar(0.3, 0.045, sube) * k + cae * 1.6, mezclar(0.8, 1.98, sube), 0.05]),
+    };
+  },
+  suelo(t) {
+    // Estirado, y de vez en cuando levanta un brazo: sigue vivo
+    const avisa = suave(0.7, 0.95, Math.sin(t * 0.45 - 1.2));
+    const aire = 0.02 * Math.sin(t * 2.6);
+    return {
+      ...DE_PIE, tumbado: 1, pies: [[0.34, 0.14, 0], [-0.3, 0.14, 0]], cadera: [0, 0.96, 0], cabeza: [0.12, 0.35 * Math.sin(t * 0.35), 0],
+      manos: [[0.72, 1.3, -0.04 + aire], [mezclar(-0.7, -0.32 + 0.12 * Math.sin(t * 8), avisa), 1.3, mezclar(-0.04, 0.58, avisa)]],
+    };
+  },
+  mojon(t) {
+    // De rodillas y abrazado. Cada poco, un beso
+    const beso = suave(0.55, 0.9, Math.sin(t * 1.5));
+    const mano = (k) => [0.17 * k, 0.72 + 0.03 * Math.sin(t * 6) * (k > 0 ? 1 : -1), 0.52];
+    return { ...DE_PIE, cadera: [0, 0.5, -0.12], inclinacion: 0.22 + 0.13 * beso, pies: [[0.14, 0.1, -0.52], [-0.14, 0.1, -0.52]], cabeza: [0.1 + 0.25 * beso, 0, 0.3 * (1 - beso)], manos: [mano(1), mano(-1)] };
   },
   sidra(t) {
     const { sube, brinda, bebe, tira } = culin(t);
@@ -178,6 +207,7 @@ export class ParadaDibujada {
     this.caja = malla(cajaDeSidra(), barniz);
     this.caja.position.set(-2.25, 0, 0.75);
     this.caja.rotation.y = 0.4;
+    this.mojon = malla(TRASTOS.mojon());
     // Para la charla
     this.silla = malla(silla());
     const { cuerpo, cabeza, rabo } = perro();
@@ -235,8 +265,9 @@ export class ParadaDibujada {
   #colocar(dt, ciclista) {
     const c = suave(0, 1, this.cuanto);
     const { grupo, bici } = ciclista;
-    const { sitio, mira, ojo, hacia } = ESCENAS[this.#escena];
-    const meta = { ...this.#postura, sitio: this.#suelo(...sitio), mira };
+    const { sitio, mira, ojo, hacia, alto = 0 } = ESCENAS[this.#escena];
+    const meta = { ladeo: 0, tumbado: 0, ...this.#postura, sitio: this.#suelo(...sitio), mira };
+    meta.sitio[1] += alto;
     // De una postura a otra se pasa poco a poco
     const paso = 1 - Math.exp(-dt * 7);
     const acercar = (a, b) => (Array.isArray(b) ? b.map((v, i) => acercar(a[i], v)) : a + (b - a) * paso);
@@ -265,6 +296,11 @@ export class ParadaDibujada {
     if (this.movil.visible) this.#moverMovil(lleva, ciclista);
     this.sidra.visible = escena === 'sidra' && this.cuanto > 0.5;
     if (this.sidra.visible) this.#moverSidra(lleva, ciclista);
+    this.mojon.visible = escena === 'mojon' || (!escena && this.mojon.visible);
+    if (escena === 'mojon') {
+      const { sitio: [x, z], mira } = ESCENAS.mojon;
+      this.mojon.position.set(...this.#suelo(x + Math.sin(mira) * ABRAZO, z + Math.cos(mira) * ABRAZO));
+    }
     this.caja.visible = escena === 'sidra' || escena === 'charla';
     this.caja.position.y = 0.75 * this.#cuesta;
     this.#moverVecino(dt, parada);

@@ -120,6 +120,16 @@ export const TRASTOS = {
   ],
   alaCachopo: () => [0, 1, 2, 3].map((i) => huevo(0.16 + i * 0.05, 0.08 - i * 0.045, -0.02 * i, 0.18 - i * 0.025, 0.045, 0.03, BLANCO, { gz: 0.55 - i * 0.28 }, 12)),
 
+  /** Una jeringa de tebeo, más grande que un brazo. La aguja mira a +z y sale del origen. */
+  jeringa: () => [
+    rulo(0, 0, 0.12, 0.008, 0.3, CLARO, { gx: Math.PI / 2 }, 8), rulo(0, 0, -0.06, 0.03, 0.06, BLANCO, { gx: Math.PI / 2 }), rulo(0, 0, -0.32, 0.075, 0.46, tono('#b9f27c'), { gx: Math.PI / 2 }), ...[-0.1, -0.54].map((z) => rosca(0, 0, z, 0.075, 0.012, BLANCO)),
+    ...[0, 1, 2, 3].map((i) => caja(0, 0.076, -0.18 - i * 0.09, i % 2 ? 0.05 : 0.08, 0.006, 0.01, NEGRO)), rulo(0, 0, -0.64, 0.02, 0.2, CLARO, { gx: Math.PI / 2 }, 12), rulo(0, 0, -0.75, 0.075, 0.025, BLANCO, { gx: Math.PI / 2 }), caja(0, 0, -0.55, 0.26, 0.05, 0.02, BLANCO),
+  ],
+  maletin: () => [caja(0, -0.16, 0, 0.09, 0.22, 0.3, NEGRO), caja(0, -0.16, 0, 0.1, 0.05, 0.16, BLANCO), caja(0, -0.16, 0, 0.102, 0.16, 0.05, ROJO), rosca(0, -0.03, 0, 0.045, 0.01, GRIS, { gy: Math.PI / 2 })],
+  /** El bote del control, con tapa. */
+  bote: () => [rulo(0, 0.05, 0.03, 0.05, 0.12, tono('#f5e06a')), rulo(0, 0.12, 0.03, 0.054, 0.03, AZUL)],
+  tablilla: () => [caja(0, 0.06, 0.03, 0.2, 0.28, 0.015, TABLA, { gx: -0.5 }), caja(0, 0.07, 0.02, 0.17, 0.23, 0.012, BLANCO, { gx: -0.5 })],
+
   /** Los hitos de piedra de lo alto. */
   mojon: () => [[torneado(0, 0.95, (v) => redondeo(v, 0.02, 0.25) * 0.22, { vueltas: 26, anillos: 16 }), (p) => tono(p.y > 0.62 ? '#ffc83d' : '#efe9da')], rulo(0, 0.02, 0, 0.3, 0.05, GRIS)],
 };

@@ -2,7 +2,7 @@
 // Las cuentas (cuándo y qué) están en js/bromas; aquí solo se coloca y se mueve cada cosa.
 import * as T from '../../terceros/three.module.min.js';
 import { ADIOS, LLEGA_RADAR } from '../../bromas/excesos.js';
-import { CACA_CAE, CELEBRA, MONTADO, MORDISCOS, NUBE, VUELO } from '../../bromas/sorpresas.js';
+import { CACA_CAE, CELEBRA, CONTROLA, MONTADO, MORDISCOS, NUBE, PINCHA, VUELO } from '../../bromas/sorpresas.js';
 import { ensamblar, palo, pintura, tono, V } from '../juguete.js';
 import { en, lamina } from '../piezas.js';
 import { esfera, limitar, mezclar, suave } from '../torno.js';
@@ -71,6 +71,11 @@ export class RodandoDibujado {
     persona('carretillero', { ropa: '#3f6fa8', bajo: '#4a4f45' });
     persona('comodo', { ropa: '#22a7a0', bajo: '#6d5b48' }).sentar(true);
     persona('piraguista', { ropa: '#e8742c', bajo: '#274060', pelo: '#5a3a22' });
+    persona('medico', { gorro: 'nada', gafas: 'sol', ropa: '#f4f6f8', bajo: '#22262d', pelo: '#1d1712' }).coger(0, TRASTOS.maletin(), this.barniz);
+    const control = persona('control', { mujer: true, saya: false, gorro: 'coleta', gafas: 'ver', ropa: '#7fd6c8', bajo: '#34558a', pelo: '#8a4a22' });
+    control.coger(0, TRASTOS.tablilla(), this.barniz);
+    control.coger(1, TRASTOS.bote(), this.barniz);
+    this.jeringa = this.#suelta(hacer('jeringa'));
     const piragua = this.#malla([[esfera(0.24, 0.17, 1.9, 24, 30), tono('#d8342b')], [esfera(0.17, 0.09, 0.42, 18, 12), tono('#22262d'), en(0, 0.12, 0)], [esfera(0.245, 0.03, 1.91, 24, 30), tono('#fffdf6')]]);
     piragua.position.set(-0.3, 1.62, 0.1);
     this.#personas.piraguista.grupo.add(piragua);
@@ -433,6 +438,53 @@ export class RodandoDibujado {
     this.confeti.instanceMatrix.needsUpdate = true;
   }
 
+  /** Donde se clavan las agujas: detrás y a un lado, desde donde pisa la bici. */
+  #clavar(t, cuando, [x, y, z]) {
+    // Coge carrerilla, y luego se queda clavada temblando
+    const falta = cuando - t;
+    const atras = falta > 0 ? 0.12 + 0.35 * suave(0, 0.5, falta) : 0;
+    const tiembla = falta < 0 ? 0.12 * Math.exp(falta * 1.6) * Math.sin(t * 40) : 0;
+    this.#junto(this.jeringa, x - atras * 0.7, y + atras * 0.35, z - atras * 0.8, 0.7);
+    this.jeringa.rotation.x = 0.35 + tiembla;
+  }
+
+  _jeringa({ lleva: t }) {
+    // Viene volando sola, a traición
+    const lejos = 1 - suave(0.2, PINCHA.jeringa - 0.8, t);
+    if (t < 7.5) this.#clavar(t, PINCHA.jeringa, [-0.15 - 0.9 * lejos, 0.98 + 0.5 * lejos + 0.1 * Math.sin(t * 5) * lejos, -0.36 - 3.6 * lejos]);
+    this.#dolor(t - PINCHA.jeringa);
+  }
+
+  _medico({ lleva: t }, datos, dt) {
+    const { medico } = this.#personas;
+    const seVa = suave(PINCHA.medico + 1.5, 17, t);
+    this.#poner(medico.grupo, datos, datos.rodado + mezclar(-9, -0.75, suave(0, 5, t)) - 14 * seVa, 0.85, 0, -0.25 * (1 - seVa));
+    medico.mover(dt, { anda: datos.velocidad > 0.5 ? 2.4 : 0 });
+    // Antes de pinchar mira a los lados
+    medico.cabeza.rotation.y = 0.9 * Math.sin(t * 2.4) * suave(2, 3, t) * (1 - suave(6.5, 7, t));
+    medico.brazos[1].rotation.x = -0.5;
+    if (t > 3 && t < PINCHA.medico + 2.5) this.#clavar(t, PINCHA.medico, [-0.15, 0.98, -0.36]);
+    this.#dolor(t - PINCHA.medico);
+  }
+
+  /** El respingo del pinchazo. */
+  #dolor(t) {
+    this.susto.visible = t > 0 && t < 3;
+    if (t > 0) this.#ciclista.cabeza.rotation.x -= 0.5 * Math.exp(-t * 2) * Math.abs(Math.cos(t * 9));
+  }
+
+  _control({ lleva: t }, datos, dt) {
+    const { control } = this.#personas;
+    const { llega, dice, seVa, fin } = CONTROLA;
+    const lejos = suave(seVa, fin, t);
+    this.#poner(control.grupo, datos, datos.rodado + mezclar(-9, 0.75, suave(0, llega, t)) - 14 * lejos, 1.2, 0, -0.7 * suave(3, llega, t) * (1 - lejos));
+    control.mover(dt, { anda: datos.velocidad > 0.5 ? 2.4 : 0 });
+    // Ofrece el bote y, al recogerlo lleno, lo mira al trasluz
+    const mira = suave(dice - 3, dice - 2, t) * (1 - lejos);
+    control.brazos[1].rotation.x = mezclar(-0.35 - 0.12 * Math.sin(t * 6), -1.15, mira);
+    control.cabeza.rotation.x = mezclar(control.cabeza.rotation.x, -0.25, mira);
+  }
+
   // ---------- Despacio cuesta arriba. Se llaman como en Excesos.hay ----------
 
   _caracol({ lleva: t }, datos) {
@@ -617,8 +669,8 @@ export class RodandoDibujado {
 
   /** Dónde está la cabeza de quien habla, en el mundo, o null si ya no está. */
   cabezaDe(quien) {
-    const { guela, agente, andarina, carretillero, comodo, piraguista, guaje, motorista, minero0 } = this.#personas;
-    const gente = { guela, agente, andarina, carretilla: carretillero, sofa: comodo, piragua: piraguista, guajes: guaje, moto: motorista, patinete: motorista, piquete: minero0 };
+    const { guela, agente, andarina, carretillero, comodo, piraguista, guaje, motorista, minero0, medico, control } = this.#personas;
+    const gente = { guela, agente, andarina, carretilla: carretillero, sofa: comodo, piragua: piraguista, guajes: guaje, moto: motorista, patinete: motorista, piquete: minero0, medico, control };
     if (gente[quien]) return gente[quien].grupo.visible ? gente[quien].grupo.localToWorld(V(0, 1.98, 0)) : null;
     const alto = { trasgu: 0.6, caracol: 0.62, radar: 2.05, helicoptero: 0.95, ovni: 0.65 }[quien];
     const cosa = this.#cosas[quien];

@@ -15,6 +15,7 @@ export class Bromas {
   #quejas = 0;
   #decir;
   #memoria;
+  #marca = null; // el último resultado de un puerto que ya se ha mirado
 
   /** @param decir(quien, nombre, frase) */
   constructor({ memoria, decir, azar }) {
@@ -37,7 +38,7 @@ export class Bromas {
 
   /**
    * @param datos {{ estado, corte, rodado, metros, velocidad, vatios, cadencia, ftp, muneco, recorrido, ocupado }}
-   *   y del esfuerzo, si se saben: conEntreno, fuerte, objetivo y cambia.
+   *   y del esfuerzo, si se saben: conEntreno, fuerte, objetivo y cambia; y resultado, el del último puerto, tal como lo da el fantasma.
    *   estado: el del cronómetro; corte: si hay a la vista un aviso de que algo se ha perdido
    */
   avanzar(dt, datos) {
@@ -48,6 +49,11 @@ export class Bromas {
     this.#quejarse(dt);
     parada.avanzar(dt, { ...datos, coronado: Boolean(sorpresas.coronado && metros - sorpresas.coronado.metros < 300) });
     if (parada.escena) sorpresas.apearse();
+    const { resultado = null } = datos;
+    if (resultado !== this.#marca) {
+      this.#marca = resultado;
+      if (resultado?.marca) sorpresas.marca();
+    }
     const mareado = pajara.fuerza > 0;
     if (enMarcha) {
       excesos.avanzar(dt, { ...datos, liado: mareado || Object.keys(sorpresas.hay).length > 0 });
