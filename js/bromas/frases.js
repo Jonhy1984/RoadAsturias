@@ -248,6 +248,17 @@ export const A_SOLAS = {
   ],
 };
 
+/** Lo que va sacando del bolsillo, cada vez más gordo: desde qué minuto pedaleado, qué es y lo que dice al comerlo. */
+export const COMIDAS = [
+  [12, 'galleta', ['Una galletina, que ye temprano.', 'Una y ya. Bueno, venía sola.', 'Galleta de emergencia. Emergencia: apetecíame.']],
+  [26, 'gel', ['Gel de sabor a… gel.', 'Esto en casa nun lo comía ni a palos.', 'Ya tengo los dedos pegaos hasta el martes.']],
+  [42, 'bizcocho', ['Bizcochu de casa. Cabía en el maillot, sí.', 'Lleva güevos: ye proteína.', 'Un cachu. Vale, enteru.']],
+  [60, 'filete', ['Filetín a la plancha. Con la bici en marcha, ojo.', 'Faltaba-y un pocu de sal. Suda encima y listo.', 'Los pros comen arroz. Pobres.']],
+  [80, 'cachopo', ['¡Un cachopu! En el bolsillo de atrás, calentín.', 'Esto sí que son carbohidratos… y todo lo demás.', 'Cachopu pa uno. Lo de compartir, otru día.']],
+  [102, 'huevos', ['Güevos con patates. ¿Qué pasa? Toi en ruta.', '¿Alguien tien pan pa mojar?', 'Cuidao con las curves, que se me va la yema.']],
+  [128, 'pota', ['La pota entera de fabes. Hoy ceno en marcha.', 'Fabada: propulsión trasera garantizada.', 'Lleva compangu. El compangu pesa. Merez la pena.']],
+];
+
 // ---------- Más cosas de la orilla ----------
 
 export const GUAJES = 'Los guajes';

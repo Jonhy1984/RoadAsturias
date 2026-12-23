@@ -1,7 +1,7 @@
 // Lo que pasa rodando, de vez en cuando y al azar: quién sale, dónde, cuándo habla y cuándo se va. Solo cuentas, sin pantalla.
 import { categoria, subidas } from '../mundo/cimas.js';
 import {
-  AGENTE, BOCADILLO, BOCADO, CACA, CARTELES, CIMA, CONTROL, ESCAMPA, GOLPE, GUAJADA, GUAJES, GUELAS, LLUEVE, MEDICO, MUESTRA, PINCHAZO, PIQUETE, PREGUNTA, PIRAGUA, RADAR, RECETA, RESPUESTA, SACUDE, SANITARIO, TRASGADA, TRASGU, VEREDICTO,
+  AGENTE, BOCADILLO, BOCADO, CACA, CARTELES, CIMA, COMIDAS, CONTROL, ESCAMPA, GOLPE, GUAJADA, GUAJES, GUELAS, LLUEVE, MEDICO, MUESTRA, PINCHAZO, PIQUETE, PREGUNTA, PIRAGUA, RADAR, RECETA, RESPUESTA, SACUDE, SANITARIO, TRASGADA, TRASGU, VEREDICTO,
 } from './frases.js';
 
 const PRIMERA = [150, 330]; // segundos rodando hasta la primera
@@ -68,7 +68,7 @@ export class Sorpresas {
   #espera;
   #via = null;
   #altos = [];
-  #cola = []; // lo que pasa por algo, y no al azar: [segundos que faltan, qué]
+  #cola = []; // lo que pasa por algo, y no al azar: [segundos que faltan, qué, sus datos]
   #antes = null; // el metro de la carretera en el que se estaba
 
   /**
@@ -89,6 +89,7 @@ export class Sorpresas {
   vaciar() {
     this.hay = {};
     this.coronado = null;
+    this.#cola = [];
     this.#antes = null;
     this.#espera = this.#entre(PRIMERA);
   }
@@ -188,13 +189,16 @@ export class Sorpresas {
     }
     if (!h.dado && falta < 0.4) {
       h.dado = true;
-      this.hay.bocadillo = { lleva: 0, dicho: 0 };
+      this.hay.bocadillo = { lleva: 0, dicho: 0, que: 'bocadillo' };
     }
     if (falta < -60) delete this.hay.guela;
   }
 
   _bocadillo(h) {
-    this.#aLas(h, 0, 5, () => this.#decir('yo', 'Tú', this.#frase('bocado', BOCADO)));
+    this.#aLas(h, 0, 5, () => {
+      const suya = COMIDAS.find(([, que]) => que === h.que);
+      this.#decir('yo', 'Tú', suya ? this.#frase(h.que, suya[2]) : this.#frase('bocado', BOCADO));
+    });
     if (h.lleva > MORDISCOS) delete this.hay.bocadillo;
   }
 
@@ -262,10 +266,14 @@ export class Sorpresas {
   /** Lleva demasiado rato: vienen a ver si está bien. */
   auxilio() { this.#cola.push([0, 'ambulancia']); }
 
+  /** Saca algo del bolsillo. */
+  comer(que) { this.#cola.push([0, 'bocadillo', { que }]); }
+
   #seguirCola(dt, { cambia, liado, mareado }) {
     for (const una of this.#cola) una[0] -= dt;
     if (!(this.#cola[0]?.[0] <= 0) || cambia || liado || mareado || Object.keys(this.hay).length) return;
-    this.hay[this.#cola.shift()[1]] = { lleva: 0, dicho: 0 };
+    const [, cual, mas] = this.#cola.shift();
+    this.hay[cual] = { lleva: 0, dicho: 0, ...mas };
   }
 
   _ambulancia(h) {

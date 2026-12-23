@@ -42,7 +42,7 @@ export class RodandoDibujado {
     helicoptero.add(this.helices);
     const luz = () => new T.Mesh(new T.SphereGeometry(0.07, 12, 8), new T.MeshBasicMaterial({ color: '#3aa0ff' }));
     this.luces = [luz(), luz(), luz(), luz(), luz()];
-    this.luces[0].position.set(-0.17, 1.4, -0.88);
+    this.luces[0].position.set(-0.34, 1.4, -0.88);
     moto.add(this.luces[0]);
     this.luces[1].position.set(0, 1.06, 0.4);
     this.#cosas.patinete.add(this.luces[1]);
@@ -60,7 +60,7 @@ export class RodandoDibujado {
     this.lluvia = this.#muchos(new T.CylinderGeometry(0.004, 0.004, 0.16, 5), '#bfe2f5', 70);
     this.gotas = Array.from({ length: 70 }, (_, i) => [((i * 0.618) % 1) * 1.1 - 0.55, ((i * 0.381) % 1) * 0.62 - 0.31, (i * 0.271) % 1]);
     this.goma = chubasquero(this.puestoBarniz);
-    this.bocadillo = this.#suelta(hacer('bocadillo'));
+    this.comidas = Object.fromEntries(['bocadillo', 'galleta', 'gel', 'bizcocho', 'filete', 'cachopo', 'huevos', 'pota'].map((n) => [n, this.#suelta(hacer(n === 'cachopo' ? 'cachopoEnMano' : n))]));
     this.mosca = this.#suelta(hacer('mosca'));
     this.susto = hacer('susto', this.puestoBarniz);
     this.lengua = hacer('lengua', this.puestoBarniz);
@@ -78,7 +78,7 @@ export class RodandoDibujado {
     persona('carretillero', { ropa: '#3f6fa8', bajo: '#4a4f45' });
     persona('comodo', { ropa: '#22a7a0', bajo: '#6d5b48' }).sentar(true);
     persona('piraguista', { ropa: '#e8742c', bajo: '#274060', pelo: '#5a3a22' });
-    persona('medico', { gorro: 'nada', gafas: 'sol', ropa: '#f4f6f8', bajo: '#22262d', pelo: '#1d1712' }).coger(0, TRASTOS.maletin(), this.barniz);
+    persona('medico', { gorro: 'nada', gafas: 'sol', ropa: '#f4f6f8', bajo: '#22262d', pelo: '#1d1712' }).coger(1, TRASTOS.maletin(), this.barniz);
     const control = persona('control', { mujer: true, saya: false, gorro: 'coleta', gafas: 'ver', ropa: '#7fd6c8', bajo: '#34558a', pelo: '#8a4a22' });
     control.coger(0, TRASTOS.tablilla(), this.barniz);
     control.coger(1, TRASTOS.bote(), this.barniz);
@@ -105,7 +105,7 @@ export class RodandoDibujado {
 
     // Las aves: las que esperan y la que apunta
     this.buitres = [0, 1, 2].map(() => this.#ave());
-    this.gaviota = this.#ave(new T.Color('#ffffff').multiplyScalar(3.2));
+    this.gaviota = this.#ave(true);
     this.pegote = this.#malla([[esfera(0.034, 0.012, 0.03, 14, 8), LADRILLO[2]], [esfera(0.014, 0.01, 0.045, 10, 8), LADRILLO[2], en(0.016, -0.004, -0.035)], [esfera(0.012, 0.008, 0.04, 10, 8), LADRILLO[2], en(-0.018, -0.006, -0.03)]], this.puestoBarniz);
     this.plasta = this.#suelta(new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: '#fffdf6' })));
 
@@ -119,7 +119,7 @@ export class RodandoDibujado {
     this.alas = [1, -1].map((k) => { const m = hacer('alaCachopo'); m.position.set(0.3 * k, 0.05, 0); m.scale.x = k; this.cachopo.add(m); return m; });
     for (const m of this.alas) m.material = this.#dosCaras();
 
-    this.confeti = this.#muchos(new T.PlaneGeometry(0.045, 0.03), '#ffffff', 60, { side: T.DoubleSide });
+    this.confeti = this.#muchos(new T.PlaneGeometry(0.085, 0.055), '#ffffff', 60, { side: T.DoubleSide });
     for (let i = 0; i < 60; i += 1) this.confeti.setColorAt(i, COLORES[i % 5]);
     this.multas = this.#muchos(new T.PlaneGeometry(0.2, 0.28), '#fffdf6', 10, { side: T.DoubleSide });
     this.#papeles = Array.from({ length: 60 }, (_, i) => [((i * 0.618) % 1) * 2 - 1, (i * 0.381) % 1, ((i * 0.271) % 1) * 2 - 1]);
@@ -164,12 +164,12 @@ export class RodandoDibujado {
     return g;
   }
 
-  #ave(tinte = null) {
+  #ave(gaviota = false) {
     const g = this.#suelta(new T.Group());
-    const material = tinte ? Object.assign(this.barniz.clone(), { color: tinte }) : this.barniz;
-    const cuerpo = this.#malla(TRASTOS.buitre());
-    g.alas = [1, -1].map((k) => { const m = this.#malla(TRASTOS.alaBuitre()); const eje = new T.Group(); eje.scale.x = k; eje.add(m); m.material = tinte ? Object.assign(material.clone(), { side: T.DoubleSide }) : this.#dosCaras(); eje.hoja = m; return eje; });
-    cuerpo.material = material;
+    // La gaviota es la misma, de blanco y con las puntas negras. El pico y los ojos, los suyos
+    const de = (partes, blancas) => (gaviota ? partes.map(([f, c, m], i) => [f, blancas(i) ? tono(blancas(i)) : c, m]) : partes);
+    const cuerpo = this.#malla(de(TRASTOS.buitre(), (i) => (i < 3 || i > 8 ? '#fffdf6' : null)));
+    g.alas = [1, -1].map((k) => { const m = this.#malla(de(TRASTOS.alaBuitre(), (i) => (i ? '#33373f' : '#c3ccd6'))); const eje = new T.Group(); eje.scale.x = k; eje.add(m); m.material = this.#dosCaras(); eje.hoja = m; return eje; });
     g.add(cuerpo, ...g.alas);
     return g;
   }
@@ -289,7 +289,8 @@ export class RodandoDibujado {
     this.ofrece.visible = !h.dado;
   }
 
-  _bocadillo({ lleva: t }) {
+  _bocadillo({ lleva: t, que }) {
+    const comida = this.comidas[que];
     // Mordisco, mastica, mordisco
     const cuanto = estancia(t, 0.35, MORDISCOS - 0.8, 0.8);
     const muerde = Math.max(0, Math.sin((t - 0.6) * 1.9)) ** 0.6;
@@ -297,11 +298,13 @@ export class RodandoDibujado {
     this.#ciclista.soltarMano(1, mano, cuanto);
     this.#ciclista.grupo.updateMatrixWorld(true);
     const { mano: hueso } = this.#ciclista.lados[1];
-    this.bocadillo.visible = t < MORDISCOS - 0.6;
-    this.bocadillo.position.copy(hueso.localToWorld(V(0.02, 0.05, 0.075)));
-    this.bocadillo.rotation.y = this.#ciclista.grupo.rotation.y + 0.5;
+    // Sale del bolsillo creciendo, que ahí dentro no cabía
+    comida.visible = t > 0.25 && t < MORDISCOS - 0.6;
+    comida.position.copy(hueso.localToWorld(V(0.02, 0.05, 0.075)));
+    comida.rotation.y = this.#ciclista.grupo.rotation.y + (que === 'bocadillo' ? 0.5 : 0.15);
     // Cada vez queda menos
-    this.bocadillo.scale.set(1 - 0.75 * suave(1, MORDISCOS - 1.5, t), 1, 1);
+    const queda = suave(0.2, 1.1, t) * (1 - 0.7 * suave(2, MORDISCOS - 1.5, t));
+    comida.scale.set(queda, que === 'bocadillo' ? Math.min(1, queda * 3) : queda, que === 'bocadillo' ? Math.min(1, queda * 3) : queda);
   }
 
   _radar(h, datos, dt) {
@@ -427,7 +430,7 @@ export class RodandoDibujado {
     this.plasta.visible = cae > 0 && cae < 1;
     if (this.plasta.visible) this.plasta.position.copy(this.sitioCabeza).y += (1 - cae * cae) * 1.25;
     this.pegote.visible = t > CACA_CAE;
-    if (this.pegote.visible) this.pegote.scale.setScalar(suave(CACA_CAE, CACA_CAE + 0.12, t) * (1 - suave(23, 25, t)) + 0.001);
+    if (this.pegote.visible) this.pegote.scale.setScalar(1.7 * suave(CACA_CAE, CACA_CAE + 0.12, t) * (1 - suave(23, 25, t)) + 0.001);
   }
 
   #aletear(ave, ritmo) {
@@ -471,11 +474,11 @@ export class RodandoDibujado {
   _medico({ lleva: t }, datos, dt) {
     const { medico } = this.#personas;
     const seVa = suave(PINCHA.medico + 1.5, 17, t);
-    this.#poner(medico.grupo, datos, datos.rodado + mezclar(-9, -0.75, suave(0, 5, t)) - 14 * seVa, 0.85, 0, -0.25 * (1 - seVa));
+    this.#poner(medico.grupo, datos, datos.rodado + mezclar(-9, -1.3, suave(0, 5, t)) - 14 * seVa, 0.95, 0, 0.45 * (1 - seVa));
     medico.mover(dt, { anda: datos.velocidad > 0.5 ? 2.4 : 0 });
     // Antes de pinchar mira a los lados
     medico.cabeza.rotation.y = 0.9 * Math.sin(t * 2.4) * suave(2, 3, t) * (1 - suave(6.5, 7, t));
-    medico.brazos[1].rotation.x = -0.5;
+    medico.brazos[0].rotation.x = -0.35;
     if (t > 3 && t < PINCHA.medico + 2.5) this.#clavar(t, PINCHA.medico, [-0.15, 0.98, -0.36]);
     this.#dolor(t - PINCHA.medico);
   }
@@ -513,7 +516,7 @@ export class RodandoDibujado {
   _caracol({ lleva: t }, datos) {
     const { caracol } = this.#cosas;
     this.#poner(caracol, datos, datos.rodado + mezclar(-4.2, 9, t / 24), 0.95);
-    caracol.scale.set(1, 1, 1 + 0.12 * Math.sin(t * 5));
+    caracol.scale.set(1.5, 1.5, 1.5 + 0.18 * Math.sin(t * 5));
     caracol.rotation.x = -datos.cuesta;
   }
 
@@ -651,7 +654,7 @@ export class RodandoDibujado {
     const seVa = h.seVa === null ? 0 : (h.seVa / ADIOS) ** 3;
     const s = this.#reloj;
     const alto = mezclar(18, 3.9, llega) + 30 * seVa;
-    this.#junto(ovni, 0.5 * Math.sin(s * 1.4), alto, 2.2 + 20 * seVa, s * 0.9);
+    this.#junto(ovni, 0.25 * Math.sin(s * 1.4), alto, 0.7 + 20 * seVa, s * 0.9);
     ovni.rotation.z = 0.12 * Math.sin(s * 1.7);
     ovni.scale.setScalar(0.72);
     const enciende = suave(5, 6, h.lleva) * (1 - Math.min(1, seVa * 40));

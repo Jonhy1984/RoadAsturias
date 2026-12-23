@@ -67,7 +67,9 @@ export class Bromas {
       excesos.avanzar(dt, { ...datos, liado: mareado || Object.keys(sorpresas.hay).length > 0 });
       sorpresas.avanzar(dt, { ...datos, mareado, liado: excesos.activo || Boolean(datos.acompanado) });
       const libre = !mareado && !excesos.activo && !Object.keys(sorpresas.hay).length && !datos.fuerte && !datos.cambia;
-      if (largo.avanzar({ pedaleado: datos.pedaleado ?? 0, muneco: datos.muneco, libre })) sorpresas.auxilio();
+      const toca = largo.avanzar({ pedaleado: datos.pedaleado ?? 0, muneco: datos.muneco, libre });
+      if (toca === 'ambulancia') sorpresas.auxilio();
+      else if (toca) sorpresas.comer(toca);
     } else excesos.vaciar();
     this.#reloj += dt;
     const t = this.#reloj;
