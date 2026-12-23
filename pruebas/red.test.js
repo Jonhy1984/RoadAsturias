@@ -38,11 +38,16 @@ test('en cada rotonda las opciones tienen nombres distintos, y dar la vuelta es 
     for (const viene of red.opciones(sitio)) {
       const llega = { ...viene, vuelve: !viene.vuelve };
       const opciones = red.opciones(sitio, llega);
-      assert.equal(new Set(opciones.map((o) => o.nombre)).size, opciones.length, `${sitio}: ${opciones.map((o) => o.nombre)}`);
+      assert.equal(new Set(opciones.map((o) => o.nombre.replace(/^(El|La|Los|Las) /, ''))).size, opciones.length, `${sitio}: ${opciones.map((o) => o.nombre)}`);
       assert.equal(opciones.filter((o) => o.atras).length, 1);
       assert.equal(opciones.at(-1).nombre, 'Dar la vuelta');
     }
   }
+});
+
+test('en Avilés, las dos salidas hacia Oviedo se llaman por su puerto', () => {
+  const llega = red.salida(['Avilés', 'Avilés', 'Gijón', 1000]);
+  assert.deepEqual(red.opciones('Avilés', llega).map((o) => o.nombre).sort(), ['Dar la vuelta', 'La Granda', 'La Miranda', 'Salinas']);
 });
 
 // Todas las maneras de cruzar todas las rotondas, cambiando de ficha si hace falta
