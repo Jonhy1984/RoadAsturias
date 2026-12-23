@@ -99,6 +99,28 @@ export class Red {
     return lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
   }
 
+  /**
+   * A qué otros sitios lleva una opción, del más cercano al más lejano: lo que se podrá elegir en la rotonda siguiente y,
+   * siguiendo de frente, en las de después. Es la letra pequeña del cartel, así que son pocos.
+   * @param sin nombres que no hay que repetir: los de las otras flechas de la rotonda
+   */
+  masAlla(opcion, sin = [], cuantos = 3) {
+    const sale = opcion.vuelve ? opcion.camino.a : opcion.camino.de;
+    const nombres = [];
+    const vistos = new Set([sale]);
+    let va = opcion;
+    while (va && nombres.length < cuantos && !vistos.has(va.destino)) {
+      vistos.add(va.destino);
+      const siguen = this.opciones(va.destino, va).filter((o) => !o.atras && !vistos.has(o.destino)).sort((a, b) => Math.abs(a.giro) - Math.abs(b.giro));
+      for (const o of siguen) {
+        const nombre = o.nombre.replace(/^Cruce de /, '');
+        if (![opcion.nombre, ...sin, ...nombres].includes(nombre)) nombres.push(nombre);
+      }
+      va = siguen.find((o) => Math.abs(o.giro) < Math.PI / 4);
+    }
+    return nombres.slice(0, cuantos);
+  }
+
   /** El camino que lleva esa ficha en su metro «s», y si se recorre de «a» a «de» yendo hacia donde se va. Null si ahí no hay ninguno. */
   enFicha(archivo, s, vuelve) {
     for (const camino of this.caminos) {

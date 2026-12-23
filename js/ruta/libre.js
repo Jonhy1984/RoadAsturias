@@ -68,6 +68,8 @@ export class Libre {
     // Recién salido no hay a dónde volver: esa carretera es una más
     const nueva = opcion.ultimos && opciones.find((o) => o.atras);
     if (nueva) nueva.nombre = opcion.nombre;
+    const nombres = opciones.map((o) => o.nombre);
+    for (const o of opciones) o.despues = o.atras ? [] : this.#red.masAlla(o, nombres);
     const siga = this.#red.porDefecto(opciones, { archivo, s: vuelve ? sale - largo : sale + largo, vuelve });
     this.oferta = { sitio: opcion.destino, opciones, marcada: opciones.indexOf(siga), aLaVista: false, metros: largo };
     this.#pedir(siga);
