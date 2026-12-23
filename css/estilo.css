@@ -206,6 +206,8 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #final label input { width: 1.6em; height: 1.6em; margin: 0; accent-color: var(--tinta); }
 #final #final-pega { margin-top: -10px; }
 #final-nota { font-weight: 700; }
+#final .mandos { flex-wrap: wrap; width: 100%; }
+#final-descartar { margin-left: auto; }
 #final a { padding: 10px 18px; color: inherit; font-weight: 700; }
 .escala { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .escala strong { flex: 1 0 100%; }
