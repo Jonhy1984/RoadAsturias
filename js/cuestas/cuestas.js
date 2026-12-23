@@ -1,19 +1,17 @@
 // Rodar con cuestas: mandar la pendiente al rodillo mientras dura y enseñar por dónde se va.
-import { Dureza } from './dureza.js';
 import { LARGO, TRAMOS, siluetaDe, tramoEn } from './perfil.js';
+import { Seguir } from './seguir.js';
 
 const $ = (id) => document.getElementById(id);
-const ENTRE_ORDENES = 500;
 
 const conComa = (n) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
 const nombre = ({ pendiente }) => (pendiente > 0 ? `Subida del ${conComa(pendiente)} %` : pendiente < 0 ? `Bajada del ${conComa(-pendiente)} %` : 'Llano');
 
 export class Cuestas {
   elegida = false;
-  dureza = null; // solo mientras se rueda
   #registrar;
   #alCambiar;
-  #orden = { pendiente: null, hora: -Infinity };
+  #seguir = null; // solo mientras se rueda
   #medida = null; // el tramo que se está midiendo, para el informe
   #ultimo = 0;
 
@@ -30,6 +28,8 @@ export class Cuestas {
     this.#alCambiar();
   }
 
+  get dureza() { return this.#seguir?.dureza ?? null; }
+
   /** La pendiente de la carretera en ese metro. Sin cuestas en marcha, llano. */
   pendienteEn(metros) {
     return this.dureza ? tramoEn(metros)?.pendiente ?? 0 : 0;
@@ -37,8 +37,7 @@ export class Cuestas {
 
   /** El mando del rodillo ya tiene que estar cogido. */
   empezar(ahora) {
-    this.dureza = new Dureza();
-    this.#orden = { pendiente: null, hora: -Infinity };
+    this.#seguir = new Seguir();
     this.#medida = null;
     this.#ultimo = ahora;
     this.#registrar('Prueba de cuestas');
@@ -47,19 +46,13 @@ export class Cuestas {
   /** datos: { rodillo (el aparato), enMarcha, metros, velocidad (m/s), vatios, cadencia, velocidadRodillo (km/h) } */
   actualizar(ahora, datos) {
     if (!this.dureza) return;
-    const { rodillo, enMarcha, metros, vatios, cadencia } = datos;
-    const pendiente = this.dureza.paso(ahora, { enMarcha, pendiente: this.pendienteEn(metros), vatios, cadencia });
+    this.#seguir.paso(ahora, { ...datos, pendiente: this.pendienteEn(datos.metros) });
     this.#medir(ahora, datos);
-    if (!rodillo.mandando) { this.#orden.pendiente = null; return; }
-    const suelta = pendiente === 0 && !enMarcha; // esto no espera
-    if (pendiente === this.#orden.pendiente || (ahora - this.#orden.hora < ENTRE_ORDENES && !suelta)) return;
-    this.#orden = { pendiente, hora: ahora };
-    rodillo.pedirPendiente(pendiente);
   }
 
   acabar() {
     this.#cerrarMedida();
-    this.dureza = null;
+    this.#seguir = null;
   }
 
   /** Para el informe: qué se ha pedido y qué ha salido en cada tramo. Solo cuenta con la dureza ya puesta. */

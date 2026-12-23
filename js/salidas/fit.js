@@ -18,6 +18,7 @@ const MENSAJES = {
   aparato: [23, { hora: [253, U32], indice: [0, U8], fabricante: [2, U16], producto: [4, U16], nombre: [27, TEXTO] }],
   suceso: [21, { hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM] }],
   punto: [20, { hora: [253, U32], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
+  puntoConAltura: [20, { hora: [253, U32], altura: [2, U16], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   vuelta: [19, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], transcurrido: [7, U32], rodado: [8, U32],
     metros: [9, U32], velocidad: [13, U16], maxVelocidad: [14, U16], pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
@@ -26,7 +27,7 @@ const MENSAJES = {
   sesion: [18, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], deporte: [5, ENUM], modalidad: [6, ENUM],
     transcurrido: [7, U32], rodado: [8, U32], metros: [9, U32], velocidad: [14, U16], maxVelocidad: [15, U16], pulso: [16, U8], maxPulso: [17, U8], cadencia: [18, U8], maxCadencia: [19, U8],
-    vatios: [20, U16], maxVatios: [21, U16], primeraVuelta: [25, U16], vueltas: [26, U16], motivo: [28, ENUM], julios: [48, U32],
+    vatios: [20, U16], maxVatios: [21, U16], desnivel: [22, U16], primeraVuelta: [25, U16], vueltas: [26, U16], motivo: [28, ENUM], julios: [48, U32],
   }],
   actividad: [34, { hora: [253, U32], rodado: [0, U32], sesiones: [1, U16], tipo: [2, ENUM], suceso: [3, ENUM], tipoSuceso: [4, ENUM], horaLocal: [5, U32] }],
 };
@@ -100,6 +101,8 @@ function serieDe(id) {
 
 // El FIT lleva los metros en centímetros y la velocidad en milímetros por segundo
 const aCentimetros = (metros) => (metros === null ? null : Math.round(metros * 100));
+// La altura va en quintos de metro, contados desde 500 metros bajo el mar
+const aQuintos = (altura) => (altura === null ? null : Math.round((altura + 500) * 5));
 const aMilimetros = (velocidad) => (velocidad === null ? null : Math.round(velocidad * 1000));
 
 /** @param desfase minutos de la hora local respecto a la universal, el día de la salida */
@@ -110,7 +113,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
   const fin = cero + fila.at(-1).segundo + 1; // el último punto también dura un segundo
   const transcurrido = (fin - inicio) * 1000;
   const rodado = Math.min(ficha.duracion, transcurrido);
-  const { vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios, metros, maxVelocidad } = resumir(trozos);
+  const { vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios, metros, maxVelocidad, desnivel = null } = resumir(trozos);
   const cuentas = {
     indice: 0, hora: fin, tipo: FIN, inicio, transcurrido, rodado, deporte: CICLISMO, modalidad: metros === null ? INTERIOR : VIRTUAL,
     metros: aCentimetros(metros),
@@ -130,11 +133,11 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
       if (anterior) fit.poner('suceso', { hora: cero + anterior.segundo + 1, suceso: CRONO, tipo: PARADO });
       fit.poner('suceso', { hora, suceso: CRONO, tipo: EN_MARCHA });
     }
-    fit.poner('punto', { hora, vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso, metros: aCentimetros(punto.metros), velocidad: aMilimetros(punto.velocidad) });
+    fit.poner(desnivel === null ? 'punto' : 'puntoConAltura', { hora, altura: aQuintos(punto.altura), vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso, metros: aCentimetros(punto.metros), velocidad: aMilimetros(punto.velocidad) });
   });
   fit.poner('suceso', { hora: fin, suceso: CRONO, tipo: PARADO });
   fit.poner('vuelta', { ...cuentas, suceso: 9, motivo: 7 });
-  fit.poner('sesion', { ...cuentas, suceso: 8, motivo: 0, primeraVuelta: 0, vueltas: 1 });
+  fit.poner('sesion', { ...cuentas, suceso: 8, motivo: 0, desnivel, primeraVuelta: 0, vueltas: 1 });
   fit.poner('actividad', { hora: fin, rodado, sesiones: 1, tipo: 0, suceso: 26, tipoSuceso: FIN, horaLocal: fin + desfase * 60 });
   return fit.cerrar();
 }

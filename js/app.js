@@ -10,6 +10,7 @@ import { SUELTO } from './entrenos/erg.js';
 import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
+import { Ruta } from './ruta/ruta.js';
 import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
 import { Grabadora } from './salidas/grabadora.js';
@@ -30,6 +31,8 @@ let tomando = false; // pidiendo el mando al rodillo
 let intentado = false; // si ya se ha pedido en esta conexión
 const marcha = new Marcha({ registrar: anotar, alCambiar: actualizar });
 const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
+/** La carretera por la que se va, si se ha elegido una. */
+export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 const quien = new Quien({ alCambiar: cambiarPersona });
 const calendario = new Calendario({ elegir: (entreno) => marcha.elegir(entreno), conectar: () => quien.abrirDatos(), registrar: anotar });
 const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar() });
@@ -181,8 +184,8 @@ async function tomarMando() {
   }
 }
 
-/** ¿Se está mandando en el rodillo? Con un entreno o con las cuestas. */
-function mandamos() { return Boolean(marcha.erg || cuestas.dureza); }
+/** ¿Se está mandando en el rodillo? Con un entreno, con las cuestas de prueba o con las de una carretera. */
+function mandamos() { return Boolean(marcha.erg || cuestas.dureza || ruta.mandando); }
 
 /** Con un entreno o unas cuestas a medias, si el rodillo deja de obedecer se pausa, y al reconectar se le pide el mando otra vez. */
 function vigilarMando(ahora) {
@@ -204,6 +207,7 @@ function acabarMando() {
   if (!mandamos()) return Promise.resolve();
   if (marcha.erg) marcha.acabar();
   cuestas.acabar();
+  ruta.acabar(rodada.metros);
   return aparatos.rodillo.soltarMando(SUELTO);
 }
 
@@ -236,6 +240,7 @@ function medidasSalida(ahora) {
     ftp: leerFtp() ?? null,
     persona: persona ?? null,
     entreno: marcha.erg ? marcha.entreno.nombre : null,
+    ...ruta.apunte(rodada.metros),
     evento: (marcha.erg && marcha.entreno.evento) || null,
   };
 }
@@ -251,6 +256,12 @@ async function recuperarAMedias() {
     anotar(`No se pueden mirar las salidas guardadas (${error.name}: ${error.message})`);
   }
   actualizar();
+}
+
+/** Cómo es la carretera en el sitio en el que se está. */
+function camino() {
+  const { metros } = rodada;
+  return { enRuta: Boolean(ruta.elegida), pendiente: ruta.elegida ? ruta.pendienteEn(metros) : cuestas.pendienteEn(metros) };
 }
 
 function actualizar() {
@@ -270,8 +281,8 @@ function actualizar() {
     cadencia: medidas.cadencia,
     vatiosRodillo: aparatos.rodillo.valor('vatios', ahora),
   });
-  rodada.avanzar(ahora, { vatios: medidas.vatios, estado: sesion.estado, pendiente: cuestas.pendienteEn(rodada.metros) });
-  cuestas.actualizar(ahora, {
+  rodada.avanzar(ahora, { vatios: medidas.vatios, estado: sesion.estado, ...camino() });
+  const lectura = {
     rodillo: aparatos.rodillo,
     enMarcha: sesion.estado === 'en marcha',
     metros: rodada.metros,
@@ -279,7 +290,9 @@ function actualizar() {
     vatios: medidas.vatios,
     cadencia: medidas.cadencia,
     velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora),
-  });
+  };
+  cuestas.actualizar(ahora, lectura);
+  ruta.actualizar(ahora, lectura);
   grabadora.seguir(ahora, sesion, { ...medidas, metros: rodada.metros, velocidad: rodada.velocidad });
   pintar(ahora);
 }
@@ -345,19 +358,19 @@ function pintar(ahora) {
   marcha.pintar(sesion, { tomando });
   const libre = sesion.estado === 'parada' && !tomando;
   cuestas.pintar({ estado: sesion.estado, libre, metros: rodada.metros, velocidad: rodada.velocidad });
+  ruta.pintar({ estado: sesion.estado, libre: libre && !cuestas.elegida, metros: rodada.metros, velocidad: rodada.velocidad });
   $('que-hacer').hidden = !libre || Boolean(marcha.entreno) || cuestas.elegida;
-  // La pista es llana: con las cuestas elegidas no pinta nada
-  $('ir-velodromo').hidden = cuestas.elegida;
-  document.body.classList.toggle('con-entreno', Boolean(marcha.entreno) || cuestas.elegida);
+  if (ruta.elegida) $('elegir-cuestas').hidden = true;
+  // La pista es llana: con cuestas no pinta nada
+  $('ir-velodromo').hidden = cuestas.elegida || Boolean(ruta.elegida);
+  document.body.classList.toggle('con-entreno', Boolean(marcha.entreno || ruta.elegida) || cuestas.elegida);
   quien.pintar({ parada: libre });
-  if (libre) {
-    calendario.mirar(persona);
-  }
+  if (libre) calendario.mirar(persona);
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
   const impedimento = sesion.estado !== 'parada' ? null
     : quien.falta ? 'Antes de empezar, dime arriba quién va a rodar.' : marcha.impedimento({ rodillo: conRodillo })
-      ?? (cuestas.elegida && !conRodillo ? 'Para notar las cuestas tiene que estar conectado el rodillo.' : null);
+      ?? ((cuestas.elegida || ruta.elegida) && !conRodillo ? 'Para notar las cuestas tiene que estar conectado el rodillo.' : null);
   $('empezar').disabled = !listo || impedimento !== null;
   $('empezar').textContent = tomando ? 'Avisando al rodillo…' : persona ? `Empezar como ${persona}` : 'Empezar';
   $('seguir').disabled = !listo || (mandamos() && !conRodillo);
@@ -379,7 +392,7 @@ export function medidas(ahora = performance.now()) {
     vatios: aparatos[manda].valor('vatios', ahora),
     cadencia: aparatos[mandaEnCadencia(ahora)].valor('cadencia', ahora),
     estado: sesion.estado,
-    pendiente: cuestas.pendienteEn(rodada.metros),
+    ...camino(),
     conEntreno: Boolean(marcha.entreno),
   };
 }
@@ -461,12 +474,13 @@ function accion(id, hacer) {
   });
 }
 accion('empezar', async (ahora) => {
-  if (marcha.entreno || cuestas.elegida) {
+  if (marcha.entreno || cuestas.elegida || ruta.elegida) {
     if (!await tomarMando()) return;
     ahora = performance.now();
     if (!aparatos[manda].recibiendo(ahora)) { aparatos.rodillo.soltarMando(SUELTO); return; }
     if (marcha.entreno) marcha.empezar(ahora);
-    else cuestas.empezar(ahora);
+    else if (cuestas.elegida) cuestas.empezar(ahora);
+    if (ruta.elegida) ruta.empezar(ahora, { conEntreno: Boolean(marcha.entreno) });
   }
   final.cerrar();
   sesion.empezar(ahora);
@@ -532,7 +546,7 @@ addEventListener('pagehide', () => grabadora.guardarYa());
 addEventListener('beforeunload', (evento) => { if (mandamos() && !simulando) evento.preventDefault(); });
 addEventListener('pagehide', () => { 
   if (marcha.erg) aparatos.rodillo.pedirVatios(SUELTO);
-  if (cuestas.dureza) aparatos.rodillo.pedirPendiente(0);
+  if (cuestas.dureza || ruta.mandando) aparatos.rodillo.pedirPendiente(0);
 });
 
 let ultimoRepaso = performance.now();
