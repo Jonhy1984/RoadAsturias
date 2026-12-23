@@ -36,7 +36,14 @@ const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 const quien = new Quien({ alCambiar: cambiarPersona });
 const calendario = new Calendario({ elegir: elegirDelCalendario, conectar: () => quien.abrirDatos(), registrar: anotar });
-const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar() });
+const final = new Final({
+  registrar: anotar,
+  alSubir: () => calendario.caducar(),
+  alDescartar: () => {
+    aviso = { tipo: 'info', texto: 'Salida descartada: no se ha guardado.' };
+    actualizar();
+  },
+});
 let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
 const FRASES = {

@@ -236,6 +236,7 @@ try {
   await p.click('#final-hacer:text-is("Subir")');
   await texto(p, 'final-nota', '^Subida a Intervals\\. Si llevas el FIT a Garmin');
   assert.equal(await p.getAttribute('#final-enlace', 'href'), 'https://intervals.icu/activities/i900');
+  assert.equal(await p.isVisible('#final-descartar'), false);
   await foto(p, 'subida');
   await p.click('#final-hacer:text-is("Cerrar")');
   assert.equal(falso.subidas.length, 1);
@@ -263,6 +264,22 @@ try {
 
   await p.bringToFront();
   await p.click('#quitar-entreno');
+  const cuantas = () => p.evaluate(async () => (await (await import('./js/salidas/almacen.js')).listar()).length);
+  const antes = await cuantas();
+  await rodar(p, 2);
+  await p.click('#final-animo button:has-text("Bien")');
+  await p.click('#final-descartar');
+  await foto(p, 'descartar');
+  await p.click('#no-descartar');
+  assert.equal(await cuantas(), antes + 1);
+  await p.click('#final-descartar');
+  await p.click('#si-descartar');
+  await texto(p, 'aviso', 'Salida descartada');
+  assert.equal(await p.isVisible('#final'), false);
+  assert.equal(await cuantas(), antes);
+  assert.equal(falso.subidas.length, 1);
+  paso('Una prueba se puede descartar al terminar, y no queda en ningún sitio');
+
   falso.actividades.i1.push({ id: 'i500', name: 'Rodillo del Garmin', start_date: new Date().toISOString(), elapsed_time: 3600 });
   await rodar(p, 3);
   assert.equal(await p.isVisible('#final-enlace'), false);
