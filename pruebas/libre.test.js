@@ -32,7 +32,7 @@ test('de las siete salidas se llega a la rotonda en un rato, y allí se puede ir
     assert.ok(libre.camino.largo >= 1000 && libre.camino.largo < 2200, `${nombre}: ${libre.camino.largo}`);
     assert.equal(libre.oferta.opciones.length, red.opciones(sitio).length);
     assert.ok(libre.oferta.opciones.every((o) => o.nombre !== 'Dar la vuelta'));
-    // Sin cuestas de salida
+    // Sin saltos en la cuesta. En Lena la última calle sube de verdad, casi al 10 %
     for (let m = 0; m < libre.camino.largo; m += 10) assert.ok(Math.abs(libre.camino.punto(m).pendiente) < 10, `${nombre}: ${libre.camino.punto(m).pendiente} % a ${m}`);
   }
 });
