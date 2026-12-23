@@ -1,9 +1,9 @@
 // Enseña el velódromo detrás de los números y lleva la cuenta de velocidad y vueltas.
 import { anotar, medidas, rodada } from './app.js';
 import { Carreras } from './carreras/pantalla.js';
-import { PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 import { VUELTA } from './mundo/pista.js';
-import { guardarPeso, leerFtp, leerPeso } from './perfiles/almacen.js';
+import { alIr, ir, pantalla } from './pantallas.js';
+import { leerFtp, leerPeso } from './perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
 const AMBIENTE = 'roadasturias.ambiente';
@@ -67,10 +67,10 @@ function traerRivales() {
 /** Lo que impide tomar la salida, o null. Si el cronómetro está parado, lo pone en marcha. */
 function pegaDeCarrera() {
   const { conEntreno, estado } = medidas();
-  if (conEntreno) return 'Tienes un entreno puesto y manda él en el rodillo. Quítalo en la pantalla de datos y vuelve.';
+  if (conEntreno) return 'Tienes un entreno puesto y manda él en el rodillo. Quítalo abajo, en el botón «Entreno», y vuelve.';
   if (estado === 'pausada') return 'La sesión está en pausa. Dale antes a Seguir.';
   if (estado === 'parada') {
-    if ($('empezar').disabled) return $('impedimento').textContent || 'No llegan vatios. Conecta los aparatos en la pantalla de datos, o pulsa allí «Probar sin rodillo».';
+    if ($('empezar').disabled) return $('impedimento').textContent || 'No llegan vatios. Conecta los aparatos en Conexiones.';
     $('empezar').click();
   }
   return null;
@@ -78,25 +78,31 @@ function pegaDeCarrera() {
 
 const carreras = new Carreras({ rodada, traerRivales, pega: pegaDeCarrera, ftp: leerFtp, registrar: anotar });
 
+let montando = false;
 async function entrar() {
-  const boton = $('ir-velodromo');
+  if (montando) return;
   if (!vista) {
-    boton.disabled = true;
-    boton.textContent = 'Montando la pista…';
+    montando = true;
+    escribir('velodromo-estado', 'Montando la pista…');
     try {
-      // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
+      // El 3D se carga solo si se usa: así lo demás sigue igual de ligero
       const [{ Vista }, { cargarModelo }] = await Promise.all([import('./dibujo/vista.js'), import('./dibujo/ciclista.js')]);
       vista = await Vista.crear($('mundo'), await cargarModelo(), ambiente, anotar);
       anotar(`Velódromo abierto, tarjeta gráfica: ${vista.tarjeta}`);
     } catch (error) {
       anotar(`Velódromo: ${error.name}: ${error.message}`);
-      boton.textContent = 'El velódromo no arranca';
-      boton.title = 'El motivo está en Detalles técnicos. Los datos y las conexiones siguen funcionando.';
+      escribir('velodromo-estado', 'No arranca. El motivo, en Conexiones, Detalles técnicos');
       return;
+    } finally {
+      montando = false;
     }
-    boton.disabled = false;
-    boton.textContent = 'Velódromo';
+    escribir('velodromo-estado', 'Libre, con entreno o carrera');
+    if (pantalla() !== 'menu') return; // mientras se montaba se ha ido a otro sitio
   }
+  ir('velodromo');
+}
+
+function mostrar() {
   abierto = true;
   document.body.classList.add('velodromo');
   $('mundo').hidden = false;
@@ -113,13 +119,12 @@ function salir() {
   anotar(`Velódromo cerrado: ${vista.resumen}`);
 }
 
-function pintarPeso() {
-  $('peso').value = rodada.peso ?? '';
-  $('peso-ejemplo').textContent = rodada.peso ? '' : `(uso ${PESO_DE_EJEMPLO} de ejemplo)`;
-}
-
 $('ir-velodromo').addEventListener('click', entrar);
-$('salir-velodromo').addEventListener('click', salir);
+$('salir-velodromo').addEventListener('click', () => ir('menu'));
+alIr((nueva) => {
+  if (nueva === 'velodromo') mostrar();
+  else if (abierto) salir();
+});
 $('ambiente').addEventListener('click', () => {
   ambiente = ambiente === 'dia' ? 'noche' : 'dia';
   vista.ponerAmbiente(ambiente);
@@ -127,23 +132,13 @@ $('ambiente').addEventListener('click', () => {
   try { localStorage.setItem(AMBIENTE, ambiente); } catch { /* sin memoria, se queda para esta vez */ }
 });
 $('camara').addEventListener('click', () => { $('camara').textContent = `Cámara: ${vista.cambiarCamara()}`; });
-$('peso').addEventListener('change', () => {
-  // Se queda solo en este ordenador, en el perfil de quien rueda
-  try { guardarPeso(Number.parseFloat($('peso').value.replace(',', '.'))); } catch (error) { anotar(`Peso sin guardar: ${error.message}`); }
-  rodada.peso = leerPeso();
-  pintarPeso();
-});
 addEventListener('resize', () => { if (abierto) vista.medir(innerWidth, innerHeight); });
 
-// Los metros siguen contando aunque se esté mirando la pantalla de datos
+// Los metros siguen contando aunque se esté mirando otra pantalla
 setInterval(() => {
   const { estado } = rodar(performance.now());
   ftp = leerFtp();
   // Con el cronómetro parado puede haber cambiado quién rueda
-  if (estado === 'parada' && leerPeso() !== rodada.peso) {
-    rodada.peso = leerPeso();
-    pintarPeso();
-  }
+  if (estado === 'parada') rodada.peso = leerPeso();
 }, 1000);
 $('ambiente').textContent = LUZ[ambiente];
-pintarPeso();

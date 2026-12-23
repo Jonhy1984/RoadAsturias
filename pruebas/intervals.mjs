@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { ponerFalsos } from './falsos.mjs';
+import { irA, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -110,8 +110,8 @@ const visible = (p, id, timeout = 5000) => p.waitForSelector(`#${id}:not([hidden
 const foto = (p, nombre, opciones) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`), ...opciones });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
 async function elegir(p, nombre) {
-  if (!await p.isVisible('#dialogo-quien')) await p.click('#quien');
-  await p.click(`.persona-posible:has(strong:text-is("${nombre}"))`);
+  if (!await p.isVisible('#portada')) await p.click('#quien');
+  await irA(p, 'indoor', nombre);
 }
 async function rodar(p, segundos) {
   await p.click('#empezar');
@@ -149,21 +149,24 @@ try {
   await foto(p, 'conectado');
   await p.click('#intervals-ftp');
   await p.click('#ficha-guardar');
-  await p.waitForSelector('.persona-posible:has-text("FTP 210 W")');
+  await p.waitForFunction(async () => (await import('./js/perfiles/almacen.js')).leerFtp() === 210);
   paso('Se conecta con la clave de cada uno, y una mala se explica');
 
-  await p.click('[aria-label="Cambiar los datos de Dos"]');
+  await p.click('#quien');
+  await p.click('[aria-label="Los datos de Dos"]');
   await p.fill('#intervals-clave', 'clave-inventada-uno');
   await p.click('#ficha-guardar');
   await texto(p, 'intervals-nota', 'ya es la de Uno');
   assert.equal(await p.isVisible('#ficha-persona'), true);
   await p.fill('#intervals-clave', '');
-  await p.click('#ficha-volver');
+  await p.click('#cerrar-quien');
   await elegir(p, 'Uno');
   paso('La cuenta de uno no se puede poner en el perfil del otro');
 
-  await texto(p, 'hoy', 'Hoy toca: Esprints de prueba · 1 min 26 s');
+  await texto(p, 'hoy-entreno', '^Esprints de prueba · 1 min 26 s$');
+  await irA(p, 'menu');
   await foto(p, 'hoy');
+  await irA(p, 'indoor');
   await p.click('#elegir');
   assert.deepEqual(await p.locator('#entrenos-intervals strong').allTextContents(), ['Esprints de prueba', 'Umbral de mañana', 'Salida libre']);
   assert.equal(await p.locator('#entrenos-intervals button').nth(2).isDisabled(), true);
@@ -174,17 +177,20 @@ try {
   await foto(p, 'umbral');
   paso('Lo de hoy aparece solo, y en la lista está la semana, sin lo que no es bici');
 
-  await p.click('#quien');
   await elegir(p, 'Dos');
   assert.equal(await p.isVisible('#entreno'), false);
   await visible(p, 'conectar-intervals');
+  await irA(p, 'menu');
   assert.equal(await p.isVisible('#hoy'), false);
   await elegir(p, 'Uno');
+  await irA(p, 'menu');
   await visible(p, 'hoy');
   paso('Al cambiar de persona, el entreno y el calendario del otro desaparecen');
 
+  await irA(p, 'conexiones');
   await p.click('#conectar-rodillo');
   await texto(p, 'estado-rodillo', 'Conectado');
+  await irA(p, 'menu');
   await p.click('#hoy');
   await p.click('#entreno-explica summary');
   assert.equal(await p.textContent('#entreno-notas'), 'OBJETIVO: probar.\nCORTE: si te caes.');
@@ -236,7 +242,7 @@ try {
   assert.equal(falso.subidas.length, 1);
   assert.deepEqual(falso.sensaciones, [{ id: 'i900', feel: 2, icu_rpe: 8 }]);
   assert.deepEqual([falso.subidas[0].de, falso.subidas[0].name, falso.subidas[0].paired_event_id], ['i1', 'Esprints de prueba', '11']);
-  await p.waitForSelector('#hoy', { state: 'hidden' });
+  await p.waitForFunction(() => document.getElementById('hoy').hidden);
   await p.click('#cambiar-entreno');
   await p.waitForSelector('#entrenos-intervals button:has-text("Esprints"):has-text("ya hecho")');
   await p.click('#cerrar-lista');
@@ -293,7 +299,6 @@ try {
   assert.equal(falso.subidas[1].paired_event_id, undefined);
   paso('Si hay otra a la misma hora pregunta antes, para no contar el entreno dos veces');
 
-  await p.click('#quien');
   await elegir(p, 'Dos');
   await rodar(p, 3);
   assert.equal(await p.isDisabled('#final-intervals'), true);
@@ -328,7 +333,7 @@ try {
   assert.equal(falso.puestos[0].start_date_local, local(0));
   assert.match(falso.puestos[0].description, /^- Calentamiento \d+m ramp \d+-\d+%\n\n- Rodaje/);
   await p.bringToFront();
-  await texto(p, 'hoy', 'Hoy toca: Soltar piernas');
+  await texto(p, 'hoy-entreno', '^Soltar piernas');
   await e.bringToFront();
   await e.click('#lista li:has(strong:text-is("Soltar piernas")) button:has-text("A Intervals")');
   await e.click('#mandar-hacer');
@@ -376,17 +381,18 @@ try {
 
   await p.bringToFront();
   await p.click('#quien');
-  await p.click('[aria-label="Cambiar los datos de Dos"]');
+  await p.click('[aria-label="Los datos de Dos"]');
   await p.fill('#ficha-nombre', 'Segundo');
   await p.click('#ficha-guardar');
-  await p.click('[aria-label="Cambiar los datos de Segundo"]');
+  await p.click('[aria-label="Los datos de Segundo"]');
   await texto(p, 'intervals-quien', 'Dos de Prueba');
   await p.click('#intervals-quitar');
   await visible(p, 'intervals-sin');
-  await p.click('#ficha-volver');
-  await p.click('[aria-label="Cambiar los datos de Uno"]');
+  await p.click('#cerrar-quien');
+  await p.click('[aria-label="Los datos de Uno"]');
   await p.click('#ficha-quitar');
   await p.click('#si-quitar');
+  await p.waitForSelector('#dialogo-quien', { state: 'hidden' });
   assert.equal(await p.evaluate(() => localStorage.getItem('intervals-roadasturias')), null);
   paso('Al cambiar el nombre la cuenta va detrás, y al desconectar o quitar el perfil se borra la clave');
 
@@ -398,11 +404,14 @@ try {
     localStorage.setItem('intervals-roadasturias', JSON.stringify({ Uno: { clave: 'clave-inventada-uno', atleta: 'i1', nombre: 'Uno de Prueba' } }));
   });
   await m.reload();
+  await irA(m, 'menu');
   await visible(m, 'hoy');
   const cabe = () => m.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.equal(await cabe(), true);
+  await irA(m, 'conexiones');
   await m.click('#simular');
   await texto(m, 'vatios', '^\\d{2,3}$');
+  await irA(m, 'indoor');
   await rodar(m, 2);
   await texto(m, 'final-pega', 'Es del simulador');
   assert.equal(await m.isDisabled('#final-intervals'), true);
@@ -410,8 +419,8 @@ try {
   assert.equal(await m.evaluate(() => { const d = document.getElementById('final'); return d.scrollWidth <= d.clientWidth; }), true);
   await foto(m, 'movil');
   await m.click('#final-hacer');
-  await m.click('#quien');
-  await m.click('[aria-label="Cambiar los datos de Uno"]');
+  await irA(m, 'menu');
+  await m.click('#mis-datos');
   assert.equal(await m.evaluate(() => { const d = document.getElementById('dialogo-quien'); return d.scrollWidth <= d.clientWidth; }), true);
   await foto(m, 'movil-ficha');
   assert.equal(falso.subidas.length, 3);

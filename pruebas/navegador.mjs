@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar } from './falsos.mjs';
+import { irA, parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -100,6 +100,7 @@ const paso = (nombre) => console.log(`✓ ${nombre}`);
 
 try {
   let p = await abrir();
+  await irA(p, 'conexiones');
   assert.equal(await p.isDisabled('#empezar'), true);
   await foto(p, 'inicio');
   await p.evaluate(() => { falso.cancelar = true; });
@@ -118,6 +119,7 @@ try {
   await texto(p, 'pulso', '^141$');
   paso('Se ven los tres datos');
 
+  await irA(p, 'indoor');
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:0[2-9]');
   await foto(p, 'en-marcha');
@@ -146,6 +148,8 @@ try {
   assert.equal(await p.textContent('#cortes'), '2');
   paso('Una banda muda cuenta como corte, deja seguir sin ella y se rehace la conexión');
 
+  await irA(p, 'conexiones');
+  assert.equal(await p.isVisible('#parar'), true);
   await p.check('[name=manda][value=pedales]', { force: true });
   await texto(p, 'vatios', '^--$'); // aún sin conectar: no se cuelan los del rodillo
   assert.equal(await p.isVisible('#seguir'), true);
@@ -214,11 +218,13 @@ try {
   await p.close();
 
   p = await abrir({ falso: false });
+  await irA(p, 'conexiones');
   await p.click('#conectar-rodillo');
   await texto(p, 'aviso', 'Abre la página en Chrome');
   await p.click('#simular');
   await texto(p, 'vatios', '^\\d{3}$');
   await texto(p, 'pulso', '^\\d{2,3}$');
+  await irA(p, 'indoor');
   await p.click('#empezar');
   await p.click('#cortar');
   await texto(p, 'aviso', 'Se han perdido los pedales');
@@ -231,6 +237,7 @@ try {
   await p.close();
 
   p = await abrir({ viewport: { width: 390, height: 844 } });
+  await irA(p, 'conexiones');
   assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await p.click('#conectar-rodillo');
   await texto(p, 'comparar', '250');
@@ -241,6 +248,7 @@ try {
   await p.close();
 
   p = await abrir();
+  await irA(p, 'conexiones');
   await p.evaluate(() => { falso.aparatos.rodillo.servicios.fitness_machine.indoor_bike_data[4] = 0; });
   await p.click('#conectar-rodillo');
   await texto(p, 'registro', 'hay vatios sin cadencia', 9000);
@@ -255,6 +263,7 @@ try {
   await p.close();
 
   p = await abrir();
+  await irA(p, 'conexiones');
   assert.equal(await p.isVisible('#ritmo'), false);
   await p.click('#conectar-rodillo');
   await texto(p, 'ritmo-texto', 'rodillo fluido');

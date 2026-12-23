@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar } from './falsos.mjs';
+import { irA, parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -43,16 +43,19 @@ const paso = (nombre) => console.log(`✓ ${nombre}`);
 const personas = (p) => p.evaluate(async () => (await (await import('./js/salidas/almacen.js')).listar()).map((f) => f.persona));
 const grupos = (s) => s.locator('#de-quienes button').allTextContents();
 async function elegir(p, nombre) {
-  if (!await p.isVisible('#dialogo-quien')) await p.click('#quien');
-  await p.click(`.persona-posible:has(strong:text-is("${nombre}"))`);
+  if (!await p.isVisible('#portada')) await p.click('#quien');
+  await irA(p, 'indoor', nombre);
   await texto(p, 'empezar', `Empezar como ${nombre}`);
 }
-async function rellenar(p, { nombre, ftp, manda }) {
+async function rellenar(p, { nombre, ftp, manda, peso, estatura }) {
   if (nombre !== undefined) await p.fill('#ficha-nombre', nombre);
   if (ftp !== undefined) await p.fill('#ficha-ftp', ftp);
+  if (peso !== undefined) await p.fill('#ficha-peso', peso);
+  if (estatura !== undefined) await p.fill('#ficha-estatura', estatura);
   if (manda) await p.click(`#ficha-persona label:has([value=${manda}])`);
   await p.click('#ficha-guardar');
 }
+const ftp = (p) => p.evaluate(async () => (await import('./js/perfiles/almacen.js')).leerFtp());
 async function rodar(p) {
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:02');
@@ -80,9 +83,13 @@ try {
   });
   await p.reload();
   assert.equal(await p.isVisible('#dialogo-quien'), false);
+  assert.equal(await p.isVisible('#portada'), true);
+  await foto(p, 'portada-sin');
+  await irA(p, 'conexiones');
   await texto(p, 'quien-nombre', 'Crea tu perfil');
   await p.click('#simular');
   await texto(p, 'vatios', '^\\d{3}$');
+  await irA(p, 'indoor');
   assert.equal(await p.isEnabled('#empezar'), true);
   await foto(p, 'sin-perfil');
   paso('Sin perfiles se rueda como siempre');
@@ -97,7 +104,7 @@ try {
   await foto(p, 'primer-perfil');
   await p.click('#ficha-guardar');
   await texto(p, 'empezar', 'Empezar como Uno');
-  await texto(p, 'quien-datos', 'FTP 222 W');
+  assert.equal(await ftp(p), 222);
   assert.deepEqual(await personas(p), ['Uno', 'Uno']);
   assert.equal(await p.evaluate(() => localStorage.getItem('roadasturias.ftp')), '222');
   paso('El primer perfil se queda con lo que ya había, si dice que es suyo');
@@ -113,8 +120,9 @@ try {
   await texto(p, 'ficha-aviso', 'entre 50 y 600');
   await rellenar(p, { ftp: '' });
   await texto(p, 'empezar', 'Empezar como Dos');
+  await irA(p, 'indoor');
   await texto(p, 'origen-vatios', 'del rodillo');
-  await texto(p, 'estado-pedales', 'Sin conectar');
+  await texto(p, 'estado-pedales', 'No hacen falta');
   await ponerEntreno(p, 'Sweet spot 3×12');
   await texto(p, 'impedimento', 'falta tu FTP');
   assert.equal(await p.isDisabled('#empezar'), true);
@@ -126,8 +134,10 @@ try {
   await rodar(p);
   await elegir(p, 'Uno');
   await texto(p, 'origen-vatios', 'de los pedales');
+  await irA(p, 'conexiones');
   await p.click('#conectar-pedales');
   await texto(p, 'estado-pedales', 'Conectado');
+  await irA(p, 'indoor');
   await ponerEntreno(p, 'Sweet spot 3×12');
   await texto(p, 'entreno-datos', 'FTP de 222 W');
   await foto(p, 'con-entreno');
@@ -139,30 +149,31 @@ try {
   const e = await abrir(contexto, 'entrenos.html');
   await texto(e, 'ftp-de', 'FTP de Uno');
   await e.fill('#ftp', '230');
-  await texto(p, 'quien-datos', 'FTP 230 W');
+  await p.waitForFunction(async () => (await import('./js/perfiles/almacen.js')).leerFtp() === 230);
   await elegir(p, 'Dos');
   await texto(e, 'ftp-de', 'FTP de Dos');
   assert.equal(await e.inputValue('#ftp'), '');
   await e.fill('#ftp', '170');
   await foto(e, 'entrenos');
   await elegir(p, 'Uno');
-  await texto(p, 'quien-datos', 'FTP 230 W');
+  await p.waitForFunction(async () => (await import('./js/perfiles/almacen.js')).leerFtp() === 230);
   assert.match(await e.textContent('#lista'), /Fijo/);
   await e.close();
   paso('En Entrenos se ve de quién es el FTP, y los entrenos son de todos');
 
   await p.reload();
-  assert.equal(await p.isVisible('#dialogo-quien'), true);
+  assert.equal(await p.isVisible('#portada'), true);
+  assert.equal(await p.isVisible('main'), false);
+  assert.deepEqual(await p.locator('.persona-posible strong').allTextContents(), ['Uno', 'Dos']);
   await foto(p, 'quien');
-  await p.keyboard.press('Escape');
   await texto(p, 'impedimento', 'quién va a rodar');
+  await irA(p, 'conexiones', 'Dos');
   await p.click('#simular');
   await texto(p, 'vatios', '^\\d{3}$');
-  assert.equal(await p.isDisabled('#empezar'), true);
-  await elegir(p, 'Dos');
+  await irA(p, 'indoor');
   assert.equal(await p.isEnabled('#empezar'), true);
   await foto(p, 'listo');
-  paso('Con dos personas, al abrir pregunta quién rueda y sin eso no empieza');
+  paso('Con dos personas, al abrir sale la portada con las dos tarjetas');
 
   let s = await abrir(contexto, 'salidas.html');
   await s.waitForSelector('#de-quienes button');
@@ -181,18 +192,32 @@ try {
 
   await p.bringToFront();
   await p.click('#quien');
-  await p.click('[aria-label="Cambiar los datos de Uno"]');
-  await rellenar(p, { nombre: 'Primero' });
+  await p.click('[aria-label="Los datos de Uno"]');
+  await rellenar(p, { nombre: 'Primero', peso: '12' });
+  await texto(p, 'ficha-aviso', 'entre 30 y 200');
+  await rellenar(p, { peso: '82.5', estatura: '1.75' });
+  await texto(p, 'ficha-aviso', 'en centímetros');
+  await p.click('#ficha-munecos label:has([value="2"])');
+  await foto(p, 'datos');
+  await rellenar(p, { estatura: '175' });
   await p.waitForSelector('.persona-posible:has-text("Primero")');
+  assert.equal(await p.getAttribute('#personas-posibles li', 'data-muneco'), '2');
+  await p.click('[aria-label="Los datos de Primero"]');
+  assert.deepEqual([await p.inputValue('#ficha-peso'), await p.inputValue('#ficha-estatura')], ['82.5', '175']);
+  await p.click('#cerrar-quien');
   assert.deepEqual(await personas(p), ['Primero', 'Dos', 'Primero', null]);
   await texto(p, 'quien-nombre', 'Dos');
-  await p.click('[aria-label="Cambiar los datos de Dos"]');
+  await p.click('[aria-label="Los datos de Dos"]');
   await p.click('#ficha-quitar');
   await foto(p, 'quitar');
   await p.click('#si-quitar');
   await texto(p, 'quien-nombre', 'Primero');
   assert.deepEqual(await personas(p), ['Primero', 'Dos', 'Primero', null]);
-  await p.click('[aria-label="Cambiar los datos de Primero"]');
+  await p.waitForSelector('#portada', { state: 'visible' });
+  await irA(p, 'indoor');
+  await p.waitForFunction(async () => (await import('./js/app.js')).rodada.peso === 82.5);
+  await irA(p, 'menu');
+  await p.click('#mis-datos');
   assert.equal(await p.isVisible('#ficha-quitar'), false);
   paso('Al cambiar el nombre las salidas van detrás, y al quitar un perfil se quedan');
 
@@ -205,11 +230,14 @@ try {
   const cabe = (x) => x.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.equal(await cabe(s), true);
   const m = await abrir(otro);
-  await texto(m, 'quien-nombre', 'Primero');
-  await texto(m, 'quien-datos', 'FTP 230 W');
   assert.equal(await cabe(m), true);
-  await m.click('#quien');
-  await m.click('[aria-label="Cambiar los datos de Primero"]');
+  await foto(m, 'movil-portada');
+  await irA(m, 'menu');
+  await texto(m, 'quien-nombre', 'Primero');
+  assert.equal(await ftp(m), 230);
+  assert.equal(await cabe(m), true);
+  await foto(m, 'movil-menu');
+  await m.click('#mis-datos');
   assert.equal(await m.evaluate(() => { const d = document.getElementById('dialogo-quien'); return d.scrollWidth <= d.clientWidth; }), true);
   await foto(m, 'movil');
   paso('La copia se lleva los perfiles, y cabe en el móvil');

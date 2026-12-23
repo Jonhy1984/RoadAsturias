@@ -8,29 +8,72 @@
 <link rel="stylesheet" href="css/velodromo.css">
 <link rel="stylesheet" href="css/carreras.css">
 <link rel="stylesheet" href="css/en-ruta.css">
+<link rel="stylesheet" href="css/menu.css">
 </head>
-<body>
+<body data-pantalla="portada">
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
+<section id="portada" aria-labelledby="logo">
+  <h1 id="logo" class="logo">Road<br>Asturias</h1>
+  <div class="perfiles">
+    <ul id="personas-posibles"></ul>
+    <div class="otros">
+      <button id="otra-persona" type="button">+ Otra persona</button>
+      <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
+    </div>
+  </div>
+  <span id="version">Versión 0.26</span>
+</section>
+
 <main>
   <header>
-    <h1>RoadAsturias</h1>
-    <button id="quien" type="button" aria-haspopup="dialog"><span id="quien-nombre"></span> <small id="quien-datos"></small></button>
-    <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
-    <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
-    <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <button id="elegir-ruta" class="principal" type="button">Carreteras</button>
-    <span id="version">Versión 0.25.1</span>
+    <button id="volver" class="chip" type="button">‹ Menú</button>
+    <h1 id="titulo" class="logo">RoadAsturias</h1>
+    <button id="quien" class="chip" type="button"><img id="quien-foto" alt="" hidden> <span id="quien-nombre"></span> <small id="quien-cambiar">Cambiar</small></button>
+    <button id="mis-datos" class="chip" type="button" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h22M38 14h4M6 34h4M20 34h22"/><circle cx="33" cy="14" r="5"/><circle cx="15" cy="34" r="5"/></svg> Mis datos</button>
   </header>
 
-  <p id="simulado" class="cinta" hidden>
+  <nav id="menu" data-en="menu" aria-label="Menú">
+    <button id="hoy" type="button" hidden><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="9" width="36" height="33" rx="5"/><path d="M6 19h36M15 4v9M33 4v9M17 31l5 5 10-11"/></svg> <b>Hoy toca</b> <span id="hoy-entreno"></span> <span id="hoy-dibujo"></span></button>
+    <p id="menu-rodando" hidden>Estás rodando. Para irte a otro sitio, dale antes a Parar.</p>
+    <div class="losetas">
+      <button id="ir-ruta" class="loseta grande" type="button">
+        <span class="img"><img src="imagenes/carretera.webp" alt=""></span>
+        <span class="tx"><b>Rodar por Asturias</b> <span id="cuantas-rutas"></span></span>
+      </button>
+      <button id="ir-velodromo" class="loseta grande" type="button">
+        <span class="img"><img src="imagenes/velodromo.webp" alt=""></span>
+        <span class="tx"><b>Velódromo</b> <span id="velodromo-estado">Libre, con entreno o carrera</span></span>
+      </button>
+      <button id="ir-indoor" class="loseta " type="button">
+        <span class="img"><img src="imagenes/indoor.webp" alt=""></span>
+        <span class="tx"><b>Entreno indoor</b> <span>Solo los números, sin ruta</span></span>
+      </button>
+      <button id="ir-entrenos" class="loseta creador" type="button">
+        <span class="img"><svg class="barras" viewBox="0 0 113 100" preserveAspectRatio="none" aria-hidden="true"><rect class="z1" x="0" y="70" width="8" height="30" rx="1"/><rect class="z2" x="9" y="52" width="7" height="48" rx="1"/><rect class="z2" x="17" y="38" width="9" height="62" rx="1"/><rect class="z5" x="27" y="0" width="7" height="100" rx="1"/><rect class="z1" x="35" y="62" width="5" height="38" rx="1"/><rect class="z5" x="41" y="0" width="7" height="100" rx="1"/><rect class="z1" x="49" y="62" width="5" height="38" rx="1"/><rect class="z5" x="55" y="0" width="7" height="100" rx="1"/><rect class="z1" x="63" y="62" width="5" height="38" rx="1"/><rect class="z5" x="69" y="0" width="7" height="100" rx="1"/><rect class="z1" x="77" y="62" width="5" height="38" rx="1"/><rect class="z3" x="83" y="28" width="14" height="72" rx="1"/><rect class="z1" x="98" y="58" width="9" height="42" rx="1"/><rect class="z1" x="108" y="74" width="5" height="26" rx="1"/></svg></span>
+        <span class="tx"><b>Creador de entrenos</b> <span>Monta y guarda tus series</span></span>
+      </button>
+      <button id="ir-conexiones" class="loseta azul" type="button">
+        <span class="img"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5v38l12-10L12 15M24 5l12 10L12 33"/></svg></span>
+        <span class="tx"><b>Conexiones</b> <span>Rodillo, pedales y pulso</span></span>
+      </button>
+      <button id="ir-salidas" class="loseta coral" type="button">
+        <span class="img"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 8v34h38"/><path d="M11 33l8-12 7 7 8-16 7 9"/></svg></span>
+        <span class="tx"><b>Mis salidas</b> <span>Historial y archivos FIT</span></span>
+      </button>
+    </div>
+  </nav>
+  <iframe id="hoja-entrenos" data-en="entrenos" title="Creador de entrenos"></iframe>
+  <iframe id="hoja-salidas" data-en="salidas" title="Mis salidas"></iframe>
+
+  <p id="simulado" class="cinta" data-en="conexiones indoor ruta velodromo" hidden>
     <strong>Simulador<span>: estos datos son de mentira.</span></strong>
     <button id="cortar" type="button">Provocar un corte</button>
     <button id="piernas" type="button">Dejar de pedalear</button>
     <button id="salir-simulado" type="button">Salir del simulador</button>
   </p>
 
-  <div class="caja numeros">
+  <div class="caja numeros" data-en="indoor ruta velodromo">
     <div class="numero">
       <div class="titulo">
         <h2>Vatios</h2>
@@ -58,13 +101,12 @@
     </div>
   </div>
 
-  <div id="que-hacer">
-    <button id="hoy" class="principal" type="button" hidden></button>
+  <div id="que-hacer" data-en="indoor ruta">
     <button id="elegir" class="principal" type="button">Elegir un entreno</button>
     <button id="elegir-cuestas" type="button">Probar las cuestas</button>
     <button id="conectar-intervals" type="button" hidden>Conectar Intervals</button>
   </div>
-  <section id="cuestas" class="caja" aria-label="Prueba de cuestas" hidden>
+  <section id="cuestas" class="caja" data-en="indoor" aria-label="Prueba de cuestas" hidden>
     <div class="cabecera">
       <h2>Prueba de cuestas</h2>
       <span id="cuestas-datos"></span>
@@ -77,7 +119,7 @@
     </div>
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="cuestas-monte"/></svg><div id="cuestas-hecho"></div></div>
   </section>
-  <section id="entreno" class="caja" aria-label="Entreno" hidden>
+  <section id="entreno" class="caja" data-en="indoor ruta velodromo" aria-label="Entreno" hidden>
     <div class="cabecera">
       <h2 id="entreno-nombre"></h2>
       <span id="entreno-datos"></span>
@@ -99,12 +141,11 @@
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
-  <section id="ruta" class="caja" aria-label="Carretera" hidden>
+  <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
       <span><b id="ruta-hacia"></b> · <span id="ruta-datos"></span> · altura <span id="ruta-altura"></span> m</span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
-      <button id="quitar-ruta" class="discreto" type="button">Quitar</button>
     </div>
     <div class="botones">
       <button id="ir-carretera" class="principal" type="button">Ver la carretera</button>
@@ -118,30 +159,40 @@
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
   </section>
-  <div class="aparatos">
+  <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
+      <img src="imagenes/rodillo.webp" alt="">
+      <h2>Rodillo</h2>
       <span id="estado-rodillo" class="estado">Sin conectar</span>
-      <button id="conectar-rodillo" class="principal" type="button">Conectar rodillo</button>
+      <button id="conectar-rodillo" class="principal" type="button" aria-label="Conectar rodillo">Conectar</button>
       <button id="todos-rodillo" class="discreto" type="button">¿No sale en la lista?</button>
-      <button id="soltar-rodillo" class="discreto" type="button" hidden>Desconectar</button>
+      <button id="soltar-rodillo" type="button" aria-label="Desconectar rodillo" hidden>Desconectar</button>
     </section>
-    <section id="caja-pedales" class="caja aparato" aria-label="Quién manda en los vatios">
+    <section id="caja-pedales" class="caja aparato" aria-label="Pedales">
+      <img src="imagenes/pedales.webp" alt="">
+      <h2>Pedales</h2>
+      <span id="estado-pedales" class="estado">Sin conectar</span>
+      <button id="conectar-pedales" class="principal" type="button" aria-label="Conectar pedales">Conectar</button>
+      <button id="todos-pedales" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-pedales" type="button" aria-label="Desconectar pedales" hidden>Desconectar</button>
+    </section>
+    <section id="caja-pulso" class="caja aparato" aria-label="Banda de pulso">
+      <img src="imagenes/pulso.webp" alt="">
+      <h2>Banda de pulso</h2>
+      <span id="estado-pulso" class="estado">Sin conectar</span>
+      <button id="conectar-pulso" class="principal" type="button" aria-label="Conectar banda de pulso">Conectar</button>
+      <button id="todos-pulso" class="discreto" type="button">¿No sale en la lista?</button>
+      <button id="soltar-pulso" type="button" aria-label="Desconectar banda de pulso" hidden>Desconectar</button>
+    </section>
+  </div>
+
+  <div class="caja barra" data-en="conexiones">
       <fieldset class="manda">
         <legend>Los vatios los mandan</legend>
         <label><input type="radio" name="manda" value="pedales"><span>Pedales</span></label>
         <label><input type="radio" name="manda" value="rodillo"><span>Rodillo</span></label>
       </fieldset>
-      <span id="estado-pedales" class="estado">Sin conectar</span>
-      <button id="conectar-pedales" class="principal" type="button">Conectar pedales</button>
-      <button id="todos-pedales" class="discreto" type="button">¿No sale en la lista?</button>
-      <button id="soltar-pedales" class="discreto" type="button" hidden>Desconectar</button>
-    </section>
-    <section id="caja-pulso" class="caja aparato" aria-label="Pulso">
-      <span id="estado-pulso" class="estado">Sin conectar</span>
-      <button id="conectar-pulso" class="principal" type="button">Conectar pulso</button>
-      <button id="todos-pulso" class="discreto" type="button">¿No sale en la lista?</button>
-      <button id="soltar-pulso" class="discreto" type="button" hidden>Desconectar</button>
-    </section>
+    <button id="simular" type="button">Probar sin rodillo</button>
   </div>
 
   <section class="caja crono" aria-label="Cronómetro">
@@ -149,11 +200,6 @@
     <span class="cortes">Cortes: <b id="cortes">0</b></span>
     <span class="en-pista dato recorrido"><b id="distancia">0,00</b> km</span>
     <span class="en-pista dato vueltas">Vueltas: <b id="vueltas">0</b></span>
-    <span class="dato peso">
-      <label for="peso">Tu peso</label>
-      <input id="peso" type="number" min="30" max="200" step="0.5" inputmode="decimal" placeholder="--"> kg
-      <small id="peso-ejemplo"></small>
-    </span>
     <div class="mandos">
       <button id="empezar" class="principal" type="button" disabled>Empezar</button>
       <button id="pausar" type="button" hidden>Pausar</button>
@@ -161,6 +207,7 @@
       <button id="parar" class="parar" type="button" hidden>Parar</button>
     </div>
     <p id="impedimento" role="status"></p>
+    <button id="falta-conectar" class="a-conexiones" type="button" hidden>Ir a Conexiones</button>
   </section>
 
   <p id="aviso" role="alert" hidden></p>
@@ -215,16 +262,16 @@
     <button id="carrera" class="principal" type="button">Carrera</button>
     <button id="ambiente" type="button">Luz: de día</button>
     <button id="camara" type="button">Cámara: detrás</button>
-    <button id="salir-velodromo" type="button">Volver a los datos</button>
+    <button id="entreno-pista" type="button"></button>
+    <button id="salir-velodromo" type="button">‹ Menú</button>
   </div>
   <div class="solo-ruta esquina">
     <button id="camara-carretera" type="button">Cámara: detrás</button>
     <button id="salir-carretera" type="button">Volver a los datos</button>
   </div>
-  <p id="sin-vatios" class="en-pista">No llegan vatios. Vuelve a los datos y conecta los aparatos, o pulsa «Probar sin rodillo».</p>
+  <p id="sin-vatios" class="en-pista">No llegan vatios. <button class="a-conexiones" type="button">Ir a Conexiones</button></p>
 
-  <footer>
-    <button id="simular" class="discreto" type="button">Probar sin rodillo</button>
+  <footer data-en="conexiones">
     <details>
       <summary>Detalles técnicos</summary>
       <button id="copiar" type="button">Copiar informe</button>
@@ -253,7 +300,7 @@
       <button id="si-descartar" type="button">Sí, borrarla</button>
       <button id="no-descartar" type="button">No, déjala</button>
     </div>
-    <p>Si no la descartas, se queda guardada en Salidas.</p>
+    <p>Si no la descartas, se queda guardada en Mis salidas.</p>
   </form>
 </dialog>
 
@@ -261,6 +308,7 @@
   <div class="cabecera">
     <h2 id="lista-titulo">¿Qué toca hoy?</h2>
     <span id="lista-aviso"></span>
+    <button id="lista-sin" type="button">Sin entreno</button>
     <button id="cerrar-lista" type="button">Cerrar</button>
   </div>
   <section id="de-intervals" aria-labelledby="intervals-titulo" hidden>
@@ -284,16 +332,26 @@
 
 <dialog id="dialogo-quien" aria-labelledby="quien-titulo">
   <div class="cabecera">
-    <h2 id="quien-titulo"></h2>
-    <span></span>
-    <button id="cerrar-quien" type="button">Cerrar</button>
+    <button id="cerrar-quien" class="chip" type="button">‹ Volver</button>
+    <h2 id="quien-titulo" class="logo"></h2>
   </div>
-  <ul id="personas-posibles"></ul>
-  <button id="otra-persona" class="discreto" type="button">+ Otra persona</button>
-  <form id="ficha-persona" novalidate hidden>
-    <label class="dato-persona">Nombre <input id="ficha-nombre" type="text" maxlength="30" autocomplete="off"></label>
-    <label class="dato-persona">FTP en vatios <input id="ficha-ftp" type="number" inputmode="numeric" min="50" max="600" placeholder="--"></label>
-    <p>Si no lo sabes, déjalo vacío. Sin él se puede rodar, pero no hacer entrenos en %.</p>
+  <form id="ficha-persona" novalidate>
+    <div id="ficha-lado">
+      <img id="ficha-foto" alt="">
+      <fieldset id="ficha-munecos">
+        <legend>Tu muñeco</legend>
+        <label><input type="radio" name="ficha-muneco" value="1"><img src="imagenes/muneco-1-busto.webp" alt="Barba y maillot negro"></label>
+        <label><input type="radio" name="ficha-muneco" value="2"><img src="imagenes/muneco-2-busto.webp" alt="Sin barba y maillot coral"></label>
+      </fieldset>
+    </div>
+    <div id="ficha-campos">
+    <div class="cuatro">
+      <label class="dato-persona">Nombre <span><input id="ficha-nombre" type="text" maxlength="30" autocomplete="off"></span></label>
+      <label class="dato-persona">FTP <span><input id="ficha-ftp" type="number" inputmode="numeric" min="50" max="600" placeholder="--"> W</span></label>
+      <label class="dato-persona">Peso <span><input id="ficha-peso" type="number" inputmode="decimal" min="30" max="200" step="0.1" placeholder="--"> kg</span></label>
+      <label class="dato-persona">Estatura <span><input id="ficha-estatura" type="number" inputmode="numeric" min="100" max="230" placeholder="--"> cm</span></label>
+    </div>
+    <p id="ficha-ayuda">Lo que no sepas, déjalo vacío. Sin FTP no se hacen entrenos en %, y sin peso uso 75 kg de ejemplo.</p>
     <p id="ficha-antes"><strong>Este FTP es el que ya estaba guardado en este ordenador.</strong> Si no es tuyo, cámbialo.</p>
     <fieldset class="manda">
       <legend>Los vatios los mandan</legend>
@@ -317,7 +375,6 @@
     <p id="ficha-aviso" role="alert"></p>
     <div class="mandos">
       <button id="ficha-guardar" class="principal" type="submit">Guardar</button>
-      <button id="ficha-volver" type="button">Volver</button>
       <button id="ficha-quitar" class="discreto" type="button">Quitar este perfil</button>
     </div>
     <div id="seguro-quitar" class="cinta">
@@ -325,41 +382,13 @@
       <button id="si-quitar" type="button">Quitar</button>
       <button id="no-quitar" type="button">No, déjalo</button>
     </div>
+    </div>
   </form>
 </dialog>
 
-<svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <!-- Montañas -->
-  <path d="M-400 500 L-120 210 L60 360 L300 110 L520 330 L760 70 L1010 340 L1230 180 L1600 500Z" fill="#7d9cc0"/>
-  <path d="M300 110 L352 162 L318 178 L296 160 L262 150Z M760 70 L814 128.3 L776 146 L750 122 L707 125Z" fill="#fff"/>
-  <!-- Prados -->
-  <path d="M-400 500 V370 Q-100 250 220 340 T820 320 T1600 330 V500Z" fill="#6cc05a"/>
-  <path d="M-400 500 V420 Q100 340 600 400 T1600 390 V500Z" fill="#4da647"/>
-  <!-- Carretera -->
-  <rect x="-400" y="440" width="2000" height="60" fill="#4a5058"/>
-  <path d="M-400 472 H1600" stroke="#fff" stroke-width="5" stroke-dasharray="44 30"/>
-  <!-- Ciclista -->
-  <g transform="translate(600 396)" fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <g id="rueda-trasera" class="rueda" stroke="#17324d">
-      <circle cx="-62" cy="14" r="40" stroke-width="8"/>
-      <path d="M-62 -26 V54 M-102 14 H-22" stroke-width="2.5"/>
-    </g>
-    <g id="rueda-delantera" class="rueda" stroke="#17324d">
-      <circle cx="68" cy="14" r="40" stroke-width="8"/>
-      <path d="M68 -26 V54 M28 14 H108" stroke-width="2.5"/>
-    </g>
-    <path d="M-62 14 L-30 -46 L44 -46 L0 18 Z M0 18 L-34 -58 M68 14 L42 -60 L60 -64" stroke="#e5383b" stroke-width="8"/>
-    <path d="M-34 -66 L12 -28 L4 24 L20 24" stroke="#17324d" stroke-width="15"/>
-    <path d="M-34 -70 L18 -116" stroke="#ffd23f" stroke-width="32"/>
-    <path d="M18 -112 L36 -80 L60 -68" stroke="#f2b48c" stroke-width="12"/>
-    <circle cx="42" cy="-142" r="21" fill="#f2b48c"/>
-    <path d="M18 -146 A25 25 0 0 1 68 -146 Z" fill="#e5383b" stroke="#e5383b" stroke-width="5"/>
-    <circle cx="53" cy="-138" r="3" fill="#17324d"/>
-    <path d="M48 -129 Q54 -125 59 -130" stroke="#17324d" stroke-width="3"/>
-  </g>
-</svg>
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/velodromo.js"></script>
 <script type="module" src="js/en-ruta.js"></script>
+<script type="module" src="js/menu.js"></script>
 </body>
 </html>

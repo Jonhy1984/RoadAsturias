@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar, ponerFalsos } from './falsos.mjs';
+import { irA, parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -47,12 +47,15 @@ const pedido = (p, min, max = min, timeout = 5000) =>
   p.waitForFunction(([a, b]) => falso.pedido >= a && falso.pedido <= b, [min, max], { timeout })
     .catch(async () => assert.fail(`al rodillo: esperaba de ${min} a ${max} W, hay ${await p.evaluate(() => falso.pedido)}`));
 async function elegir(p, nombre) {
+  await irA(p, 'indoor');
   await p.click('#elegir');
   if (nombre === 'Corto') await foto(p, 'lista');
   await p.click(`#entrenos-posibles button:has(strong:text-is("${nombre}"))`);
 }
 const conectar = async (p, ...claves) => {
+  await irA(p, 'conexiones');
   for (const clave of claves) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
+  await irA(p, 'indoor');
 };
 const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
@@ -202,6 +205,7 @@ const pruebas = [
     await p.click('#saltar');
     await texto(p, 'objetivo', '^400$');
     await pedido(p, 370, 400, 15000);
+    await irA(p, 'conexiones');
     await p.click('#soltar-rodillo');
     await texto(p, 'estado-rodillo', 'Sin conectar');
     assert.deepEqual(await p.evaluate(() => falso.ordenes.slice(-2).map((o) => o.vatios ?? o.codigo)), [50, 1]);
@@ -223,6 +227,7 @@ const pruebas = [
   },
   async () => {
     const p = await abrir({ viewport: { width: 390, height: 844 } });
+    await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p, 'Corto');
     await p.click('#empezar');

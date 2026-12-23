@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { irA } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -39,25 +40,28 @@ assert.equal(pide3D.length, 0, 'el 3D no se carga hasta entrar');
 assert.equal(await pagina.isVisible('#velocidad'), false);
 
 // Entrar sin nada conectado
-await pagina.click('#ir-velodromo');
-await pagina.waitForSelector('body.velodromo', { timeout: 60000 });
+await irA(pagina, 'velodromo');
 assert.ok(await pagina.isVisible('#sin-vatios'));
 assert.equal(await numero(pagina, 'velocidad'), 0);
 await foto(pagina, 'sin_vatios');
-await pagina.click('#salir-velodromo');
+await pagina.click('#sin-vatios button');
 assert.ok(await pagina.isVisible('#conectar-rodillo'));
+await pagina.click('#volver');
+assert.ok(await pagina.isVisible('#sin-vatios'), 'de Conexiones se vuelve a la pista');
+await pagina.click('#salir-velodromo'); // dos pistas pintando a la vez ahogan la máquina
 
 // Con un entreno puesto se ven el objetivo y el botón de parar, sin taparse
 const conEntreno = await abrir();
 await conEntreno.evaluate(() => localStorage.setItem('roadasturias.ftp', '200')); // inventado, para la prueba
 await conEntreno.reload();
+await irA(conEntreno, 'conexiones');
 await conEntreno.click('#simular');
+await irA(conEntreno, 'indoor');
 await conEntreno.click('#elegir');
 await conEntreno.click('#entrenos-posibles button');
 await conEntreno.click('#empezar');
 await conEntreno.waitForSelector('#ahora:not([hidden])');
-await conEntreno.click('#ir-velodromo');
-await conEntreno.waitForSelector('body.velodromo', { timeout: 60000 });
+await irA(conEntreno, 'velodromo');
 await conEntreno.waitForTimeout(500);
 await foto(conEntreno, 'entreno');
 assert.equal(await conEntreno.textContent('#cortes'), '0', 'montar la pista con la sesión en marcha no provoca un corte');
@@ -74,7 +78,6 @@ for (const id of ['objetivo', 'menos', 'mas', 'pausar', 'parar']) {
 // La tira de datos deja ver la pista
 const tira = await conEntreno.evaluate(() => document.querySelector('.numeros').getBoundingClientRect().bottom / innerHeight);
 assert.ok(tira < 0.15, `la tira ocupa ${tira} del alto`);
-assert.ok(await conEntreno.isHidden('#peso'));
 
 // Con un aviso de corte encima y la ventana pequeña, el botón de parar no se sale
 await conEntreno.click('text=Provocar un corte');
@@ -85,27 +88,16 @@ await foto(conEntreno, 'entreno_corte');
 await conEntreno.close();
 
 // Con el simulador, en marcha
+await irA(pagina, 'conexiones');
 await pagina.click('#simular');
+await irA(pagina, 'velodromo');
 await pagina.click('#empezar');
-await pagina.click('#ir-velodromo');
 await pagina.waitForFunction(() => Number(document.getElementById('velocidad').textContent) > 15, null, { timeout: 60000 });
 assert.ok(await pagina.isHidden('#sin-vatios'));
 assert.ok(await pagina.isVisible('#parar'), 'el botón de parar siempre a la vista');
 assert.ok(await pagina.isVisible('#pausar'));
 await pagina.waitForFunction(() => Number(document.getElementById('distancia').textContent.replace(',', '.')) > 0.02, null, { timeout: 60000 });
 await foto(pagina, 'rodando');
-
-// Peso: va en la pantalla de datos, se guarda en el navegador y lo absurdo no vale
-await pagina.click('#salir-velodromo');
-assert.match(await pagina.textContent('#peso-ejemplo'), /ejemplo/);
-await pagina.fill('#peso', '82.5');
-await pagina.press('#peso', 'Enter');
-await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') === '82.5');
-assert.equal(await pagina.textContent('#peso-ejemplo'), '');
-await pagina.fill('#peso', '5');
-await pagina.press('#peso', 'Enter');
-await pagina.waitForFunction(() => localStorage.getItem('roadasturias.peso') === null);
-await pagina.click('#ir-velodromo');
 
 await pagina.click('#camara');
 assert.equal(await pagina.textContent('#camara'), 'Cámara: de lado');
@@ -148,8 +140,10 @@ await pagina.close();
 // Sin gráficos 3D, los datos siguen vivos
 const sinGl = await abrir();
 await sinGl.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+await irA(sinGl, 'menu');
 await sinGl.click('#ir-velodromo');
-await sinGl.waitForFunction(() => /no arranca/.test(document.getElementById('ir-velodromo').textContent), null, { timeout: 30000 });
+await sinGl.waitForFunction(() => /No arranca/.test(document.getElementById('ir-velodromo').textContent), null, { timeout: 30000 });
+await irA(sinGl, 'conexiones');
 await sinGl.click('#simular');
 await sinGl.waitForFunction(() => document.getElementById('vatios').textContent !== '--');
 assert.ok(await sinGl.isVisible('#conectar-rodillo') || await sinGl.isVisible('#soltar-rodillo'));

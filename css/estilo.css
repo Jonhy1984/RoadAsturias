@@ -130,9 +130,6 @@ details[open] { flex: 1 1 320px; min-width: 0; background: var(--papel); border:
 pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; }
 
 svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: visible; }
-.rueda { animation: girar 1.6s linear infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes girar { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .rueda { animation: none; } }
 
 /* ---------- Barras de los entrenos, aquí y en su página ---------- */
 .miniatura { height: 76px; }
@@ -225,16 +222,7 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #intervals-nota:empty { display: none; }
 
 /* ---------- Quién rueda ---------- */
-#quien { font-size: 1.3rem; }
-#quien small { font-size: 1rem; font-weight: 400; }
-#quien small:empty { display: none; }
 #quien:disabled { opacity: 1; } /* rodando no se cambia, pero se tiene que leer */
-#dialogo-quien { width: min(720px, 94vw); }
-#personas-posibles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 14px 0 8px; padding: 0; list-style: none; text-align: center; }
-.persona-posible { display: block; width: 100%; min-height: 120px; }
-.persona-posible[aria-pressed=true] { background: var(--amarillo); }
-.persona-posible strong { display: block; font-size: 1.8rem; overflow-wrap: anywhere; }
-.persona-posible small { font-size: 1rem; font-weight: 400; }
 #ficha-persona { display: grid; justify-items: start; gap: 12px; margin-top: 14px; font-size: 1.1rem; }
 #ficha-persona p { margin: 0; }
 #ficha-persona .manda { justify-content: flex-start; }
