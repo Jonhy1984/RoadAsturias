@@ -3,7 +3,7 @@
 
 const LARGO = 1000;
 /** Dónde empieza cada uno, en metros desde el centro de su rotonda: [al este, al sur]. */
-const EMPIEZA = { 'La Villa': [-316, 864], Avilés: [1013, -32], 'La Pola': [-977, 236], Langreo: [29, 904], Arriondas: [-9, 966], 'Pola de Lena': [549, -867] };
+const EMPIEZA = { 'La Villa': [-316, 864], Avilés: [1013, -32], 'La Pola': [-977, 236], Langreo: [29, 904], Arriondas: [-9, 966], 'Pola de Lena': [152, -825] };
 /** El agua que acompaña a la carretera por la derecha: de qué metro a cuál, a qué distancia y a qué altura sobre el mar. */
 const AGUA = {
   'La Villa': { nombre: 'Ría de Villaviciosa', desde: 40, hasta: 470, cerca: 76, lejos: 125, y: 4 },

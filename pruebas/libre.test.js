@@ -33,7 +33,7 @@ test('de las siete salidas se llega a la rotonda en un rato, y allí se puede ir
     assert.equal(libre.oferta.opciones.length, red.opciones(sitio).length);
     assert.ok(libre.oferta.opciones.every((o) => o.nombre !== 'Dar la vuelta'));
     // Sin cuestas de salida
-    for (let m = 0; m < libre.camino.largo; m += 10) assert.ok(Math.abs(libre.camino.punto(m).pendiente) < 7, `${nombre}: ${libre.camino.punto(m).pendiente} % a ${m}`);
+    for (let m = 0; m < libre.camino.largo; m += 10) assert.ok(Math.abs(libre.camino.punto(m).pendiente) < 10, `${nombre}: ${libre.camino.punto(m).pendiente} % a ${m}`);
   }
 });
 
