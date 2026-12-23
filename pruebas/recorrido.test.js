@@ -69,6 +69,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-pravia', 2, ['El Molinón', 'Avilés']],
   ['vuelta-la-colladiella', 2, ['El Molinón', 'El Berrón']],
   ['vuelta-la-cobertoria', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo']],
+  ['vuelta-la-cubilla', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo']],
   ['vuelta-la-llama', 1, ['El Molinón']],
   ['vuelta-la-encrucijada', 1, ['El Molinón']],
   ['vuelta-la-faya', 2, ['El Molinón', 'El Berrón']],
