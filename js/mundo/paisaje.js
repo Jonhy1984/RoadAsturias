@@ -4,9 +4,11 @@ import { crearAdornos, pisadoEnSalidas } from './adornos.js';
 import { crearAficion } from './aficion.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
+import { Casas, asiento, cubierta, seLevanta } from './casas.js';
 import { crearCanoa } from './canoa.js';
 import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
+import { traerFiestas } from './fechas.js';
 import { crearEscanciador, crearFigura } from './figuras.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido, apartar } from './recorrido.js';
@@ -629,51 +631,17 @@ function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
 const PAREDES = ['#fffaf0', '#f8ecd2', '#fbe3bd', '#f5d6c0', '#f3e9dd', '#e9d3a5', '#dfe9ee', '#f0c79b', '#fffdf6'];
 const TEJAS = ['#d8623c', '#c95433', '#e0744a', '#b94f34'];
 
-class Casas {
-  lista = [];
-  #rejilla = new Map();
-
-  /** @param porMetro en cuántas partes va cada metro del sitio: en las carreteras muy grandes, en una sola */
-  constructor(datos, porMetro = 2) {
-    for (let i = 0; i < datos.length; i += 6) {
-      const c = { x: datos[i] / porMetro, z: datos[i + 1] / porMetro, giro: datos[i + 2] / 1000, largo: datos[i + 3] / 10, ancho: datos[i + 4] / 10, alto: datos[i + 5] / 10, numero: i / 6 };
-      this.lista.push(c);
-      const clave = `${Math.floor(c.x / 50)},${Math.floor(c.z / 50)}`;
-      if (!this.#rejilla.has(clave)) this.#rejilla.set(clave, []);
-      this.#rejilla.get(clave).push(c);
-    }
-  }
-
-  tocan(x, z, margen) {
-    const [a, b] = [Math.floor(x / 50), Math.floor(z / 50)];
-    for (let i = a - 1; i <= a + 1; i += 1) {
-      for (let j = b - 1; j <= b + 1; j += 1) {
-        for (const c of this.#rejilla.get(`${i},${j}`) ?? []) {
-          const [dx, dz] = [x - c.x, z - c.z];
-          const l = dx * Math.sin(c.giro) + dz * Math.cos(c.giro);
-          const t = dx * Math.cos(c.giro) - dz * Math.sin(c.giro);
-          if (Math.abs(l) < c.largo / 2 + margen && Math.abs(t) < c.ancho / 2 + margen) return true;
-        }
-      }
-    }
-    return false;
-  }
-}
-
 /** Una casa: paredes, tejado a dos aguas o azotea, ventanas y puerta. */
-function levantar({ x, z, giro, largo, ancho, alto }, i, via) {
+function levantar(casa, i, via) {
+  const { x, z, giro, largo, ancho, alto } = casa;
   const [l, a] = [largo / 2, ancho / 2];
-  const esquinas = [[l, a], [l, -a], [-l, a], [-l, -a]].map(([u, v]) => via.suelo(x + u * Math.sin(giro) + v * Math.cos(giro), z + u * Math.cos(giro) - v * Math.sin(giro)));
-  const suelo = (Math.max(...esquinas) + Math.min(...esquinas)) / 2 + 0.1;
-  const fondo = suelo - Math.min(...esquinas) + 1.5;
+  const { suelo, fondo } = asiento(casa, via);
   const base = en(x, suelo, z, { gy: giro });
   const pared = PAREDES[Math.floor(suerte(i, 1) * PAREDES.length)];
   const partes = [caja(ancho, alto + fondo, largo, pared, base.clone().multiply(en(0, (alto - fondo) / 2, 0)))];
-  const azotea = alto > 11 || ancho > 24;
+  const { azotea, cumbre, vuelo } = cubierta(casa);
   if (azotea) partes.push(caja(ancho + 0.5, 0.5, largo + 0.5, '#c8b8a2', base.clone().multiply(en(0, alto + 0.2, 0))));
   else {
-    const cumbre = Math.min(ancho * 0.28, 3.2);
-    const vuelo = 0.45;
     const teja = TEJAS[Math.floor(suerte(i, 2) * TEJAS.length)];
     const tejado = new T.ExtrudeGeometry(new T.Shape([[-a - vuelo, 0], [a + vuelo, 0], [0, cumbre]].map(([p, q]) => new T.Vector2(p, q))), { depth: largo + vuelo * 2, bevelEnabled: false });
     partes.push([tejado, teja, base.clone().multiply(en(0, alto - 0.05, -l - vuelo))]);
@@ -700,8 +668,7 @@ function levantar({ x, z, giro, largo, ancho, alto }, i, via) {
 function* crearCasas(via, lista, material) {
   const partes = [];
   for (const c of lista) {
-    const medio = Math.min(c.ancho, c.largo) / 2;
-    if (via.distancia(c.x, c.z, 40) < medio + 3.9 || via.libre(c.x, c.z, 40) < medio + 2.3 || via.distanciaAutovia(c.x, c.z) < 14) continue;
+    if (!seLevanta(c, via)) continue;
     partes.push(...levantar(c, c.numero, via));
     yield;
   }
@@ -1019,8 +986,16 @@ function* pisadoEnOtras(otras) {
   return puntos;
 }
 
+/** Una obra que es solo adorno: si falla, se rueda sin ella. */
+function* sinRomper(obra, nada) {
+  try { return yield* obra; } catch (error) {
+    console.error(error);
+    return nada;
+  }
+}
+
 /** La obra de lo que no va por zonas. Cada descanso dice por qué parte va. */
-function* armar(via, casco) {
+function* armar(via, casco, fiestas) {
   const grupo = new T.Group();
   const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
@@ -1030,7 +1005,8 @@ function* armar(via, casco) {
   yield 0;
   // Tampoco en medio de las otras carreteras
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
-  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
+  const pisado = [...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas];
+  via.pavimentar(pisado);
   yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
@@ -1039,6 +1015,10 @@ function* armar(via, casco) {
       yield cuanto;
     }
   };
+  // Lo de las fiestas busca sitio antes que los árboles
+  const repartos = [];
+  for (const { repartir: buscar, toca } of fiestas) repartos.push(yield* parte(sinRomper(buscar(via, casas, toca), { pisado: [] }), 0.02));
+  if (repartos.length) via.pavimentar([...pisado, ...repartos.flatMap((r) => r.pisado)]);
   const fondo = yield* parte(terrenoLejano(via, hierba), 0.08);
   const { grupo: calzada, asfaltar } = yield* parte(crearCalzada(via), 0.2);
   const gijon = via.ficha.muro ? crearGijon(via) : new T.Group();
@@ -1067,6 +1047,7 @@ function* armar(via, casco) {
   const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
+  for (const [i, { crear }] of fiestas.entries()) rebanos.push(...yield* parte(sinRomper(crear(via, casas, repartos[i]), []), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
   const estatuas = [];
@@ -1099,7 +1080,9 @@ function* armar(via, casco) {
  * avisar(parte) recibe de 0 a 1. El turno dice cuánto se trabaja de un tirón: rodando, muy poco.
  */
 export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turno = new Turno() } = {}) {
-  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, casco), avisar);
+  const fiestas = await traerFiestas();
+  const gorro = fiestas.find((f) => f.toca.has('gorros'))?.gorro;
+  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, gorro ?? casco, fiestas), avisar);
   await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte), turno);
 
   const conTope = [];
