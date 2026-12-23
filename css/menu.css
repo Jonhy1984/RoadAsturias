@@ -6,7 +6,7 @@
   /* Todo crece con la pantalla: 1 en una de 1440 × 810 */
   --u: clamp(.72px, min(100vw / 1440, 100vh / 810), 1.6px);
 }
-body:not(.velodromo) { font-family: "Baloo 2", "Trebuchet MS", system-ui, sans-serif; font-weight: 500; }
+body:not(.velodromo), dialog { font-family: "Baloo 2", "Trebuchet MS", system-ui, sans-serif; font-weight: 500; }
 
 /* ---------- Qué sale en cada pantalla ---------- */
 [data-pantalla=portada] > main, body:not([data-pantalla=portada]) > #portada,
@@ -70,7 +70,7 @@ body:not(.rodando):is([data-pantalla=menu], [data-pantalla=conexiones], [data-pa
 [data-pantalla] > main > header { gap: 10px calc(16 * var(--u)); }
 #titulo { margin-right: auto; padding: 0 .1em; font-size: calc(58 * var(--u)); }
 [data-pantalla=menu] #volver, body:not([data-pantalla=menu]) :is(#quien-cambiar, #mis-datos, #nube) { display: none; }
-body:not(.velodromo) h2 { font-family: var(--letrero); font-weight: 400; }
+body:not(.velodromo) h2, dialog h2 { font-family: var(--letrero); font-weight: 400; }
 body:not(.velodromo) .crono .mandos button { border-width: 4px; border-radius: 18px; font-size: max(20px, calc(29 * var(--u))); }
 
 /* ---------- Menú ---------- */
