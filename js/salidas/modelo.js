@@ -1,28 +1,28 @@
 // Qué es una salida guardada: la ficha, sus puntos y las cuentas. Sin pantalla ni almacén.
 //
 // Ficha: { version, id, inicio, estado: 'abierta' | 'terminada', duracion, cortes, persona, simulada,
-//          ftp, interrumpida, resumen, entreno?, evento?, intervals? }
+//          ftp, interrumpida, resumen, entreno?, evento?, ruta?, intervals? }
 //   inicio en milisegundos de reloj; duracion en milisegundos de cronómetro (sin pausas).
 //   persona es el nombre del perfil de quien rueda, o el que se le ponga después, o null si no se ha dicho.
 //   ftp es el que había puesto en este Chrome ese día, para los colores, o null.
 //   entreno es el nombre del que se estaba haciendo, si lo había. evento, si venía del calendario de Intervals, es
-//   { id, atleta }, para emparejarlos al subirla. intervals está cuando ya se ha subido: { id, atleta }.
+//   { id, atleta }, para emparejarlos al subirla. ruta es el nombre de la carretera por la que se fue, si la había. intervals está cuando ya se ha subido: { id, atleta }.
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
 // Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
 //   El tramo sube de uno en uno con cada pausa, y la fuente es la que mandaba en los vatios.
-//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso, metros, velocidad], con null donde no
+//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso, metros, velocidad, altura], con null donde no
 //   llegó dato. Los metros son los que van desde el inicio y la velocidad, en metros por segundo. Las salidas
-//   de antes de la 0.15 no llevan ninguno de los dos.
+//   de antes de la 0.15 no llevan ninguno de los dos. La altura, en metros, solo va si se rodó por una carretera.
 
 export const VERSION = 1;
 export const PUNTOS_POR_TROZO = 60;
 export const LARGO_NOMBRE = 30;
 
-export function fichaNueva({ id, inicio, simulada = false, ftp = null, persona = null, entreno = null, evento = null }) {
+export function fichaNueva({ id, inicio, simulada = false, ftp = null, persona = null, entreno = null, evento = null, ruta = null }) {
   return {
     version: VERSION, id, inicio, estado: 'abierta', duracion: 0, cortes: 0,
     persona, simulada, ftp, interrumpida: false, resumen: null,
-    ...(entreno && { entreno }), ...(evento && { evento }),
+    ...(entreno && { entreno }), ...(evento && { evento }), ...(ruta && { ruta }),
   };
 }
 
@@ -42,13 +42,13 @@ export function enFila(trozos) {
   let tramo;
   let quitar = 0; // segundos parados hasta aquí
   for (const trozo of trozos) {
-    for (const [segundo, vatios, cadencia, pulso, metros = null, velocidad = null] of trozo.puntos) {
+    for (const [segundo, vatios, cadencia, pulso, metros = null, velocidad = null, altura = null] of trozo.puntos) {
       if (trozo.tramo !== tramo) {
         const anterior = fila.at(-1);
         quitar = anterior ? segundo - anterior.crono - 1 : segundo;
         tramo = trozo.tramo;
       }
-      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso, metros, velocidad });
+      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso, metros, velocidad, altura });
     }
   }
   return fila;
@@ -57,13 +57,29 @@ export function enFila(trozos) {
 function media(valores) {
   return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) / valores.length) : null;
 }
+const UMBRAL = 2; // metros que hay que subir seguidos para que cuenten, y no sumar ondulaciones
+
+/** Metros subidos en total, o null si no hay alturas. */
+export function desnivel(alturas) {
+  if (!alturas.length) return null;
+  let total = 0;
+  let [bajo, alto] = [alturas[0], alturas[0]];
+  for (const y of alturas) {
+    if (y > alto) alto = y;
+    else if (alto - y >= UMBRAL || y < bajo) {
+      if (alto - bajo >= UMBRAL) total += alto - bajo;
+      [bajo, alto] = [y, y];
+    }
+  }
+  return Math.round(total + (alto - bajo >= UMBRAL ? alto - bajo : 0));
+}
 const maximo = (valores) => valores.reduce((a, b) => Math.max(a, b), -Infinity);
 
 /** Medias, máximos y trabajo. La media de cadencia no cuenta los ratos sin dar pedales. */
 export function resumir(trozos) {
   const fila = enFila(trozos);
   const de = (clave) => fila.map((p) => p[clave]).filter((v) => v !== null);
-  const [vatios, cadencia, pulso, metros, velocidad] = ['vatios', 'cadencia', 'pulso', 'metros', 'velocidad'].map(de);
+  const [vatios, cadencia, pulso, metros, velocidad, altura] = ['vatios', 'cadencia', 'pulso', 'metros', 'velocidad', 'altura'].map(de);
   const tope = (valores) => (valores.length ? maximo(valores) : null);
   return {
     vatios: media(vatios),
@@ -76,6 +92,7 @@ export function resumir(trozos) {
     julios: vatios.length ? vatios.reduce((a, b) => a + b, 0) : null,
     metros: tope(metros),
     maxVelocidad: tope(velocidad), // en metros por segundo
+    ...(altura.length && { desnivel: desnivel(altura) }),
     fuentes: [...new Set(trozos.filter((t) => t.puntos.length).map((t) => t.fuente))],
   };
 }
@@ -97,7 +114,9 @@ function leerTrozo(trozo, n) {
     if (punto.length <= 4) return [punto[0], ...datos];
     const [metros, velocidad] = [punto[4] ?? null, punto[5] ?? null];
     if (!decimal(metros, 1e7) || !decimal(velocidad, 60)) throw fallo;
-    return [punto[0], ...datos, metros, velocidad];
+    const altura = punto[6] ?? null;
+    if (altura !== null && !(Math.abs(altura) < 9000)) throw fallo;
+    return [punto[0], ...datos, metros, velocidad, ...(altura === null ? [] : [altura])];
   });
   return { n, tramo: trozo.tramo, fuente: trozo.fuente, puntos };
 }
@@ -128,6 +147,7 @@ export function leerSalida(dato) {
         ftp: entero(ficha.ftp, 1, 2000) ? ficha.ftp : null,
         entreno: textoCorto(ficha.entreno),
         evento: deIntervals(ficha.evento, 'number'),
+        ruta: textoCorto(ficha.ruta),
       }),
       estado: 'terminada',
       duracion: ficha.duracion >= 0 && ficha.duracion <= SEGUNDOS_MAXIMOS * 1000 ? ficha.duracion : enFila(trozos).length * 1000,

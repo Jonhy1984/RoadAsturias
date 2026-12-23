@@ -1,0 +1,39 @@
+/* Rodar por una carretera: su ficha en la pantalla de datos y, a pantalla completa, encima del paisaje.
+   A pantalla completa usa la misma rejilla que el velódromo (velodromo.css). */
+#carretera { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
+.creditos { margin: 14px 0 0; font-size: .85rem; }
+
+#ruta { display: grid; gap: 8px; padding: 12px 20px 14px; }
+#ruta p { margin: 0; font-size: 1.2rem; font-weight: 700; }
+#ruta p:empty { display: none; }
+#ruta .botones { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 10px 22px; }
+#ruta .botones .principal { font-size: 1.2rem; }
+#ruta-antes { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; }
+#ruta-desde { min-height: 44px; max-width: 60vw; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
+#ruta-desde:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
+#ruta svg { position: static; display: block; width: 100%; height: clamp(60px, 11vh, 110px); }
+#ruta-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+#ruta-hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
+#ruta-ahora { display: flex; gap: 6px 36px; font-size: 1.3rem; }
+#ruta-ahora small { display: block; font-size: 1.15rem; font-weight: 700; }
+#ruta-ahora output { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; font-size: clamp(2.4rem, 5vw, 4.4rem); }
+
+/* ---------- A pantalla completa ---------- */
+.en-ruta #carrera, .en-ruta .en-pista.esquina, .en-ruta .vueltas { display: none; }
+.velodromo:not(.en-ruta) #ruta { display: none; }
+.en-ruta .recorrido { margin: 0; }
+.en-ruta #ruta {
+  grid-area: 5 / 1 / 6 / 3; place-self: start; z-index: 1; width: min(560px, 46vw); margin-top: 10px; gap: 4px; padding: 6px 14px 8px;
+  background: rgb(255 253 246 / .9); border-width: 3px; border-radius: 16px;
+}
+.en-ruta #ruta .cabecera { font-size: 1rem; }
+.en-ruta #ruta .cabecera button, .en-ruta #ruta .botones, .en-ruta #ruta-ahora, .en-ruta #ruta-pega { display: none; }
+.en-ruta #ruta svg { height: 46px; }
+.en-ruta #ruta p { font-size: 1.05rem; }
+@media (max-width: 760px) {
+  .en-ruta #ruta { grid-column: 1 / -1; width: 100%; margin-top: 60px; }
+  .en-ruta .esquina { grid-column: 1 / -1; }
+  .en-ruta .numero { padding-inline: 3px; }
+  .en-ruta .recorrido { grid-column: 5; }
+}

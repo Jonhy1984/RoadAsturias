@@ -28,8 +28,11 @@ export class Rodada {
     this.velocidad = 0;
   }
 
-  /** @param datos {{ vatios?: number, estado: string, pendiente?: number }} estado del cronómetro: parada, en marcha o pausada; pendiente en % */
-  avanzar(ahora, { vatios = 0, estado, pendiente = 0 }) {
+  /**
+   * @param datos {{ vatios?: number, estado: string, pendiente?: number, enRuta?: boolean }} estado del cronómetro:
+   * parada, en marcha o pausada; pendiente en %; enRuta, si se va por una carretera: ahí no se anda hasta empezar
+   */
+  avanzar(ahora, { vatios = 0, estado, pendiente = 0, enRuta = false }) {
     const segundos = Math.min(Math.max(0, (ahora - this.#ultimo) / 1000), SALTO_MAXIMO);
     this.#ultimo = ahora;
     // Al empezar una sesión se sale desde la meta, para que las vueltas cuadren con lo que se ve
@@ -38,6 +41,7 @@ export class Rodada {
       this.sitio = 0;
     }
     this.#estadoAnterior = estado;
+    if (enRuta && estado === 'parada') { this.velocidad = 0; return; }
     // Una carrera en pausa se congela entera: al volver se sigue a la misma velocidad que los rivales
     if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
     const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? 1) };

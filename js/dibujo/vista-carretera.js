@@ -38,6 +38,19 @@ function crearReflejos(pintor) {
   return texture;
 }
 
+/** Quita un paisaje de la escena y devuelve a la tarjeta gráfica todo lo que ocupaba. */
+function tirar(grupo) {
+  grupo.removeFromParent();
+  grupo.traverse((o) => {
+    if (o.isInstancedMesh) o.dispose();
+    o.geometry?.dispose();
+    for (const material of [o.material ?? []].flat()) {
+      material.map?.dispose();
+      material.dispose();
+    }
+  });
+}
+
 export class VistaCarretera {
   camara = 0;
   #levantarse = new Levantarse();
@@ -50,17 +63,27 @@ export class VistaCarretera {
   calidad = 0;
   imagenesPorSegundo = 0;
 
-  static async crear(lienzo, via, modelo, avisar) {
-    const vista = new VistaCarretera(lienzo, via, modelo);
-    vista.paisaje = await crearPaisaje(via, { casco: () => crearCasco(modelo), salida: vista.recorrido.punto(0), avisar });
-    vista.paisaje.barnizar(vista.reflejos);
-    vista.escena.add(vista.paisaje.grupo);
+  /** @param inicio metros rodados en los que se empieza */
+  static async crear(lienzo, via, modelo, avisar, { recorrido = new Recorrido(via), inicio = 0 } = {}) {
+    const vista = new VistaCarretera(lienzo, modelo);
+    await vista.ponerCarretera(via, avisar, { recorrido, inicio });
     return vista;
   }
 
-  constructor(lienzo, via, modelo) {
-    this.via = via;
-    this.recorrido = new Recorrido(via);
+  /** Cambia de carretera: monta la nueva y tira la que hubiera. */
+  async ponerCarretera(via, avisar, { recorrido = new Recorrido(via), inicio = 0 } = {}) {
+    // Primero fuera la vieja: las dos a la vez pueden no caber en la tarjeta
+    if (this.paisaje) tirar(this.paisaje.grupo);
+    this.paisaje = null;
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida: recorrido.punto(inicio), avisar });
+    paisaje.barnizar(this.reflejos);
+    this.escena.add(paisaje.grupo);
+    Object.assign(this, { via, recorrido, paisaje });
+    this.saltar();
+  }
+
+  constructor(lienzo, modelo) {
+    this.modelo = modelo;
     this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     this.pintor.shadowMap.enabled = true;
     this.pintor.shadowMap.type = T.PCFShadowMap;
@@ -89,6 +112,9 @@ export class VistaCarretera {
     this.sol.castShadow = CALIDADES[n].sombra;
     this.#tiempos = [];
   }
+
+  /** Para el informe. */
+  get resumen() { return `${this.imagenesPorSegundo || '¿?'} imágenes por segundo, dibujo ${this.dibujo}`; }
 
   get dibujo() { return CALIDADES[this.calidad].nombre; }
 
