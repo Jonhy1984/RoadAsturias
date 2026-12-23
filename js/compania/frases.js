@@ -9,6 +9,7 @@ import { PROS } from './frases/pros.js';
 
 export { AHORA } from './frases/ahora.js';
 export { DICHOS } from './frases/dichos.js';
+export { FAMOSOS } from './frases/famosos.js';
 export { REGALOS } from './frases/regalos.js';
 export { ESCAPADO, PELOTON, RESPUESTAS } from './frases/escenas.js';
 

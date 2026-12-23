@@ -2,6 +2,7 @@
 // Añadir uno es añadir su ficha aquí y sus frases en frases.js.
 //
 // papel: a qué viene. «pro» te adelanta como un tiro, «gallo» te pasa sin despeinarse, «globero» va más despacio que tú,
+//   «vecino» es Gallo y «famoso», los que se aparecen de tarde en tarde: los dos se te ponen al lado (visitas.js),
 //   «grupeta» rueda un rato contigo con los de su «grupo», «tandem» va en pareja y «parado» está en la cuneta, en su «pose».
 // maillot: [fondo, segundo color, dibujo de maillots.js, letrero de la espalda]. manga, casco, bici y pelo son colores.
 // lleva: cosas de accesorios.js, además de «coleta». cuerpo: [ancho, fondo] del tronco. talla: 1 es la tuya.
@@ -115,4 +116,33 @@ const DE_CASA = [
   { nombre: 'Rita la fotógrafa', papel: 'parado', pose: 'foto', maillot: ['#be185d', BLANCO, 'aros', 'SONRÍE'], manga: '#be185d', casco: BLANCO, bici: '#be185d', pelo: MORENO, lleva: ['coleta', 'camara'] },
 ];
 
-export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], sin: [], ...p }));
+// Ni a ellos ni a Gallo se les busca parecido: se les conoce por el oficio
+const FAMOSOS = [
+  { nombre: 'Rafa Nadar', maillot: ['#d2692e', BLANCO, 'aros', '¡OTRA BOLA!'], manga: '#d2692e', bici: '#d2692e', pelo: CASTANO, lleva: ['mechones', 'cinta', 'ojos', 'raqueta'] },
+  { nombre: 'Marc Marquesina', maillot: ['#f04e23', NOCHE, 'rayo', 'A FONDO'], manga: NOCHE, casco: '#f04e23', bici: '#f04e23', lleva: ['integral', 'carenado'] },
+  { nombre: 'Cristiano Rotonda', maillot: ['#b01e2e', VERDE, 'banda', '¡SUUUBE!'], manga: '#b01e2e', bici: VERDE, pelo: MORENO, lleva: ['mechones', 'ojos', 'balon'] },
+  { nombre: 'Fernando Al Volante', maillot: ['#0f7c5c', CELESTE, 'pico', 'PLAN Z'], manga: '#0f7c5c', casco: CELESTE, bici: '#0f7c5c', lleva: ['integral', 'volante'] },
+  { nombre: 'Kylian Embalado', maillot: ['#f7f7f2', AZUL, 'rayo', 'YA LLEGUÉ'], manga: '#f7f7f2', casco: AZUL, bici: AZUL, lleva: ['balon'] },
+  { nombre: 'Miguelón Indudable', maillot: [AMARILLO, AZUL, 'mitad', 'SIN PRISA'], manga: AMARILLO, casco: AMARILLO, bici: AZUL, talla: 1.1, cuerpo: [1.08, 1.05], lleva: ['colin'] },
+  { nombre: 'Leo Mesita', maillot: ['#bfe3f7', BLANCO, 'rayas', 'LA PELOTA'], manga: '#bfe3f7', bici: '#bfe3f7', talla: 0.93, pelo: CASTANO, lleva: ['mechones', 'ojos', 'barba', 'balon'] },
+  { nombre: 'Pau Gasoil', maillot: ['#c8102e', AMARILLO, 'aros', 'SUPER 95'], manga: '#c8102e', casco: AMARILLO, bici: '#c8102e', talla: 1.2, pelo: CASTANO, lleva: ['barba', 'canasta'] },
+  { nombre: 'Carlos Alcanzas', maillot: ['#f3f06a', TURQUESA, 'olas', '¡TE ALCANCÉ!'], manga: '#f3f06a', casco: TURQUESA, bici: TURQUESA, lleva: ['raqueta'] },
+  { nombre: 'Perico Del Lado', maillot: [CELESTE, BLANCO, 'banda', 'LLEGO TARDE'], manga: CELESTE, bici: BLANCO, pelo: CASTANO, lleva: ['mechones', 'ojos', 'microfono'] },
+  { nombre: 'Andrés Inisiesta', maillot: ['#7b1e3a', '#1d3f8f', 'rayas', 'MINUTO 116'], manga: '#1d3f8f', casco: BLANCO, bici: '#7b1e3a', talla: 0.95, lleva: ['almohada'] },
+  { nombre: 'Usain Voltio', maillot: ['#1b7a4b', AMARILLO, 'rayo', '220 V'], manga: AMARILLO, casco: '#1b7a4b', bici: AMARILLO, talla: 1.08, lleva: ['chispa'] },
+  { nombre: 'Mireia Del Monte', maillot: ['#1f6fb2', '#bff0ff', 'olas', 'CALLE 4'], manga: '#e2b27c', casco: ROJO, bici: '#1f6fb2', lleva: ['gorro', 'nadar'] },
+  { nombre: 'Edurne Pasaba', maillot: ['#3a4a6b', BLANCO, 'pico', 'PASABA'], manga: '#3a4a6b', casco: NARANJA, bici: NARANJA, pelo: CASTANO, lleva: ['coleta', 'piolet'] },
+  { nombre: 'Javi Gómez Joya', maillot: ['#141b2d', '#39d9c8', 'aros', 'NADO+BICI'], manga: '#e2b27c', casco: '#39d9c8', bici: '#39d9c8', lleva: ['nadar', 'colin'] },
+  { nombre: 'Alberto Contable', maillot: ['#2f7d3b', BLANCO, 'cuadros', 'CON IVA'], manga: '#2f7d3b', casco: BLANCO, bici: '#2f7d3b', lleva: ['calculadora'] },
+  { nombre: 'Jon Ramo', maillot: ['#e9f2e1', '#2f8f4e', 'cuadros', 'HOYO 9'], manga: '#e9f2e1', bici: '#2f8f4e', cuerpo: [1.14, 1.2], pelo: PELIRROJO, lleva: ['gorra', 'ojos', 'barba', 'palos'] },
+  { nombre: 'Saúl Piragüioto', maillot: ['#ffb000', NOCHE, 'olas', 'AL SELLA'], manga: '#ffb000', casco: NOCHE, bici: '#ffb000', cuerpo: [1.14, 1.08], lleva: ['pala'] },
+  { nombre: 'Carolina Pluma', maillot: ['#ff5d8f', BLANCO, 'pico', '¡AAAH!'], manga: '#ff5d8f', bici: BLANCO, pelo: CASTANO, casco: '#ff5d8f', lleva: ['coleta', 'raqueta', 'plumas'] },
+  { nombre: 'Alexia Puntillas', maillot: ['#5b2a86', '#ff8a3c', 'rayas', 'DE PUNTILLAS'], manga: '#5b2a86', casco: '#ff8a3c', bici: '#5b2a86', pelo: RUBIO, lleva: ['coleta', 'balon'] },
+  { nombre: 'Simona Volteretas', maillot: ['#d81e5b', '#ffd9ec', 'copos', 'UN DIEZ'], manga: '#d81e5b', bici: '#ffd9ec', talla: 0.88, pelo: MORENO, casco: '#d81e5b', lleva: ['coleta', 'lazo'] },
+  { nombre: 'Valentino Rosca', maillot: ['#fff04d', AZUL, 'flores', '¡CIAO!'], manga: AZUL, casco: '#fff04d', bici: AZUL, lleva: ['integral', 'rosquilla'] },
+  { nombre: 'Iker Casitas', maillot: ['#8bd34a', NEGRO, 'mitad', '¡LA TENGO!'], manga: '#8bd34a', casco: NEGRO, bici: NEGRO, lleva: ['guante', 'balon'] },
+].map((p) => ({ papel: 'famoso', ...p }));
+
+const EL_VECINO = { nombre: 'Gallo', papel: 'vecino', maillot: ['#d4af37', '#7a1f3d', 'pico', 'EL MEJOR'], manga: '#7a1f3d', casco: '#d4af37', bici: '#d4af37', cuerpo: [1.12, 1.2], lleva: ['medallas', 'copa'] };
+
+export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA, EL_VECINO, ...FAMOSOS].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], sin: [], ...p }));

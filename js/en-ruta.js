@@ -3,11 +3,12 @@ import { anotar, medidas, rodada, ruta } from './app.js';
 import { Bromas } from './bromas/bromas.js';
 import { Sirena } from './bromas/sirena.js';
 import { Compania } from './compania/compania.js';
+import { Gallo } from './compania/gallo.js';
 import { Memoria } from './compania/memoria.js';
 import { Esfuerzo } from './esfuerzo.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
-import { leerFtp, munecoActual } from './perfiles/almacen.js';
+import { leerFtp, munecoActual, perfilActual } from './perfiles/almacen.js';
 import { Vineta } from './ruta/vineta.js';
 
 const $ = (id) => document.getElementById(id);
@@ -17,9 +18,10 @@ const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textCon
 const mapa = new Minimapa($('minimapa'));
 const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
 const memoria = new Memoria({ almacen: globalThis.localStorage });
+const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
 let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
 /** También la usa pruebas/compania.mjs. */
-export const compania = new Compania({ memoria, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.quien.nombre, frase); } });
+export const compania = new Compania({ memoria, gallo, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.quien.nombre, frase); } });
 /** Y esta, pruebas/bromas.mjs. */
 export const bromas = new Bromas({ memoria, decir: (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; } });
 const sirena = new Sirena();
