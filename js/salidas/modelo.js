@@ -1,12 +1,13 @@
 // Qué es una salida guardada: la ficha, sus puntos y las cuentas. Sin pantalla ni almacén.
 //
 // Ficha: { version, id, inicio, estado: 'abierta' | 'terminada', duracion, cortes, persona, simulada,
-//          ftp, interrumpida, resumen, entreno?, evento?, ruta?, intervals?, sensacion? }
+//          ftp, interrumpida, resumen, entreno?, evento?, ruta?, subidas?, intervals?, sensacion? }
 //   inicio en milisegundos de reloj; duracion en milisegundos de cronómetro (sin pausas).
 //   persona es el nombre del perfil de quien rueda, o el que se le ponga después, o null si no se ha dicho.
 //   ftp es el que había puesto en este Chrome ese día, para los colores, o null.
 //   entreno es el nombre del que se estaba haciendo, si lo había. evento, si venía del calendario de Intervals, es
 //   { id, atleta }, para emparejarlos al subirla. ruta es el nombre de la carretera por la que se fue, si la había.
+//   subidas son los puertos subidos enteros, para el fantasma: ver subidas.js.
 //   intervals está cuando ya se ha subido: { id, atleta }.
 //   sensacion es cómo ha ido, si se ha dicho: { animo?, esfuerzo? }, con los números de ANIMOS y ESFUERZOS.
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
@@ -138,6 +139,15 @@ function leerSensacion(dato) {
   return animo || esfuerzo ? { ...(animo && { animo }), ...(esfuerzo && { esfuerzo }) } : null;
 }
 
+/** Limpia las subidas de una ficha venida de fuera. Una estropeada se quita: la salida sigue valiendo sin ella. */
+function leerSubidas(lista) {
+  const numero = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
+  return (Array.isArray(lista) ? lista : [])
+    .filter((s) => typeof s?.puerto === 'string' && s.puerto && Array.isArray(s.lado) && s.lado.length === 2 && s.lado.every((n) => Math.abs(n) < 1e6)
+      && numero(s.pie, 1e7) && numero(s.cima, 1e7) && s.cima > s.pie && numero(s.largo, 1e6) && s.largo > 0 && numero(s.tiempo, 7 * 24 * 3600e3) && s.tiempo > 0)
+    .map(({ puerto, lado, largo, pie, cima, tiempo }) => ({ puerto: puerto.slice(0, 120), lado, largo, pie, cima, tiempo }));
+}
+
 /** Devuelve { ficha, trozos } limpios a partir de una salida venida de fuera, o falla explicando por qué. */
 export function leerSalida(dato) {
   const ficha = dato?.ficha;
@@ -168,6 +178,7 @@ export function leerSalida(dato) {
       persona: limpiarNombre(ficha.persona),
       interrumpida: ficha.interrumpida === true,
       resumen: resumir(trozos),
+      ...(leerSubidas(ficha.subidas).length && { subidas: leerSubidas(ficha.subidas) }),
       ...(deIntervals(ficha.intervals, 'string') && { intervals: deIntervals(ficha.intervals, 'string') }),
       ...(leerSensacion(ficha.sensacion) && { sensacion: leerSensacion(ficha.sensacion) }),
     },

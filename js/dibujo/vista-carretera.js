@@ -5,6 +5,7 @@ import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
 import { crearCasco } from './ciclista.js';
+import { FantasmaDibujado } from './fantasma.js';
 import { crearMuneco } from './munecos.js';
 
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
@@ -99,6 +100,22 @@ export class VistaCarretera {
     Object.assign(this, { ciclista: nuevo, muneco: cual });
     this.pintor.domElement.dataset.muneco = cual;
     this.escena.add(nuevo.grupo);
+  }
+
+  /** Pone al fantasma, que es el muñeco de quien rueda en transparente. Con sitio = null, lo quita. */
+  moverFantasma(dt, sitio, datos) {
+    if (sitio === null || sitio < 0 || sitio > this.recorrido.largo) {
+      if (this.fantasma) this.fantasma.grupo.visible = false;
+      return;
+    }
+    if (this.fantasma?.cual !== this.muneco) {
+      if (this.fantasma) this.escena.remove(this.fantasma.grupo);
+      const muneco = crearMuneco(this.modelo, this.muneco);
+      muneco.barnizar(this.reflejos);
+      this.fantasma = new FantasmaDibujado(muneco, this.muneco);
+      this.escena.add(this.fantasma.grupo);
+    }
+    this.fantasma.mover(dt, this.recorrido, sitio, datos, this.ojo.position);
   }
 
   /** Cambia de carretera: monta la nueva y tira la que hubiera. */

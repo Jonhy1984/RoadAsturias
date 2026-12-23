@@ -7,6 +7,8 @@ import { Red, SALIDAS } from '../mundo/red.js';
 import { RUTAS } from '../mundo/rutas.js';
 import { hacia, silueta } from './camino.js';
 import { Cruce } from './cruce.js';
+import { Fantasma } from './fantasma.js';
+import { CartelFantasma } from './cartel-fantasma.js';
 import { Libre } from './libre.js';
 
 const $ = (id) => document.getElementById(id);
@@ -25,6 +27,9 @@ export class Ruta {
   #medida = null; // el kilómetro que se está midiendo, para el informe
   #ultimo = 0;
   #perfil = null; // de qué es el perfil que está dibujado
+  /** Uno mismo otro día, en los puertos. */
+  fantasma;
+  #cartel = new CartelFantasma();
   #cruce;
   #red = null;
   #salida = 0; // cuál de las SALIDAS, rodando libre
@@ -34,6 +39,7 @@ export class Ruta {
   constructor({ registrar, alCambiar }) {
     this.#registrar = registrar;
     this.#alCambiar = alCambiar;
+    this.fantasma = new Fantasma({ registrar });
     $('cambiar-ruta').addEventListener('click', () => this.abrirLista());
     $('cerrar-rutas').addEventListener('click', () => $('lista-rutas').close());
     $('ruta-desde').addEventListener('change', () => {
@@ -150,23 +156,33 @@ export class Ruta {
     return libre ? Math.min(metros, recorrido.largo) : (this.inicio + metros) % recorrido.largo;
   }
 
+  /** La carretera de la que son los metros «s» de ese punto. */
+  #via(metros) {
+    const { libre, recorrido } = this.elegida;
+    return libre ? recorrido.pieza(this.sitio(metros)).via : recorrido.via;
+  }
+
   punto(metros) { return this.elegida.recorrido.punto(this.sitio(metros)); }
 
   /** La pendiente en ese metro, en %. Sin ruta en marcha, llano. */
   pendienteEn(metros) { return this.elegida && this.#rodando ? this.punto(metros).pendiente : 0; }
 
   /** Lo que se apunta en la salida. Sin ruta en marcha, nada. */
-  apunte(metros) { return this.#rodando ? { ruta: this.elegida.nombre, altura: this.punto(metros).y } : {}; }
+  apunte(metros) { return this.#rodando ? { ruta: this.elegida.nombre, altura: this.punto(metros).y, subidas: this.fantasma.subidas } : {}; }
 
   // ---------- Durante ----------
 
   /** Si se está mandando la cuesta al rodillo. */
   get mandando() { return this.#seguir !== null; }
 
-  /** @param conEntreno en el rodillo manda el entreno, y la cuesta solo cambia la velocidad */
-  empezar(ahora, { conEntreno }) {
+  /**
+   * @param conEntreno en el rodillo manda el entreno, y la cuesta solo cambia la velocidad
+   * @param quien de quién es el fantasma: { persona, simulada, cual }
+   */
+  empezar(ahora, { conEntreno, quien }) {
     this.elegida.libre?.volver();
     this.#rodando = true;
+    this.fantasma.empezar(quien);
     this.#seguir = conEntreno ? null : new Seguir();
     this.#medida = null;
     this.#ultimo = ahora;
@@ -174,11 +190,13 @@ export class Ruta {
     this.#registrar(`Ruta «${this.elegida.nombre}», desde ${desde}${conEntreno ? ', con entreno' : ''}`);
   }
 
-  /** datos: los mismos que las cuestas de prueba */
+  /** datos: los mismos que las cuestas de prueba, y el tiempo del cronómetro */
   actualizar(ahora, datos) {
     if (!this.#rodando) return;
     this.elegida.libre?.avanzar(datos.metros);
-    const { pendiente } = this.punto(datos.metros);
+    const punto = this.punto(datos.metros);
+    const { pendiente } = punto;
+    this.fantasma.actualizar(ahora, this.#via(datos.metros), punto, datos);
     this.#seguir?.paso(ahora, { ...datos, pendiente });
     this.#medir(ahora, pendiente, datos);
   }
@@ -189,6 +207,7 @@ export class Ruta {
     this.#parado = this.sitio(metros);
     this.#cerrarMedida();
     this.#seguir = null;
+    this.fantasma.acabar();
     this.#rodando = false;
   }
 
@@ -253,6 +272,7 @@ export class Ruta {
     const rodando = this.#rodando;
     const { oferta, decidido } = (rodando && elegida?.libre) || {};
     this.#cruce.pintar(oferta?.aLaVista ? oferta : null, decidido);
+    this.#cartel.pintar(rodando ? this.fantasma : null, metros, { antes: libre });
     if (!elegida) return;
     $('cambiar-ruta').hidden = !libre;
     $('ruta-antes').hidden = !libre;
