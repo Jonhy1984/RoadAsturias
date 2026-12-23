@@ -73,7 +73,10 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-la-encrucijada', 1, ['El Molinón']],
   ['vuelta-la-faya', 2, ['El Molinón', 'El Berrón']],
   ['vuelta-el-escamplero', 2, ['El Molinón', 'El Berrón']],
+  ['vuelta-el-angliru', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Riosa']],
 ]) {
+  // El Angliru llega de verdad al 23,5 %; en las demás, nada pasa del 16
+  const rampa = ficha === 'vuelta-el-angliru' ? 0.24 : 0.16;
   const vuelta = leer(ficha);
   const redonda = new Recorrido(vuelta);
 
@@ -87,7 +90,7 @@ for (const [ficha, tuneles, dosVeces] of [
       if (enTunel) cambios += 1;
       else {
         assert.ok(paso < 1.35 && paso > 0.6, `salto de ${paso} m en ${m}`);
-        assert.ok(Math.abs(p.y - antes.y) < 0.16, `escalón en ${m}`);
+        assert.ok(Math.abs(p.y - antes.y) < rampa, `escalón en ${m}`);
         assert.ok(Math.abs(Math.atan2(Math.sin(p.rumbo - antes.rumbo), Math.cos(p.rumbo - antes.rumbo))) < 0.3, `quiebro en ${m}`);
       }
       antes = p;
