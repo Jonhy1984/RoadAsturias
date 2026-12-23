@@ -99,6 +99,9 @@ export function munecoDe(nombre) {
   return [1, 2].includes(lista[sitio]?.muneco) ? lista[sitio].muneco : sitio > 0 ? 2 : 1;
 }
 
+/** El muñeco de quien rueda. */
+export const munecoActual = () => munecoDe(perfilActual()?.nombre);
+
 /** El FTP y quién mandaba antes de que hubiera perfiles. */
 export function deAntes() {
   return { ftp: ftpBueno(Number(localStorage.getItem(FTP))), manda: localStorage.getItem(MANDA) };

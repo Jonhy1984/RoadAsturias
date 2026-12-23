@@ -90,7 +90,7 @@ export class Peloton {
       if (!pieza.isMesh) return;
       const material = copias.get(pieza.material) ?? pieza.material;
       let forma = pieza.geometry.userData.rejilla ? aligerar(pieza.geometry) : pieza.geometry;
-      if (material === this.molde.rival.maillot) {
+      if (material === this.molde.traje.maillot) {
         forma = forma.clone();
         forma.setAttribute('cuadro', cuadros);
       }
