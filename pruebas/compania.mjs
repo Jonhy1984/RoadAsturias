@@ -81,6 +81,14 @@ try {
   await foto(p, 'grupeta');
   paso('A rueda de la grupeta se nota menos aire');
 
+  for (const [papel, metros, que] of [['parado', 30, 'Uno parado en la cuneta te habla al llegar'], ['tandem', 6, 'Los del tándem discuten a tu lado'], ['peloton', 6, 'Pasa el pelotón entero']]) {
+    const quien = await esperar(p, papel, metros);
+    assert.ok(quien, papel);
+    await p.waitForSelector('#vineta:not([hidden])', { timeout: 60000 });
+    await foto(p, papel);
+    paso(que);
+  }
+
   await p.click('#salir-carretera');
   assert.equal(await p.isVisible('#vineta'), false);
   assert.equal(await p.evaluate(async () => (await import('./js/app.js')).rodada.rebufo), 1);

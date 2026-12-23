@@ -63,7 +63,7 @@ const DE_CASA = [
   { nombre: 'Toño el de les excuses', papel: 'globero', maillot: [ROJO, BLANCO, 'gotas', 'SALÍ TARDE'], manga: ROJO, casco: BLANCO, bici: ROJO, cuerpo: [1.12, 1.35], pelo: MORENO, lleva: ['bigote'] },
   { nombre: 'Monchu el de la grava', papel: 'globero', maillot: ['#8a6a48', '#e6d3ad', 'aros', 'POR LO MARRÓN'], manga: '#8a6a48', casco: '#e6d3ad', bici: '#6d7a4a', pelo: PELIRROJO, lleva: ['barba', 'bolsas'] },
   { nombre: 'Sor Pedala', papel: 'gallo', maillot: [NEGRO, BLANCO, 'habito', ''], manga: NEGRO, bici: NEGRO, lleva: ['toca', 'ojos', 'cesta'] },
-  { nombre: 'Kevin, pedido urgente', papel: 'gallo', maillot: ['#19b5a5', NEGRO, 'rayo', 'YA LLEGO'], manga: '#19b5a5', casco: NEGRO, bici: '#19b5a5', lleva: ['mochilon'] },
+  { nombre: 'Kevin, pedido urgente', papel: 'gallo', maillot: ['#7c5cc4', AMARILLO, 'rayo', 'YA LLEGO'], manga: '#7c5cc4', casco: AMARILLO, bici: '#7c5cc4', lleva: ['mochilon'] },
   { nombre: 'Fonso, rey del segmentu', papel: 'gallo', maillot: ['#fc6b21', BLANCO, 'grafica', 'REY'], manga: '#fc6b21', casco: AMARILLO, bici: NEGRO, lleva: ['corona'] },
   { nombre: 'Marcelo el mecánicu', papel: 'globero', maillot: ['#3b5b8c', '#9aa3ad', 'banda', 'TALLER'], manga: '#3b5b8c', casco: '#9aa3ad', bici: '#9aa3ad', cuerpo: [1.1, 1.3], pelo: MORENO, lleva: ['bigote', 'llave'] },
   { nombre: 'Tere la que nun calla', papel: 'globero', maillot: [ROSA, AMARILLO, 'gotas', 'Y ENTÓS…'], manga: ROSA, casco: AMARILLO, bici: ROSA, pelo: RUBIO, lleva: ['coleta', 'timbre'] },
