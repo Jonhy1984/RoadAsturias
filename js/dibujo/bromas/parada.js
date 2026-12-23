@@ -14,13 +14,13 @@ const [VIDRIO, SIDRA, TABLA, HIERRO, NEGRO, BLANCO, ROJO] = ['#1d6b3a', '#f2c832
 
 /** Dónde se pone, hacia dónde mira y desde dónde se le ve: [x, y, z] de la cámara y del sitio al que apunta. */
 const ESCENAS = {
-  mear: { sitio: [-1.55, 0], mira: -0.95, ojo: [0.5, 1.75, -3.9], hacia: [-1.5, 0.95, 0.4] },
-  foto: { sitio: [-1.45, 0], mira: 2.75, ojo: [0.5, 1.6, -3.6], hacia: [-1.35, 1.05, 0.2] },
-  yoga: { sitio: [-1.45, 0], mira: 2.6, ojo: [0.5, 1.5, -3.9], hacia: [-1.4, 1.15, 0.2] },
+  mear: { sitio: [-1.55, 0], mira: -0.95, ojo: [0.5, 1.75, -3.9], hacia: [-1.5, 1.4, 0.4] },
+  foto: { sitio: [-1.45, 0], mira: 2.75, ojo: [0.5, 1.6, -3.6], hacia: [-1.35, 1.5, 0.2] },
+  yoga: { sitio: [-1.45, 0], mira: 2.6, ojo: [0.5, 1.5, -3.9], hacia: [-1.4, 1.7, 0.2] },
   suelo: { sitio: [-1.6, 1.8], alto: 0.17, mira: 0.12, ojo: [0.6, 2.1, -1.9], hacia: [-1.5, 0.25, 0.75] },
-  mojon: { sitio: [-1.6, 0.1], mira: 2.45, ojo: [0.55, 1.35, -2.7], hacia: [-1.45, 0.65, 0] },
-  sidra: { sitio: [-1.5, 0], mira: 2.5, ojo: [0.6, 1.5, -3.5], hacia: [-1.4, 1.1, 0.1] },
-  charla: { sitio: [-1.45, -0.15], mira: 0.35, ojo: [1.5, 1.6, -2.7], hacia: [-1.45, 1.1, 0.5] },
+  mojon: { sitio: [-1.6, 0.1], mira: 2.45, ojo: [0.55, 1.35, -2.7], hacia: [-1.45, 0.8, 0] },
+  sidra: { sitio: [-1.5, 0], mira: 2.5, ojo: [0.6, 1.5, -3.5], hacia: [-1.4, 1.55, 0.1] },
+  charla: { sitio: [-1.45, -0.15], mira: 0.35, ojo: [1.5, 1.6, -2.7], hacia: [-1.45, 1.5, 0.5] },
 };
 const [VECINO, SILLA, PERRO] = [[-1.7, 1.05], [-1.95, 1.3], [-0.75, 0.35]];
 const ENTRA = 15; // metros carretera adelante de los que viene el vecino
