@@ -10,6 +10,8 @@ export class Rodada {
   sitio = 0; // metros desde la meta, sin dar la vuelta al contador
   /** En carrera: { quieta: en la parrilla o en pausa, rebufo: parte del aire que se nota yendo a rueda }. Si no, null. */
   carrera = null;
+  /** Por la carretera, parte del aire que se nota yendo a rueda de otro. 1 es ir solo. */
+  rebufo = 1;
   #estadoAnterior = 'parada';
   #ultimo;
 
@@ -44,7 +46,7 @@ export class Rodada {
     if (enRuta && estado === 'parada') { this.velocidad = 0; return; }
     // Una carrera en pausa se congela entera: al volver se sigue a la misma velocidad que los rivales
     if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
-    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? 1) };
+    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? this.rebufo) };
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
     const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
     this.velocidad = paso.velocidad;

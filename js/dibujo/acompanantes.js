@@ -94,7 +94,7 @@ export class Acompanantes {
   }
 
   /**
-   * @param marcha los que hay: {{ quien: una ficha de PERSONAJES, estado, x, y, z, rumbo, cuesta, inclinacion, metros, cadencia, vatios, dePie, giro }}
+   * @param marcha los que hay, lo que devuelve Compania.colocados(). Su postura se guarda en cada uno, en «estado» y «vuelo»
    * @param ojo la cámara, ya colocada: a quien no ve no se le pinta
    */
   mover(dt, marcha, ojo) {
@@ -108,6 +108,7 @@ export class Acompanantes {
       grupo.position.set(uno.x, uno.y, uno.z);
       grupo.rotation.set(-uno.cuesta, uno.rumbo, -uno.inclinacion);
       grupo.scale.setScalar(uno.quien.talla);
+      uno.estado ??= Ciclista.quieto(uno.reloj);
       molde.estado = uno.estado;
       molde.coleta.vuelo = uno.vuelo ?? 0;
       molde.mover(dt, uno);

@@ -1,14 +1,21 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
 import { anotar, medidas, rodada, ruta } from './app.js';
+import { Compania } from './compania/compania.js';
+import { Memoria } from './compania/memoria.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual } from './perfiles/almacen.js';
+import { Vineta } from './ruta/vineta.js';
 
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 const mapa = new Minimapa($('minimapa'));
+const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
+/** También la usa pruebas/compania.mjs. */
+export const compania = new Compania({ memoria: new Memoria({ almacen: globalThis.localStorage }), decir: (uno, frase) => vineta.decir(uno, uno.quien.nombre, frase) });
+const SOBRE_LA_CABEZA = 1.95; // metros del suelo al pico de la viñeta
 let vista = null;
 let abierta = false;
 let ultimaImagen = 0;
@@ -68,6 +75,19 @@ function seguirCamino(m, ms) {
   return true;
 }
 
+/** Los otros ciclistas, con lo que dicen y el aire que quitan. Va después de colocar la cámara. */
+function acompanar(dt, rodado, enMarcha, conFantasma) {
+  const { recorrido } = vista;
+  const { libre, recorrido: camino } = ruta.elegida;
+  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma });
+  rodada.rebufo = compania.rebufo;
+  // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
+  const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);
+  vista.moverCompania(dt, presentes);
+  const { quien: habla } = vineta;
+  vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) : null);
+}
+
 function imagen(ahora) {
   if (!abierta) return;
   requestAnimationFrame(imagen);
@@ -80,7 +100,10 @@ function imagen(ahora) {
   const rodado = ruta.sitio(rodada.metros);
   if (ruta.elegida.libre && !seguirCamino(rodado, ms)) return;
   // Al empezar se sale de donde se haya elegido, y al dar la vuelta entera, otra vez del principio
-  if (Math.abs(rodado - sitioPintado) > 100) vista.saltar();
+  if (Math.abs(rodado - sitioPintado) > 100) {
+    vista.saltar();
+    compania.vaciar();
+  }
   sitioPintado = rodado;
   const { vatios = 0, cadencia = 0 } = datos;
   const dt = Math.min(ms / 1000, 0.1);
@@ -89,6 +112,7 @@ function imagen(ahora) {
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
   vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
   vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp });
+  acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25));
   vista.pintar();
   vista.vigilarFluidez(ms);
   // El mundo se monta en el rato que sobra entre imagen e imagen
@@ -118,6 +142,8 @@ async function entrar() {
     }
     await vista.ponerMuneco(munecoActual());
     vista.prepararFantasma();
+    // Sin ellos se rueda igual
+    await vista.traerCompania().catch((error) => anotar(`Otros ciclistas: ${error.message}`));
     corrida = suya;
   } catch (error) {
     anotar(`Carretera: ${error.name}: ${error.message}`);
@@ -135,6 +161,7 @@ async function entrar() {
   $('carretera').hidden = false;
   vista.medir(innerWidth, innerHeight);
   vista.saltar();
+  compania.vaciar();
   metrosPintados = rodada.metros;
   ultimaImagen = performance.now();
   requestAnimationFrame(imagen);
@@ -142,6 +169,9 @@ async function entrar() {
 
 function salir() {
   abierta = false;
+  compania.vaciar();
+  vineta.callar();
+  rodada.rebufo = 1;
   document.body.classList.remove('velodromo', 'en-ruta');
   $('carretera').hidden = true;
   $('carretera-espera').hidden = true;
