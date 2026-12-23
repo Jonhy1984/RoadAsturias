@@ -74,6 +74,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-la-faya', 2, ['El Molinón', 'El Berrón']],
   ['vuelta-el-escamplero', 2, ['El Molinón', 'El Berrón']],
   ['bucle-cangas', 0, ['Cangas de Onís']],
+  ['vuelta-santo-emiliano', 2, ['El Molinón', 'El Berrón', 'Langreo']],
   ['vuelta-el-angliru', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Riosa']],
 ]) {
   // El Angliru llega de verdad al 23,5 %; en las demás, nada pasa del 16
