@@ -5,6 +5,7 @@ import { moverEnlace, quitarEnlace } from '../nube/enlaces.js';
 import { cambiarPersona, listar } from '../salidas/almacen.js';
 import { ir } from '../pantallas.js';
 import { limpiarNombre } from '../salidas/modelo.js';
+import { FichaCasa } from './ficha-casa.js';
 import {
   cambiarPerfil, crearPerfil, deAntes, elegirPerfil, leerPeso, munecoDe, pegaPerfil, perfilActual, perfiles, quitarPerfil,
 } from './almacen.js';
@@ -19,6 +20,7 @@ export class Quien {
   #elegido = false; // si se ha dicho quién es desde que se abrió la página
   #editando = null; // el perfil que se está cambiando; null si es nuevo
   #intervals = new FichaIntervals();
+  #casa = new FichaCasa();
   #huerfanas = 0; // salidas sin nombre que se ofrecen al primer perfil
 
   constructor({ alCambiar }) {
@@ -136,6 +138,7 @@ export class Quien {
     $('seguro-quitar').hidden = true;
     $('ficha-quitar').hidden = !perfil || perfiles().length < 2;
     this.#intervals.abrir(perfil?.nombre ?? null);
+    this.#casa.abrir(perfil?.nombre ?? null);
     this.#enseñar();
     if (!perfil) $('ficha-nombre').focus();
   }

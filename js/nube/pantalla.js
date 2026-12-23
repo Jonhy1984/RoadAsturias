@@ -11,6 +11,7 @@ const DATOS = {
   ftp: ['FTP', (v) => `${v} W`], peso: ['Peso', (v) => `${v} kg`], estatura: ['Estatura', (v) => `${v} cm`],
   manda: ['Los vatios los mandan', (v) => (v === 'rodillo' ? 'el rodillo' : 'los pedales')], nombre: ['Nombre', (v) => v],
   fantasma: ['Fantasma', (v) => ({ mejor: 'mi mejor subida', ultima: 'la última subida', no: 'sin fantasma' })[v] ?? v],
+  casa: ['Casa de la familia', (v) => v.rotulo || 'puesta'],
   muneco: ['Muñeco', (v) => (v === 2 ? 'el del maillot rosa y morado' : 'el del maillot negro')],
 };
 const cosas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
