@@ -6,6 +6,7 @@ import { descargar, descargarFit, sello } from './descargar.js';
 import { pintarGrafica } from './grafica.js';
 import { ANIMOS, limpiarNombre, mismoNombre } from './modelo.js';
 import { cuentaDe } from '../intervals/cuenta.js';
+import { apuntarBorrada, olvidarBorradas } from '../nube/enlaces.js';
 import { enlace, subirSalida, yaSubida } from '../intervals/subir.js';
 import { perfilActual, perfiles } from '../perfiles/almacen.js';
 
@@ -100,10 +101,12 @@ const aIntervals = (id) => crear('a', { href: enlace(id), target: '_blank', rel:
 async function borrar(id) {
   const salida = await almacen.leer(id);
   await almacen.borrar(id);
+  apuntarBorrada(id);
   await refrescar();
   avisar(`Borrada la salida del ${fecha(salida.ficha.inicio)}.`, {
     deshacer: () => intentar(async () => {
       await almacen.traer([salida]);
+      olvidarBorradas([id]);
       await refrescar();
       avisar('Recuperada. Aquí no ha pasado nada.');
     }),

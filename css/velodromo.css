@@ -26,7 +26,7 @@ body:not(.velodromo) .en-pista { display: none; }
 /* ---------- La tira ---------- */
 .velodromo .numeros { grid-area: 1 / 1; display: flex; justify-content: space-around; background: none; border: 0; }
 .velodromo .numero { padding: 7px 0 9px; }
-.velodromo h2, .velodromo .objetivo small, .velodromo #tramo-nombre { font-size: clamp(.8rem, 1.1vw, 1.15rem); line-height: 1.15; white-space: nowrap; }
+.velodromo :where(main) h2, .velodromo .objetivo small, .velodromo #tramo-nombre { font-size: clamp(.8rem, 1.1vw, 1.15rem); line-height: 1.15; white-space: nowrap; }
 .velodromo .numero output, .velodromo .numero:first-child output, .velodromo #objetivo, .velodromo #tramo-queda { font-size: clamp(1.7rem, 3.2vw, 3.6rem); }
 .velodromo .numero:first-child output { font-size: clamp(1.9rem, 3.8vw, 4.3rem); line-height: .85; }
 .velodromo .titulo { display: flex; align-items: center; gap: 7px; }
@@ -57,6 +57,7 @@ body:not(.velodromo) .en-pista { display: none; }
 /* Al terminar, encima de los mandos y sin tapar al ciclista más de lo justo */
 
 /* ---------- Botones ---------- */
+/* Solo los del cronómetro: los cuadros que se abren encima también llevan .mandos */
 .esquina { grid-area: 5 / 1 / 6 / -1; place-self: start end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .esquina button { min-height: 40px; padding: 4px 13px; font-size: 1rem; background: rgb(255 253 246 / .88); }
 .velodromo #impedimento { grid-area: 5 / 1 / 6 / -1; place-self: end; margin-bottom: 10px; }
@@ -67,8 +68,8 @@ body:not(.velodromo) .en-pista { display: none; }
 .velodromo .intensidad button { min-width: 50px; min-height: 48px; }
 .velodromo .intensidad output { min-width: 3.6em; font-size: 1.15rem; }
 .velodromo #saltar { margin-left: 4px; }
-.velodromo .mandos { grid-area: 6 / 4 / 7 / 6; place-self: center end; }
-.velodromo .mandos button { min-height: 54px; padding: 6px 24px; }
+.velodromo .crono .mandos { grid-area: 6 / 4 / 7 / 6; place-self: center end; }
+.velodromo .crono .mandos button { min-height: 54px; padding: 6px 24px; }
 .velodromo #simulado { z-index: 1; }
 
 
@@ -85,7 +86,7 @@ body:not(.velodromo) .en-pista { display: none; }
   .velodromo .intensidad { grid-area: 5 / 1 / 6 / -1; place-self: end; margin-bottom: 10px; }
   .velodromo #simulado { margin-bottom: 78px; }
   .velodromo #impedimento { margin-bottom: 10px; }
-  .velodromo .mandos { grid-column: 1 / -1; }
+  .velodromo .crono .mandos { grid-column: 1 / -1; }
   .velodromo .recorrido { margin: 0; }
-  .velodromo .mandos button { padding: 6px 14px; font-size: 1.1rem; }
+  .velodromo .crono .mandos button { padding: 6px 14px; font-size: 1.1rem; }
 }
