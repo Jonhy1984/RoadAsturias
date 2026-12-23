@@ -1,26 +1,23 @@
 // Qué hace el muñeco cuando se queda parado un rato: primero mea, luego echa unos culinos y al final aparece alguien del pueblo a charlar.
 // Solo cuentas, sin pantalla. Es teatro: no toca el rodillo ni lo que se guarda.
-import { ALIVIO, CHARLAS, FOTO, SIDRA, VECINOS } from './frases.js';
+import { loQueDura } from '../ruta/vineta.js';
+import { ALIVIO, CHARLAS, FOTO, MOJON, RENDIDO, SIDRA, VECINOS, YOGA } from './frases.js';
 
-/** Segundos parado a los que empieza cada cosa. La primera, según el muñeco: el 2 no mea, se hace una foto. */
+/** Segundos parado a los que empieza cada cosa. */
 export const ESCENAS = [['primera', 20], ['sidra', 75], ['charla', 170]];
+/** Y lo que va pasando si la charla se alarga. */
+const LUEGO = { silla: 270, perro: 340, setas: 420, cartel: 540 };
 const PASEO = 7; // segundos que tarda en llegar el vecino
 const RESPIRO = [6, 12]; // entre una charla y otra
 const QUIETO = 0.3; // m/s por debajo de los que se está parado
 const PEDALEA = { cadencia: 15, vatios: 15 }; // a partir de aquí ya vuelve a la bici
 
-/** Saca una de la lista, sin repetir hasta que se acaban. */
-export class Bolsa {
-  #quedan = [];
-  constructor(lista, azar) { Object.assign(this, { lista, azar }); }
-  sacar() {
-    if (!this.#quedan.length) this.#quedan = [...this.lista];
-    return this.#quedan.splice(Math.floor(this.azar() * this.#quedan.length), 1)[0];
-  }
-}
+/** Lo que puede tocar primero: recién coronado un puerto, o según el muñeco. */
+const PRIMERAS = { cima: ['suelo', 'mojon'], 1: ['mear'], 2: ['foto', 'yoga'] };
+const DICEN = { mear: ALIVIO, foto: FOTO, yoga: YOGA, suelo: RENDIDO, mojon: MOJON, sidra: SIDRA };
 
 export class Parada {
-  /** Lo que está haciendo: 'mear', 'foto', 'sidra', 'charla' o, si va en la bici, null. */
+  /** Lo que está haciendo: una de PRIMERAS, 'sidra', 'charla' o, si va en la bici, null. */
   escena = null;
   /** Segundos que lleva con ello. */
   lleva = 0;
@@ -30,35 +27,50 @@ export class Parada {
   habla = null;
   #parado = 0;
   #decir;
-  #bolsas;
+  #memoria;
+  #primera = null;
   #guion = []; // lo que falta por decir: [segundos hasta decirlo, quién, frase]
   #entre;
 
-  /** @param decir(quien, nombre, frase) quien: 'yo' o 'vecino' */
-  constructor({ decir, azar = Math.random }) {
+  /**
+   * @param memoria una Memoria, para no repetirse de una salida a otra
+   * @param decir(quien, nombre, frase) quien: 'yo' o 'vecino'
+   */
+  constructor({ memoria, decir, azar = Math.random }) {
+    this.#memoria = memoria;
     this.#decir = decir;
     this.#entre = ([a, b]) => a + (b - a) * azar();
-    this.#bolsas = Object.fromEntries(Object.entries({ mear: ALIVIO, foto: FOTO, sidra: SIDRA, charla: CHARLAS, vecinos: VECINOS }).map(([nombre, lista]) => [nombre, new Bolsa(lista, azar)]));
   }
 
+  #sacar(baraja, lista) { return this.#memoria.sacar(`bromas: ${baraja}`, lista); }
+
   /**
-   * @param datos {{ estado, velocidad, vatios, cadencia, corte, muneco }} estado: el del cronómetro; corte: si hay un aviso de que se ha perdido algo
+   * @param datos {{ estado, velocidad, vatios, cadencia, corte, muneco, coronado }} estado: el del cronómetro; corte: si hay un aviso de que se ha perdido algo;
+   *   coronado: si acaba de pasar por lo alto de un puerto
    */
-  avanzar(dt, { estado, velocidad, vatios = 0, cadencia = 0, corte = false, muneco = 1 }) {
+  avanzar(dt, { estado, velocidad, vatios = 0, cadencia = 0, corte = false, muneco = 1, coronado = false }) {
     const pedalea = cadencia > PEDALEA.cadencia || vatios > PEDALEA.vatios;
     // Con un corte no hay bromas: lo que importa es el aviso
     if (estado === 'parada' || corte || pedalea || velocidad > QUIETO) { this.dejar(); return; }
     this.#parado += dt;
     const [cual] = ESCENAS.findLast(([, desde]) => this.#parado >= desde) ?? [];
     if (!cual) return;
-    const escena = cual === 'primera' ? (muneco === 2 ? 'foto' : 'mear') : cual;
+    if (cual === 'primera' && !this.#primera) {
+      const montan = coronado ? 'cima' : muneco;
+      this.#primera = this.#sacar(`primera ${montan}`, PRIMERAS[montan]);
+    }
+    const escena = cual === 'primera' ? this.#primera : cual;
     if (escena !== this.escena) this.#empezar(escena);
     this.lleva += dt;
     this.#hablar(dt);
   }
 
+  /** Segundos que lleva ahí la silla, el perro, las setas o el cartel. Si aún no toca, 0. */
+  tiene(cosa) { return this.escena === 'charla' ? Math.max(0, this.#parado - LUEGO[cosa]) : 0; }
+
   dejar() {
     this.#parado = 0;
+    this.#primera = null;
     this.escena = null;
     this.habla = null;
     this.#guion = [];
@@ -69,17 +81,20 @@ export class Parada {
     this.lleva = 0;
     this.habla = null;
     if (escena === 'charla') {
-      this.vecino = this.#bolsas.vecinos.sacar();
+      const nombre = this.#sacar('vecinos', VECINOS.map((v) => v.nombre));
+      this.vecino = VECINOS.find((v) => v.nombre === nombre);
       this.#guion = [];
       this.#charla(PASEO - 1.5);
     } else {
-      const frase = () => this.#bolsas[escena].sacar();
+      const frase = () => this.#sacar(escena, DICEN[escena]);
       this.#guion = escena === 'sidra' ? [[5, 'yo', frase()], [32, 'yo', frase()], [32, 'yo', frase()]] : [[4.5, 'yo', frase()], [17, 'yo', frase()]];
     }
   }
 
   #charla(espera) {
-    this.#bolsas.charla.sacar().forEach(([quien, frase], i, todas) => {
+    // Las charlas se recuerdan por cómo empiezan
+    const empieza = this.#sacar('charlas', CHARLAS.map(([[, frase]]) => frase));
+    CHARLAS.find(([[, frase]]) => frase === empieza).forEach(([quien, frase], i, todas) => {
       const antes = todas[i - 1]?.[1];
       this.#guion.push([i ? tarda(antes) : espera, quien === 'v' ? 'vecino' : 'yo', frase]);
     });
@@ -100,4 +115,4 @@ export class Parada {
 }
 
 /** Segundos para leer una frase sin prisa: lo que dura la viñeta y un poco más. */
-export const tarda = (frase) => 3.7 + frase.length * 0.065;
+export const tarda = (frase) => loQueDura(frase) + 0.5;

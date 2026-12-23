@@ -75,3 +75,106 @@ export const PAJARAS = [
   '¿Falta mucho? No me lo digas.',
   'Tenía que haber desayunao dos veces.',
 ];
+
+/** Tumbado arriba del puerto, o abrazado al mojón. */
+export const RENDIDO = [
+  'Dejáime aquí. Vivo aquí.',
+  'Avisái a casa: llegué. Más o menos.',
+  'Les nubes van más rápido que yo.',
+  'Cinco minutos… o cinco meses.',
+  '¿Hay ascensor pa bajar?',
+];
+export const MOJON = [
+  '¡Te quiero, cima!',
+  'Pensé que nun esistíes.',
+  'Nun me sueltes nunca.',
+  'Muac. Muac. ¡Muac!',
+];
+
+export const YOGA = [
+  'Respiro… y nun me caigo.',
+  'Postura del árbol. De la castañal, en concreto.',
+  'Namasté, ho.',
+  'Equilibrio interior, y agujetes exteriores.',
+];
+
+/** Rodando por lo alto de un puerto. */
+export const CIMA = [
+  '¡Toma ya, puertu!',
+  '¡Esti ya ta nel saco!',
+  '¿Y esto yera todo?',
+  '¡Mamá, mírame, sin manos!',
+  '¡Gané! Bueno, iba solu.',
+  '¡Que suene la gaita!',
+  'Ahora, p’abajo, que ye gratis.',
+];
+
+/** La nube que lo sigue: al empezar a mojarse y cuando para, con el chubasquero ya puesto. */
+export const LLUEVE = ['¡Orbayu no, home, orbayu no!', '¿Pero nun daben sol?', '¡Solo me llueve a mí!', 'Quieta, que saco’l chubasqueru…', 'Acabo de lavar la bici. ¡Cómo no!'];
+export const ESCAMPA = ['¡Pues ahora que lu puse!', '¡Cagüen la nube!', 'Ye que lo sabía.', '¿En serio? ¿EN SERIO?', 'Pues ahora nun lu quito.'];
+
+export const GUELAS = ['La güela', 'La güela de la curva', 'Una güela preocupada'];
+export const BOCADILLO = [
+  '¡Come, que tas quedándote en nada!',
+  '¡Toma, fíu, que ye de chorizu!',
+  '¡Con ese cuerpu nun se sube a nada!',
+  '¡Lleva-y otru a tu madre!',
+  '¡Eso que lleves nun ye comida, ye pegamento!',
+  '¡Y ponte una chaqueta!',
+];
+export const BOCADO = ['¡Grachiash, güela!', 'Mmm. Doping del bueno.', 'Esto sí que ye un avituallamiento.', 'Adiós, dieta. Fue bonito.', 'Ñam. +50 vatios. Mentira, pero ñam.'];
+
+/** El del radar. {v} es la velocidad de verdad. */
+export const AGENTE = 'El del radar';
+export const RADAR = {
+  lento: ['¡A {v} por hora! Multa, por hacer cola.', '¿{v} por hora? ¿Ta averiáu o ye así?', 'A {v}. Adelantólu a usté una babosa.', '{v} por hora: aparque o pedalee.'],
+  normal: ['{v} por hora. Tire, tire, que hoy toi de buenes.', 'A {v}. ¿Lleva papeles la vaca? Digo, la bici.', '{v}. Ni pa multa nin pa foto.', 'Va a {v}. Sople aquí… ¡non, que se cae!'],
+  rapido: ['¡{v} por hora y sin motor! ¿O lleva motor?', '¡A {v}! Pare, que quiero un autógrafo.', '{v} por hora. Esto nun lo cree nadie nel cuartel.', '¡{v}! La multa mándola enmarcada.'],
+};
+
+export const TRASGU = 'El trasgu';
+export const TRASGADA = ['¡Arre, burru!', '¡Más rápido, que me mareo!', 'Peso poco. Mentira.', '¡Mira, mamá, llévenme gratis!', 'Bajéte un piñón. O subí-telu. ¡Ji, ji!', '¿Falta mucho? ¿Falta mucho? ¿Falta mucho?', 'Escondíte les llaves de casa.'];
+export const SACUDE = ['¡Fuera de ahí, bichu!', '¡Ya decía yo que pesaba!', '¿Quién anda ahí atrás?'];
+
+/** Carteles seguidos en la orilla, uno detrás de otro. */
+export const CARTELES = [
+  ['CHIGRE A 200 M', 'CHIGRE A 100 M', 'CERRADO LOS MIÉRCOLES'],
+  ['ÁNIMO', 'QUEDA POCO', '¡YE MENTIRA!'],
+  ['SI ESTÁS CANSADO', 'IMAGINA A LA BICI', 'QUE TE LLEVA A TI'],
+  ['CURSO DE ESCALADA', 'LECCIÓN 1', 'NUN MIRAR PA ARRIBA'],
+  ['VACAS SUELTAS', 'CICLISTAS SUELTOS', 'TORNILLOS SUELTOS'],
+  ['PERDISTE UN KILO', 'TA AQUÍ', '¿QUIES QUE TE LO GUARDE?'],
+  ['ATENCIÓN', 'ESTE CARTEL', 'NUN DIZ NADA'],
+  ['¿OYES ESO?', 'YE LA TU CADENA', 'PIDE ACEITE'],
+  ['PROHIBIDO', 'PROHIBIR', 'LOS CACHOPOS'],
+  ['DESPACIO: GÜELES', 'MÁS DESPACIO: GOCHOS', 'PARA: CHIGRE'],
+];
+
+/** Bajando a tope, después de tragarse una mosca. */
+export const MOSCA = ['¡Puaj! Proteína.', '¡Cof, cof! ¡Taba viva!', 'Glup. Ya cené.', 'Avituallamiento sorpresa.', 'Sabía a mosca. Lo normal.'];
+
+// ---------- Muy despacio cuesta arriba, y a tope cuesta abajo ----------
+
+export const NOMBRES = {
+  caracol: 'Un caracol', andarina: 'Una que va a por pan', carretilla: 'Uno con prisa', sofa: 'Uno muy cómodo',
+  radar: 'Radar fijo', moto: 'La patrulla', patinete: 'La patrulla, recortada', helicoptero: 'Desde el helicóptero', ovni: 'Alguien muy de fuera',
+};
+export const DESPACIO = {
+  caracol: ['Perdone, ¿me deja pasar?', 'Por la izquierda, gracias.', 'Yo llevo la casa encima, ¿y usted?', '¿Todo bien? Véolo parado.'],
+  telarana: ['¿Esto ye una telaraña?', 'Voy tan despacio que me salen telarañes.', 'Ya vive alguien na rueda.'],
+  andarina: ['¡Buenos díes! Voy a por el pan y vuelvo.', '¿Quies que te traiga algo?', '¡Ánimo, fíu, que ya te espero arriba!', 'Yo esto súbolo fumando.'],
+  carretilla: ['¿Súbote na carretilla?', '¡Quita, ho, que llevo cuchu!', '¡Paso, que voy cargáu!', 'Si quies, empúxote.'],
+  buitres: ['Eses aves… ¿tán esperando algo?', '¡Que sigo vivu! Creo.', 'Muy bonitos los pajarracos. ¡Fuera!'],
+  sofa: ['¡Siéntate, home, que hay sitiu!', 'Yo también taba subiendo. En marzo.', '¿Quies una manta?', 'Echen un partidu, ¿quedes?'],
+};
+export const DEPRISA = {
+  mosca: MOSCA,
+  radar: ['¡Flash! Guapo saliste.', '{v} por hora. Foto de carné: 3 culinos.', '¡Zas! A {v}. Sonríe na próxima.', 'Foto movida. Repita, por favor.'],
+  moto: ['¡Arrime la bici a la derecha! O a donde pueda.', '¡Alto a la… bueno, cuando frene!', '¡Va usted a {v}! ¡Y sin intermitentes!', '¡Pare, que nun me da la moto!'],
+  patinete: ['¡Alto! ¡Que me queda un 4 % de batería!', '¡Pare ahora, que en la cuesta arriba nun llego!', '¡Ti-no-ni, ti-no-ni! La sirena ta rota.', '¡A {v}! ¡Y yo con casco de obra!'],
+  helicoptero: ['¡El del maillot! ¡Sí, usted! ¡A {v}!', '¡Ciclista, afloje! ¡Que se nos vuela la montera!', '¡Le lanzamos la multa! ¡Cójala al vuelo!', '¡Baje de {v} o llamamos a su madre!'],
+  ovni: ['Terrícola, a {v} nun se pue abducir a nadie.', 'Buscamos vida inteligente. Siga, siga.', 'Llévanos al to chigre.', 'Nel nuestru planeta, eso ye ir despacio.'],
+};
+/** Cuando afloja a tiempo, y cuando no. */
+export const PERDONADO = ['Por esta vez, pase. Pero invita a un culín.', 'Así me gusta. Circule.', 'Bueno, venga. Que hoy ye fiesta en Pola.', 'Queda avisáu. Y guapa la bici.'];
+export const MULTADO = ['Multa: 200 euros o 40 cachopos.', 'Tres puntos menos. De sutura, si sigue así.', 'Apuntada queda. A nombre de su suegra.', 'Multa por exceso de gravedad.', 'Quítole dos piñones del carné.'];
