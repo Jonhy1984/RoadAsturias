@@ -23,7 +23,7 @@ const direccion = `http://localhost:${servidor.address().port}/`;
 // ---------- El Intervals de mentira ----------
 
 const CLAVES = { 'clave-inventada-uno': { id: 'i1', name: 'Uno de Prueba', ftp: 210 }, 'clave-inventada-dos': { id: 'i2', name: 'Dos de Prueba', ftp: 150 } };
-const falso = { peticiones: [], subidas: [], actividades: { i1: [], i2: [] }, roto: false };
+const falso = { peticiones: [], subidas: [], sensaciones: [], puestos: [], actividades: { i1: [], i2: [] }, roto: false };
 const local = (dias) => { const d = new Date(); d.setDate(d.getDate() + dias); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T00:00:00`; };
 const w = (value) => ({ value });
 const CALENDARIO = {
@@ -40,7 +40,7 @@ const CALENDARIO = {
 async function intervals(ruta) {
   const peticion = ruta.request();
   const url = new URL(peticion.url());
-  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization' };
+  const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT' };
   if (peticion.method() === 'OPTIONS') return ruta.fulfill({ status: 204, headers: cors });
   falso.peticiones.push(`${peticion.method()} ${url.pathname}`);
   if (falso.roto) return ruta.abort('internetdisconnected');
@@ -49,6 +49,22 @@ async function intervals(ruta) {
   const quien = usuario === 'API_KEY' && CLAVES[clave];
   if (!quien) return responder({ status: 401, error: 'Unauthorized' }, 401);
   if (url.pathname === '/api/v1/athlete/0') return responder({ id: quien.id, name: quien.name, sportSettings: [{ types: ['Run'], ftp: 300 }, { types: ['Ride', 'VirtualRide'], ftp: quien.ftp }] });
+  if (url.pathname.startsWith('/api/v1/activity/')) {
+    assert.equal(peticion.method(), 'PUT');
+    if (falso.sinSensaciones) return responder({}, 500);
+    const dato = { id: url.pathname.split('/').at(-1), ...peticion.postDataJSON() };
+    falso.sensaciones.push(dato);
+    return responder(dato);
+  }
+  if (url.pathname === '/api/v1/athlete/0/events' && peticion.method() === 'POST') {
+    const dato = peticion.postDataJSON();
+    falso.puestos.push(dato);
+    CALENDARIO[quien.id].push({ id: 50 + falso.puestos.length, ...dato, workout_doc: { ftp: quien.ftp, steps: [{ duration: 1800, _power: w(100) }] } });
+    return responder({ id: 50 + falso.puestos.length, ...dato, moving_time: falso.segundos });
+  }
+  if (url.pathname === '/api/v1/athlete/0/events' && url.searchParams.get('oldest') === url.searchParams.get('newest')) {
+    return responder(CALENDARIO[quien.id].filter((e) => e.start_date_local.startsWith(url.searchParams.get('oldest'))));
+  }
   if (url.pathname === '/api/v1/athlete/0/events') {
     assert.equal(url.searchParams.get('oldest'), local(0).slice(0, 10));
     assert.equal(url.searchParams.get('newest'), local(6).slice(0, 10));
@@ -78,7 +94,7 @@ async function contextoNuevo(opciones = {}) {
   await contexto.addInitScript(ponerFalsos);
   contexto.on('page', (p) => {
     p.on('pageerror', (e) => errores.push(e.message));
-    p.on('console', (m) => m.type() === 'error' && !/favicon|40[14]|ERR_INTERNET/.test(m.text()) && errores.push(m.text()));
+    p.on('console', (m) => m.type() === 'error' && !/favicon|40[14]|500|ERR_INTERNET/.test(m.text()) && errores.push(m.text()));
   });
   return contexto;
 }
@@ -101,7 +117,7 @@ async function rodar(p, segundos) {
   await p.click('#empezar');
   await texto(p, 'tiempo', `00:0${segundos}`, 15000);
   await p.click('#parar');
-  await visible(p, 'final');
+  await p.waitForSelector('#final[open]');
 }
 
 try {
@@ -191,23 +207,33 @@ try {
   }
   assert.equal(await p.evaluate(() => window.falso.solapes), 0);
   await p.click('#parar');
-  await visible(p, 'final');
+  await p.waitForSelector('#final[open]');
   assert.match(await p.textContent('#registro'), /Serie 1 de 2, libre: hechos \d+ W/);
   paso('Se hace el entreno, y en los esprints el rodillo pasa a llano y vuelve a subir poco a poco');
 
   await foto(p, 'final');
-  const [descarga] = await Promise.all([p.waitForEvent('download'), p.click('#final-fit')]);
-  assert.match(descarga.suggestedFilename(), /^RoadAsturias_.*\.fit$/);
+  assert.deepEqual([await p.isChecked('#final-intervals'), await p.isChecked('#final-descargar')], [false, false]);
+  await texto(p, 'final-hacer', '^Solo guardarla$');
+  await p.click('#final-animo button:has-text("Bien")');
+  await p.click('#final-esfuerzo button:text-is("3")');
+  await p.click('#final-esfuerzo button:text-is("8")');
+  await p.check('#final-intervals');
+  await texto(p, 'final-hacer', '^Subir$');
+  await p.check('#final-descargar');
+  await foto(p, 'final-marcado');
   falso.roto = true;
-  await p.click('#final-subir');
-  await texto(p, 'final-nota', 'No ha subido: No consigo hablar con Intervals.*sigue guardada');
+  const [descarga] = await Promise.all([p.waitForEvent('download'), p.click('#final-hacer:text-is("Subir y descargar")')]);
+  assert.match(descarga.suggestedFilename(), /^RoadAsturias_.*\.fit$/);
+  await texto(p, 'final-nota', '^Descargado .*No ha subido: No consigo hablar con Intervals.*sigue guardada');
   falso.roto = false;
-  await p.click('#final-subir');
-  await texto(p, 'final-nota', '^Subida\\.');
+  p.on('download', () => errores.push('ha descargado dos veces'));
+  await p.click('#final-hacer:text-is("Subir")');
+  await texto(p, 'final-nota', '^Subida a Intervals\\. Si llevas el FIT a Garmin');
   assert.equal(await p.getAttribute('#final-enlace', 'href'), 'https://intervals.icu/activities/i900');
-  assert.equal(await p.isVisible('#final-subir'), false);
   await foto(p, 'subida');
+  await p.click('#final-hacer:text-is("Cerrar")');
   assert.equal(falso.subidas.length, 1);
+  assert.deepEqual(falso.sensaciones, [{ id: 'i900', feel: 2, icu_rpe: 8 }]);
   assert.deepEqual([falso.subidas[0].de, falso.subidas[0].name, falso.subidas[0].paired_event_id], ['i1', 'Esprints de prueba', '11']);
   await p.waitForSelector('#hoy', { state: 'hidden' });
   await p.click('#cambiar-entreno');
@@ -234,12 +260,18 @@ try {
   falso.actividades.i1.push({ id: 'i500', name: 'Rodillo del Garmin', start_date: new Date().toISOString(), elapsed_time: 3600 });
   await rodar(p, 3);
   assert.equal(await p.isVisible('#final-enlace'), false);
-  await p.click('#final-subir');
+  assert.equal(await p.locator('#final [aria-pressed=true]').count(), 0);
+  await p.click('#final-animo button:has-text("Fundido")');
+  await p.check('#final-intervals');
+  await p.click('#final-hacer');
   await texto(p, 'final-nota', 'ya hay «Rodillo del Garmin».*dos veces');
   assert.equal(falso.subidas.length, 1);
   await foto(p, 'duda');
-  await p.click('#final-subir:has-text("Subirla igualmente")');
-  await texto(p, 'final-nota', '^Subida\\.');
+  falso.sinSensaciones = true;
+  await p.click('#final-hacer:text-is("Subirla igualmente")');
+  await texto(p, 'final-nota', '^Subida a Intervals\\. Lo que no ha llegado es cómo te has sentido');
+  falso.sinSensaciones = false;
+  await p.click('#final-hacer');
   assert.equal(falso.subidas[1].name, 'RoadAsturias');
   assert.equal(falso.subidas[1].paired_event_id, undefined);
   paso('Si hay otra a la misma hora pregunta antes, para no contar el entreno dos veces');
@@ -247,21 +279,61 @@ try {
   await p.click('#quien');
   await elegir(p, 'Dos');
   await rodar(p, 3);
-  assert.equal(await p.isDisabled('#final-subir'), true);
-  await texto(p, 'final-nota', 'Dos no tiene Intervals conectado');
+  assert.equal(await p.isDisabled('#final-intervals'), true);
+  await texto(p, 'final-pega', 'Dos no tiene Intervals conectado');
+  await p.click('#final-esfuerzo button:text-is("4")');
+  await p.keyboard.press('Escape');
   await p.click('#conectar-intervals');
   await p.fill('#intervals-clave', 'clave-inventada-dos');
   await p.click('#intervals-conectar');
   await texto(p, 'intervals-quien', 'Dos de Prueba');
   await p.click('#cerrar-quien');
-  await p.waitForSelector('#final-subir:enabled');
-  await p.click('#final-subir');
-  await texto(p, 'final-nota', '^Subida\\.');
+  await s.bringToFront();
+  await s.reload();
+  await s.click('#lista button:has-text("Subir a Intervals")');
+  await texto(s, 'aviso-texto', '^Subida a Intervals\\.$');
+  assert.deepEqual(falso.sensaciones.at(-1), { id: 'i902', icu_rpe: 4 });
+  await p.bringToFront();
   assert.equal(falso.subidas[2].de, 'i2');
   await p.click('#elegir');
   await texto(p, 'intervals-aviso', 'Nada de bici');
   await p.click('#cerrar-lista');
   paso('Lo del otro va a la cuenta del otro');
+
+  const e = await abrir(contexto, 'entrenos.html');
+  await e.click('#lista li:has(strong:text-is("Soltar piernas")) button:has-text("A Intervals")');
+  await texto(e, 'mandar-a', 'calendario de Dos');
+  await foto(e, 'mandar');
+  falso.segundos = 1800;
+  await e.click('#mandar-hacer');
+  await texto(e, 'aviso-texto', '^«Soltar piernas» está en tu Intervals, el [^.]*\\.$');
+  assert.deepEqual(Object.keys(falso.puestos[0]).sort(), ['category', 'description', 'indoor', 'name', 'start_date_local', 'type']);
+  assert.equal(falso.puestos[0].start_date_local, local(0));
+  assert.match(falso.puestos[0].description, /^- Calentamiento \d+m ramp \d+-\d+%\n\n- Rodaje/);
+  await p.bringToFront();
+  await texto(p, 'hoy', 'Hoy toca: Soltar piernas');
+  await e.bringToFront();
+  await e.click('#lista li:has(strong:text-is("Soltar piernas")) button:has-text("A Intervals")');
+  await e.click('#mandar-hacer');
+  await texto(e, 'mandar-nota', 'ya tienes uno con ese nombre');
+  assert.equal(falso.puestos.length, 1);
+  await e.fill('#mandar-dia', local(1).slice(0, 10));
+  falso.segundos = 60;
+  await e.click('#mandar-hacer:text-is("Mandar")');
+  await texto(e, 'aviso-texto', 'allí dice que dura 1 min y aquí 30 min');
+  await e.click('#nuevo');
+  await e.fill('#nombre', 'Inventado');
+  await e.click('#guardar');
+  await e.click('#deshacer:text-is("Mandar a Intervals")');
+  falso.roto = true;
+  await e.click('#mandar-hacer');
+  await texto(e, 'mandar-nota', 'No lo he mandado: No consigo hablar');
+  falso.roto = false;
+  await foto(e, 'mandar-fallo');
+  await e.click('#mandar-volver');
+  await foto(e, 'biblioteca');
+  await e.close();
+  paso('Un entreno de la biblioteca va al calendario de quien rueda, y aparece solo en «Hoy toca»');
 
   await s.bringToFront();
   await s.reload();
@@ -270,6 +342,7 @@ try {
   await foto(s, 'salidas');
   await s.click('#lista .abrir');
   await visible(s, 'ya-subida');
+  assert.match(await s.textContent('#cuentas'), /SensacionesEsfuerzo: 4 de 10/);
   assert.equal(await s.isVisible('#subir'), false);
   await s.click('#personas button:has-text("Uno")');
   await visible(s, 'subir');
@@ -314,10 +387,12 @@ try {
   await m.click('#simular');
   await texto(m, 'vatios', '^\\d{2,3}$');
   await rodar(m, 2);
-  await texto(m, 'final-nota', 'Es del simulador');
-  assert.equal(await m.isDisabled('#final-subir'), true);
+  await texto(m, 'final-pega', 'Es del simulador');
+  assert.equal(await m.isDisabled('#final-intervals'), true);
   assert.equal(await cabe(), true);
-  await foto(m, 'movil', { fullPage: true });
+  assert.equal(await m.evaluate(() => { const d = document.getElementById('final'); return d.scrollWidth <= d.clientWidth; }), true);
+  await foto(m, 'movil');
+  await m.click('#final-hacer');
   await m.click('#quien');
   await m.click('[aria-label="Cambiar los datos de Uno"]');
   assert.equal(await m.evaluate(() => { const d = document.getElementById('dialogo-quien'); return d.scrollWidth <= d.clientWidth; }), true);

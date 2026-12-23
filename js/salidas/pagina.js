@@ -4,7 +4,7 @@ import * as almacen from './almacen.js';
 import { hacerCopia, recuperarCopia } from './copia.js';
 import { descargar, descargarFit, sello } from './descargar.js';
 import { pintarGrafica } from './grafica.js';
-import { limpiarNombre, mismoNombre } from './modelo.js';
+import { ANIMOS, limpiarNombre, mismoNombre } from './modelo.js';
 import { cuentaDe } from '../intervals/cuenta.js';
 import { enlace, subirSalida, yaSubida } from '../intervals/subir.js';
 import { perfilActual, perfiles } from '../perfiles/almacen.js';
@@ -49,6 +49,11 @@ const con = (valor, unidad) => (valor === null ? '--' : `${valor.toLocaleString(
 const decimales = (n, cuantos) => n.toLocaleString('es-ES', { minimumFractionDigits: cuantos, maximumFractionDigits: cuantos });
 const kilometros = (metros) => `${decimales(metros / 1000, 2)} km`;
 const porHora = (velocidad) => `${decimales(velocidad * 3.6, 1)} km/h`;
+/** Cómo dijo que le había ido: [lo grande, lo pequeño]. */
+function textoSensacion({ animo, esfuerzo }) {
+  const costo = esfuerzo && `Esfuerzo: ${esfuerzo} de 10`;
+  return animo ? [ANIMOS[animo - 1], costo ?? ''] : [costo, ''];
+}
 /** Las salidas de antes de la 0.15 no guardaban los metros. */
 const conMetros = ({ resumen }) => (resumen.metros ?? null) !== null;
 const kilojulios = (julios) => (julios === null ? null : Math.round(julios / 1000));
@@ -81,7 +86,7 @@ async function subir(id, opciones) {
     });
     return;
   }
-  avisar(r.estado === 'estaba' ? 'Ya estaba en Intervals.' : 'Subida a Intervals.');
+  avisar([r.estado === 'estaba' ? 'Ya estaba en Intervals.' : 'Subida a Intervals.', r.pega].filter(Boolean).join(' '));
   await refrescar();
   if (abierta?.ficha.id === id) {
     abierta = await almacen.leer(id);
@@ -233,6 +238,7 @@ async function ver(id) {
     ['Pulso', con(r.pulso, 'ppm'), `Máximo ${con(r.maxPulso, 'ppm')}`],
     ['Cadencia', con(r.cadencia, 'rpm'), `Máxima ${con(r.maxCadencia, 'rpm')}. La media no cuenta los ratos sin pedalear`],
     ['Trabajo', con(kilojulios(r.julios), 'kJ'), 'Vatios por tiempo'],
+    ...(ficha.sensacion ? [['Sensaciones', ...textoSensacion(ficha.sensacion)]] : []),
   ];
   $('cuentas').replaceChildren(...cuentas.map(([que, valor, nota]) => crear('div', {},
     crear('dt', { textContent: que }), crear('dd', { textContent: valor }), crear('dd', { className: 'pequeño', textContent: nota }))));

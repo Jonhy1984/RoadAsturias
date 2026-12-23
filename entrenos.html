@@ -74,6 +74,21 @@
   </section>
 </main>
 
+<dialog id="mandar" aria-labelledby="mandar-titulo">
+  <form id="mandar-ficha">
+    <h2 id="mandar-titulo">Mandar a Intervals</h2>
+    <p><strong id="mandar-que"></strong></p>
+    <p id="mandar-a"></p>
+    <label id="mandar-cuando">¿Qué día? <input id="mandar-dia" type="date" required></label>
+    <p id="mandar-ftp">Va en % de FTP: los vatios saldrán del FTP que tengas puesto en Intervals.</p>
+    <p id="mandar-nota" role="status"></p>
+    <div class="mandos">
+      <button id="mandar-hacer" class="principal" type="submit">Mandar</button>
+      <button id="mandar-volver" type="button">Volver</button>
+    </div>
+  </form>
+</dialog>
+
 <svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
   <path d="M-400 500 V370 Q-100 250 220 340 T820 320 T1600 330 V500Z" fill="#6cc05a"/>
   <path d="M-400 500 V420 Q100 340 600 400 T1600 390 V500Z" fill="#4da647"/>

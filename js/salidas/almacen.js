@@ -86,6 +86,17 @@ export function apuntarIntervals(id, intervals) {
   });
 }
 
+/** Cómo ha ido: { animo?, esfuerzo? }, o undefined para dejarlo sin decir. */
+export function apuntarSensacion(id, sensacion) {
+  return operar('readwrite', (fichas) => {
+    fichas.get(id).onsuccess = (e) => {
+      if (!e.target.result) return;
+      const { sensacion: _, ...ficha } = e.target.result;
+      fichas.put({ ...ficha, ...(sensacion && { sensacion }) });
+    };
+  });
+}
+
 /** Pasa todas las salidas de una persona a otro nombre. Con de = null, las que no tienen nombre. */
 export function cambiarPersona(de, a) {
   return operar('readwrite', (fichas) => {

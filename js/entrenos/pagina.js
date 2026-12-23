@@ -1,4 +1,6 @@
 // La página de entrenos: la biblioteca por carpetas y el editor de bloques.
+import { cuentaDe } from '../intervals/cuenta.js';
+import { Mandar } from '../intervals/mandar.js';
 import { guardarFtp, leerFtp, perfilActual, perfiles } from '../perfiles/almacen.js';
 import { borrar, deSerie, guardar, propios } from './almacen.js';
 import { arrastrable } from './arrastrar.js';
@@ -26,11 +28,12 @@ const hayCambios = () => borrador !== null && JSON.stringify(borrador) !== origi
 
 // ---------- Avisos ----------
 
-function avisar(texto, { malo = false, deshacer } = {}) {
+function avisar(texto, { malo = false, deshacer, boton = 'Deshacer' } = {}) {
   $('aviso').hidden = !texto;
   $('aviso').dataset.tipo = malo ? 'corte' : 'info';
   $('aviso-texto').textContent = texto;
   $('deshacer').hidden = !deshacer;
+  $('deshacer').textContent = boton;
   $('deshacer').onclick = deshacer ?? null;
 }
 
@@ -78,6 +81,8 @@ $('ftp').addEventListener('change', () => {
 
 // ---------- Biblioteca ----------
 
+const mandar = new Mandar({ alMandar: (texto) => avisar(texto) });
+
 function pintarBiblioteca() {
   const mios = intentar(propios) ?? [];
   const todos = [...mios, ...serie];
@@ -110,15 +115,18 @@ function ficha(entreno) {
     crear('strong', { textContent: entreno.nombre }), crear('small', { textContent: datos }), miniatura(entreno, ftp));
   abrir.addEventListener('click', () => editar(entreno));
   const tarjeta = crear('li', { className: 'caja' }, abrir);
-  if (!entreno.id) return tarjeta;
-
   const accion = (texto, hacer) => {
     const boton = crear('button', { type: 'button', className: 'discreto', textContent: texto });
     boton.setAttribute('aria-label', `${texto} ${entreno.nombre}`);
     boton.addEventListener('click', () => intentar(hacer));
     return boton;
   };
-  tarjeta.append(crear('div', { className: 'pie' },
+  const aIntervals = accion('A Intervals', () => mandar.abrir(entreno));
+  if (!entreno.id) {
+    tarjeta.append(crear('div', { className: 'pie' }, aIntervals));
+    return tarjeta;
+  }
+  tarjeta.append(crear('div', { className: 'pie' }, aIntervals,
     accion('Duplicar', () => {
       guardar({ ...entreno, id: undefined, nombre: `${entreno.nombre.slice(0, LIMITES.nombre - 8)} (copia)` });
       avisar(`Duplicado «${entreno.nombre}».`);
@@ -437,7 +445,8 @@ $('guardar').addEventListener('click', () => {
   if (!guardado) return;
   if (abierta !== 'todas') abierta = guardado.carpeta;
   cerrarEditor();
-  avisar(`Guardado «${guardado.nombre}» en ${CARPETAS[guardado.carpeta]}.`);
+  avisar(`Guardado «${guardado.nombre}» en ${CARPETAS[guardado.carpeta]}.`,
+    cuentaDe(perfilActual()?.nombre) && { boton: 'Mandar a Intervals', deshacer: () => mandar.abrir(guardado) });
 });
 
 $('volver').addEventListener('click', () => {

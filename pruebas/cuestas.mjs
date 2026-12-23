@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { ponerFalsos } from './falsos.mjs';
+import { parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -62,7 +62,7 @@ const pruebas = [
     await cuesta(p, -3, 5000);
     await texto(p, 'cuestas-tramo', 'hechas', 90000);
     await cuesta(p, 0, 8000);
-    await p.click('#parar');
+    await parar(p);
     await p.waitForFunction(() => falso.ordenes.at(-1).codigo === 1);
     const { ordenes, solapes, registro } = await p.evaluate(() => ({ ordenes: falso.ordenes, solapes: falso.solapes, registro: document.getElementById('registro').textContent }));
     assert.equal(solapes, 0);
@@ -99,7 +99,7 @@ const pruebas = [
     await p.evaluate(() => { falso.conMando = false; falso.rodillo.avisar(0x2ada, [0xff]); });
     await texto(p, 'aviso', 'dejado de obedecerme');
     paso('Si se pierde el rodillo o el mando, avisa, pausa y vuelve sin cuesta');
-    await p.click('#parar');
+    await parar(p);
     await p.close();
   },
   async () => {
@@ -110,7 +110,7 @@ const pruebas = [
     await texto(p, 'cuestas-tramo', 'Subida del 2 %', 40000);
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await foto(p, 'movil');
-    await p.click('#parar');
+    await parar(p);
     await p.click('#quitar-cuestas');
     await p.click('#elegir');
     await p.waitForSelector('#cerrar-lista', { state: 'visible' });
