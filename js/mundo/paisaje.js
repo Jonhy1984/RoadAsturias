@@ -356,6 +356,20 @@ function crearCalzada(via) {
     const borde = (p, l) => [p.x - Math.cos(p.rumbo) * l, p.y + 0.02, p.z + Math.sin(p.rumbo) * l];
     poner(tira(cada.map((p) => [borde(p, -1.6), borde(p, 1.9)]), { uvs: cada.map((_, i) => [[0, i / 8], [0.5, i / 8]]) }), liso);
   }
+  // En un cruce sin rotonda, el arcén se asfalta donde arranca la otra carretera, abierto en abanico
+  for (const [desde, hasta, lado] of via.ficha.bocas ?? []) {
+    const cortes = Array.from({ length: Math.ceil(hasta - desde) + 1 }, (_, i) => Math.min(hasta, desde + i));
+    const filas = cortes.map((s) => {
+      const abre = suave(desde, desde + 9, s) * (1 - suave(hasta - 9, hasta, s));
+      const fila = [[0, -0.004], [0.12, 0.02], [0.3, -0.03], [0.6, -0.16], [1, -0.4]].map(([k, y]) => {
+        const l = MEDIO_ANCHO - 0.02 + 6.4 * k * abre;
+        const [a, alto, b] = via.junto(s, l * lado, y + 0.02);
+        return [a, Math.max(alto, k > 0.2 && abre > 0.3 ? via.suelo(a, b) + 0.32 : -Infinity), b];
+      });
+      return lado > 0 ? fila : fila.reverse();
+    });
+    poner(tira(filas, { uvs: filas.map((_, i) => [0, 0.2, 0.4, 0.6, 1].map((u) => [u, i / 12])) }), liso);
+  }
   return grupo;
 }
 
@@ -745,17 +759,25 @@ function crearCarteles(via) {
     flecha.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
     grupo.add(flecha);
   }
+  // En un cruce sin rotonda, una flecha por cada carretera, de cara a quien llega
+  for (const [nombre, x, z, angulo, izquierda] of via.ficha.desvios ?? []) {
+    const flecha = crearFlecha(nombre, izquierda);
+    flecha.position.set(x, via.suelo(x, z), z);
+    const giro = izquierda ? angulo + Math.PI : angulo;
+    flecha.rotation.y = Math.atan2(-Math.sin(giro), Math.cos(giro));
+    grupo.add(flecha);
+  }
   return grupo;
 }
 
-/** Flecha de dirección, blanca y apuntando a la derecha. */
-function crearFlecha(nombre) {
+/** Flecha de dirección, blanca y apuntando a la derecha o a la izquierda. */
+function crearFlecha(nombre, izquierda = false) {
   const grupo = new T.Group();
   const [ancho, alto] = [nombre.length * 0.2 + 1, 0.56];
   const dibujo = lamina(Math.round(ancho * 300), Math.round(alto * 300), (l, w, h) => {
     const silueta = (m) => {
       l.beginPath();
-      [[m, m], [w - h * 0.5, m], [w - m * 1.4, h / 2], [w - h * 0.5, h - m], [m, h - m]].forEach(([x, y], i) => (i ? l.lineTo(x, y) : l.moveTo(x, y)));
+      [[m, m], [w - h * 0.5, m], [w - m * 1.4, h / 2], [w - h * 0.5, h - m], [m, h - m]].forEach(([x, y], i) => l[i ? 'lineTo' : 'moveTo'](izquierda ? w - x : x, y));
       l.closePath();
       l.fill();
     };
@@ -767,7 +789,7 @@ function crearFlecha(nombre) {
     l.textAlign = 'center';
     l.textBaseline = 'middle';
     l.font = `800 98px ${LETRA}`;
-    l.fillText(nombre, (w - h * 0.35) / 2, h / 2 + 5, w - h);
+    l.fillText(nombre, (w + (izquierda ? 1 : -1) * h * 0.35) / 2, h / 2 + 5, w - h);
   });
   const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5, side: T.DoubleSide }));
   chapa.position.set(0, 2.2, 0.06);
@@ -882,7 +904,16 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
   const mate = new T.MeshLambertMaterial({ vertexColors: true });
   const calle = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
   const casas = new Casas(via.datos.casas, via.ficha.porMetro);
-  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via)]);
+  // Tampoco en medio de las otras carreteras, salvo que sean caminos
+  const calzadas = via.ficha.otras.filter(([ancho]) => ancho >= 6).flatMap(([, ...p]) => {
+    const puntos = [];
+    for (let i = 0; i < p.length - 2; i += 2) {
+      const n = Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / 5);
+      for (let k = 0; k <= n; k += 1) puntos.push({ x: p[i] + ((p[i + 2] - p[i]) * k) / n, z: p[i + 1] + ((p[i + 3] - p[i + 1]) * k) / n });
+    }
+    return puntos;
+  });
+  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...calzadas]);
   const respirar = (parte) => {
     avisar(parte);
     return new Promise((r) => { setTimeout(r); });
