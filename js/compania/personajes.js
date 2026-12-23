@@ -1,8 +1,8 @@
 // Los ciclistas que se encuentran por la carretera y cómo van vestidos. Son de broma: nombres, equipos y maillots inventados.
 // Añadir uno es añadir su ficha aquí y sus frases en frases.js.
 //
-// papel: a qué viene. «pro» te adelanta como un tiro, «gallo» te pasa sin despeinarse, «globero» va más despacio que tú y
-//   «grupeta» rueda un rato contigo.
+// papel: a qué viene. «pro» te adelanta como un tiro, «gallo» te pasa sin despeinarse, «globero» va más despacio que tú,
+//   «grupeta» rueda un rato contigo con los de su «grupo», «tandem» va en pareja y «parado» está en la cuneta, en su «pose».
 // maillot: [fondo, segundo color, dibujo de maillots.js, letrero de la espalda]. manga, casco, bici y pelo son colores.
 // lleva: cosas de accesorios.js, además de «coleta». cuerpo: [ancho, fondo] del tronco. talla: 1 es la tuya.
 
@@ -24,10 +24,32 @@ const PROS = [
   { nombre: 'Egan Primaveral', maillot: ['#7a1f3d', ROSA, 'flores', 'PRIMAVERAL'], manga: '#7a1f3d', casco: ROSA, bici: '#7a1f3d' },
   { nombre: 'Demi Volandera', maillot: [ROSA, MORADO, 'mitad', 'VOLANDERA'], manga: MORADO, casco: ROSA, bici: MORADO, pelo: RUBIO, lleva: ['coleta'] },
   { nombre: 'Lota Copetín', maillot: [MORADO, AMARILLO, 'rayo', 'COPETÍN'], manga: AMARILLO, casco: MORADO, bici: AMARILLO, pelo: CASTANO, lleva: ['coleta'] },
+  { nombre: 'Biniam Girando', maillot: [AZUL, NARANJA, 'flores', 'GIRANDO'], manga: AZUL, casco: NARANJA, bici: AZUL },
+  { nombre: 'Jaspe Felpudo', maillot: ['#5b2a86', TURQUESA, 'rayas', 'FELPUDO'], manga: '#5b2a86', casco: '#5b2a86', bici: TURQUESA, cuerpo: [1.08, 1.05] },
+  { nombre: 'Arnaldo De Lío', maillot: ['#b5202b', NEGRO, 'cuadros', 'DE LÍO'], manga: NEGRO, casco: '#b5202b', bici: NEGRO, cuerpo: [1.1, 1.1] },
+  { nombre: 'Isaac del Torito', maillot: ['#f2f2f2', ROJO, 'pico', 'DEL TORITO'], manga: ROJO, casco: ROJO, bici: '#f2f2f2', lleva: ['cuernos'], talla: 0.97 },
+  { nombre: 'Joao Almendra', maillot: ['#e6d3ad', '#7a5230', 'gotas', 'ALMENDRA'], manga: '#7a5230', casco: '#e6d3ad', bici: '#7a5230', lleva: ['bigote'], pelo: MORENO },
+  { nombre: 'Carlos Rodillo', maillot: ['#ff5a3c', NOCHE, 'grafica', 'RODILLO'], manga: NOCHE, casco: NOCHE, bici: '#ff5a3c' },
+  { nombre: 'Román Bardo', maillot: [TURQUESA, '#e8c060', 'pico', 'BARDO'], manga: TURQUESA, casco: '#e8c060', bici: TURQUESA, lleva: ['pluma'] },
+  { nombre: 'Filipo Siempregana', maillot: [NOCHE, ROJO, 'aros', 'SIEMPREGANA'], manga: ROJO, casco: NOCHE, bici: NOCHE, lleva: ['colin'], talla: 1.07 },
+  { nombre: 'Julián Alafila', maillot: [AZUL, BLANCO, 'rayo', '¡A LA FILA!'], manga: BLANCO, casco: AZUL, bici: BLANCO, lleva: ['barba'], pelo: MORENO, talla: 0.95 },
+  { nombre: 'Magno Cortado', maillot: [ROSA, '#7a5230', 'banda', 'CORTADO'], manga: ROSA, casco: ROSA, bici: '#7a5230', lleva: ['bigote', 'cafe'], pelo: RUBIO },
+  { nombre: 'Valentín Madrugas', maillot: ['#e9eef5', AZUL, 'mitad', 'MADRUGAS'], manga: '#e9eef5', casco: AZUL, bici: '#e9eef5', lleva: ['despertador'] },
+  { nombre: 'Mads Pedrusco', maillot: ['#6b7280', AMARILLO, 'rayo', 'PEDRUSCO'], manga: '#6b7280', casco: AMARILLO, bici: '#6b7280', cuerpo: [1.12, 1.12], lleva: ['barba'], pelo: RUBIO },
+  { nombre: 'Alejandro Valversiempre', maillot: ['#1b7a4b', BLANCO, 'gotas', 'VALVERSIEMPRE'], manga: '#1b7a4b', casco: BLANCO, bici: '#1b7a4b', lleva: ['barba'], pelo: CANAS },
+  { nombre: 'Elisa Largo Borgoña', maillot: ['#7a1f3d', BLANCO, 'aros', 'LARGO BORGOÑA'], manga: BLANCO, casco: '#7a1f3d', bici: BLANCO, pelo: CASTANO, lleva: ['coleta'], talla: 1.05 },
+  { nombre: 'Casia Nievedoma', maillot: ['#dff1fb', AZUL, 'copos', 'NIEVEDOMA'], manga: '#dff1fb', casco: '#dff1fb', bici: AZUL, pelo: RUBIO, lleva: ['coleta'] },
+  { nombre: 'Mariana Vosotros', maillot: [AMARILLO, ROJO, 'mitad', 'VOSOTROS'], manga: ROJO, casco: AMARILLO, bici: ROJO, pelo: CASTANO, lleva: ['coleta'] },
+  { nombre: 'Lorena Quevives', maillot: ['#111827', '#39d98a', 'rayo', '¡QUE VIVES!'], manga: '#39d98a', casco: '#39d98a', bici: '#111827', pelo: RUBIO, lleva: ['coleta'] },
+  { nombre: 'Puka Piedras', maillot: ['#8fce6b', '#7a3ab8', 'cuadros', 'PIEDRAS'], manga: '#7a3ab8', casco: '#8fce6b', bici: '#7a3ab8', pelo: PELIRROJO, lleva: ['coleta'], talla: 0.94 },
+  { nombre: 'Mavi Gracias', maillot: [NARANJA, BLANCO, 'flores', '¡GRACIAS!'], manga: NARANJA, casco: BLANCO, bici: NARANJA, pelo: MORENO, lleva: ['coleta'] },
+  { nombre: 'Ana Van de Brega', maillot: ['#26408f', AMARILLO, 'banda', 'VAN DE BREGA'], manga: '#26408f', casco: AMARILLO, bici: '#26408f', pelo: CASTANO, lleva: ['coleta', 'llave'] },
   { nombre: 'Paulina Ferrán-Pedal', maillot: [BLANCO, CELESTE, 'gotas', 'FERRÁN-PEDAL'], manga: CELESTE, casco: CELESTE, bici: BLANCO, pelo: RUBIO, lleva: ['coleta'], talla: 0.94 },
 ];
 
-const PENA = { papel: 'grupeta', maillot: [VERDE, AMARILLO, 'botellas', 'PEÑA EL CHIGRE'], manga: VERDE };
+/** La gente de un grupo, con lo que visten todos igual. */
+const enGrupo = (grupo, uniforme, gente) => gente.map((uno) => ({ papel: 'grupeta', grupo, ...uniforme, ...uno }));
+
 const DE_CASA = [
   { nombre: 'Falo, todo nuevo', papel: 'globero', maillot: [NARANJA, BLANCO, 'rayas', 'TALLA M'], manga: NARANJA, casco: NARANJA, bici: NEGRO, cuerpo: [1.2, 1.6], pelo: CASTANO, lleva: ['barba'] },
   { nombre: 'Selmo, 75 años', papel: 'gallo', maillot: ['#c9403a', '#7d1f22', 'cuadros', ''], manga: '#c9403a', bici: '#5d7f9e', pelo: CANAS, lleva: ['boina', 'ojos', 'bigote', 'caja'] },
@@ -41,9 +63,56 @@ const DE_CASA = [
   { nombre: 'Toño el de les excuses', papel: 'globero', maillot: [ROJO, BLANCO, 'gotas', 'SALÍ TARDE'], manga: ROJO, casco: BLANCO, bici: ROJO, cuerpo: [1.12, 1.35], pelo: MORENO, lleva: ['bigote'] },
   { nombre: 'Monchu el de la grava', papel: 'globero', maillot: ['#8a6a48', '#e6d3ad', 'aros', 'POR LO MARRÓN'], manga: '#8a6a48', casco: '#e6d3ad', bici: '#6d7a4a', pelo: PELIRROJO, lleva: ['barba', 'bolsas'] },
   { nombre: 'Sor Pedala', papel: 'gallo', maillot: [NEGRO, BLANCO, 'habito', ''], manga: NEGRO, bici: NEGRO, lleva: ['toca', 'ojos', 'cesta'] },
-  { ...PENA, nombre: 'Gelu, de la peña', casco: AMARILLO, bici: AMARILLO, cuerpo: [1.1, 1.25], pelo: CASTANO, lleva: ['bigote'] },
-  { ...PENA, nombre: 'Luzdivina, de la peña', casco: BLANCO, bici: ROJO, pelo: MORENO, lleva: ['coleta'] },
-  { ...PENA, nombre: 'Pin, de la peña', casco: ROJO, bici: BLANCO, cuerpo: [1.14, 1.5], pelo: '#d9d3c7', lleva: ['barba', 'bota'] },
+  { nombre: 'Kevin, pedido urgente', papel: 'gallo', maillot: ['#7c5cc4', AMARILLO, 'rayo', 'YA LLEGO'], manga: '#7c5cc4', casco: AMARILLO, bici: '#7c5cc4', lleva: ['mochilon'] },
+  { nombre: 'Fonso, rey del segmentu', papel: 'gallo', maillot: ['#fc6b21', BLANCO, 'grafica', 'REY'], manga: '#fc6b21', casco: AMARILLO, bici: NEGRO, lleva: ['corona'] },
+  { nombre: 'Marcelo el mecánicu', papel: 'globero', maillot: ['#3b5b8c', '#9aa3ad', 'banda', 'TALLER'], manga: '#3b5b8c', casco: '#9aa3ad', bici: '#9aa3ad', cuerpo: [1.1, 1.3], pelo: MORENO, lleva: ['bigote', 'llave'] },
+  { nombre: 'Tere la que nun calla', papel: 'globero', maillot: [ROSA, AMARILLO, 'gotas', 'Y ENTÓS…'], manga: ROSA, casco: AMARILLO, bici: ROSA, pelo: RUBIO, lleva: ['coleta', 'timbre'] },
+  { nombre: 'Don Evaristo, médicu', papel: 'globero', maillot: [BLANCO, TURQUESA, 'cruz', 'DIGA 33'], manga: BLANCO, casco: TURQUESA, bici: BLANCO, cuerpo: [1.05, 1.2], pelo: CANAS, lleva: ['barba', 'fonendo'] },
+  { nombre: 'Rosaura, la de l’autoescuela', papel: 'globero', maillot: [AZUL, BLANCO, 'aros', 'EN PRÁCTICAS'], manga: AZUL, casco: BLANCO, bici: AZUL, pelo: CASTANO, lleva: ['coleta', 'placa'] },
+  { nombre: 'Quico el gaiteru', papel: 'globero', maillot: [NEGRO, ROJO, 'chaleco', ''], manga: BLANCO, casco: NEGRO, bici: '#7a5230', pelo: CASTANO, lleva: ['bigote', 'gaita'] },
+  { nombre: 'Benigna la ganadera', papel: 'gallo', maillot: [BLANCO, NEGRO, 'manchas', 'LECHE FRESCA'], manga: BLANCO, casco: '#7a5230', bici: '#7a5230', pelo: CANAS, lleva: ['coleta', 'cencerro', 'lecheres'] },
+  { nombre: 'Xuan el mineru', papel: 'gallo', maillot: ['#374151', '#9aa3ad', 'reflectante', 'POZU'], manga: '#374151', casco: AMARILLO, bici: '#374151', cuerpo: [1.12, 1.15], pelo: MORENO, lleva: ['barba', 'lampara'] },
+  { nombre: 'Piti el surfista', papel: 'globero', maillot: ['#2ec4d6', '#ffe14d', 'olas', 'RODILES'], manga: '#e2b27c', casco: '#ffe14d', bici: '#2ec4d6', pelo: RUBIO, lleva: ['mechones', 'tabla'] },
+  { nombre: 'Olaya, 12 seguidores', papel: 'globero', maillot: ['#f9c5d8', MORADO, 'flores', 'SÍGUEME'], manga: '#f9c5d8', casco: MORADO, bici: '#f9c5d8', pelo: RUBIO, lleva: ['coleta', 'selfie'] },
+  { nombre: 'Iker, de Bilbao', papel: 'gallo', maillot: [ROJO, BLANCO, 'rayas', 'DE BILBAO'], manga: ROJO, casco: ROJO, bici: BLANCO, cuerpo: [1.14, 1.15], talla: 1.06, pelo: MORENO, lleva: ['barba'] },
+  { nombre: 'Borja, de Madrid', papel: 'globero', maillot: ['#5a1f8a', BLANCO, 'banda', 'SIN PLAYA'], manga: '#5a1f8a', casco: BLANCO, bici: '#d4af37' },
+  { nombre: 'Helmut, de Hamburgo', papel: 'globero', maillot: ['#f7f0dc', '#e2382f', 'cuadros', 'SONNE'], manga: '#f08a7b', casco: '#f7f0dc', bici: '#e2382f', cuerpo: [1.12, 1.35], pelo: RUBIO, talla: 1.06, lleva: ['bigote', 'flotador'] },
+  { nombre: 'Nicanor el pescador', papel: 'globero', maillot: ['#5f6f3a', '#c9b27c', 'cuadros', 'NUN PIQUEN'], manga: '#5f6f3a', casco: '#5f6f3a', bici: '#5f6f3a', pelo: CANAS, lleva: ['barba', 'cana'] },
+  { nombre: 'Fina la del pote', papel: 'gallo', maillot: ['#d9480f', BLANCO, 'gotas', 'REPITE, FÍU'], manga: '#d9480f', casco: BLANCO, bici: '#d9480f', cuerpo: [1.15, 1.35], pelo: CANAS, lleva: ['coleta', 'pota'] },
+  { nombre: 'Colás el novatu', papel: 'globero', maillot: ['#a7e08b', ROJO, 'gotas', 'PRIMER DÍA'], manga: '#a7e08b', casco: ROJO, bici: ROJO, lleva: ['ruedines', 'placa'] },
+
+  // Los que van en grupo
+  ...enGrupo('Peña El Chigre', { maillot: [VERDE, AMARILLO, 'botellas', 'PEÑA EL CHIGRE'], manga: VERDE }, [
+    { nombre: 'Gelu, de la peña', casco: AMARILLO, bici: AMARILLO, cuerpo: [1.1, 1.25], pelo: CASTANO, lleva: ['bigote'] },
+    { nombre: 'Luzdivina, de la peña', casco: BLANCO, bici: ROJO, pelo: MORENO, lleva: ['coleta'] },
+    { nombre: 'Pin, de la peña', casco: ROJO, bici: BLANCO, cuerpo: [1.14, 1.5], pelo: '#d9d3c7', lleva: ['barba', 'bota'] },
+  ]),
+  ...enGrupo('Les Xanes', { maillot: ['#6d3fc0', '#8ef0d0', 'olas', 'LES XANES'], manga: '#6d3fc0', casco: '#8ef0d0' }, [
+    { nombre: 'Maruxa, de Les Xanes', bici: '#8ef0d0', pelo: PELIRROJO, lleva: ['coleta', 'flor'] },
+    { nombre: 'Sabel, de Les Xanes', bici: BLANCO, pelo: RUBIO, lleva: ['coleta', 'flor'] },
+    { nombre: 'Carmina, de Les Xanes', bici: '#6d3fc0', pelo: CANAS, lleva: ['coleta', 'flor'], cuerpo: [1.08, 1.2] },
+  ]),
+  ...enGrupo('Los Jubilaos', { maillot: ['#1f3a5f', '#d9b25a', 'banda', 'YA NUN FICHO'], manga: '#1f3a5f', pelo: CANAS }, [
+    { nombre: 'Olegario, jubiláu', casco: '#d9b25a', bici: '#8b949c', lleva: ['bigote'] },
+    { nombre: 'Senén, jubiláu', bici: '#5d7f9e', lleva: ['boina', 'ojos', 'barba'], cuerpo: [1.1, 1.3] },
+    { nombre: 'Genaro, jubiláu', casco: BLANCO, bici: '#1f3a5f', lleva: ['barba', 'timbre'] },
+  ]),
+  ...enGrupo('La despedida', {}, [
+    { nombre: 'Guille, el noviu', maillot: [BLANCO, ROSA, 'flores', 'ME CASO'], manga: BLANCO, bici: BLANCO, pelo: MORENO, lleva: ['velo', 'barba'] },
+    { nombre: 'Berto, el padrinu', maillot: [AZUL, ROJO, 'rayo', 'SÚPER BERTO'], manga: AZUL, casco: ROJO, bici: ROJO, lleva: ['capa'] },
+    { nombre: 'Dani, disfrazáu de vaca', maillot: [BLANCO, NEGRO, 'manchas', 'MUUU'], manga: BLANCO, casco: BLANCO, bici: NEGRO, lleva: ['cuernos', 'cencerro'], cuerpo: [1.12, 1.4] },
+    { nombre: 'Lolo, el pitu', maillot: [AMARILLO, NARANJA, 'pico', 'QUIQUIRIQUÍ'], manga: AMARILLO, casco: AMARILLO, bici: NARANJA, lleva: ['cresta'] },
+  ]),
+  // El tándem: primero quien lleva el manillar
+  { nombre: 'Paco, el del tándem', papel: 'tandem', maillot: ['#c2410c', BLANCO, 'aros', 'YO CONDUZCO'], manga: '#c2410c', casco: BLANCO, bici: '#c2410c', pelo: MORENO, lleva: ['bigote', 'barraTandem'], cuerpo: [1.08, 1.25], sin: ['trasera'] },
+  { nombre: 'Adela, la del tándem', papel: 'tandem', maillot: ['#c2410c', BLANCO, 'aros', 'YO PEDALEO'], manga: '#c2410c', casco: AMARILLO, bici: '#c2410c', pelo: RUBIO, lleva: ['coleta'], sin: ['delantera'] },
+
+  // Los que están en la cuneta
+  { nombre: 'Lin el pinchazos', papel: 'parado', pose: 'pinchazo', maillot: [AMARILLO, NEGRO, 'cuadros', 'OTRA VEZ'], manga: AMARILLO, casco: NEGRO, bici: AMARILLO, lleva: ['bomba'] },
+  { nombre: 'Bruno sin cobertura', papel: 'parado', pose: 'movil', maillot: ['#0ea5e9', BLANCO, 'grafica', 'SIN WIFI'], manga: '#0ea5e9', casco: BLANCO, bici: '#0ea5e9', lleva: ['movil'] },
+  { nombre: 'Nacho el perdíu', papel: 'parado', pose: 'mapa', maillot: ['#65a30d', BLANCO, 'rayo', '¿DÓNDE?'], manga: '#65a30d', casco: BLANCO, bici: '#65a30d', pelo: PELIRROJO, lleva: ['mapa', 'barba'] },
+  { nombre: 'Pepón el del bocata', papel: 'parado', pose: 'bocata', maillot: ['#b45309', AMARILLO, 'gotas', 'MERIENDA'], manga: '#b45309', casco: AMARILLO, bici: '#b45309', cuerpo: [1.2, 1.6], lleva: ['bocata', 'bigote'] },
+  { nombre: 'Rita la fotógrafa', papel: 'parado', pose: 'foto', maillot: ['#be185d', BLANCO, 'aros', 'SONRÍE'], manga: '#be185d', casco: BLANCO, bici: '#be185d', pelo: MORENO, lleva: ['coleta', 'camara'] },
 ];
 
-export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], ...p }));
+export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], sin: [], ...p }));

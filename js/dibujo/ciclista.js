@@ -16,9 +16,9 @@ const BIELA = 0.17;
 const SEPARACION_PIES = 0.125;
 const TOBILLO = V(0, 0.134, -0.13); // desde el eje del pedal
 const MUNECA = V(0.208, 1.082, 0.57); // con la mano sobre la maneta
-const LARGO = { tronco: 0.43, muslo: 0.44, pierna: 0.42, brazo: 0.3, antebrazo: 0.305 };
-const INGLE = V(0.091, -0.009, 0.008); // desde la cadera
-const HOMBRO = V(0.196, 0.361, 0.004); // desde la cadera, a lo largo de la espalda
+export const LARGO = { tronco: 0.43, muslo: 0.44, pierna: 0.42, brazo: 0.3, antebrazo: 0.305 };
+export const INGLE = V(0.091, -0.009, 0.008); // desde la cadera
+export const HOMBRO = V(0.196, 0.361, 0.004); // desde la cadera, a lo largo de la espalda
 const CABEZA = { sitio: V(0, LARGO.tronco + 0.169, -0.06), tamano: 1.6 };
 
 const POSTURAS = {
@@ -241,7 +241,7 @@ const eje = V(0, 0, 0);
 const codo = V(0, 0, 0);
 
 /** Dónde se dobla una articulación entre «a» y «b» con huesos de esas medidas, tirando hacia «guia». */
-function doblar(a, b, largoA, largoB, guia) {
+export function doblar(a, b, largoA, largoB, guia) {
   eje.subVectors(b, a);
   const distancia = limitar(eje.length(), Math.abs(largoA - largoB) + 1e-3, largoA + largoB - 1e-3);
   eje.normalize();
@@ -252,7 +252,7 @@ function doblar(a, b, largoA, largoB, guia) {
 }
 
 /** Lleva un hueso a «sitio», con la pieza apuntando hacia «hasta» y sin retorcerse. */
-function apuntar(hueso, sitio, hasta) {
+export function apuntar(hueso, sitio, hasta) {
   const y = V(0, 0, 0).subVectors(hasta, sitio).normalize();
   const x = LADO.clone().addScaledVector(y, -LADO.dot(y)).normalize();
   hueso.position.copy(sitio);

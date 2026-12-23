@@ -4,13 +4,14 @@ import * as T from '../terceros/three.module.min.js';
 import { PERSONAJES } from '../compania/personajes.js';
 import { ACCESORIOS } from './accesorios.js';
 import { Ciclista, leerMallas } from './ciclista.js';
+import { enLaCuneta, recoger } from './cuneta.js';
 import { COLUMNAS, FILAS, pintarMaillots } from './maillots.js';
 import { juntar, tebeo } from './piezas.js';
 import { aligerar } from './torno.js';
 
 /** Los que caben a la vez. */
 export const CABEN = 8;
-const SIN_CASCO = ['boina', 'toca'];
+const SIN_CASCO = ['boina', 'toca', 'velo'];
 const GAFAS = 'gafas';
 
 /** El maillot de cada uno sale de su cuadro de la lámina. */
@@ -28,6 +29,7 @@ const FICHAS = new Map(PERSONAJES.map((p, i) => [p, {
   cuadro: [i % COLUMNAS, FILAS - 1 - Math.floor(i / COLUMNAS)],
   tintes: Object.fromEntries([['maillot', p.manga], ['casco', p.casco], ['bici', p.bici], ['pelo', p.pelo]].map(([n, c]) => [n, new T.Color(c)])),
   cosas: new Set([...p.lleva, ...(p.lleva.some((c) => SIN_CASCO.includes(c)) ? [] : ['casco']), ...(p.lleva.includes('ojos') ? [] : [GAFAS])]),
+  sin: new Set(p.sin),
   cuerpo: new T.Matrix4().makeScale(p.cuerpo[0], 1, p.cuerpo[1]),
 }]));
 
@@ -52,8 +54,9 @@ export class Acompanantes {
       const malla = new T.Mesh(juntar(partes()), copia);
       malla.castShadow = true;
       Object.assign(malla.userData, { cosa: nombre, tinte });
-      molde[en].add(malla);
+      (en === 'mano' ? molde.lados[1].mano : molde[en]).add(malla);
     }
+    for (const rueda of ['trasera', 'delantera']) molde[rueda].traverse((o) => { o.userData.rueda = rueda; });
     molde.coleta.raiz.traverse((o) => { o.userData.cosa = 'coleta'; });
     // La primera pieza de la coleta es la goma, que no se tiñe
     molde.coleta.raiz.traverse((o) => { if (o.isMesh && o !== molde.coleta.raiz.children[0]) o.userData.tinte = 'pelo'; });
@@ -75,9 +78,9 @@ export class Acompanantes {
       muchas.castShadow = pieza.castShadow;
       muchas.receiveShadow = pieza.receiveShadow;
       muchas.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      const { tinte, cosa } = userData;
+      const { tinte, cosa, rueda } = userData;
       if (tinte) muchas.setColorAt(0, new T.Color());
-      this.#piezas.push({ pieza, muchas, tinte, cosa, deMaillot, delTronco: deMaillot || pieza.parent === molde.pelvis });
+      this.#piezas.push({ pieza, muchas, tinte, cosa, rueda, deMaillot, delTronco: deMaillot || pieza.parent === molde.pelvis });
       this.grupo.add(muchas);
     });
   }
@@ -111,13 +114,15 @@ export class Acompanantes {
       uno.estado ??= Ciclista.quieto(uno.reloj);
       molde.estado = uno.estado;
       molde.coleta.vuelo = uno.vuelo ?? 0;
+      recoger(molde);
       molde.mover(dt, uno);
+      if (uno.quien.pose) enLaCuneta(molde, uno.quien.pose, uno.estado.reloj);
       uno.vuelo = molde.coleta.vuelo;
       this.#bola.center.copy(grupo.position).y += 0.9;
       if (!this.#campo.intersectsSphere(this.#bola)) continue;
       grupo.updateMatrixWorld(true);
-      for (const { pieza, muchas, tinte, cosa, deMaillot, delTronco } of this.#piezas) {
-        if (cosa && !ficha.cosas.has(cosa)) continue;
+      for (const { pieza, muchas, tinte, cosa, rueda, deMaillot, delTronco } of this.#piezas) {
+        if ((cosa && !ficha.cosas.has(cosa)) || ficha.sin.has(rueda)) continue;
         const n = muchas.count;
         muchas.count += 1;
         muchas.setMatrixAt(n, delTronco ? this.#sitio.multiplyMatrices(pieza.matrixWorld, ficha.cuerpo) : pieza.matrixWorld);

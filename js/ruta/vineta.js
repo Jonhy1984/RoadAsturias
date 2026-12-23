@@ -5,6 +5,9 @@ const PICO = 26; // lo que mide el pico
 const ESQUINA = 40; // lo más cerca de una esquina que puede salir el pico
 const [MINIMO, POR_LETRA] = [3.2, 0.065]; // segundos que dura, y los que se suman por cada letra que haya que leer
 
+/** Segundos que se queda una frase en pantalla. */
+export const loQueDura = (frase) => MINIMO + frase.length * POR_LETRA;
+
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /**
@@ -48,7 +51,7 @@ export class Vineta {
     titulo.textContent = nombre;
     texto.textContent = frase;
     this.quien = quien;
-    this.#queda = MINIMO + frase.length * POR_LETRA;
+    this.#queda = loQueDura(frase);
     // Vuelve a salir de golpe aunque ya hubiera otra
     this.#caja.hidden = true;
     this.#medidas = null;
