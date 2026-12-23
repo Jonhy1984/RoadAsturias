@@ -5,6 +5,7 @@ import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
 import { crearCanoa } from './canoa.js';
 import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
+import { crearEscanciador, crearFigura } from './figuras.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido } from './recorrido.js';
 import { Zonas } from './zonas.js';
@@ -791,11 +792,16 @@ function crearFlecha(nombre, izquierda = false) {
     l.font = `800 98px ${LETRA}`;
     l.fillText(nombre, (w + (izquierda ? 1 : -1) * h * 0.35) / 2, h / 2 + 5, w - h);
   });
-  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5, side: T.DoubleSide }));
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5 }));
   chapa.position.set(0, 2.2, 0.06);
+  // Por detrás, chapa gris: así no se lee el nombre del revés
+  const k = izquierda ? -1 : 1;
+  const silueta = new T.Shape([[-0.5 * ancho, 0.5 * alto], [0.5 * ancho - alto * 0.5, 0.5 * alto], [0.5 * ancho, 0], [0.5 * ancho - alto * 0.5, -0.5 * alto], [-0.5 * ancho, -0.5 * alto]].map(([x, y]) => new T.Vector2(x * k, y)));
+  const dorso = new T.Mesh(new T.ShapeGeometry(silueta), new T.MeshLambertMaterial({ color: '#aab2ba', side: T.BackSide }));
+  dorso.position.set(0, 2.2, 0.05);
   const poste = new T.Mesh(juntar([caja(0.09, 3.4, 0.07, '#9aa3ac', en(-ancho * 0.2, 0.75, 0))]), new T.MeshLambertMaterial({ vertexColors: true }));
   poste.castShadow = true;
-  grupo.add(chapa, poste);
+  grupo.add(chapa, dorso, poste);
   return grupo;
 }
 
@@ -942,14 +948,16 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
   });
   const cielo = crearCielo();
   cielo.scale.setScalar(60000);
-  const rebanos = crearRebanos(via, casas, casco);
+  // El escanciador gigante de Nava se mueve, así que va con los del prau
+  const nava = via.rotondas.find((r) => r.nombre === 'Nava');
+  const rebanos = [...crearRebanos(via, casas, casco), ...(nava ? [crearEscanciador(nava, via.punto(nava.s[0]).rumbo)] : [])];
   const estatuas = via.rotondas.filter((r) => r.estatua || r.canoa).map((r) => {
     const estatua = r.canoa ? crearCanoa(r.canoa) : crearEstatua(r.estatua);
     // Sobre el montículo de la isleta y de cara a quien llega
     estatua.position.set(r.x, r.y + 3.4, r.z);
     estatua.rotation.y = via.punto(r.s[0]).rumbo + Math.PI;
     return estatua;
-  });
+  }).concat(via.rotondas.map((r) => crearFigura(r, via.punto(r.s[0]).rumbo)).filter(Boolean));
   grupo.add(fondo.grupo, calzada, crearAutovia(via), crearCarteles(via), crearTuneles(via), gijon, crearCasasLejanas(via, mate), cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
