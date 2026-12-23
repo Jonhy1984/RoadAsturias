@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Compania, rebufoDe } from '../js/compania/compania.js';
-import { DICHOS, ESCAPADO, FRASES, PELOTON, RESPUESTAS } from '../js/compania/frases.js';
+import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, RESPUESTAS } from '../js/compania/frases.js';
 import { Memoria } from '../js/compania/memoria.js';
 import { PERSONAJES } from '../js/compania/personajes.js';
 import { ponerVineta } from '../js/ruta/vineta.js';
@@ -12,7 +12,7 @@ const dado = (n = 7) => () => (n = (n * 16807) % 2147483647) / 2147483647;
 const recta = (largo = 200000, pendiente = 0) => ({ largo, punto: (m) => ({ x: 0, y: 0, z: m, rumbo: 0, curvatura: 0, pendiente }), junto: (m, lado) => [-lado, 0, m] });
 
 /** Rueda un rato a esa velocidad y apunta todo lo que pasa. */
-function rodar({ segundos, velocidad = 8, recorrido = recta(), enMarcha = () => true, semilla = 7, conFantasma = false }) {
+function rodar({ segundos, velocidad = 8, recorrido = recta(), enMarcha = () => true, semilla = 7, conFantasma = false, esfuerzo = null }) {
   const azar = dado(semilla);
   const dicho = [];
   const compania = new Compania({ memoria: new Memoria({ azar }), azar, decir: (uno, frase) => dicho.push({ t, uno, frase, delante: uno.delante }) });
@@ -22,7 +22,7 @@ function rodar({ segundos, velocidad = 8, recorrido = recta(), enMarcha = () => 
   for (; t < segundos; t += 0.05) {
     const v = typeof velocidad === 'function' ? velocidad(t) : velocidad;
     rodado += v * 0.05;
-    compania.avanzar(0.05, { rodado, velocidad: v, enMarcha: enMarcha(t), recorrido, conFantasma });
+    compania.avanzar(0.05, { rodado, velocidad: v, enMarcha: enMarcha(t), recorrido, conFantasma, esfuerzo: typeof esfuerzo === 'function' ? esfuerzo(t) : esfuerzo });
     fotos.push(compania.gente.map(({ quien, papel, delante, lado }) => ({ nombre: quien.nombre, papel, delante, lado })));
   }
   return { dicho, fotos, compania };
@@ -34,8 +34,9 @@ test('cada ciclista tiene ficha, frases de sobra y sin repetir, y caben en la vi
   assert.deepEqual(Object.keys(FRASES).sort(), PERSONAJES.filter((p) => p.papel !== 'tandem').map((p) => p.nombre).sort());
   const todas = [
     ...Object.values(FRASES).flatMap(({ siempre, cuesta }) => [...siempre, ...cuesta]), ...Object.values(DICHOS).flat(), ...ESCAPADO, ...Object.values(PELOTON).flat(),
-    ...Object.values(RESPUESTAS).flat(2).map(([, frase]) => frase),
+    ...Object.values(RESPUESTAS).flat(2).map(([, frase]) => frase), ...['fuerte', 'suave', 'recupera'].flatMap((tono) => Object.values(AHORA[tono]).flat()), ...AHORA.yaViene,
   ];
+  for (const f of Object.values(AHORA.fuerte).flat()) assert.ok(f.length <= 34, f);
   assert.ok(todas.length > 1500);
   assert.equal(new Set(todas).size, todas.length);
   for (const f of todas) assert.ok(f.length <= 62, f);
@@ -87,6 +88,26 @@ for (const [como, velocidad, pendiente] of [['en llano', 9, 0], ['en el Angliru'
     }
   });
 }
+
+test('a tope hablan poco, corto y de lo que toca; suave, más y con conversación', () => {
+  const [suave, aTope] = [{ zona: 1, suave: true }, { zona: 5, fuerte: true, aTope: true }].map((esfuerzo) => rodar({ segundos: 7200, esfuerzo }));
+  assert.ok(aTope.dicho.length > 8 && aTope.dicho.length < suave.dicho.length / 2.5, `${aTope.dicho.length} y ${suave.dicho.length}`);
+  const cortas = Object.values(AHORA.fuerte).flat();
+  for (const { frase } of aTope.dicho) assert.ok(cortas.includes(frase), frase);
+  assert.ok(!aTope.fotos.flat().some((f) => ['grupeta', 'tandem', 'peloton'].includes(f.papel)));
+  assert.ok(suave.dicho.some(({ frase }) => Object.values(AHORA.suave).flat().includes(frase)));
+  assert.ok(suave.dicho.some(({ frase }) => Object.values(RESPUESTAS).flat(2).some(([, f]) => f === frase)));
+});
+
+test('al llegar la serie se corta la conversación, y antes de ella avisa quien esté', () => {
+  // Cinco minutos suaves y uno a tope, dos horas
+  const esfuerzo = (t) => (t % 360 < 300 ? { zona: 1, suave: true, yaViene: t % 360 > 288 } : { zona: 5, fuerte: true, aTope: true });
+  const { dicho } = rodar({ segundos: 7200, esfuerzo });
+  const avisos = dicho.filter(({ frase }) => AHORA.yaViene.includes(frase));
+  assert.ok(avisos.length > 0);
+  for (const { t } of avisos) assert.ok(t % 360 > 287.9 && t % 360 < 300.1);
+  for (const { t, frase } of dicho) if (t % 360 > 300.1) assert.ok(frase.length <= 34, frase);
+});
 
 test('con el fantasma al lado, quien adelanta se abre más', () => {
   const { fotos } = rodar({ segundos: 3600, conFantasma: true });

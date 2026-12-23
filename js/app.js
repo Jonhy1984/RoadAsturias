@@ -436,6 +436,7 @@ export function medidas(ahora = performance.now()) {
     estado: sesion.estado,
     ...camino(),
     conEntreno: Boolean(marcha.entreno),
+    plan: marcha.plan,
   };
 }
 
