@@ -58,6 +58,24 @@ test('se pregunta a 2 km, se puede cambiar hasta 150 m y se va por lo marcado', 
   assert.equal(libre.camino.destino, 'Langreo');
 });
 
+test('en Granda no hay nada que elegir: no se pregunta y se sigue', async () => {
+  const { libre } = await salir('La Pola');
+  for (const [sitio, nombre] of [['La Pola', 'El Berrón'], ['El Berrón', 'Granda']]) {
+    assert.equal(libre.oferta.sitio, sitio);
+    assert.equal(libre.oferta.pregunta, true);
+    hastaElAviso(libre);
+    await marcar(libre, nombre);
+    cruzar(libre);
+  }
+  assert.equal(libre.oferta.sitio, 'Granda');
+  hastaElAviso(libre);
+  assert.equal(libre.oferta.pregunta, false);
+  libre.mover(1);
+  await respiro();
+  cruzar(libre);
+  assert.equal(libre.camino.destino, 'Posada de Llanera');
+});
+
 test('la carretera de después se encarga solo si es otra y se ha elegido', async () => {
   const { libre } = await salir('Gijón');
   hastaElAviso(libre);

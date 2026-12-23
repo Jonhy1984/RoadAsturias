@@ -281,7 +281,7 @@ export class Ruta {
     $('ruta').hidden = !elegida;
     const rodando = this.#rodando;
     const { oferta, decidido } = (rodando && elegida?.libre) || {};
-    this.#cruce.pintar(oferta?.aLaVista ? oferta : null, decidido);
+    this.#cruce.pintar(oferta?.aLaVista && oferta.pregunta ? oferta : null, decidido);
     this.#cartel.pintar(rodando ? this.fantasma : null, metros, { antes: libre });
     if (!elegida) return;
     $('cambiar-ruta').hidden = !libre;
