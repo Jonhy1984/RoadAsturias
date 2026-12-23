@@ -287,7 +287,7 @@ export class Ciclista {
 
   /**
    * @param modelo lo que devuelve cargarModelo()
-   * @param traje para que no sea el del maillot negro. maillot: su tela. bici: su pintura, como la pide crearCuadro(), y en
+   * @param traje para que no sea el del maillot negro. maillot: su tela, y en «mangas», las del hombro y el brazo. bici: su pintura, como la pide crearCuadro(), y en
    *   «llantas» las letras de las ruedas. Un rival lleva además «mallas», con el casco ligero. El resto puede llevar
    *   «casco», su dibujo; «cara», los colores del pelo y las correas; y «coleta», los del pelo y la goma.
    *   Lo que se tiñe lleva apuntado su tinte en userData
@@ -328,8 +328,8 @@ export class Ciclista {
     };
     if (traje) {
       // La manga llega hasta el codo, para poder teñirla entera
-      pinturas.hombro = barniz({});
-      pinturas.brazo = barniz({});
+      pinturas.hombro = traje.mangas?.hombro ?? barniz({});
+      pinturas.brazo = traje.mangas?.brazo ?? barniz({});
     }
     this.#mangas = [pinturas.hombro, pinturas.brazo];
     this.lados = [1, -1].map((lado) => {

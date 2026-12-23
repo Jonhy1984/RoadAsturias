@@ -5,19 +5,73 @@ import { Ciclista } from './ciclista.js';
 import { bola, en, entre, LETRA, tubo } from './piezas.js';
 import { estampado, lienzo, suave } from './torno.js';
 
-const [CORAL, CREMA, ORO, TINTA] = ['#ff6f59', '#fff3dc', '#ffc23d', '#17324d'];
 const [BLANCO, ROSA, FUCSIA, MORADO, ANIL, NEGRO] = ['#fbf8f2', '#f2529f', '#cf3f9d', '#7a3ab8', '#33207c', '#1b1e24'];
 
-/** Coral, con una banda crema y otra dorada. */
-function telaCoral() {
-  const [w, h] = [1024, 512];
+// ---------- El maillot ----------
+
+const barniz = (c) => new T.MeshStandardMaterial({ roughness: 0.3, map: estampado(c) });
+
+/** Morado en los hombros, que pasa a rosa en rayas inclinadas, como el casco, y blanco de cintura para abajo. */
+function telaMaillot() {
+  const [w, h] = [2048, 1024];
   const c = lienzo(w, h);
   const l = c.getContext('2d');
-  for (const [color, y, alto] of [[CORAL, 0, h], [CREMA, 256, 70], [ORO, 326, 26], [TINTA, 490, 22]]) {
-    l.fillStyle = color;
-    l.fillRect(0, y, w, alto);
+  l.fillStyle = BLANCO;
+  l.fillRect(0, 0, w, h);
+  const [arriba, abajo] = [h * 0.36, h * 0.6];
+  l.fillStyle = MORADO;
+  l.fillRect(0, 0, w, arriba);
+  l.fillStyle = ROSA;
+  l.fillRect(0, arriba, w, abajo - arriba);
+  // Las rayas: lenguas moradas que bajan por el rosa, unas más largas que otras
+  l.fillStyle = MORADO;
+  const paso = w / 48;
+  for (let i = -4; i < 52; i += 1) {
+    const largo = (abajo - arriba) * [0.55, 0.85, 0.35, 0.7][(i + 8) % 4];
+    l.beginPath();
+    l.moveTo(i * paso, arriba - 2);
+    l.lineTo((i + 0.55) * paso, arriba - 2);
+    l.lineTo((i + 0.55) * paso + largo * 0.45, arriba + largo);
+    l.lineTo((i + 0.35) * paso + largo * 0.45, arriba + largo);
+    l.fill();
   }
-  return new T.MeshStandardMaterial({ roughness: 0.3, map: estampado(c) });
+  l.fillStyle = ANIL;
+  l.fillRect(0, abajo + h * 0.025, w, h * 0.012);
+  l.fillRect(0, h * 0.965, w, h);
+  // La vuelta se pinta mirando desde dentro, así que las letras van del revés
+  l.fillStyle = BLANCO;
+  l.font = `900 ${h * 0.17}px ${LETRA}`;
+  l.textAlign = 'center';
+  for (const [x, y] of [[0.25, 0.41], [0.75, 0.57]]) {
+    l.save();
+    l.translate(w * x, h * y);
+    l.scale(-1.25, 1);
+    l.fillText('LIV', 0, 0);
+    l.restore();
+  }
+  // Los bolsillos y la cremallera
+  const espalda = w * 0.75;
+  l.strokeStyle = '#cfc3dc';
+  l.lineWidth = 5;
+  l.strokeRect(espalda - w * 0.13, h * 0.8, w * 0.26, h * 0.15);
+  for (const x of [-0.043, 0.043]) l.strokeRect(espalda + x * w, h * 0.8, 0.1, h * 0.15);
+  l.fillStyle = ANIL;
+  l.fillRect(w * 0.25 - 3, h * 0.44, 6, h);
+  return barniz(c);
+}
+
+/** Franjas a lo largo del brazo, desde el hombro: [[hasta, color], …] */
+function telaManga(cortes) {
+  const [w, h] = [32, 256];
+  const c = lienzo(w, h);
+  const l = c.getContext('2d');
+  let y = 0;
+  for (const [hasta, color] of cortes) {
+    l.fillStyle = color;
+    l.fillRect(0, h - hasta * h, w, (hasta - y) * h + 1);
+    y = hasta;
+  }
+  return barniz(c);
 }
 
 // ---------- La bici blanca ----------
@@ -154,16 +208,15 @@ function pintarCasco(original) {
 
 /**
  * @param modelo lo que devuelve cargarModelo()
- * @param cual 1, el del maillot negro, o 2, el del coral
+ * @param cual 1, el del maillot negro, o 2, el del maillot rosa y morado
  */
 export function crearMuneco(modelo, cual = 1) {
   if (cual !== 2) return new Ciclista(modelo);
   const pelo = new T.Color('#1c1719');
-  const muneco = new Ciclista(modelo, {
-    maillot: telaCoral(), bici: biciBlanca(), casco: pintarCasco(modelo.dibujo.image),
+  return new Ciclista(modelo, {
+    maillot: telaMaillot(),
+    mangas: { hombro: telaManga([[1, MORADO]]), brazo: telaManga([[0.45, MORADO], [0.68, ROSA], [0.74, ANIL], [1, BLANCO]]) },
+    bici: biciBlanca(), casco: pintarCasco(modelo.dibujo.image),
     cara: { pelo, correas: new T.Color('#8f9196') }, coleta: { pelo, goma: new T.Color(FUCSIA) },
   });
-  // Las mangas son de un material solo suyo: se pueden teñir sin copiarlo
-  muneco.cuerpo.traverse(({ material, userData }) => { if (userData.tinte) material.color.set(CORAL); });
-  return muneco;
 }
