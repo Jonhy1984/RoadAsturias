@@ -341,7 +341,10 @@ export class VistaCarretera {
 
   saltar() {
     this.#colocada = false;
-    this.parada?.recoger();
+    if (!this.parada?.cuanto) return;
+    this.parada.recoger();
+    this.ciclista.verDesdeDentro(this.#desdeDentro);
+    this.#abrirOjo();
   }
 
   /**
