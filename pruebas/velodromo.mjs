@@ -134,7 +134,15 @@ assert.match(await pagina.textContent('#registro'), /Velódromo cerrado: .*calid
 await pagina.click('#ir-velodromo');
 await pagina.waitForTimeout(3000);
 assert.ok(await numero(pagina, 'distancia') > antes);
+// El cuadro del final sale en una sola columna, sin que le lleguen los estilos de la pista
+await pagina.waitForSelector('body.velodromo');
 await pagina.click('#parar');
+await pagina.waitForSelector('#final[open]');
+await foto(pagina, 'final');
+assert.deepEqual(await pagina.evaluate(() => {
+  const cuadro = document.getElementById('final');
+  return [getComputedStyle(document.getElementById('final-ficha')).gridTemplateColumns.split(' ').length, cuadro.scrollWidth <= cuadro.clientWidth];
+}), [1, true]);
 await pagina.close();
 
 // Sin gráficos 3D, los datos siguen vivos

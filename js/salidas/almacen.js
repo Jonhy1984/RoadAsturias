@@ -97,6 +97,17 @@ export function apuntarSensacion(id, sensacion) {
   });
 }
 
+/** Cambia lo que se puede tocar después de rodar. Lo que venga como undefined se quita. */
+export function cambiarFicha(id, { persona, sensacion, intervals }) {
+  return operar('readwrite', (fichas) => {
+    fichas.get(id).onsuccess = (e) => {
+      if (!e.target.result) return;
+      const { sensacion: _, intervals: __, ...ficha } = e.target.result;
+      fichas.put({ ...ficha, persona, ...(sensacion && { sensacion }), ...(intervals && { intervals }) });
+    };
+  });
+}
+
 /** Pasa todas las salidas de una persona a otro nombre. Con de = null, las que no tienen nombre. */
 export function cambiarPersona(de, a) {
   return operar('readwrite', (fichas) => {

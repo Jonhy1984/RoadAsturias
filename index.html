@@ -19,10 +19,11 @@
     <ul id="personas-posibles"></ul>
     <div class="otros">
       <button id="otra-persona" type="button">+ Otra persona</button>
+      <button id="traer-de-drive" type="button" hidden>Traer mi perfil de Google Drive</button>
       <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
     </div>
   </div>
-  <span id="version">Versión 0.26</span>
+  <span id="version">Versión 0.27</span>
 </section>
 
 <main>
@@ -30,6 +31,7 @@
     <button id="volver" class="chip" type="button">‹ Menú</button>
     <h1 id="titulo" class="logo">RoadAsturias</h1>
     <button id="quien" class="chip" type="button"><img id="quien-foto" alt="" hidden> <span id="quien-nombre"></span> <small id="quien-cambiar">Cambiar</small></button>
+    <button id="nube" class="chip" type="button" aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38h21a9 9 0 0 0 1-18 13 13 0 0 0-25-1 10 10 0 0 0 3 19z"/></svg> <span id="nube-texto"></span></button>
     <button id="mis-datos" class="chip" type="button" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h22M38 14h4M6 34h4M20 34h22"/><circle cx="33" cy="14" r="5"/><circle cx="15" cy="34" r="5"/></svg> Mis datos</button>
   </header>
 
@@ -363,7 +365,7 @@
       <div id="intervals-sin">
         <label class="dato-persona">Clave de Intervals <input id="intervals-clave" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <button id="intervals-conectar" type="button">Conectar</button>
-        <p>Está en los <a href="https://intervals.icu/settings" target="_blank" rel="noopener">ajustes de Intervals</a>, casi abajo del todo, en Developer Settings (API Key). Se queda solo en este ordenador y no va en la copia de seguridad.</p>
+        <p>Está en los <a href="https://intervals.icu/settings" target="_blank" rel="noopener">ajustes de Intervals</a>, casi abajo del todo, en Developer Settings (API Key). Se queda solo en este ordenador y no va en la copia de seguridad ni a Drive.</p>
       </div>
       <div id="intervals-con">
         <strong id="intervals-quien"></strong>
@@ -384,6 +386,13 @@
     </div>
     </div>
   </form>
+</dialog>
+
+<dialog id="dialogo-nube" aria-labelledby="nube-titulo">
+  <h2 id="nube-titulo"></h2>
+  <p id="nube-explica">Tu perfil, los entrenos y tus salidas se guardan en una carpeta escondida de tu Google Drive, para tenerlos en cualquier ordenador. El programa no ve nada más de tu Drive. <a href="privacidad.html" target="_blank" rel="noopener">Qué se guarda</a></p>
+  <p id="nube-nota" role="status"></p>
+  <div id="nube-opciones" class="mandos"></div>
 </dialog>
 
 <script type="module" src="js/app.js"></script>
