@@ -15,12 +15,14 @@ export function tramosDe(via) {
   const { rotondas } = via;
   const tramos = [];
   let desde = { nombre: sitios[0][0], s: 0, rotonda: null };
+  // Una salida que se llama como su primera rotonda no es otro sitio: es un cabo suelto
+  const cabo = rotondas[0]?.nombre === desde.nombre;
   const poner = (hasta) => { if (hasta.s > desde.s) tramos.push([desde, hasta]); };
   rotondas.forEach((rotonda, i) => {
     const { nombre } = rotonda;
     const final = rotonda.s[1] >= via.largo - 1;
     const arriba = i === ramal?.arriba;
-    poner({ nombre, s: final || arriba ? rotonda.s[1] - COGER : rotonda.s[0] - COGER, rotonda });
+    if (!(cabo && i === 0)) poner({ nombre, s: final || arriba ? rotonda.s[1] - COGER : rotonda.s[0] - COGER, rotonda });
     // De lo alto de un ramal no se sigue: la carretera continúa desde la rotonda de la que salía
     const sale = arriba ? rotondas[ramal.desde] : rotonda;
     desde = { nombre: sale.nombre, s: arriba ? (ramal.salto + 1) * via.paso + COGER : rotonda.s[1] + COGER, rotonda: sale };

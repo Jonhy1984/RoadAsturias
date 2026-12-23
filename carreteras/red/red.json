@@ -7,7 +7,6 @@
 {"de":"Langreo","a":"Mieres Norte","metros":13994,"sube":310,"baja":302,"rotulos":["Santo Emiliano","Santo Emiliano"],"angulos":[2.529,-0.253],"pasa":["Subida a Santo Emiliano","Alto de Santo Emiliano"],"fichas":[["vuelta-santo-emiliano",32823,46817]]},
 {"de":"Mieres Norte","a":"Langreo","metros":12527,"sube":215,"baja":222,"rotulos":["San Tirso","Mieres"],"angulos":[-2.193,-2.725],"pasa":["Alto de San Tirso"],"fichas":[["vuelta-santo-emiliano",46883,59410]]},
 {"de":"La Villa","a":"La Pola","metros":25390,"sube":456,"baja":249,"rotulos":["La Campa","Villaviciosa"],"angulos":[2.14,-0.672],"pasa":["Subida a la Campa","Alto de la Campa","Sariego"],"fichas":[["vuelta-la-campa",29151,54541],["vuelta-aviles",29151,54541]]},
-{"de":"Cangas de Onís","a":"Cangas de Onís","metros":461,"sube":0,"baja":0,"rotulos":[null,"Covadonga"],"angulos":[null,0.057],"pasa":[],"fichas":[["bucle-cangas",0,461]]},
 {"de":"Cangas de Onís","a":"Arriondas","metros":7346,"sube":15,"baja":44,"rotulos":["Arriondas","Cangas de Onís"],"angulos":[-2.061,-0.364],"pasa":[],"fichas":[["bucle-cangas",531,7877]]},
 {"de":"Arriondas","a":"Puente Tendi","metros":9630,"sube":56,"baja":10,"rotulos":["La Pola","Arriondas"],"angulos":[2.369,-0.424],"pasa":[],"fichas":[["bucle-cangas",7975,17605]]},
 {"de":"Puente Tendi","a":"Cangas de Onís","metros":63039,"sube":1339,"baja":1355,"rotulos":["Moandi","La Llomena"],"angulos":[1.706,2.175],"pasa":["Pie de Moandi","Collada Moandi","Sellañu","San Juan de Beleño","Collada Llomena","Precendi"],"fichas":[["bucle-cangas",17707,80746]]},
