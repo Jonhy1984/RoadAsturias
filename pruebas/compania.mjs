@@ -41,7 +41,7 @@ const esperar = (p, papel, metros) => p.evaluate(async ([cual, cerca]) => {
   const { compania } = await import('./js/en-ruta.js');
   const { rodada, ruta } = await import('./js/app.js');
   const datos = { rodado: ruta.sitio(rodada.metros), velocidad: rodada.velocidad, enMarcha: true, recorrido: ruta.elegida.recorrido };
-  for (let i = 0; i < 90000; i += 1) {
+  for (let i = 0; i < 500000; i += 1) {
     const uno = compania.gente.find((u) => u.papel === cual);
     if (uno && Math.abs(uno.delante) < cerca) return uno.quien.nombre;
     // Se va probando por dos kilómetros: en un mismo sitio podría no haber cuneta
@@ -89,6 +89,16 @@ try {
     await foto(p, papel);
     paso(que);
   }
+
+  for (const [papel, que] of [['vecino', 'El vecino se pone al lado y no calla'], ['famoso', 'Se aparece un famoso']]) {
+    await callada(p);
+    const quien = await esperar(p, papel, 1.5);
+    assert.ok(quien, papel);
+    await p.waitForFunction((nombre) => document.querySelector('#vineta:not([hidden]) b')?.textContent === nombre, quien, { timeout: 60000 });
+    await foto(p, papel);
+    paso(que);
+  }
+  assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('roadasturias.gallo')).Luis.veces) >= 1);
 
   await p.click('#salir-carretera');
   assert.equal(await p.isVisible('#vineta'), false);

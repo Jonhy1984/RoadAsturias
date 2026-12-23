@@ -2,7 +2,9 @@
 // Cada uno va a su ritmo comparado con el tuyo, así que hay a quien pasar y quien te pase tanto a 8 por hora como a 50.
 import { loQueDura } from '../ruta/vineta.js';
 import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, REGALOS, RESPUESTAS } from './frases.js';
+import { Gallo } from './gallo.js';
 import { PERSONAJES } from './personajes.js';
+import { DE_VISITA, Visitas } from './visitas.js';
 
 const entre = (x, a, b) => Math.min(b, Math.max(a, x));
 const suave = (a, b, x) => { const t = entre((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -24,7 +26,7 @@ const A_DOS = 0.4; // y de las que en la grupeta se contestan
 /** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón. */
 const TURNOS = { globero: 29, pro: 22, gallo: 13, grupeta: 12, parado: 11, tandem: 6, fuga: 7 };
 const POR_DETRAS = ['pro', 'gallo', 'fuga'];
-const PASA = ['pro', 'gallo', 'peloton', 'regala'];
+const PASA = ['pro', 'gallo', 'peloton', 'regala', ...DE_VISITA];
 // En las salidas largas, alguien te trae de comer: segundos pedaleados hasta el primero, y los que pasan hasta el siguiente
 const [HAMBRE, OTRO_REGALO] = [3600, [1500, 2400]];
 const A_TU_LADO = 1; // metros que te lleva mientras te lo da
@@ -69,17 +71,20 @@ export class Compania {
   #avisado = false;
   #pedaleado = 0;
   #regalo = HAMBRE; // a los cuántos segundos pedaleados toca
+  #visitas; // Gallo y los famosos
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
 
   /**
    * @param memoria una Memoria, para no repetirse
    * @param decir(uno, frase) alguien habla
+   * @param gallo el vecino, con lo que recuerda de ti. Sin él, uno que acaba de llegar
    */
-  constructor({ memoria, decir, azar = Math.random }) {
+  constructor({ memoria, decir, azar = Math.random, gallo = new Gallo({ memoria, azar }) }) {
     this.#memoria = memoria;
     this.#decir = decir;
     this.#azar = azar;
     this.#espera = this.#entre(PRIMERO);
+    this.#visitas = new Visitas({ memoria, azar, decir, gallo });
   }
 
   get rebufo() { return rebufoDe(this.gente); }
@@ -97,16 +102,20 @@ export class Compania {
   }
 
   /**
-   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo, pedaleado }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora; esfuerzo: un Esfuerzo; pedaleado: segundos de pedaleo de esta salida
+   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo, pedaleado }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora y que callen los que hablan a tu lado; esfuerzo: un Esfuerzo; pedaleado: segundos de pedaleo de esta salida
    */
   avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null, pedaleado = 0 }) {
     this.#esfuerzo = esfuerzo;
-    if (pedaleado < this.#pedaleado) this.#regalo = HAMBRE; // otra salida
+    if (pedaleado < this.#pedaleado) { // otra salida
+      this.#regalo = HAMBRE;
+      this.#visitas.empezar();
+    }
     this.#pedaleado = pedaleado;
     // Parado o en pausa, los demás siguen a lo que ibas tú
     if (enMarcha && velocidad > 1.2) this.#ritmo = this.#ritmo === null ? velocidad : this.#ritmo + (velocidad - this.#ritmo) * (1 - Math.exp(-dt / 5));
     if (this.#ritmo === null) return;
     const cuesta = recorrido.punto(rodado).pendiente;
+    if (enMarcha && velocidad > 1.2) this.#visitas.rodar(dt);
     if (enMarcha && velocidad > 1.2 && !cerrado) this.#llamar(dt, rodado, recorrido);
     if (enMarcha) this.#avisar();
     this.#moverGrupeta(dt, enMarcha, cuesta);
@@ -118,7 +127,8 @@ export class Compania {
       uno.delante += uno.metros - velocidad * dt;
       const lado = this.#carril(uno, conFantasma);
       uno.lado += entre(lado - uno.lado, -dt * 0.9, dt * 0.9);
-      if (uno.papel === 'regala') this.#regalar(uno);
+      if (DE_VISITA.includes(uno.papel)) this.#visitas.avanzar(dt, uno, { rodado, velocidad, ritmo: this.#ritmo, enMarcha, callado: cerrado, recorrido, conFantasma, esfuerzo, pedaleado });
+      else if (uno.papel === 'regala') this.#regalar(uno);
       else this.#quizaHable(uno, cuesta, velocidad);
     }
     this.gente = this.gente.filter((uno) => this.#sigue(uno, rodado, recorrido));
@@ -129,6 +139,10 @@ export class Compania {
   #llamar(dt, rodado, recorrido) {
     // De uno en uno. Con la grupeta sí puede pasar alguien a toda mecha
     if (this.gente.some((u) => u.papel !== 'grupeta')) return;
+    if (!this.gente.length && !this.#esfuerzo?.yaViene && rodado > DETRAS + 5 && rodado < recorrido.largo - 300) {
+      const visita = this.#visitas.toca(this.#esfuerzo);
+      if (visita) { this.#poner(visita, -DETRAS, 0); return; }
+    }
     this.#espera -= dt * this.#prisa;
     if (this.#espera > 0 || this.#esfuerzo?.yaViene) return;
     this.#espera = this.#entre(DESCANSO);
@@ -247,6 +261,7 @@ export class Compania {
       if (llevado.discuten) return Math.max(0, tuya + entre((EL_TANDEM.hueco - llevado.delante) * 0.5, -2.5, 2.5));
       return Math.max(0.9, v * (0.55 + 0.2 * suave(60, 15, llevado.delante)));
     }
+    if (DE_VISITA.includes(papel)) return this.#visitas.meta(uno, tuya, v);
     if (papel === 'regala') {
       if (uno.seVa) return v + 3.5;
       return uno.junto || Math.abs(delante - A_TU_LADO) < 6 ? Math.max(0, tuya + entre((A_TU_LADO - delante) * 0.6, -2.5, 2.5)) : v + 4.5;
@@ -399,7 +414,7 @@ export class Compania {
       const [x, y, z] = recorrido.junto(m, uno.lado * entre(1 - (Math.abs(p.curvatura) - 0.03) * 12, 0.5, 1));
       uno.reloj += dt;
       const deja = p.pendiente < -4 || uno.papel === 'parado';
-      const fuerte = ['pro', 'peloton', 'regala'].includes(uno.papel);
+      const fuerte = ['pro', 'peloton', 'regala', 'famoso'].includes(uno.papel) || Boolean(uno.pique);
       const vatios = deja ? 0 : fuerte ? 320 : 190;
       Object.assign(uno, {
         x, y, z, rumbo: p.rumbo, cuesta: Math.atan(p.pendiente / 100), inclinacion: entre(Math.atan((uno.velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5), giro: entre(p.curvatura * 21, -1, 1),

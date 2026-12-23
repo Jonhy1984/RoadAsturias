@@ -1,5 +1,5 @@
 // Los que están parados en la cuneta, de pie junto a su bici: con el pinchazo, el móvil, el mapa, el bocata o la cámara.
-// Y el que, rodando, te da algo. Se cambia de postura el mismo muñeco que pedalea, justo después de moverlo.
+// Y el que, rodando a tu lado, te da algo o te cuenta su vida. Se cambia de postura el mismo muñeco que pedalea, justo después de moverlo.
 import * as T from '../terceros/three.module.min.js';
 import { apuntar, doblar, HOMBRO, INGLE, LARGO } from './ciclista.js';
 
@@ -68,13 +68,28 @@ export function enLaCuneta({ bici, cuerpo, pelvis, tronco, cabeza, lados }, pose
   }
 }
 
-/** El que va rodando a tu izquierda te alarga la mano derecha, con lo que lleve en ella. */
-export function alargarLaMano({ tronco, lados }) {
+/** El brazo derecho, hasta donde esté la mano. */
+function estirar({ tronco, lados }) {
   const { lado, brazo, antebrazo, mano } = lados[1];
-  mano.position.set(-0.68, 1.16, 0.16);
-  mano.quaternion.identity();
   const hombro = V(HOMBRO.x * lado, HOMBRO.y, HOMBRO.z).applyMatrix4(tronco.matrix);
   const codo = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, V(0, -1, -0.2));
   apuntar(brazo, hombro, codo);
   apuntar(antebrazo, codo, mano.position);
+}
+
+/** El que va rodando a tu izquierda te alarga la mano derecha, con lo que lleve en ella. */
+export function alargarLaMano(molde) {
+  const { mano } = molde.lados[1];
+  mano.position.set(-0.68, 1.16, 0.16);
+  mano.quaternion.identity();
+  estirar(molde);
+}
+
+/** El que va a tu izquierda te mira y te lo cuenta con la mano. @param cuanto de 0, a lo suyo, a 1 */
+export function contarte(molde, cuanto, t) {
+  const { mano } = molde.lados[1];
+  molde.cabeza.rotation.y -= 0.95 * cuanto;
+  mano.position.lerp(V(-0.42 + 0.1 * Math.sin(t * 5.3), 1.2 + 0.13 * Math.sin(t * 7.1), 0.34 + 0.05 * Math.sin(t * 3.7)), cuanto);
+  mano.quaternion.slerp(new T.Quaternion(), cuanto);
+  estirar(molde);
 }
