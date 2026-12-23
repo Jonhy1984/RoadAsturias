@@ -57,8 +57,8 @@ function pintarFtp() {
   $('ftp').value = ftp ?? '';
   $('ftp').removeAttribute('aria-invalid');
   $('ftp-nota').textContent = sinElegir ? 'Di antes quién va a rodar, en la portada.' : ftp
-    ? 'Se queda guardado solo en este ordenador.'
-    : 'Ponlo y verás los vatios de cada bloque. Se queda solo en este ordenador.';
+    ? 'Se queda guardado en este ordenador.'
+    : 'Ponlo y verás los vatios de cada bloque. Se queda en este ordenador.';
 }
 
 $('ftp').addEventListener('input', () => {
