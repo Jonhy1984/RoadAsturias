@@ -7,6 +7,7 @@ import { CASA } from './frases/casa.js';
 import { CUADRILLAS } from './frases/cuadrillas.js';
 import { PROS } from './frases/pros.js';
 
+export { AHORA } from './frases/ahora.js';
 export { DICHOS } from './frases/dichos.js';
 export { ESCAPADO, PELOTON, RESPUESTAS } from './frases/escenas.js';
 

@@ -44,7 +44,8 @@ const esperar = (p, papel, metros) => p.evaluate(async ([cual, cerca]) => {
   for (let i = 0; i < 90000; i += 1) {
     const uno = compania.gente.find((u) => u.papel === cual);
     if (uno && Math.abs(uno.delante) < cerca) return uno.quien.nombre;
-    compania.avanzar(0.05, datos);
+    // Se va probando por dos kilómetros: en un mismo sitio podría no haber cuneta
+    compania.avanzar(0.05, { ...datos, rodado: datos.rodado + ((i * 0.05 * datos.velocidad) % 2000) });
   }
   return null;
 }, [papel, metros]);
@@ -95,6 +96,18 @@ try {
   assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('roadasturias.compania')).pro.length) >= 1);
   await parar(p);
   paso('Al salir de la carretera se quedan allí, y el programa recuerda lo que ya dijeron');
+
+  // Con un entreno, lo que pide el tramo llega a la carretera
+  await p.click('#elegir');
+  await p.click('#entrenos-posibles button');
+  await p.click('#ir-carretera');
+  await p.waitForSelector('body.en-ruta', { timeout: 60000 });
+  await p.click('#empezar');
+  await p.waitForFunction(async () => {
+    const { esfuerzo } = await import('./js/en-ruta.js');
+    return esfuerzo.conEntreno && esfuerzo.objetivo > 0 && esfuerzo.bloque && esfuerzo.zona >= 1;
+  }, null, { timeout: 60000 });
+  paso('Con un entreno puesto, se sabe qué pide el tramo y en qué zona');
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

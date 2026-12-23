@@ -2,6 +2,7 @@
 import { anotar, medidas, rodada, ruta } from './app.js';
 import { Compania } from './compania/compania.js';
 import { Memoria } from './compania/memoria.js';
+import { Esfuerzo } from './esfuerzo.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual } from './perfiles/almacen.js';
@@ -15,6 +16,8 @@ const mapa = new Minimapa($('minimapa'));
 const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
 /** También la usa pruebas/compania.mjs. */
 export const compania = new Compania({ memoria: new Memoria({ almacen: globalThis.localStorage }), decir: (uno, frase) => vineta.decir(uno, uno.quien.nombre, frase) });
+/** Cómo vas de esfuerzo. */
+export const esfuerzo = new Esfuerzo();
 const SOBRE_LA_CABEZA = 1.95; // metros del suelo al pico de la viñeta
 let vista = null;
 let abierta = false;
@@ -79,7 +82,7 @@ function seguirCamino(m, ms) {
 function acompanar(dt, rodado, enMarcha, conFantasma) {
   const { recorrido } = vista;
   const { libre, recorrido: camino } = ruta.elegida;
-  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma });
+  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma, esfuerzo });
   rodada.rebufo = compania.rebufo;
   // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
   const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);
@@ -107,6 +110,7 @@ function imagen(ahora) {
   sitioPintado = rodado;
   const { vatios = 0, cadencia = 0 } = datos;
   const dt = Math.min(ms / 1000, 0.1);
+  if (datos.estado === 'en marcha') esfuerzo.actualizar(dt, { vatios, ftp, plan: datos.plan });
   const carrera = ruta.fantasma.carrera(performance.now(), rodada.metros);
   // Lejos no se ve, y detrás solo si está cerca
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;

@@ -1,7 +1,7 @@
 // Quién anda por la carretera contigo: cuándo sale cada uno, por dónde va, cuándo habla y cuánto aire te quita. Solo cuentas, sin pantalla.
 // Cada uno va a su ritmo comparado con el tuyo, así que hay a quien pasar y quien te pase tanto a 8 por hora como a 50.
 import { loQueDura } from '../ruta/vineta.js';
-import { DICHOS, ESCAPADO, FRASES, PELOTON, RESPUESTAS } from './frases.js';
+import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, RESPUESTAS } from './frases.js';
 import { PERSONAJES } from './personajes.js';
 
 const entre = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -16,6 +16,10 @@ const CERCA = 120; // y subiendo despacio, que si no se tarda un siglo en llegar
 const DETRAS = 110; // y por detrás
 const PENDIENTE = 4; // % desde el que valen las frases de cuesta
 const UN_DICHO = 0.12; // parte de las veces que uno de casa suelta un dicho
+// Según tu esfuerzo. PRISA: por zonas, de la 0 (no se sabe) a la 7, lo deprisa que pasa el tiempo entre uno y otro, y entre frase y frase
+const PRISA = [1, 1.3, 1.1, 0.8, 0.45, 0.25, 0.2, 0.2];
+const A_TONO = { recupera: 0.6, suave: 0.3, fuerte: 0.6 }; // parte de las veces que hablan de cómo vas. A tope, siempre
+const A_TOPE_SALEN = ['pro', 'gallo', 'globero', 'parado']; // a tope no se está para compañía larga
 const A_DOS = 0.4; // y de las que en la grupeta se contestan
 /** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón. */
 const TURNOS = { globero: 29, pro: 22, gallo: 13, grupeta: 12, parado: 11, tandem: 6, fuga: 7 };
@@ -58,6 +62,8 @@ export class Compania {
   #espera;
   #ritmo = null; // tu velocidad de los últimos segundos
   #juntos = null; // la grupeta: { llegan: si ya los has cogido, queda, charla, seVan }
+  #esfuerzo = null;
+  #avisado = false;
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
 
   /**
@@ -73,6 +79,8 @@ export class Compania {
 
   get rebufo() { return rebufoDe(this.gente); }
 
+  get #prisa() { return PRISA[this.#esfuerzo?.zona ?? 0]; }
+
   #entre([a, b]) { return a + (b - a) * this.#azar(); }
 
   /** Fuera todos: se ha saltado a otro sitio. */
@@ -84,14 +92,16 @@ export class Compania {
   }
 
   /**
-   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma }} rodado: tu metro del recorrido; conFantasma: si va a tu lado
+   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, esfuerzo }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; esfuerzo: un Esfuerzo
    */
-  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false }) {
+  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, esfuerzo = null }) {
+    this.#esfuerzo = esfuerzo;
     // Parado o en pausa, los demás siguen a lo que ibas tú
     if (enMarcha && velocidad > 1.2) this.#ritmo = this.#ritmo === null ? velocidad : this.#ritmo + (velocidad - this.#ritmo) * (1 - Math.exp(-dt / 5));
     if (this.#ritmo === null) return;
     const cuesta = recorrido.punto(rodado).pendiente;
     if (enMarcha && velocidad > 1.2) this.#llamar(dt, rodado, recorrido);
+    if (enMarcha) this.#avisar();
     this.#moverGrupeta(dt, enMarcha, cuesta);
     this.#seguirCharla(dt);
     for (const uno of this.gente) {
@@ -111,10 +121,10 @@ export class Compania {
   #llamar(dt, rodado, recorrido) {
     // De uno en uno. Con la grupeta sí puede pasar alguien a toda mecha
     if (this.gente.some((u) => u.papel !== 'grupeta')) return;
-    this.#espera -= dt;
-    if (this.#espera > 0) return;
+    this.#espera -= dt * this.#prisa;
+    if (this.#espera > 0 || this.#esfuerzo?.yaViene) return;
     this.#espera = this.#entre(DESCANSO);
-    const turnos = Object.entries(TURNOS).filter(([papel]) => !this.#juntos || papel === 'pro' || papel === 'gallo');
+    const turnos = Object.entries(TURNOS).filter(([papel]) => (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
     let bola = this.#azar() * turnos.reduce((n, [, t]) => n + t, 0);
     const [papel] = turnos.find(([, t]) => (bola -= t) <= 0) ?? turnos[0];
     const porDetras = POR_DETRAS.includes(papel);
@@ -236,7 +246,9 @@ export class Compania {
     }
     if (papel === 'tandem') {
       if (delante > EL_TANDEM.hueco + 3) return;
-      uno.hablo = uno.discuten = true;
+      uno.hablo = true;
+      if (this.#esfuerzo?.aTope) return;
+      uno.discuten = true;
       this.#conversar([uno, uno.pareja], 'tandem');
       return;
     }
@@ -247,11 +259,39 @@ export class Compania {
     this.#decir(uno, uno.escapado ? this.#memoria.sacar('escapado', ESCAPADO) : this.#frase(uno, cuesta));
   }
 
+  /** A lo que toca: { recupera, suave, fuerte } o null. */
+  get #tono() {
+    const e = this.#esfuerzo;
+    return !e ? null : e.recupera ? 'recupera' : e.fuerte ? 'fuerte' : e.suave ? 'suave' : null;
+  }
+
   #frase({ quien, papel }, cuesta) {
+    const tono = this.#tono;
+    if (tono && (this.#esfuerzo.aTope || this.#azar() < A_TONO[tono])) {
+      const quienes = papel === 'pro' ? 'pros' : papel === 'parado' && tono === 'fuerte' ? 'parados' : 'casa';
+      return this.#memoria.sacar(`ahora, ${tono}, ${quienes}`, AHORA[tono][quienes]);
+    }
     if (papel !== 'pro' && this.#azar() < UN_DICHO) return this.#memoria.sacar('dichos', Object.values(DICHOS).flat());
     const { siempre, cuesta: deCuesta } = FRASES[quien.nombre];
     // Subiendo, la mitad de las veces algo de la cuesta. Cada montón lleva su cuenta
     return cuesta > PENDIENTE && this.#azar() < 0.5 ? this.#memoria.sacar(`${quien.nombre}, cuesta`, deCuesta) : this.#memoria.sacar(quien.nombre, siempre);
+  }
+
+  /** Con entreno, si va alguien cerca, avisa de que llega lo fuerte. Una vez por tramo. */
+  #avisar() {
+    if (!this.#esfuerzo?.yaViene) { this.#avisado = false; return; }
+    if (this.#avisado) return;
+    const uno = this.gente.find((u) => ['grupeta', 'globero', 'gallo', 'tandem'].includes(u.papel) && u.delante > 2 && u.delante < 11);
+    if (!uno) return;
+    this.#avisado = uno.hablo = true;
+    this.#callar();
+    this.#decir(uno, this.#memoria.sacar('ya viene', AHORA.yaViene));
+  }
+
+  /** Corta la conversación a medias. */
+  #callar() {
+    this.#charla = [];
+    for (const u of this.gente) u.discuten = false;
   }
 
   /** Uno dice algo y otro le contesta. @param gente los que pueden hablar */
@@ -268,6 +308,7 @@ export class Compania {
   }
 
   #seguirCharla(dt) {
+    if (this.#esfuerzo?.aTope && this.#charla.length) this.#callar(); // a tope nadie sigue una conversación
     for (const linea of this.#charla) linea.falta -= dt;
     while (this.#charla[0]?.falta <= 0) {
       const { uno, frase } = this.#charla.shift();
@@ -283,11 +324,11 @@ export class Compania {
     if (!j.llegan) j.llegan = pena[0].delante < FORMACION[0][0] + 2;
     if (!j.llegan || !enMarcha || j.seVan) return;
     j.queda -= dt;
-    j.charla -= dt;
+    j.charla -= dt * this.#prisa;
     // Si está pasando otro, callan: que hable quien pasa
     if (j.charla <= 0 && !this.#charla.length && pena.length === this.gente.length) {
       j.charla = this.#entre(CHARLA);
-      if (this.#azar() < A_DOS) this.#conversar(pena, pena[0].quien.grupo);
+      if (!this.#esfuerzo?.fuerte && this.#azar() < A_DOS) this.#conversar(pena, pena[0].quien.grupo);
       else {
         const uno = pena[Math.floor(this.#azar() * pena.length)];
         this.#decir(uno, this.#frase(uno, cuesta));
