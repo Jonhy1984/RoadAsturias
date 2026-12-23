@@ -936,8 +936,10 @@ function praosParaVacas(via, casas) {
   return sitios;
 }
 
-function crearRebanos(via, casas, casco) {
-  return praosParaVacas(via, casas).map(({ s, x, z }, i) => {
+function* crearRebanos(via, casas, casco) {
+  const rebanos = [];
+  for (const [i, { s, x, z }] of praosParaVacas(via, casas).entries()) {
+    yield;
     const rumbo = via.punto(s).rumbo;
     // Todo en coordenadas del mapa: las vacas andan sueltas por el prau
     const p = crearPaisanaje([[x - 5, z + 2, i % 2 === 0], [x + 4, z + 5, false], [x + 1, z - 6, false]], [x + 6.5, z - 2, rumbo + Math.PI], casco);
@@ -954,8 +956,9 @@ function crearRebanos(via, casas, casco) {
       for (const { position } of deCarne) position.y = via.suelo(position.x, position.z);
       p.mover(dt, ciclista);
     };
-    return { grupo: p.grupo, mover, centro: new T.Vector3(x, via.suelo(x, z), z) };
-  });
+    rebanos.push({ grupo: p.grupo, mover, centro: new T.Vector3(x, via.suelo(x, z), z) });
+  }
+  return rebanos;
 }
 
 // ---------- Todo junto ----------
@@ -1043,7 +1046,8 @@ function* armar(via, casco) {
   cielo.scale.setScalar(60000);
   // El escanciador gigante de Nava se mueve, así que va con los del prau
   const nava = via.rotondas.find((r) => r.nombre === 'Nava');
-  const rebanos = [...crearRebanos(via, casas, casco), ...(nava ? [crearEscanciador(nava, via.punto(nava.s[0]).rumbo)] : [])];
+  const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
+  if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
   const estatuas = [];
   for (const r of via.rotondas) {

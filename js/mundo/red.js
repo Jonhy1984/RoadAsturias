@@ -3,11 +3,11 @@
 // carreteras/red/red.json lo escribe herramientas/red.mjs leyendo todas las fichas. Lleva una lista de caminos:
 //   { de, a, metros, sube, baja, rotulos: [en «de», en «a»], angulos: [en «de», en «a»], pasa, fichas: [[archivo, sDe, sA], …] }
 //   «sube» y «baja» son los metros de desnivel yendo de «de» a «a». El rótulo es lo que pone la flecha de esa salida, o null.
-//   «pasa» son los sitios que hay por el camino, en orden. El ángulo dice por qué lado sale de la rotonda, o null si ahí no hay rotonda. sDe y sA son los metros de esa ficha en
-//   cada punta: si sDe es mayor, en esa ficha el camino se recorre hacia atrás.
+//   «pasa» son los sitios que hay por el camino, en orden. El ángulo dice por qué lado sale de la rotonda, o null si ahí no hay rotonda. sDe y sA son los metros de esa ficha en cada punta: si sDe es mayor, en esa ficha el camino se recorre hacia atrás.
 import { COGER } from './recorrido.js';
 
-const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** De un ángulo cualquiera, el giro. Volver casi por donde se vino es siempre por la izquierda, que es como se hace en una rotonda. */
+const giroDe = (a) => { const giro = Math.atan2(Math.sin(a), Math.cos(a)); return giro > 2.8 ? giro - Math.PI * 2 : giro; };
 
 /** Los tramos entre rotondas de una carretera: [{ nombre, s, rotonda }, { nombre, s, rotonda }]. */
 export function tramosDe(via) {
@@ -30,6 +30,26 @@ export function tramosDe(via) {
   if (vuelta) poner({ nombre: rotondas[cierra].nombre, s: via.largo - COGER, rotonda: rotondas[cierra] });
   return tramos;
 }
+
+/**
+ * De dónde se puede salir a rodar libre: [cómo se llama, a qué rotonda se llega, por qué carretera, cuántos metros antes].
+ * La carretera por la que se llega es la más recta y llana.
+ */
+export const SALIDAS = [
+  ['Gijón', 'El Molinón', 'Escalera 1', Infinity],
+  ['La Villa', 'La Villa', 'La Campa', 1000],
+  ['Avilés', 'Avilés', 'Gijón', 1000],
+  ['La Pola', 'La Pola', 'Gijón', 1000],
+  ['Langreo', 'Langreo', 'Santo Emiliano', 1000],
+  ['Arriondas', 'Arriondas', 'La Pola', 1000],
+  ['Pola de Lena', 'Pola de Lena', 'Mieres', 1000],
+];
+
+/** El primer puerto que se sube, sin lo de «Alto de». */
+export const alto = (pasa) => { const puerto = pasa.find((n) => n.startsWith('Alto ')); return puerto && corto(puerto); };
+
+/** «Alto de la Colladiella» se queda en «La Colladiella». */
+const corto = (n) => n.replace(/^Alto (de )?/, '').replace(/^l/, 'L');
 
 export class Red {
   constructor({ caminos }) { this.caminos = caminos; }
@@ -59,16 +79,22 @@ export class Red {
         metros: camino.metros,
         pasa: vuelve ? [...camino.pasa].reverse() : camino.pasa,
         sube: vuelve ? camino.baja : camino.sube,
-        giro: atras ? -Math.PI : Number.isFinite(angulo) && Number.isFinite(entrada) ? derecho(angulo - entrada - Math.PI) : 0,
+        giro: atras ? -Math.PI : Number.isFinite(angulo) && Number.isFinite(entrada) ? giroDe(angulo - entrada - Math.PI) : 0,
       };
     }));
     // Lo que pone la flecha; si hay varios caminos por esa salida, lo que los distinga
-    const nombres = lista.map(({ rotulo, destino, pasa }) => [rotulo, destino, pasa.find((n) => n.startsWith('Alto '))?.replace(/^Alto (de )?/, '').replace(/^l/, 'L'), pasa[0]]);
+    const nombres = lista.map(({ rotulo, destino, pasa }) => [rotulo, destino, alto(pasa), pasa[0] && corto(pasa[0])]);
     lista.forEach((o, i) => {
       const suyo = nombres[i].findIndex((n, k) => n && nombres.every((otros, j) => j === i || otros[k] !== n));
       o.nombre = o.atras ? 'Dar la vuelta' : nombres[i][suyo] ?? o.destino;
     });
     return lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
+  }
+
+  /** Una de las SALIDAS, como opción: el final de una carretera, para llegar a la rotonda y elegir allí. */
+  salida([, sitio, desde, ultimos]) {
+    const sale = this.opciones(sitio).find((o) => o.nombre === desde);
+    return { ...sale, vuelve: !sale.vuelve, destino: sitio, ultimos: Math.min(ultimos, sale.metros), pasa: [] };
   }
 
   /** Lo que se hace si no se dice nada: seguir por la misma ficha o, si se acaba, lo más recto. */

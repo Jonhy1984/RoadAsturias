@@ -1,0 +1,145 @@
+// Prueba rodar libre en Chromium: salir, elegir en las rotondas y pasar de una carretera a otra.
+// Uso: node pruebas/libre.mjs [carpeta para capturas]
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { parar, ponerFalsos } from './falsos.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
+const raiz = new URL('..', import.meta.url).pathname;
+const capturas = process.argv[2];
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const servidor = createServer(async (peticion, respuesta) => {
+  const ruta = new URL(peticion.url, 'http://x').pathname;
+  try {
+    respuesta.writeHead(200, { 'content-type': tipos[extname(ruta) || '.html'] ?? 'application/octet-stream' }).end(await readFile(join(raiz, ruta === '/' ? 'index.html' : ruta)));
+  } catch { respuesta.writeHead(404).end(); }
+}).listen(0);
+const navegador = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const errores = [];
+async function abrir({ falsos = true, ...opciones } = {}) {
+  const p = await (await navegador.newContext({ viewport: { width: 1920, height: 950 }, ...opciones })).newPage();
+  p.on('pageerror', (e) => errores.push(e.message));
+  if (falsos) await p.addInitScript(ponerFalsos);
+  await p.addInitScript(() => localStorage.setItem('roadasturias.ftp', '200')); // inventado, para la prueba
+  await p.goto(`http://localhost:${servidor.address().port}/`);
+  return p;
+}
+const texto = (p, id, esperado, timeout = 5000) =>
+  p.waitForFunction(([i, e]) => new RegExp(e).test(document.getElementById(i).textContent), [id, esperado], { timeout })
+    .catch(async () => assert.fail(`#${id}: esperaba /${esperado}/, hay «${await p.textContent(`#${id}`)}»\n${(await p.textContent('#registro')).split('\n').slice(-15).join('\n')}`));
+const conectar = async (p) => {
+  for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
+};
+const elegir = async (p, desde) => {
+  await p.click('#elegir-ruta');
+  await p.click('#rutas-posibles button:has(strong:text-is("Rodar libre"))');
+  await p.waitForSelector('#ruta:not([hidden])');
+  if (desde) {
+    await p.selectOption('#ruta-desde', { label: desde });
+    await p.waitForSelector('#ruta-desde:not([disabled])');
+  }
+};
+/** Pone la salida en ese metro, para no tener que rodarlos todos. */
+const saltar = (p, metros) => p.evaluate(async (m) => { (await import('./js/app.js')).rodada.metros = m; }, metros);
+const marcada = (p) => p.textContent('#cruce button[aria-pressed=true] strong');
+const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
+const paso = (nombre) => console.log(`✓ ${nombre}`);
+
+const pruebas = [
+  async () => {
+    const p = await abrir();
+    await conectar(p);
+    await elegir(p, 'La Villa');
+    assert.equal(await p.locator('#ruta-desde option').count(), 7);
+    assert.equal(await p.isVisible('#cruce'), false);
+    await p.click('#empezar');
+    await texto(p, 'cruce-titulo', 'La Villa, a 1,0 km|La Villa, a \\d+ m');
+    await foto(p, 'cruce');
+    const nombres = await p.locator('#cruce button strong').allTextContents();
+    assert.ok(nombres.includes('Gijón') && nombres.includes('La Campa') && !nombres.includes('Dar la vuelta'), nombres.join());
+    for (let i = 0; i < 8; i += 1) await p.keyboard.press('ArrowLeft');
+    assert.equal(await marcada(p), nombres[0]);
+    await p.keyboard.press('ArrowRight');
+    assert.equal(await marcada(p), nombres[1]);
+    await p.click('#cruce button:has(strong:text-is("Gijón"))');
+    assert.equal(await marcada(p), 'Gijón');
+    paso('A un kilómetro de la rotonda se pregunta, y se elige con las flechas o con el ratón');
+    await p.waitForTimeout(1500);
+    await saltar(p, 860);
+    await texto(p, 'cruce-titulo', 'En La Villa: Gijón');
+    assert.equal(await p.locator('#cruce button').count(), 0);
+    await saltar(p, 1200);
+    await texto(p, 'ruta-hacia', 'hacia El Molinón');
+    await p.waitForSelector('#cruce', { state: 'hidden' });
+    // Subiendo al Pedroso el rodillo tiene que notar la cuesta, sin saltos
+    await saltar(p, 5500);
+    await p.waitForFunction(() => falso.cuesta > 2.5, null, { timeout: 15000 });
+    const cuestas = (await p.evaluate(() => falso.ordenes)).filter((o) => o.codigo === 17);
+    for (let i = 1; i < cuestas.length; i += 1) assert.ok(cuestas[i].cuesta - cuestas[i - 1].cuesta <= 1.1, `salto de ${cuestas[i - 1].cuesta} a ${cuestas[i].cuesta}`);
+    await parar(p);
+    const [ficha] = await p.evaluate(async () => (await import('./js/salidas/almacen.js')).listar());
+    assert.equal(ficha.ruta, 'Rodar libre');
+    paso('Se va por la carretera elegida, el rodillo nota sus cuestas y la salida se guarda');
+    // Y otra vez desde el principio
+    await p.click('#empezar');
+    await texto(p, 'cruce-titulo', 'La Villa, a');
+    await parar(p);
+    await p.selectOption('#ruta-desde', { label: 'Arriondas' });
+    await texto(p, 'ruta-hacia', 'hacia Arriondas');
+    paso('Al volver a empezar se sale otra vez de la salida, y se puede cambiar de sitio');
+    await p.close();
+  },
+  async () => {
+    const p = await abrir({ falsos: false, viewport: { width: 1280, height: 720 } });
+    await p.click('#simular');
+    await elegir(p);
+    await p.click('#ir-carretera');
+    await p.waitForSelector('body.en-ruta', { timeout: 60000 });
+    await p.click('#empezar');
+    await saltar(p, 700);
+    await p.click('#cruce button:has(strong:text-is("Avilés"))');
+    await p.waitForTimeout(1000);
+    await foto(p, 'cruce_en_la_carretera');
+    // Se llega sin haber dado tiempo a montarla: se avisa, y se sigue rodando
+    await saltar(p, 2100);
+    await texto(p, 'cruce-titulo', 'En El Molinón: Avilés');
+    await saltar(p, 2230);
+    await p.waitForSelector('#carretera-espera', { timeout: 20000 });
+    await p.waitForSelector('#carretera-espera', { state: 'hidden', timeout: 60000 });
+    assert.equal(await p.isVisible('body.en-ruta #carretera'), true);
+    await foto(p, 'otra_carretera');
+    await parar(p);
+    await p.click('#salir-carretera');
+    paso('Se pasa de una carretera a otra sin salir del paisaje');
+    await p.close();
+  },
+  async () => {
+    const p = await abrir({ falsos: false, viewport: { width: 390, height: 844 } });
+    await p.click('#simular');
+    await elegir(p, 'Langreo');
+    await p.click('#empezar');
+    await p.waitForSelector('#cruce button');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await foto(p, 'cruce_movil');
+    // Sin internet se sigue por la que haya
+    await p.context().setOffline(true);
+    await p.click('#cruce button >> nth=0');
+    await p.waitForTimeout(1500);
+    await saltar(p, 870);
+    await texto(p, 'cruce-titulo', 'En Langreo: ');
+    await p.context().setOffline(false);
+    paso('Cabe en el móvil, y sin internet no se queda parado');
+    await p.close();
+  },
+];
+
+try {
+  await Promise.all(pruebas.map((prueba) => prueba()));
+  assert.deepEqual(errores, []);
+} finally {
+  await navegador.close();
+  servidor.close();
+}

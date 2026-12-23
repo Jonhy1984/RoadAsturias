@@ -3,15 +3,19 @@ import { Seguir } from '../cuestas/seguir.js';
 import { LIMITE } from '../cuestas/dureza.js';
 import { cargarCarretera } from '../mundo/carretera.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { Red, SALIDAS } from '../mundo/red.js';
 import { RUTAS } from '../mundo/rutas.js';
 import { hacia, silueta } from './camino.js';
+import { Cruce } from './cruce.js';
+import { Libre } from './libre.js';
 
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d + 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
+const LIBRE = 'Rodar libre';
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 export class Ruta {
-  /** La elegida: { nombre, via, recorrido }, o null. */
+  /** La elegida: { nombre, via, recorrido } o, rodando libre, { nombre, libre }. Si no hay, null. */
   elegida = null;
   /** En qué metro del recorrido se empieza. */
   inicio = 0;
@@ -20,6 +24,10 @@ export class Ruta {
   #parado = null; // metro del recorrido en el que se le dio a Parar
   #medida = null; // el kilómetro que se está midiendo, para el informe
   #ultimo = 0;
+  #perfil = null; // de qué es el perfil que está dibujado
+  #cruce;
+  #red = null;
+  #salida = 0; // cuál de las SALIDAS, rodando libre
   #registrar;
   #alCambiar;
 
@@ -30,43 +38,105 @@ export class Ruta {
     $('cambiar-ruta').addEventListener('click', () => this.#abrirLista());
     $('quitar-ruta').addEventListener('click', () => { this.elegida = null; alCambiar(); });
     $('cerrar-rutas').addEventListener('click', () => $('lista-rutas').close());
-    $('ruta-desde').addEventListener('change', () => { this.inicio = Number($('ruta-desde').value); this.#parado = null; alCambiar(); });
+    $('ruta-desde').addEventListener('change', () => {
+      const valor = Number($('ruta-desde').value);
+      if (this.elegida.libre) { this.#salirLibre(valor); return; }
+      this.inicio = valor;
+      this.#parado = null;
+      alCambiar();
+    });
+    this.#cruce = new Cruce({
+      marcar: (cual) => { this.elegida.libre.marcar(cual); alCambiar(); },
+      mover: (pasos) => { this.elegida.libre.mover(pasos); alCambiar(); },
+    });
   }
 
   // ---------- Antes ----------
 
   #abrirLista() {
     escribir('rutas-aviso', '');
-    $('rutas-posibles').replaceChildren(...RUTAS.map((ruta) => {
-      const boton = document.createElement('button');
-      boton.type = 'button';
+    const boton = (titulo, explica, alPulsar) => {
+      const b = document.createElement('button');
+      b.type = 'button';
       const nombre = document.createElement('strong');
-      nombre.textContent = ruta.nombre;
+      nombre.textContent = titulo;
       const datos = document.createElement('small');
-      datos.textContent = `${ruta.hasta}. ${ruta.km} km, ${ruta.como ?? 'ida y vuelta'}. ${ruta.alto}`;
-      boton.append(nombre, datos);
-      boton.addEventListener('click', () => this.#elegir(ruta));
+      datos.textContent = explica;
+      b.append(nombre, datos);
+      b.addEventListener('click', alPulsar);
       const fila = document.createElement('li');
-      fila.append(boton);
+      fila.append(b);
       return fila;
-    }));
+    };
+    $('rutas-posibles').replaceChildren(
+      boton(LIBRE, 'Sales de donde quieras y en cada rotonda eliges por dónde seguir. Todas las carreteras están unidas.', () => this.#elegirLibre()),
+      ...RUTAS.map((ruta) => boton(ruta.nombre, `${ruta.hasta}. ${ruta.km} km, ${ruta.como ?? 'ida y vuelta'}. ${ruta.alto}`, () => this.#elegir(ruta))),
+    );
     if (!$('lista-rutas').open) $('lista-rutas').showModal();
   }
 
-  async #elegir({ nombre, archivo }) {
+  #elegir({ nombre, archivo }) {
+    return this.#traer(nombre, archivo, async () => {
+      const via = await cargarCarretera(archivo);
+      this.elegida = { nombre, archivo, via, recorrido: new Recorrido(via) };
+      this.inicio = 0;
+      this.#parado = null;
+      this.#dibujar();
+    });
+  }
+
+  #elegirLibre() {
+    return this.#traer(LIBRE, LIBRE, async () => {
+      // «no-cache»: que no se quede con la red de antes de añadir una carretera
+      const respuesta = await fetch('carreteras/red/red.json', { cache: 'no-cache' });
+      if (!respuesta.ok) throw new Error(`No se pudo descargar la red (${respuesta.status})`);
+      this.#red = new Red(await respuesta.json());
+      await this.#ponerLibre(SALIDAS[0]);
+      $('ruta-desde').replaceChildren(...SALIDAS.map(([sitio], i) => new Option(sitio, i)));
+      $('ruta-desde').value = '0';
+    });
+  }
+
+  async #ponerLibre(salida) {
+    const libre = new Libre(this.#red, { cargar: cargarCarretera, registrar: this.#registrar });
+    await libre.preparar(this.#red.salida(salida));
+    if (this.#rodando) return; // se ha empezado mientras se traía: ya no se cambia
+    this.elegida = { nombre: LIBRE, libre, get recorrido() { return libre.camino; } };
+    this.inicio = 0;
+    this.#parado = null;
+    escribir('ruta-nombre', LIBRE);
+  }
+
+  /** Cambia de punto de salida. */
+  async #salirLibre(cual) {
+    const antes = this.#salida;
+    $('ruta-desde').disabled = true;
+    escribir('ruta-pega', `Trayendo ${SALIDAS[cual][0]}…`);
+    try {
+      await this.#ponerLibre(SALIDAS[cual]);
+      this.#salida = cual;
+      escribir('ruta-pega', '');
+    } catch (error) {
+      this.#registrar(`Rodar libre: ${error.message}`);
+      escribir('ruta-pega', `No he podido traer ${SALIDAS[cual][0]}. Mira si hay internet y prueba otra vez.`);
+      $('ruta-desde').value = antes;
+    }
+    $('ruta-desde').disabled = false;
+    this.#alCambiar();
+  }
+
+  /** Trae lo elegido en la lista y la cierra. Si no se puede, lo dice y deja elegir otra vez. */
+  async #traer(nombre, apunte, hacer) {
     const botones = $('rutas-posibles').querySelectorAll('button');
     for (const b of botones) b.disabled = true;
     escribir('rutas-aviso', `Trayendo ${nombre}…`);
     try {
-      const via = await cargarCarretera(archivo);
-      const recorrido = new Recorrido(via);
-      this.elegida = { nombre, archivo, via, recorrido };
-      this.inicio = 0;
-      this.#parado = null;
-      this.#dibujar();
+      await hacer();
+      this.#salida = 0;
+      escribir('ruta-pega', '');
       $('lista-rutas').close();
     } catch (error) {
-      this.#registrar(`Ruta ${archivo}: ${error.message}`);
+      this.#registrar(`Ruta ${apunte}: ${error.message}`);
       escribir('rutas-aviso', `No he podido traer ${nombre}. Mira si hay internet y prueba otra vez.`);
       for (const b of botones) b.disabled = false;
     }
@@ -76,7 +146,11 @@ export class Ruta {
   // ---------- Por dónde se va ----------
 
   /** Metro del recorrido en el que se está. Al acabar la vuelta se empieza otra. Sin rodar, donde se paró o la salida. */
-  sitio(metros) { return this.#rodando ? (this.inicio + metros) % this.elegida.recorrido.largo : this.#parado ?? this.inicio; }
+  sitio(metros) {
+    if (!this.#rodando) return this.#parado ?? this.inicio;
+    const { libre, recorrido } = this.elegida;
+    return libre ? Math.min(metros, recorrido.largo) : (this.inicio + metros) % recorrido.largo;
+  }
 
   punto(metros) { return this.elegida.recorrido.punto(this.sitio(metros)); }
 
@@ -93,16 +167,19 @@ export class Ruta {
 
   /** @param conEntreno en el rodillo manda el entreno, y la cuesta solo cambia la velocidad */
   empezar(ahora, { conEntreno }) {
+    this.elegida.libre?.volver();
     this.#rodando = true;
     this.#seguir = conEntreno ? null : new Seguir();
     this.#medida = null;
     this.#ultimo = ahora;
-    this.#registrar(`Ruta «${this.elegida.nombre}», desde el km ${conComa(this.inicio / 1000)}${conEntreno ? ', con entreno' : ''}`);
+    const desde = this.elegida.libre ? SALIDAS[this.#salida][0] : `el km ${conComa(this.inicio / 1000)}`;
+    this.#registrar(`Ruta «${this.elegida.nombre}», desde ${desde}${conEntreno ? ', con entreno' : ''}`);
   }
 
   /** datos: los mismos que las cuestas de prueba */
   actualizar(ahora, datos) {
     if (!this.#rodando) return;
+    this.elegida.libre?.avanzar(datos.metros);
     const { pendiente } = this.punto(datos.metros);
     this.#seguir?.paso(ahora, { ...datos, pendiente });
     this.#medir(ahora, pendiente, datos);
@@ -146,7 +223,6 @@ export class Ruta {
 
   #dibujar() {
     const { nombre, via, recorrido } = this.elegida;
-    $('ruta-monte').setAttribute('d', silueta(recorrido));
     escribir('ruta-nombre', nombre);
     const { sitios } = via.ficha;
     $('ruta-desde').replaceChildren(...sitios.map(([sitio, s]) => {
@@ -156,13 +232,31 @@ export class Ruta {
     $('ruta-desde').value = '0';
   }
 
+  /** De qué va el dibujo del perfil: la ruta entera o, rodando libre, el tramo hasta la próxima rotonda. */
+  #tramo(m) {
+    const { libre, recorrido } = this.elegida;
+    if (!libre) return { clave: recorrido, inicio: 0, largo: recorrido.largo, hacia: hacia(recorrido, m), datos: `km ${conComa(m / 1000)} de ${conComa(recorrido.largo / 1000)}` };
+    const clave = libre.camino.tramo(m);
+    const { inicio, largo, opcion } = clave;
+    return { clave, inicio, largo, hacia: `hacia ${opcion.destino}`, datos: `quedan ${conComa((inicio + largo - Math.max(m, inicio)) / 1000)} km` };
+  }
+
+  #dibujarPerfil({ clave, inicio, largo }) {
+    if (this.#perfil === clave) return;
+    this.#perfil = clave;
+    const { recorrido } = this.elegida;
+    $('ruta-monte').setAttribute('d', silueta({ largo, punto: (m) => recorrido.punto(inicio + m) }));
+  }
+
   /** datos: { estado, libre, metros, velocidad } */
   pintar({ estado, libre, metros, velocidad }) {
     const { elegida } = this;
     $('elegir-ruta').hidden = !libre;
     $('ruta').hidden = !elegida;
-    if (!elegida) return;
     const rodando = this.#rodando;
+    const { oferta, decidido } = (rodando && elegida?.libre) || {};
+    this.#cruce.pintar(oferta?.aLaVista ? oferta : null, decidido);
+    if (!elegida) return;
     $('cambiar-ruta').hidden = !libre;
     $('quitar-ruta').hidden = !libre;
     $('ruta-antes').hidden = !libre;
@@ -170,10 +264,12 @@ export class Ruta {
     const { recorrido } = elegida;
     const m = this.sitio(metros);
     const p = recorrido.punto(m);
-    $('ruta-hecho').style.width = `${(m / recorrido.largo) * 100}%`;
-    escribir('ruta-datos', `km ${conComa(m / 1000)} de ${conComa(recorrido.largo / 1000)}`);
+    const tramo = this.#tramo(m);
+    this.#dibujarPerfil(tramo);
+    $('ruta-hecho').style.width = `${Math.max(0, (m - tramo.inicio) / tramo.largo) * 100}%`;
+    escribir('ruta-datos', tramo.datos);
     escribir('ruta-altura', conComa(p.y, 0));
-    escribir('ruta-hacia', hacia(recorrido, m));
+    escribir('ruta-hacia', tramo.hacia);
     for (const id of ['ruta-pendiente', 'ruta-cuesta']) escribir(id, conComa(p.pendiente));
     escribir('ruta-velocidad', conComa(rodando ? velocidad * 3.6 : 0, 0));
     const dureza = this.#seguir?.dureza;

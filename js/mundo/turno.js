@@ -4,13 +4,14 @@
 const unRato = () => new Promise((listo) => { setTimeout(listo); });
 
 export class Turno {
-  #ms;
+  /** Lo que se trabaja de un tirón. Se puede cambiar a media obra. */
+  ms;
   #descansar;
   #dejado = false;
 
-  /** @param ms lo que se trabaja de un tirón; descansar, a qué se espera entre un rato y otro */
+  /** @param descansar a qué se espera entre un rato y otro */
   constructor(ms = 60, descansar = unRato) {
-    this.#ms = ms;
+    this.ms = ms;
     this.#descansar = descansar;
   }
 
@@ -25,7 +26,7 @@ export class Turno {
     for (;;) {
       const { done, value } = obra.next();
       if (done) return value;
-      if (performance.now() - desde < this.#ms) continue;
+      if (performance.now() - desde < this.ms) continue;
       avisar(value);
       await this.#descansar();
       if (this.#dejado) throw new Error('obra dejada a medias');

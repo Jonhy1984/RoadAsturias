@@ -32,8 +32,10 @@ export class Camino {
   #poner(pieza) { this.piezas.push({ ...pieza, inicio: this.piezas.length ? this.largo : 0 }); }
 
   #tramo(opcion, archivo, via, corrida) {
-    const [, sale, llega] = fichaDe(opcion, archivo);
-    this.#poner({ tipo: 'tramo', archivo, via, corrida, sale, vuelve: llega < sale, largo: Math.abs(llega - sale) });
+    const [, punta, llega] = fichaDe(opcion, archivo);
+    // En la salida solo se hacen los últimos metros
+    const sale = opcion.ultimos ? llega - Math.sign(llega - punta) * Math.min(opcion.ultimos, Math.abs(llega - punta)) : punta;
+    this.#poner({ tipo: 'tramo', opcion, archivo, via, corrida, sale, vuelve: llega < sale, largo: Math.abs(llega - sale) });
     this.opcion = opcion;
   }
 
@@ -64,6 +66,17 @@ export class Camino {
     poner({ archivo: viene.archivo, via: viene.via, corrida: viene.corrida }, antes, 0, medio);
     poner({ archivo, via, corrida }, luego, medio, luego.largo - medio);
     this.#tramo(opcion, archivo, via, corrida);
+  }
+
+  /** El tramo por el que se va o, en una rotonda, el que viene. */
+  tramo(m) {
+    const desde = this.piezas.indexOf(this.pieza(m));
+    return this.piezas.slice(desde).find((p) => p.tipo === 'tramo');
+  }
+
+  /** Olvida lo que quedó más de «lejos» metros atrás, para no guardar carreteras de más. */
+  olvidar(m, lejos = 500) {
+    while (this.piezas.length > 1 && this.piezas[1].inicio < m - lejos) this.piezas.shift();
   }
 
   pieza(m) { return this.piezas.findLast((p) => m >= p.inicio) ?? this.piezas[0]; }
