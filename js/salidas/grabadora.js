@@ -24,10 +24,10 @@ class Grabacion {
   #guardando = null;
   #cerrojo;
 
-  constructor(ahora, { simulada, ftp, persona, entreno, evento }, partes) {
+  constructor(ahora, { simulada, ftp, persona, entreno, evento, ruta }, partes) {
     this.partes = partes;
     this.empieza = ahora;
-    this.ficha = fichaNueva({ id: crypto.randomUUID(), inicio: Math.round(partes.reloj()), simulada, ftp, persona, entreno, evento });
+    this.ficha = fichaNueva({ id: crypto.randomUUID(), inicio: Math.round(partes.reloj()), simulada, ftp, persona, entreno, evento, ruta });
     this.#ultimoGuardado = ahora;
     // Primero el cerrojo y después la ficha: así nadie la toma por una salida a medias
     this.#cerrojo = partes.cerrar(partes.almacen.cerrojo(this.ficha.id));
@@ -36,7 +36,7 @@ class Grabacion {
 
   tramoNuevo() { this.#tramo += 1; }
 
-  apuntar(ahora, { vatios, cadencia, pulso, fuente, metros, velocidad }) {
+  apuntar(ahora, { vatios, cadencia, pulso, fuente, metros, velocidad, altura }) {
     // El reloj del PC puede saltar al ponerse en hora: solo se usa para el inicio
     const { inicio } = this.ficha;
     const segundo = Math.floor((inicio % 1000 + ahora - this.empieza) / 1000);
@@ -47,7 +47,7 @@ class Grabacion {
       trozo = { n: this.#trozos.length, tramo: this.#tramo, fuente, puntos: [] };
       this.#trozos.push(trozo);
     }
-    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad)]);
+    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad), ...(altura === undefined ? [] : [centesimas(altura)])]);
     this.#sinGuardar.add(trozo);
   }
 
@@ -113,7 +113,7 @@ export class Grabadora {
 
   /**
    * Se llama a menudo, con el cronómetro y lo que se mide ahora mismo.
-   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
+   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, altura?, ruta?: string, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
    */
   seguir(ahora, sesion, medidas) {
     const { estado } = sesion;
