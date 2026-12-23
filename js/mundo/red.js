@@ -53,6 +53,9 @@ export const alto = (pasa) => { const puerto = pasa.find((n) => n.startsWith('Al
 /** «Alto de la Colladiella» se queda en «La Colladiella». */
 const corto = (n) => n.replace(/^Alto del /, 'El ').replace(/^Alto (de )?/, '').replace(/^l/, 'L');
 
+/** «La Granda» y «Granda» se confunden en un cartel, aunque sean dos sitios. */
+const sinArticulo = (n) => n.replace(/^(El|La|Los|Las) /, '');
+
 export class Red {
   constructor({ caminos }) { this.caminos = caminos; }
 
@@ -86,9 +89,12 @@ export class Red {
     }));
     // Lo que pone la flecha; si hay varios caminos por esa salida, lo que los distinga
     const nombres = lista.map(({ rotulo, destino, pasa }) => [rotulo, destino, alto(pasa), pasa[0] && corto(pasa[0])]);
+    const suyos = nombres.map((mios, i) => mios.filter((n, k) => n && nombres.every((otros, j) => j === i || otros[k] !== n)));
+    lista.forEach((o, i) => { o.nombre = o.atras ? 'Dar la vuelta' : suyos[i][0] ?? o.destino; });
+    // Si dos solo se distinguen en el artículo, uno pasa a llamarse por lo siguiente que tenga suyo
     lista.forEach((o, i) => {
-      const suyo = nombres[i].findIndex((n, k) => n && nombres.every((otros, j) => j === i || otros[k] !== n));
-      o.nombre = o.atras ? 'Dar la vuelta' : nombres[i][suyo] ?? o.destino;
+      const seConfunde = (n) => lista.some((otra) => otra !== o && sinArticulo(otra.nombre) === sinArticulo(n));
+      if (!o.atras && seConfunde(o.nombre)) o.nombre = suyos[i].find((n) => !seConfunde(n)) ?? o.nombre;
     });
     return lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
   }
