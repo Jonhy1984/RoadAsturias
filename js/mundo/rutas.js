@@ -13,6 +13,8 @@ export const RUTAS = [
   { nombre: 'Santo Emiliano', archivo: 'vuelta-santo-emiliano', hasta: 'Langreo, Mieres y San Tirso', km: '92,4', como: 'vuelta redonda', alto: 'Punto más alto: 517 m' },
   { nombre: 'La Colladiella', archivo: 'vuelta-la-colladiella', hasta: 'San Tirso, Turón y la Camperona', km: '123,7', como: 'vuelta redonda', alto: 'Punto más alto: 838 m' },
   { nombre: 'La Cobertoria', archivo: 'vuelta-la-cobertoria', hasta: 'San Tirso, Pola de Lena y la Mozqueta', km: '152,9', como: 'vuelta redonda', alto: 'Punto más alto: 1.174 m' },
+  { nombre: 'La Cubilla', archivo: 'vuelta-la-cubilla', hasta: 'San Tirso, Lena, Campomanes y la Mozqueta', km: '201,3', como: 'vuelta redonda', alto: 'Punto más alto: 1.688 m' },
+  { nombre: 'El Gamoniteiru', archivo: 'vuelta-el-gamoniteiru', hasta: 'Pola de Lena, Quirós, Trubia y el Escamplero', km: '179,1', como: 'vuelta redonda', alto: 'Punto más alto: 1.760 m' },
   { nombre: 'El Escamplero', archivo: 'vuelta-el-escamplero', hasta: 'Posada, Trubia, Quirós y la Cobertoria', km: '182,3', como: 'vuelta redonda', alto: 'Punto más alto: 1.173 m' },
   { nombre: 'San Lorenzo', archivo: 'gijon-san-lorenzo', hasta: 'Lugones, Trubia, Caranga y Teverga', km: '199,0', como: 'ida y vuelta', alto: 'Punto más alto: 1.343 m' },
   { nombre: 'El Angliru', archivo: 'vuelta-el-angliru', hasta: 'Mieres, Riosa, el Cordal y la Mozqueta', km: '175,8', como: 'vuelta redonda', alto: 'Punto más alto: 1.570 m' },
