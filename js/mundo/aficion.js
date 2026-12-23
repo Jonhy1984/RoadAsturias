@@ -15,12 +15,15 @@ function dado(semilla) {
   };
 }
 
+/** El remate: desde ahí hasta el alto, la calzada pintada de arriba abajo. */
+const arriba = (desde) => [...Array.from({ length: Math.floor((desde - 45) / 13) }, (_, i) => [desde - 13 * i, null]), [45, 'puxa'], [33, 'aupa'], [21, null], [8.5, 'cima']];
+
 // Cuánta gente y qué pintadas, según el puerto. Todo en metros hasta el alto.
 // «corros»: [desde, hasta, cuántos]. En las pintadas, null es una cualquiera de las sueltas
 const PLANES = [
-  { desde: 0.75, corros: [[1010, 985, 5], [890, 850, 7], [620, 585, 7], [430, 395, 8], [300, 270, 8], [170, 85, 34], [85, 4, 46]], pintadas: [[1000, 'kilometro'], [900, 'casi'], [868, 'broma'], [740, null], [610, null], [500, 'quinientos'], [410, null], [300, 'sidra'], [225, null], [160, null], [105, null], [40, 'puxa']] },
-  { desde: 0.2, corros: [[520, 495, 5], [215, 190, 6], [90, 4, 30]], pintadas: [[500, 'quinientos'], [300, 'sidra'], [205, null], [115, null], [40, 'puxa']] },
-  { desde: 0, corros: [[60, 4, 16]], pintadas: [[130, null], [40, 'puxa']] },
+  { desde: 0.75, corros: [[1010, 985, 5], [890, 850, 7], [620, 585, 7], [430, 395, 8], [300, 270, 8], [170, 85, 34], [85, 4, 46]], pintadas: [[1000, 'kilometro'], [900, 'casi'], [868, 'broma'], [740, null], [610, null], [500, 'quinientos'], [410, null], [300, 'sidra'], [250, null], ...arriba(200)] },
+  { desde: 0.2, corros: [[520, 495, 5], [215, 190, 6], [90, 4, 30]], pintadas: [[500, 'quinientos'], [300, 'sidra'], [205, null], ...arriba(130)] },
+  { desde: 0, corros: [[60, 4, 16]], pintadas: [[130, null], ...arriba(60)] },
 ];
 // Quién viene, y cuántos de cada. Se barajan en cada puerto
 const REPARTO = Object.entries({

@@ -132,6 +132,14 @@ export class Marcha {
     rodillo.pedirVatios(vatios);
   }
 
+  /** Lo que pide ahora el entreno: { vatios, queda: segundos del tramo, luego: vatios del siguiente }. Sin vatios si el tramo es libre o aún no se pedalea. */
+  get plan() {
+    const { erg } = this;
+    if (!erg || erg.estado === 'terminado') return null;
+    const { siguiente } = erg;
+    return { vatios: erg.estado === 'esperando' || erg.libre ? null : erg.objetivo, queda: erg.queda / 1000, luego: siguiente && !siguiente.libre ? erg.ajustar(siguiente.desde) : null };
+  }
+
   acabar() {
     this.#cerrarTramo();
     this.erg = null;

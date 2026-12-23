@@ -20,8 +20,20 @@ const TEXTOS = {
   globero: ['¡VENGA,', 'GLOBERU!'],
   pies: ['NUN PONGAS', 'EL PIE'],
   pinon: ['¿YA NUN', 'HAY PIÑÓN?'],
+  cima: ['¡CIMA!'],
+  aupa: ['¡AÚPA!'],
+  sufre: ['SUFRE,', 'QUE YE GRATIS'],
+  mama: ['TU MADRE', 'TA ARRIBA'],
+  respira: ['ACUÉRDATE', 'DE RESPIRAR'],
+  llores: ['NUN LLORES,', 'QUE RESBALA'],
+  vatios: ['VATIOS', 'PERDÍOS: 2'],
+  gochu: ['SUDES COMO', 'UN GOCHU'],
+  foto: ['PON CARA', 'DE BUENU'],
+  oxigeno: ['OXÍGENO', '2 € EL LITRO'],
+  baxar: ['LUEGO HAY', 'QUE BAXAR'],
+  curva: ['TRAS LA CURVA', 'HAY OTRA'],
 };
-const [COLUMNAS, FILAS] = [4, 5];
+const [COLUMNAS, FILAS] = [4, 8];
 const [ANCHO, ALTO] = [512, 256]; // lo que ocupa cada pintada en la lámina
 
 // ---------- Los dibujos ----------
@@ -70,9 +82,38 @@ const DIBUJOS = {
   },
 };
 
+Object.assign(DIBUJOS, {
+  corazon(l) {
+    l.beginPath();
+    l.moveTo(256, 226);
+    l.bezierCurveTo(60, 120, 120, 14, 200, 26);
+    l.bezierCurveTo(236, 32, 256, 62, 256, 78);
+    l.bezierCurveTo(256, 62, 276, 32, 312, 26);
+    l.bezierCurveTo(392, 14, 452, 120, 256, 226);
+    l.fill();
+  },
+  /** Una bici, de las que pintan los críos. */
+  bici(l) {
+    for (const x of [140, 372]) trazo(l, 14, () => l.arc(x, 160, 66, 0, Math.PI * 2));
+    trazo(l, 14, () => { l.moveTo(140, 160); l.lineTo(206, 78); l.lineTo(338, 78); l.lineTo(246, 162); l.closePath(); l.moveTo(246, 162); l.lineTo(196, 50); l.moveTo(166, 50); l.lineTo(226, 50); l.moveTo(372, 160); l.lineTo(330, 38); l.lineTo(376, 30); });
+  },
+  /** La que asusta: calavera con casco. */
+  calavera(l) {
+    l.beginPath();
+    l.ellipse(256, 112, 96, 86, 0, 0, Math.PI * 2);
+    l.rect(206, 170, 100, 62);
+    l.fill();
+    l.fillStyle = '#000';
+    for (const x of [218, 294]) { l.beginPath(); l.ellipse(x, 122, 24, 28, 0, 0, 7); l.fill(); }
+    l.beginPath(); l.moveTo(256, 148); l.lineTo(242, 176); l.lineTo(270, 176); l.fill();
+    for (const x of [228, 252, 276]) l.fillRect(x, 196, 8, 40);
+    l.fillRect(150, 66, 212, 9);
+  },
+});
+
 const NOMBRES = [...Object.keys(TEXTOS), ...Object.keys(DIBUJOS)];
 /** Las que valen en cualquier sitio, en el orden en que se van gastando. */
-export const SUELTAS = ['mando', 'caracol', 'despacio', 'hom', 'culin', 'cucho', 'globero', 'vaca', 'pies', 'fabes', 'pinon'];
+export const SUELTAS = ['mando', 'caracol', 'despacio', 'hom', 'culin', 'cucho', 'globero', 'vaca', 'pies', 'fabes', 'pinon', 'sufre', 'corazon', 'mama', 'respira', 'bici', 'llores', 'vatios', 'gochu', 'calavera', 'foto', 'oxigeno', 'baxar', 'curva'];
 
 /** Todas en una lámina: blanco donde hay pintura y negro donde no. */
 function pintarLamina(azar) {

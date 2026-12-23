@@ -19,6 +19,7 @@
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
 <canvas id="carretera-foto" aria-hidden="true" hidden></canvas>
 <p id="carretera-espera" role="status" hidden></p>
+<div id="vineta" aria-hidden="true" hidden><b></b><p></p></div>
 <section id="portada" aria-labelledby="logo">
   <h1 id="logo" class="logo">Road<br>Asturias</h1>
   <div class="perfiles">
@@ -31,7 +32,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.33</span>
+    <span id="version">Versión 0.34</span>
   </div>
 </section>
 
@@ -293,6 +294,7 @@
   <div class="solo-ruta esquina">
     <button id="camara-carretera" type="button">Cámara: detrás</button>
     <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
+    <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
     <button id="salir-carretera" type="button">Volver a los datos</button>
     <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
   </div>

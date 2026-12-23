@@ -4,12 +4,18 @@ import { avanzar, BICI, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 /** Tope por salto, igual que el del cronómetro, para no sumar el rato que el PC estuvo dormido. */
 const SALTO_MAXIMO = 5;
 
+const PEDALEA = 15; // vatios a partir de los que se está pedaleando
+
 export class Rodada {
   velocidad = 0; // m/s
   metros = 0; // de la sesión: solo cuenta en marcha
   sitio = 0; // metros desde la meta, sin dar la vuelta al contador
+  /** Segundos de la sesión dando pedales: parado o dejándose caer no cuentan. */
+  pedaleado = 0;
   /** En carrera: { quieta: en la parrilla o en pausa, rebufo: parte del aire que se nota yendo a rueda }. Si no, null. */
   carrera = null;
+  /** Por la carretera, parte del aire que se nota yendo a rueda de otro. 1 es ir solo. */
+  rebufo = 1;
   #estadoAnterior = 'parada';
   #ultimo;
 
@@ -39,12 +45,14 @@ export class Rodada {
     if (estado === 'en marcha' && this.#estadoAnterior === 'parada') {
       this.metros = 0;
       this.sitio = 0;
+      this.pedaleado = 0;
     }
     this.#estadoAnterior = estado;
+    if (estado === 'en marcha' && vatios > PEDALEA) this.pedaleado += segundos;
     if (enRuta && estado === 'parada') { this.velocidad = 0; return; }
     // Una carrera en pausa se congela entera: al volver se sigue a la misma velocidad que los rivales
     if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
-    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? 1) };
+    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? this.rebufo) };
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
     const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
     this.velocidad = paso.velocidad;

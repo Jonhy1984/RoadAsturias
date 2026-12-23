@@ -68,3 +68,14 @@ test('un llano no tiene afición', () => {
   const y = Array.from({ length: 2000 }, (_, i) => 20 + 15 * Math.sin(i / 90));
   assert.deepEqual(subidas({ ficha: { y }, saltos: [], paso: 4 }), []);
 });
+
+test('arriba, la calzada va pintada de seguido, sin repetir ni pisarse, y acaba en la cima', () => {
+  for (const nombre of ['vuelta-el-angliru', 'gijon-los-lagos', 'vuelta-la-cubilla']) {
+    const via = leer(nombre);
+    const alto = subidas(via).filter((q) => q.sentido > 0).sort((a, b) => b.sube - a.sube)[0];
+    const suyas = repartirAficion(via, SIN_CASAS).pintadas.flat().filter(([, s, sentido]) => sentido > 0 && s < alto.s && s > alto.s - 205).sort((a, b) => a[1] - b[1]);
+    assert.ok(suyas.length >= 9, `${nombre}: ${suyas.length}`);
+    suyas.slice(1).forEach(([cual, s], i) => assert.ok(s >= suyas[i][1] + largoDe(suyas[i][0]), `${nombre}: ${cual} pisa a ${suyas[i][0]}`));
+    assert.equal(new Set(suyas.map(([cual]) => cual)).size, suyas.length);
+  }
+});

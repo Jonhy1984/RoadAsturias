@@ -16,7 +16,7 @@ export class Fantasma {
    * pie y metros, los rodados; tiempoPie y tiempo, los del cronómetro. rival es { ficha, subida }.
    */
   curso = null;
-  /** Lo que ha pasado en el último: { puerto, tiempo, diferencia o null si no había fantasma, hasta }. */
+  /** Lo que ha pasado en el último: { puerto, tiempo, diferencia o null si no había fantasma, marca: si ha batido la mejor suya, hasta }. */
   resultado = null;
   #almacen;
   #registrar;
@@ -45,7 +45,9 @@ export class Fantasma {
   /** Trae la salida contra la que se corre. Mientras llega, se sigue cronometrando igual. */
   async #buscarRival(curso) {
     try {
-      const rival = elegirSubida(await this.#fichas, curso.puerto, this.#quien);
+      const fichas = await this.#fichas;
+      curso.mejor = elegirSubida(fichas, curso.puerto, { ...this.#quien, cual: 'mejor' })?.subida ?? null;
+      const rival = elegirSubida(fichas, curso.puerto, this.#quien);
       if (!rival) return;
       const salida = await this.#almacen.leer(rival.ficha.id);
       if (!salida) return;
@@ -103,7 +105,10 @@ export class Fantasma {
     const desde = this.#salidaComun(curso);
     // Cada uno, de la salida común a su propia cima
     const diferencia = desde && (curso.estela.tiempoEn(curso.rival.subida.pie) + curso.rival.subida.tiempo - desde.suyo) - (curso.tiempoPie + tiempo - desde.mio);
-    this.resultado = { puerto, tiempo, diferencia, ficha: curso.rival?.ficha ?? null, hasta: ahora + RESULTADO };
+    const { mejor } = curso;
+    // A igualdad de ritmo, como al elegirla: el pie no siempre queda en el mismo metro
+    const marca = Boolean(mejor) && tiempo / largo < mejor.tiempo / mejor.largo;
+    this.resultado = { puerto, tiempo, diferencia, marca, ficha: curso.rival?.ficha ?? null, hasta: ahora + RESULTADO };
     this.#registrar(`${puerto}: ${(tiempo / 60000).toFixed(1)} minutos${desde ? `, ${Math.round(Math.abs(diferencia) / 1000)} s ${diferencia >= 0 ? 'menos' : 'más'} que el fantasma` : ', sin fantasma'}`);
     this.curso = null;
   }
