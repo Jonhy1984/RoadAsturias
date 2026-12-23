@@ -1,4 +1,4 @@
-// La bici: negra, de tubos aerodinámicos, llantas altas y letras tornasoladas. Los ejes, como en el ciclista.
+// La bici: de tubos aerodinámicos y llantas altas. Si no se dice otra cosa, negra y con letras tornasoladas. Los ejes, como en el ciclista.
 import * as T from '../terceros/three.module.min.js';
 import { bola, caja, en, lamina, LETRA, perfil, pieza, tubo } from './piezas.js';
 
@@ -13,9 +13,9 @@ const GOMA = '#15181d';
 const PLATA = '#c3ccd6';
 const BLANCO = '#fffdf6';
 
-const PIPA_ALTA = [0, 0.9, 0.43];
-const PIPA_BAJA = [0, 0.73, 0.49];
-const NUDO_SILLIN = [0, 0.8, -0.155];
+export const PIPA_ALTA = [0, 0.9, 0.43];
+export const PIPA_BAJA = [0, 0.73, 0.49];
+export const NUDO_SILLIN = [0, 0.8, -0.155];
 
 // ---------- Letras que cambian de color con la luz ----------
 
@@ -28,13 +28,13 @@ tornasol.onBeforeCompile = (programa) => {
   );
 };
 
-/** Letras pegadas en los dos lados de un tubo, de «a» a «b» leído por el lado de los platos. */
-function rotular(texto, a, b, separacion, alto, alReves) {
+/** Letras pegadas en los dos lados de un tubo, de «a» a «b» leído por el lado de los platos. Sin color, cambian con la luz. */
+export function rotular(texto, a, b, separacion, alto, alReves, color = null) {
   const de = new T.Vector3(...a);
   const hasta = new T.Vector3(...b);
   const largo = de.distanceTo(hasta);
-  const material = tornasol.clone();
-  material.onBeforeCompile = tornasol.onBeforeCompile;
+  const material = color ? new T.MeshBasicMaterial({ alphaTest: 0.5, color }) : tornasol.clone();
+  if (!color) material.onBeforeCompile = tornasol.onBeforeCompile;
   material.map = lamina(512, 96, (l, w, h) => {
     l.clearRect(0, 0, w, h);
     l.fillStyle = '#fff';
@@ -61,26 +61,36 @@ function rotular(texto, a, b, separacion, alto, alReves) {
 }
 
 /** Punto a esa parte del camino entre «a» y «b». */
-const enmedio = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+export const enmedio = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // ---------- Las piezas ----------
 
-/** @param pintura color de los tubos. Con uno propio no lleva letras: es la bici de un rival. */
-export function crearCuadro(tinta, pintura = null) {
-  const NEGRO = pintura ?? CARBONO;
+const letrasNegra = () => [
+  rotular('FACTOR', enmedio(PEDALIER, PIPA_BAJA, 0.16), enmedio(PEDALIER, PIPA_BAJA, 0.86), 0.0265, 0.07),
+  rotular('OSTRO', enmedio(NUDO_SILLIN, PEDALIER, 0.32), enmedio(NUDO_SILLIN, PEDALIER, 0.6), 0.0235, 0.036, true),
+];
+// La botella de sidra, en el sitio del bidón
+const sidra = () => [
+  tubo([0, 0.41, 0.042], [0, 0.545, 0.001], 0.036, '#2f8f4e'), tubo([0, 0.565, -0.005], [0, 0.63, -0.025], 0.017, '#2f8f4e'),
+  tubo([0, 0.64, -0.028], [0, 0.655, -0.033], 0.019, '#c98a4b'),
+];
+
+/**
+ * @param pintura cómo va pintada, o nada para la negra. tubos, manillar, tija y sillin son colores; bidon y adornos dan
+ *   formas sueltas (los adornos, sin contorno) y letras, lo que se pega encima.
+ */
+export function crearCuadro(tinta, { tubos: NEGRO = CARBONO, manillar = NEGRO, tija = NEGRO_CLARO, sillin = GOMA, bidon = sidra, adornos, letras } = { letras: letrasNegra }) {
   const partes = [
     perfil(PIPA_BAJA, PEDALIER, 0.024, 0.046, NEGRO), perfil(PIPA_ALTA, NUDO_SILLIN, 0.02, 0.025, NEGRO),
     perfil(NUDO_SILLIN, PEDALIER, 0.021, 0.034, NEGRO), perfil(PIPA_ALTA, PIPA_BAJA, 0.026, 0.042, NEGRO),
     // Tija y sillín
-    perfil(NUDO_SILLIN, [0, 0.87, -0.19], 0.015, 0.028, NEGRO_CLARO),
-    bola(0.1, GOMA, en(0, 0.893, -0.265, { sx: 0.82, sy: 0.3, sz: 0.85 })), tubo([0, 0.9, -0.22], [0, 0.893, -0.04], 0.026, GOMA),
+    perfil(NUDO_SILLIN, [0, 0.87, -0.19], 0.015, 0.028, tija),
+    bola(0.1, sillin, en(0, 0.893, -0.265, { sx: 0.82, sy: 0.3, sz: 0.85 })), tubo([0, 0.9, -0.22], [0, 0.893, -0.04], 0.026, sillin),
     // Manillar de una pieza, con el ciclocomputador
-    perfil(PIPA_ALTA, [0, 0.985, 0.445], 0.022, 0.03, NEGRO), perfil([0, 0.99, 0.44], [0, 0.995, 0.54], 0.024, 0.018, NEGRO),
-    [new T.CapsuleGeometry(0.02, 0.34, 3, 10), NEGRO, en(0, 0.995, 0.545, { gz: Math.PI / 2, sx: 0.75, sz: 1.3 })],
+    perfil(PIPA_ALTA, [0, 0.985, 0.445], 0.022, 0.03, manillar), perfil([0, 0.99, 0.44], [0, 0.995, 0.54], 0.024, 0.018, manillar),
+    [new T.CapsuleGeometry(0.02, 0.34, 3, 10), manillar, en(0, 0.995, 0.545, { gz: Math.PI / 2, sx: 0.75, sz: 1.3 })],
     caja(0.055, 0.018, 0.085, GOMA, en(0, 1.012, 0.625, { gx: 0.25 })), caja(0.042, 0.006, 0.06, '#bfe6f5', en(0, 1.024, 0.627, { gx: 0.25 })),
-    // La botella de sidra, en el sitio del bidón
-    tubo([0, 0.41, 0.042], [0, 0.545, 0.001], 0.036, '#2f8f4e'), tubo([0, 0.565, -0.005], [0, 0.63, -0.025], 0.017, '#2f8f4e'),
-    tubo([0, 0.64, -0.028], [0, 0.655, -0.033], 0.019, '#c98a4b'),
+    ...bidon(),
     // Cadena, piñones y cambio, por la derecha
     tubo([-0.06, PEDALIER[1] + 0.082, 0.0], [-0.055, RUEDA + 0.042, EJE_TRASERO[2]], 0.006, PLATA, 5),
     tubo([-0.06, PEDALIER[1] - 0.082, 0.0], [-0.055, 0.225, -0.4], 0.006, PLATA, 5),
@@ -101,16 +111,13 @@ export function crearCuadro(tinta, pintura = null) {
       perfil([0.2 * lado, 1.02, 0.722], [0.212 * lado, 0.9, 0.7], 0.006, 0.01, NEGRO_CLARO),
     );
   }
-  const cuadro = pieza(partes, tinta);
-  if (pintura) return cuadro;
-  cuadro.add(
-    rotular('FACTOR', enmedio(PEDALIER, PIPA_BAJA, 0.16), enmedio(PEDALIER, PIPA_BAJA, 0.86), 0.0265, 0.07),
-    rotular('OSTRO', enmedio(NUDO_SILLIN, PEDALIER, 0.32), enmedio(NUDO_SILLIN, PEDALIER, 0.6), 0.0235, 0.036, true),
-  );
+  const cuadro = pieza(partes, tinta, adornos?.());
+  if (letras) cuadro.add(...letras());
   return cuadro;
 }
 
-export function crearRueda(tinta, trasera) {
+/** @param letras lo que va pegado en la llanta, en vez de los dos vinilos */
+export function crearRueda(tinta, trasera, letras = null) {
   const tumbada = (escala = 1) => en(0, 0, 0, { gy: Math.PI / 2, sz: escala });
   const partes = [
     [new T.TorusGeometry(RUEDA - 0.018, 0.018, 8, 40), GOMA, tumbada()],
@@ -125,11 +132,13 @@ export function crearRueda(tinta, trasera) {
     partes.push([new T.CylinderGeometry(0.0022, 0.0022, 0.23, 4), PLATA, en(0, Math.cos(a) * 0.125, Math.sin(a) * 0.125, { gx: a })]);
   }
   // Dos vinilos claros en la llanta, para que se vea girar
-  for (const giro of [0.3, 0.3 + Math.PI]) {
+  for (const giro of letras ? [] : [0.3, 0.3 + Math.PI]) {
     partes.push([new T.TorusGeometry(0.28, 0.012, 5, 10, 0.55), BLANCO, tumbada(1.62).multiply(en(0, 0, 0, { gz: giro }))]);
   }
   if (trasera) partes.push([new T.CylinderGeometry(0.03, 0.052, 0.035, 16), PLATA, en(-0.04, 0, 0, { gz: -Math.PI / 2 })]);
-  return pieza(partes, tinta);
+  const rueda = pieza(partes, tinta);
+  if (letras) rueda.add(...letras());
+  return rueda;
 }
 
 export function crearBielas(tinta) {

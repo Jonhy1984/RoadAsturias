@@ -3,7 +3,8 @@ import * as T from '../terceros/three.module.min.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
-import { Ciclista, crearCasco } from './ciclista.js';
+import { crearCasco } from './ciclista.js';
+import { crearMuneco } from './munecos.js';
 
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
@@ -63,11 +64,37 @@ export class VistaCarretera {
   calidad = 0;
   imagenesPorSegundo = 0;
 
-  /** @param inicio metros rodados en los que se empieza */
-  static async crear(lienzo, via, modelo, avisar, { recorrido = new Recorrido(via), inicio = 0 } = {}) {
+  #munecos = new Map();
+
+  /**
+   * @param inicio metros rodados en los que se empieza
+   * @param muneco 1 o 2
+   */
+  static async crear(lienzo, via, modelo, avisar, { recorrido = new Recorrido(via), inicio = 0, muneco = 1 } = {}) {
     const vista = new VistaCarretera(lienzo, modelo);
+    await vista.ponerMuneco(muneco);
     await vista.ponerCarretera(via, avisar, { recorrido, inicio });
     return vista;
+  }
+
+  /** Cambia quién va en la bici, con la postura que llevara. */
+  async ponerMuneco(cual) {
+    if (cual === this.muneco) return;
+    if (!this.#munecos.has(cual)) {
+      const muneco = crearMuneco(this.modelo, cual);
+      muneco.barnizar(this.reflejos);
+      muneco.grupo.rotation.order = 'YXZ';
+      this.#munecos.set(cual, muneco);
+    }
+    const nuevo = this.#munecos.get(cual);
+    if (this.ciclista) {
+      nuevo.estado = this.ciclista.estado;
+      this.escena.remove(this.ciclista.grupo);
+    }
+    nuevo.verDesdeDentro(this.camara === OJOS);
+    Object.assign(this, { ciclista: nuevo, muneco: cual });
+    this.pintor.domElement.dataset.muneco = cual;
+    this.escena.add(nuevo.grupo);
   }
 
   /** Cambia de carretera: monta la nueva y tira la que hubiera. */
@@ -96,12 +123,9 @@ export class VistaCarretera {
     Object.assign(this.sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
     this.sol.shadow.bias = -0.0008;
     this.sol.shadow.normalBias = 0.03;
-    this.ciclista = new Ciclista(modelo);
     this.reflejos = crearReflejos(this.pintor);
-    this.ciclista.barnizar(this.reflejos);
-    this.ciclista.grupo.rotation.order = 'YXZ';
     this.ojo = new T.PerspectiveCamera(50, 1, 0.25, 65000);
-    this.escena.add(this.sol, this.sol.target, this.ciclista.grupo);
+    this.escena.add(this.sol, this.sol.target);
     this.#ponerCalidad(0);
   }
 

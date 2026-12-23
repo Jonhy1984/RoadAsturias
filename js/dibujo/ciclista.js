@@ -175,7 +175,7 @@ const direccion = (u, v) => {
 };
 
 /** La cara va pintada: barba, pelo, boca y las correas del casco. */
-function pintarCara(conBarba) {
+function pintarCara(conBarba, { pelo = COLORES.pelo, correas = negro } = {}) {
   const semilla = (semillas += 1);
   // Las correas bajan de delante y de detrás de la oreja, se juntan y pasan bajo la barbilla
   const correa = [];
@@ -184,7 +184,7 @@ function pintarCara(conBarba) {
     correa.push([mezclar(1.3, 1.28, t), mezclar(0.02, -0.028, t)], [mezclar(1.86, 1.28, t), mezclar(0.01, -0.028, t)]);
   }
   for (let i = 0; i <= 40; i++) correa.push([1.28 * (1 - (i / 40) ** 1.6), mezclar(-0.028, -0.115, Math.sin((i / 40) * Math.PI / 2))]);
-  const { barba, pelo, mejilla, boca } = COLORES;
+  const { barba, mejilla, boca } = COLORES;
   const c = tono('#000');
   return pintar(768, 512, (u, v) => {
     const [x, y, z] = cara(...direccion(u, v));
@@ -205,7 +205,7 @@ function pintarCara(conBarba) {
     if (z > 0) c.lerp(boca, (1 - suave(0.0024, 0.0038, Math.abs(y - sonrisa))) * (1 - suave(0.0235, 0.0255, Math.abs(x))));
     let cerca = 1;
     if (angulo < 2 && y < 0.03) for (const [a, alto] of correa) cerca = Math.min(cerca, Math.hypot((angulo - a) * radio, y - alto));
-    return c.lerp(negro, 1 - suave(0.0036, 0.0048, cerca));
+    return c.lerp(correas, 1 - suave(0.0036, 0.0048, cerca));
   });
 }
 
@@ -287,19 +287,22 @@ export class Ciclista {
 
   /**
    * @param modelo lo que devuelve cargarModelo()
-   * @param rival {{ maillot, mallas }} para un ciclista sin pintar: lo que se tiñe lleva apuntado su tinte en userData
+   * @param traje para que no sea el del maillot negro. maillot: su tela. bici: su pintura, como la pide crearCuadro(), y en
+   *   «llantas» las letras de las ruedas. Un rival lleva además «mallas», con el casco ligero. El resto puede llevar
+   *   «casco», su dibujo; «cara», los colores del pelo y las correas; y «coleta», los del pelo y la goma.
+   *   Lo que se tiñe lleva apuntado su tinte en userData
    */
-  constructor(modelo, rival = null) {
-    this.rival = rival;
+  constructor(modelo, traje = null) {
+    this.traje = traje;
     this.bici = new T.Group();
     const tintaBici = contorno(0.009, '#0a1018');
-    this.trasera = crearRueda(tintaBici, true);
+    this.trasera = crearRueda(tintaBici, true, traje?.bici?.llantas);
     this.trasera.position.set(...EJE_TRASERO);
-    this.delantera = crearRueda(tintaBici, false);
+    this.delantera = crearRueda(tintaBici, false, traje?.bici?.llantas);
     this.delantera.position.set(...EJE_DELANTERO);
     this.bielas = crearBielas(tintaBici);
     this.bielas.position.set(...PEDALIER);
-    const cuadro = crearCuadro(tintaBici, rival && '#ffffff');
+    const cuadro = traje ? crearCuadro(tintaBici, traje.bici ?? { tubos: '#ffffff' }) : crearCuadro(tintaBici);
     cuadro.userData.tinte = 'bici';
     this.bici.add(cuadro, this.trasera, this.delantera, this.bielas);
     this.bici.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
@@ -323,7 +326,7 @@ export class Ciclista {
         return Math.abs(v - 0.6) < 0.022 || Math.abs(v - 0.72) < 0.022 ? negro : blanco;
       }) }),
     };
-    if (rival) {
+    if (traje) {
       // La manga llega hasta el codo, para poder teñirla entera
       pinturas.hombro = barniz({});
       pinturas.brazo = barniz({});
@@ -334,7 +337,7 @@ export class Ciclista {
       crearLado(huesos, lado, pinturas);
       return { lado, ...huesos };
     });
-    if (rival) this.cuerpo.traverse((o) => { if (this.#mangas.includes(o.material)) o.userData.tinte = 'maillot'; });
+    if (traje) this.cuerpo.traverse((o) => { if (this.#mangas.includes(o.material)) o.userData.tinte = 'maillot'; });
     this.#crearTronco(hueso, modelo);
     this.#crearCabeza(hueso, modelo);
     this.grupo.add(this.bici, this.cuerpo);
@@ -349,29 +352,57 @@ export class Ciclista {
       const cintura = redondeo(v, 0.16, 0.3) * (1 - 0.1 * Math.exp(-(((v - 0.16) / 0.14) ** 2)));
       return [0.165 * cintura * mezclar(0.96, 1.04, v), 0.135 * cintura];
     }, { vueltas: 48, anillos: 40 });
-    pieza(this.tronco, forma, this.rival?.maillot ?? barniz({ map: maillot(logo) }));
+    pieza(this.tronco, forma, this.traje?.maillot ?? barniz({ map: maillot(logo) }));
     const cuello = torneado(0, 0.13, () => 0.06, { vueltas: 24, anillos: 6 }).rotateX(-0.27);
     pieza(this.tronco, cuello, franjas([[0.4, negro], [1, haya]]), V(0, 0.4, 0));
   }
 
   #crearCabeza(hueso, { mallas, dibujo }) {
+    const { traje } = this;
     this.cabeza = hueso();
     this.cabeza.scale.setScalar(CABEZA.tamano);
-    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara(!this.rival) }));
+    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara(!traje, traje?.cara) }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
     for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
-    const { casco, lente: cristal, plastico } = this.rival?.mallas ?? mallas;
-    if (this.rival) {
+    const { casco, lente: cristal, plastico } = traje?.mallas ?? mallas;
+    if (traje?.mallas) {
       const suyo = pieza(this.cabeza, casco, barniz({ vertexColors: true, roughness: 0.45, side: T.DoubleSide }), V(0, 0.004, 0));
       suyo.scale.set(1.09, 1.01, 1.03);
       suyo.userData.tinte = 'casco';
-    } else this.cabeza.add(crearCasco({ mallas, dibujo }));
+    } else this.cabeza.add(crearCasco({ mallas, dibujo: traje?.casco ?? dibujo }));
+    if (traje?.coleta) this.#crearColeta(traje.coleta);
     const lente = pieza(this.cabeza, cristal, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
     const montura = pieza(this.cabeza, plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
     for (const m of [lente, montura]) {
       m.scale.set(1.24, 1.24, 1.02);
       m.position.set(0, 0.022, 0.005);
     }
+  }
+
+  /** Sale por debajo del casco: la goma y dos trozos de pelo, para que se doble al moverse. */
+  #crearColeta({ pelo, goma }) {
+    const pintura = franjas([[1, pelo]]);
+    const raiz = new T.Group();
+    raiz.position.set(0, -0.052, -0.098);
+    const punta = new T.Group();
+    punta.position.y = 0.062;
+    pieza(raiz, esfera(0.021, 0.016, 0.021), franjas([[1, goma]]));
+    pieza(raiz, torneado(0.004, 0.085, (v) => redondeo(v, 0.3, 0.35) * mezclar(0.025, 0.037, v)), pintura);
+    pieza(punta, torneado(-0.018, 0.105, (v) => redondeo(v, 0.3, 0.12) * mezclar(0.038, 0.009, v ** 1.5)), pintura);
+    raiz.add(punta);
+    this.cabeza.add(raiz);
+    this.coleta = { raiz, punta, vuelo: 0 };
+  }
+
+  /** Cuelga hacia atrás, el aire la levanta y se balancea al ritmo de las piernas. */
+  #moverColeta(dt, metros, vaiven, golpe) {
+    const { raiz, punta } = this.coleta;
+    const aire = dt > 0 ? limitar(metros / dt / 14, 0, 1) : 0;
+    this.coleta.vuelo = mezclar(aire, this.coleta.vuelo, Math.exp(-dt / 0.6));
+    const { vuelo } = this.coleta;
+    // Con 0 apuntaría hacia arriba y con π, hacia abajo
+    raiz.rotation.set(-mezclar(2.3, 1.85, vuelo) + golpe * 0.07, 0, vaiven * 0.3);
+    punta.rotation.set(-mezclar(0.4, 0.3, vuelo) - golpe * 0.1, 0, vaiven * 0.35);
   }
 
   /** Para mirar desde sus ojos: de los codos para atrás no se pinta nada, pero sigue dando sombra. */
@@ -443,6 +474,7 @@ export class Ciclista {
     this.cabeza.position.copy(CABEZA.sitio).applyMatrix4(this.tronco.matrix);
     this.cabeza.rotation.set(0.07 + golpe * (0.012 + 0.02 * alzado), giro * 0.28, giro * 0.14);
 
+    if (this.coleta) this.#moverColeta(dt, metros, Math.sin(fase - 0.7) * dando * mezclar(0.45, 1, alzado), golpe);
     for (const l of this.lados) this.#moverLado(l, fase, dando, alzado, esfuerzo);
   }
 
