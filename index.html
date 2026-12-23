@@ -13,6 +13,8 @@
 <body data-pantalla="portada">
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
+<canvas id="carretera-foto" aria-hidden="true" hidden></canvas>
+<p id="carretera-espera" role="status" hidden></p>
 <section id="portada" aria-labelledby="logo">
   <h1 id="logo" class="logo">Road<br>Asturias</h1>
   <div class="perfiles">
@@ -23,7 +25,7 @@
       <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
     </div>
   </div>
-  <span id="version">Versión 0.27.2</span>
+  <span id="version">Versión 0.28.1</span>
 </section>
 
 <main>
@@ -143,6 +145,10 @@
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
+  <section id="cruce" class="caja" data-en="ruta" aria-labelledby="cruce-titulo" hidden>
+    <h2 id="cruce-titulo"></h2>
+    <div id="cruce-opciones" role="group" aria-labelledby="cruce-titulo"></div>
+  </section>
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>

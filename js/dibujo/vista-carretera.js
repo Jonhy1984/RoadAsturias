@@ -3,6 +3,7 @@ import * as T from '../terceros/three.module.min.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { entreImagenes } from '../mundo/turno.js';
 import { crearCasco } from './ciclista.js';
 import { crearMuneco } from './munecos.js';
 
@@ -20,6 +21,7 @@ const CALIDADES = [
 ];
 const SOBRADO = 8; // tandas buenas seguidas antes de probar a subir, unos 16 segundos
 const NIEBLA = '#cfe4ea';
+const APARTE = 1; // capa en la que se pinta lo que se está preparando, sin que se vea
 
 /** Lo que se refleja en el barniz: cielo claro arriba y prau abajo. */
 function crearReflejos(pintor) {
@@ -63,6 +65,8 @@ export class VistaCarretera {
   #buenas = 0;
   calidad = 0;
   imagenesPorSegundo = 0;
+  #encargo = null; // otra carretera que se está montando mientras se rueda: { via, turno, parte, paisaje }
+  #asfaltadas = new WeakSet();
 
   #munecos = new Map();
 
@@ -100,6 +104,7 @@ export class VistaCarretera {
   /** Cambia de carretera: monta la nueva y tira la que hubiera. */
   async ponerCarretera(via, avisar, { recorrido = new Recorrido(via), inicio = 0 } = {}) {
     // Primero fuera la vieja: las dos a la vez pueden no caber en la tarjeta
+    this.soltarEncargo();
     if (this.paisaje) tirar(this.paisaje.grupo);
     this.paisaje = null;
     const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida: recorrido.punto(inicio), avisar });
@@ -109,6 +114,96 @@ export class VistaCarretera {
     this.saltar();
   }
 
+  // ---------- Pasar de una carretera a otra sin parar ----------
+
+  /** Va montando otra carretera entre imagen e imagen, para tenerla lista al llegar a la rotonda. Repetirlo no cuesta nada. */
+  encargar(via, sitio) {
+    if (via === this.#encargo?.via) return;
+    this.soltarEncargo();
+    if (via === this.via) return;
+    const encargo = { via, turno: entreImagenes(4), parte: 0, paisaje: null, error: null };
+    this.#encargo = encargo;
+    encargo.hecho = this.#montarAparte(encargo, sitio).catch((error) => { if (!encargo.turno.dejado) encargo.error = error; });
+  }
+
+  async #montarAparte(encargo, salida) {
+    const { via, turno } = encargo;
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida, turno, avisar: (parte) => { encargo.parte = parte * 0.9; } });
+    paisaje.barnizar(this.reflejos);
+    paisaje.grupo.visible = false;
+    this.escena.add(paisaje.grupo);
+    try {
+      await turno.hacer(this.#llevarALaTarjeta(paisaje.grupo));
+    } catch (error) {
+      tirar(paisaje.grupo);
+      throw error;
+    }
+    encargo.paisaje = paisaje;
+    encargo.parte = 1;
+  }
+
+  /** Pinta cada pieza en un solo punto de la esquina, para que la tarjeta gráfica la tenga ya cargada cuando haga falta. */
+  * #llevarALaTarjeta(grupo) {
+    const { pintor, escena } = this;
+    const piezas = [];
+    grupo.traverse((o) => { if (o.geometry) piezas.push(o); });
+    const ojo = this.ojo.clone();
+    ojo.layers.set(APARTE);
+    const tamano = pintor.getSize(new T.Vector2());
+    while (piezas.length) {
+      const tanda = piezas.splice(-4).map((o) => [o, o.frustumCulled]);
+      for (const [o] of tanda) { o.layers.enable(APARTE); o.frustumCulled = false; }
+      grupo.visible = true;
+      pintor.shadowMap.autoUpdate = false;
+      pintor.setScissorTest(true);
+      pintor.setScissor(0, 0, 1, 1);
+      pintor.setViewport(0, 0, 1, 1);
+      pintor.render(escena, ojo);
+      pintor.setScissorTest(false);
+      pintor.getSize(tamano);
+      pintor.setViewport(0, 0, tamano.x, tamano.y);
+      pintor.shadowMap.autoUpdate = true;
+      grupo.visible = false;
+      for (const [o, antes] of tanda) { o.layers.disable(APARTE); o.frustumCulled = antes; }
+      yield;
+    }
+  }
+
+  /** Deja de montar la encargada, o la tira si ya estaba. */
+  soltarEncargo() {
+    const encargo = this.#encargo;
+    if (!encargo) return;
+    this.#encargo = null;
+    encargo.turno.dejar();
+    if (encargo.paisaje) tirar(encargo.paisaje.grupo);
+  }
+
+  /** Cuánto lleva montado de esa carretera, de 0 a 1. */
+  montada(via) { return via === this.via ? 1 : via === this.#encargo?.via ? this.#encargo.parte : 0; }
+
+  /** El fallo que haya impedido montar la encargada. */
+  get pegaDelEncargo() { return this.#encargo?.error ?? null; }
+
+  /** Cuánto se trabaja en la encargada en cada imagen, en milisegundos. */
+  dedicar(ms) { if (this.#encargo) this.#encargo.turno.ms = ms; }
+
+  /** Sigue por la encargada, que tiene que estar montada, y tira la de antes. */
+  pasar(recorrido) {
+    const { via, paisaje } = this.#encargo;
+    this.#encargo = null;
+    const vieja = this.paisaje.grupo;
+    paisaje.grupo.visible = true;
+    Object.assign(this, { via, recorrido, paisaje });
+    tirar(vieja);
+  }
+
+  /** Asfalta una manera de pasar por una rotonda de esta carretera, si no estaba. */
+  abrirPaso(giro) {
+    if (this.#asfaltadas.has(giro)) return;
+    this.#asfaltadas.add(giro);
+    this.paisaje.abrirPaso(giro.puntos);
+  }
+
   constructor(lienzo, modelo) {
     this.modelo = modelo;
     this.pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
@@ -116,9 +211,11 @@ export class VistaCarretera {
     this.pintor.shadowMap.type = T.PCFShadowMap;
     this.escena = new T.Scene();
     this.escena.fog = new T.FogExp2(NIEBLA, 0.000075);
-    this.escena.add(new T.HemisphereLight('#eaf6ff', '#a9bd7c', 1.75));
+    const cielo = new T.HemisphereLight('#eaf6ff', '#a9bd7c', 1.75);
+    this.escena.add(cielo);
     this.sol = new T.DirectionalLight('#ffeccb', 2.5);
     this.sol.castShadow = true;
+    for (const luz of [cielo, this.sol]) luz.layers.enable(APARTE);
     this.sol.shadow.mapSize.set(2048, 2048);
     Object.assign(this.sol.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 160 });
     this.sol.shadow.bias = -0.0008;

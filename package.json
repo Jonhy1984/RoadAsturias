@@ -2,5 +2,5 @@
   "name": "roadasturias",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test \"pruebas/*.test.js\"" }
+  "scripts": { "test": "node --test \"pruebas/*.test.js\"", "red": "node herramientas/red.mjs" }
 }

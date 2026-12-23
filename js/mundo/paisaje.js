@@ -1,5 +1,6 @@
 // Lo que se ve alrededor de una carretera: el terreno de verdad, praos, árboles, casas, carteles y la autovía.
 import * as T from '../terceros/three.module.min.js';
+import { crearAdornos, pisadoEnSalidas } from './adornos.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
 import { crearCanoa } from './canoa.js';
@@ -7,7 +8,8 @@ import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { crearEscanciador, crearFigura } from './figuras.js';
 import { crearPaisanaje } from './paisanaje.js';
-import { Recorrido } from './recorrido.js';
+import { Recorrido, apartar } from './recorrido.js';
+import { Turno } from './turno.js';
 import { Zonas } from './zonas.js';
 
 /** Azar siempre igual: el mismo sitio sale igual todos los días. */
@@ -146,7 +148,7 @@ const PLACA = 32; // cuadros del terreno grueso que van juntos
 const HUNDIDO = 200; // metros que baja donde ya hay terreno fino: más que el desfiladero más hondo
 
 /** El terreno grueso y las montañas. tapar(a, b, si) lo hunde o lo levanta donde ya hay terreno fino. */
-function terrenoLejano(via, material) {
+function* terrenoLejano(via, material) {
   const { cerca, lejos } = via.ficha;
   const grupo = new T.Group();
   const p = cerca.paso;
@@ -178,6 +180,7 @@ function terrenoLejano(via, material) {
       g.boundingSphere.radius += HUNDIDO;
       grupo.add(new T.Mesh(g, material));
       placas.set(`${a},${b}`, { g, nx, nz, x0, z0 });
+      yield;
     }
   }
   const tapar = (a, b, si) => {
@@ -207,17 +210,28 @@ function terrenoLejano(via, material) {
     }
     return hondo;
   };
+  // Lo hondo del valle se calcula antes, a ratos, que es lo que cuesta
+  const lejanos = new Float32Array(lejos.nx * lejos.nz);
+  for (let j = 0; j < lejos.nz; j += 1) {
+    for (let i = 0; i < lejos.nx; i += 1) {
+      const [x, z] = [lejos.x + i * lejos.paso, lejos.z + j * lejos.paso];
+      const alto = via.lejania(x, z);
+      const dentro = x > x0 + 500 && x < x1 - 500 && z > z0 + 500 && z < z1 - 500;
+      lejanos[j * lejos.nx + i] = dentro ? fondoDelValle(x, z) - 40 : alto <= 1 ? -8 : alto - 3;
+    }
+    yield;
+  }
   const remoto = malla({
     nx: lejos.nx, nz: lejos.nz, dibujo: 200,
     sitio(i, j) {
       const [x, z] = [lejos.x + i * lejos.paso, lejos.z + j * lejos.paso];
-      const alto = via.lejania(x, z);
-      const dentro = x > x0 + 500 && x < x1 - 500 && z > z0 + 500 && z < z1 - 500;
-      return [x, dentro ? fondoDelValle(x, z) - 40 : alto <= 1 ? -8 : alto - 3, z];
+      return [x, lejanos[j * lejos.nx + i], z];
     },
     tono: (x, z, alto) => mezcla.copy(verde).lerp(monte, suave(500, 1500, alto)),
   });
+  yield;
   remoto.computeVertexNormals();
+  yield;
   const liso = new T.MeshLambertMaterial({ vertexColors: true });
   grupo.add(new T.Mesh(remoto, liso));
   const mar = new T.Mesh(new T.PlaneGeometry(160000, 70000).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#3f9fd0' }));
@@ -295,7 +309,7 @@ function fundir(piezas) {
   return g;
 }
 
-function crearCalzada(via) {
+function* crearCalzada(via) {
   const grupo = new T.Group();
   const asfalto = new T.MeshLambertMaterial({ map: texturaAsfalto(true) });
   const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
@@ -324,6 +338,7 @@ function crearCalzada(via) {
   const urbano = (s) => muro && s < muro.s[1];
   for (const [desde, hasta] of tramos) {
     for (let a = desde, b; a < hasta - 0.5; a = b) {
+      yield;
       b = Math.min(hasta, a + 240, urbano(a) ? muro.s[1] : Infinity);
       const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
       const borde = MEDIO_ANCHO + 0.1;
@@ -352,11 +367,12 @@ function crearCalzada(via) {
     poner(tira(aro(isla, isla.map((r) => 0.25 + 1.9 * (1 - suave(3, isleta - 1, r)))), { colores: isla.map((_, i) => (i < 2 ? '#e8667a' : i === 2 ? '#ffd23f' : '#8cc63f')).reverse() }), cuneta);
   }
   // Las entradas y salidas de las rotondas, asfaltadas por donde pasa la bici
-  for (const puntos of new Recorrido(via).giros) {
+  const asfaltar = (puntos) => {
     const cada = puntos.filter((_, i) => i % 3 === 0 || i === puntos.length - 1);
     const borde = (p, l) => [p.x - Math.cos(p.rumbo) * l, p.y + 0.02, p.z + Math.sin(p.rumbo) * l];
     poner(tira(cada.map((p) => [borde(p, -1.6), borde(p, 1.9)]), { uvs: cada.map((_, i) => [[0, i / 8], [0.5, i / 8]]) }), liso);
-  }
+  };
+  new Recorrido(via).giros.forEach(asfaltar);
   // En un cruce sin rotonda, el arcén se asfalta donde arranca la otra carretera, abierto en abanico
   for (const [desde, hasta, lado] of via.ficha.bocas ?? []) {
     const cortes = Array.from({ length: Math.ceil(hasta - desde) + 1 }, (_, i) => Math.min(hasta, desde + i));
@@ -371,7 +387,7 @@ function crearCalzada(via) {
     });
     poner(tira(filas, { uvs: filas.map((_, i) => [0, 0.2, 0.4, 0.6, 1].map((u) => [u, i / 12])) }), liso);
   }
-  return grupo;
+  return { grupo, asfaltar };
 }
 
 /** Las otras carreteras, sin rayas, tumbadas sobre el terreno. Van juntas, que dibujarlas de una en una cuesta más. */
@@ -379,28 +395,15 @@ function* crearCalles(via, calles, material) {
   const piezas = [];
   for (const [ancho, ...puntos] of calles) {
     yield;
-    const linea = [];
+    const entera = [];
     for (let i = 0; i < puntos.length - 2; i += 2) {
       const [ax, az, bx, bz] = puntos.slice(i, i + 4);
       const largo = Math.hypot(bx - ax, bz - az);
       const n = Math.max(1, Math.ceil(largo / 4));
-      for (let k = i ? 1 : 0; k <= n; k += 1) linea.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+      for (let k = i ? 1 : 0; k <= n; k += 1) entera.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
     }
-    if (linea.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
-    let metros = 0;
-    const uvs = [];
-    const filas = linea.map(([x, z], i) => {
-      const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const [dx, dz] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
-      if (i) metros += Math.hypot(x - linea[i - 1][0], z - linea[i - 1][1]);
-      uvs.push([-1, 0, 1].map((k) => [(k + 1) / 2, metros / 12]));
-      return [-1, 0, 1].map((k) => {
-        const [a, b] = [x - (dz * ancho * k) / 2, z + (dx * ancho * k) / 2];
-        return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
-      });
-    });
-    piezas.push(tira(filas, { uvs }));
+    if (entera.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
+    for (const linea of fueraDelAgua(via, entera)) piezas.push(tenderCalle(via, linea, ancho));
   }
   if (!piezas.length) return null;
   const m = new T.Mesh(fundir(piezas), material);
@@ -409,15 +412,45 @@ function* crearCalles(via, calles, material) {
   return m;
 }
 
+/** Los trozos de una calle que no se meten en la ría ni en el Sella. Los cabos sueltos que quedan se quitan. */
+function fueraDelAgua(via, entera) {
+  const moja = ([x, z]) => { const lago = via.lagoCerca(x, z); return lago?.corta && lago.d < 7; };
+  if (!entera.some(moja)) return [entera];
+  const trozos = [[]];
+  for (const p of entera) {
+    if (!moja(p)) trozos.at(-1).push(p);
+    else if (trozos.at(-1).length) trozos.push([]);
+  }
+  return trozos.filter((t) => t.length > 8);
+}
+
+function tenderCalle(via, linea, ancho) {
+  let metros = 0;
+  const uvs = [];
+  const filas = linea.map(([x, z], i) => {
+    const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const [dx, dz] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    if (i) metros += Math.hypot(x - linea[i - 1][0], z - linea[i - 1][1]);
+    uvs.push([-1, 0, 1].map((k) => [(k + 1) / 2, metros / 12]));
+    return [-1, 0, 1].map((k) => {
+      const [a, b] = [x - (dz * ancho * k) / 2, z + (dx * ancho * k) / 2];
+      return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
+    });
+  });
+  return tira(filas, { uvs });
+}
+
 // ---------- La autovía, su puente y su paso por debajo ----------
 
-function crearAutovia(via) {
+function* crearAutovia(via) {
   const grupo = new T.Group();
   const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
   const obra = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   const partes = [];
   const hormigon = '#cfcabd';
   for (const a of via.autovias) {
+    yield;
     const n = a.x.length;
     const filas = (cotas) => a.x.map((x, i) => {
       const [p, q] = [Math.max(0, i - 1), Math.min(n - 1, i + 1)];
@@ -441,6 +474,7 @@ function crearAutovia(via) {
     });
   }
   for (const [desde, hasta] of via.puentes) {
+    yield;
     // El puente por el que pasa la carretera: losa, pretiles y pilas
     const cortes = Array.from({ length: Math.ceil((hasta - desde) / 3) + 1 }, (_, i) => Math.min(hasta, desde + i * 3));
     const l = MEDIO_ANCHO + 1.5;
@@ -677,7 +711,7 @@ function* crearCasas(via, lista, material) {
   return m;
 }
 
-function crearCasasLejanas(via, material) {
+function* crearCasasLejanas(via, material) {
   const grupo = new T.Group();
   // Las de más lejos, y Gijón entero, en cajitas
   const lejos = new Casas(via.datos.fondo, via.ficha.porMetro).lista;
@@ -685,11 +719,13 @@ function crearCasasLejanas(via, material) {
   const bloque = juntar([[new T.BoxGeometry(1, 1, 1), (x, y) => (y > 0.49 ? '#cdbfae' : '#ffffff'), en(0, 0.5, 0)]]);
   for (const [forma, lista] of [[casina, lejos.filter((c) => c.alto < 9)], [bloque, lejos.filter((c) => c.alto >= 9)]]) {
     const m = new T.InstancedMesh(forma, material, lista.length);
-    lista.forEach((c, k) => {
+    for (const [k, c] of lista.entries()) {
+      if (k % 500 === 0) yield;
       const y = via.monte(c.x, c.z) - 2;
       m.setMatrixAt(k, en(c.x, y, c.z, { gy: c.giro, sx: c.ancho, sy: c.alto + 2, sz: c.largo }));
       m.setColorAt(k, color(PAREDES[Math.floor(suerte(k, 5) * PAREDES.length)]));
-    });
+    }
+    yield;
     m.computeBoundingSphere();
     grupo.add(m);
   }
@@ -742,10 +778,11 @@ function crearCartel(nombre) {
   return grupo;
 }
 
-function crearCarteles(via) {
+function* crearCarteles(via) {
   const grupo = new T.Group();
   const todos = [...via.ficha.carteles.map((c) => [...c, 1]), ...(via.ficha.cartelesVuelta ?? []).map((c) => [...c, -1])];
   for (const [nombre, s, lado] of todos) {
+    yield;
     const cartel = crearCartel(nombre);
     const p = via.punto(s);
     const [x, , z] = via.junto(s, 6.2 * lado);
@@ -769,13 +806,16 @@ function crearCarteles(via) {
   }
   // En las rotondas, una flecha junto a cada salida que se sabe adónde va, en la hierba y apuntando hacia la carretera
   for (const [nombre, cual, angulo, x, z] of via.ficha.flechas ?? []) {
+    yield;
     const flecha = crearFlecha(nombre);
     flecha.position.set(x, Math.max(via.rotondas[cual].y - 0.8, via.suelo(x, z)), z);
     flecha.rotation.y = Math.atan2(-Math.sin(angulo), Math.cos(angulo));
+    flecha.userData.flecha = true;
     grupo.add(flecha);
   }
   // Y un poco antes de entrar, un panel con los destinos, de cara a quien llega
   for (const [x, z, rumbo, destinos] of via.ficha.paneles ?? []) {
+    yield;
     const panel = crearPanel(destinos);
     panel.position.set(x, via.suelo(x, z), z);
     panel.rotation.y = rumbo + Math.PI;
@@ -913,8 +953,10 @@ function praosParaVacas(via, casas) {
   return sitios;
 }
 
-function crearRebanos(via, casas, casco) {
-  return praosParaVacas(via, casas).map(({ s, x, z }, i) => {
+function* crearRebanos(via, casas, casco) {
+  const rebanos = [];
+  for (const [i, { s, x, z }] of praosParaVacas(via, casas).entries()) {
+    yield;
     const rumbo = via.punto(s).rumbo;
     // Todo en coordenadas del mapa: las vacas andan sueltas por el prau
     const p = crearPaisanaje([[x - 5, z + 2, i % 2 === 0], [x + 4, z + 5, false], [x + 1, z - 6, false]], [x + 6.5, z - 2, rumbo + Math.PI], casco);
@@ -931,8 +973,9 @@ function crearRebanos(via, casas, casco) {
       for (const { position } of deCarne) position.y = via.suelo(position.x, position.z);
       p.mover(dt, ciclista);
     };
-    return { grupo: p.grupo, mover, centro: new T.Vector3(x, via.suelo(x, z), z) };
-  });
+    rebanos.push({ grupo: p.grupo, mover, centro: new T.Vector3(x, via.suelo(x, z), z) });
+  }
+  return rebanos;
 }
 
 // ---------- Todo junto ----------
@@ -961,33 +1004,44 @@ function repartir(via, casas) {
   return [...zonas.values()];
 }
 
-/** Prepara el paisaje: de primeras, lo que se ve desde «salida»; el resto se monta mientras se rueda. avisar(parte) recibe de 0 a 1. */
-export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {}) {
-  const grupo = new T.Group();
-  const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
-  const mate = new T.MeshLambertMaterial({ vertexColors: true });
-  const calle = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
-  const casas = new Casas(via.datos.casas, via.ficha.porMetro);
-  // Tampoco en medio de las otras carreteras, salvo que sean caminos
-  const calzadas = via.ficha.otras.filter(([ancho]) => ancho >= 6).flatMap(([, ...p]) => {
-    const puntos = [];
+/** Los puntos de las otras carreteras, salvo que sean caminos: ahí tampoco nace nada. */
+function* pisadoEnOtras(otras) {
+  const puntos = [];
+  for (const [ancho, ...p] of otras) {
+    if (ancho < 6) continue;
     for (let i = 0; i < p.length - 2; i += 2) {
       const n = Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / 5);
       for (let k = 0; k <= n; k += 1) puntos.push({ x: p[i] + ((p[i + 2] - p[i]) * k) / n, z: p[i + 1] + ((p[i + 3] - p[i + 1]) * k) / n });
     }
-    return puntos;
-  });
-  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...calzadas]);
-  const respirar = (parte) => {
-    avisar(parte);
-    return new Promise((r) => { setTimeout(r); });
+    yield;
+  }
+  return puntos;
+}
+
+/** La obra de lo que no va por zonas. Cada descanso dice por qué parte va. */
+function* armar(via, casco) {
+  const grupo = new T.Group();
+  const hierba = new T.MeshLambertMaterial({ vertexColors: true, map: texturaHierba() });
+  const mate = new T.MeshLambertMaterial({ vertexColors: true });
+  const calle = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
+  yield 0;
+  const casas = new Casas(via.datos.casas, via.ficha.porMetro);
+  yield 0;
+  // Tampoco en medio de las otras carreteras
+  const calzadas = yield* pisadoEnOtras(via.ficha.otras);
+  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
+  yield 0.02;
+  const parte = function* parte(obra, cuanto) {
+    for (;;) {
+      const { done, value } = obra.next();
+      if (done) return value;
+      yield cuanto;
+    }
   };
-  await respirar(0);
-  const fondo = terrenoLejano(via, hierba);
-  await respirar(0.15);
-  const calzada = crearCalzada(via);
-  await respirar(0.25);
+  const fondo = yield* parte(terrenoLejano(via, hierba), 0.08);
+  const { grupo: calzada, asfaltar } = yield* parte(crearCalzada(via), 0.2);
   const gijon = via.ficha.muro ? crearGijon(via) : new T.Group();
+  yield 0.25;
   const [arboles, hierbas] = [formasDeArbol(), formasDeHierba()];
   const zonas = new Zonas(repartir(via, casas), {
     * montar({ a, b, terreno, ...de }) {
@@ -1004,23 +1058,47 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
     // Lo que se comparte entre zonas no se tira
     compartido: new Set([...Object.values(arboles), hierbas.mata, hierbas.flor]),
   });
+  yield 0.26;
   const cielo = crearCielo();
   cielo.scale.setScalar(60000);
   // El escanciador gigante de Nava se mueve, así que va con los del prau
   const nava = via.rotondas.find((r) => r.nombre === 'Nava');
-  const rebanos = [...crearRebanos(via, casas, casco), ...(nava ? [crearEscanciador(nava, via.punto(nava.s[0]).rumbo)] : [])];
-  const estatuas = via.rotondas.filter((r) => r.estatua || r.canoa).map((r) => {
-    const estatua = r.canoa ? crearCanoa(r.canoa) : crearEstatua(r.estatua);
-    // Sobre el montículo de la isleta y de cara a quien llega
-    estatua.position.set(r.x, r.y + 3.4, r.z);
-    estatua.rotation.y = via.punto(r.s[0]).rumbo + Math.PI;
-    return estatua;
-  }).concat(via.rotondas.map((r) => crearFigura(r, via.punto(r.s[0]).rumbo)).filter(Boolean));
-  grupo.add(fondo.grupo, calzada, crearAutovia(via), crearCarteles(via), crearTuneles(via), gijon, crearCasasLejanas(via, mate), cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
+  const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
+  rebanos.push(...yield* parte(crearAdornos(via), 0.26));
+  if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
+  yield 0.27;
+  const estatuas = [];
+  for (const r of via.rotondas) {
+    const { rumbo } = via.punto(r.s[0]);
+    if (r.estatua || r.canoa) {
+      const estatua = r.canoa ? crearCanoa(r.canoa) : crearEstatua(r.estatua);
+      // Sobre el montículo de la isleta y de cara a quien llega
+      estatua.position.set(r.x, r.y + 3.4, r.z);
+      estatua.rotation.y = rumbo + Math.PI;
+      estatuas.push(estatua);
+    }
+    const figura = crearFigura(r, rumbo);
+    if (figura) estatuas.push(figura);
+    yield 0.27;
+  }
+  const carteles = yield* parte(crearCarteles(via), 0.28);
+  const autovia = yield* parte(crearAutovia(via), 0.29);
+  const lejanas = yield* parte(crearCasasLejanas(via, mate), 0.29);
+  grupo.add(fondo.grupo, calzada, autovia, carteles, crearTuneles(via), gijon, lejanas, cielo, ...estatuas, ...rebanos.map((r) => r.grupo));
+  yield 0.3;
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
   grupo.add(zonas.grupo);
-  await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte));
+  return { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles };
+}
+
+/**
+ * Prepara el paisaje: de primeras, lo que se ve desde «salida»; el resto se monta mientras se rueda.
+ * avisar(parte) recibe de 0 a 1. El turno dice cuánto se trabaja de un tirón: rodando, muy poco.
+ */
+export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turno = new Turno() } = {}) {
+  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, casco), avisar);
+  await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte), turno);
 
   const conTope = [];
   for (const parte of [calzada, gijon]) parte.traverse((o) => { if (o.userData.hasta) conTope.push(o); });
@@ -1036,7 +1114,7 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
       }
     }
     for (const r of rebanos) {
-      r.grupo.visible = r.centro.distanceTo(ojo) < 350;
+      r.grupo.visible = r.centro.distanceTo(ojo) < (r.lejos ?? 350);
       if (r.grupo.visible) r.mover(dt, ciclista);
     }
   }
@@ -1044,5 +1122,18 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {} } = {
   const barnizar = (reflejos) => [...rebanos.map((r) => r.grupo), ...estatuas].forEach((o) => o.traverse(({ material }) => {
     if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
   }));
-  return { grupo, mover, rebanos, barnizar, zonas };
+  /** Asfalta otra manera de pasar por una rotonda, y aparta hacia el arcén las flechas que estorben. */
+  function abrirPaso(puntos) {
+    asfaltar(puntos);
+    const nueva = calzada.children.at(-1);
+    nueva.updateMatrixWorld(true);
+    conTope.push(nueva);
+    for (const flecha of carteles.children.filter((o) => o.userData.flecha)) {
+      const sitio = apartar(flecha.position, puntos);
+      if (!sitio) continue;
+      flecha.position.set(sitio.x, Math.max(flecha.position.y, via.suelo(sitio.x, sitio.z)), sitio.z);
+      flecha.updateMatrixWorld(true);
+    }
+  }
+  return { grupo, mover, rebanos, barnizar, zonas, abrirPaso };
 }

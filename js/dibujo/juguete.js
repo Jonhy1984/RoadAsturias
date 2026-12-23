@@ -67,9 +67,12 @@ export const palo = (a, b, grueso, fino, color, puntas = [0.12, 0.12]) => {
   return [torneado(-largo / 2, largo / 2, (v) => redondeo(v, ...puntas) * mezclar(grueso, fino, v), { vueltas: 20, anillos: 14 }), color, entre(a, b)];
 };
 
+/** Algo que siempre es igual: se hace la primera vez y luego se repite lo mismo. */
+export const unaVez = (hacer) => {
+  let hecho;
+  return () => (hecho ??= hacer());
+};
+
+const madera = unaVez(() => pintar(256, 256, (u, v) => tono('#fff').multiplyScalar(1 - 0.2 * veta(u, v, 4))));
 /** Pintura de juguete: el color lo pone cada punto y la veta asoma por debajo. */
-export const pintura = (roughness = 0.34) => new T.MeshStandardMaterial({
-  vertexColors: true,
-  roughness,
-  map: pintar(256, 256, (u, v) => tono('#fff').multiplyScalar(1 - 0.2 * veta(u, v, 4))),
-});
+export const pintura = (roughness = 0.34) => new T.MeshStandardMaterial({ vertexColors: true, roughness, map: madera() });
