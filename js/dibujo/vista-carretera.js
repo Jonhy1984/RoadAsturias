@@ -1,10 +1,13 @@
 // La ventana a la carretera: pinta el paisaje y al ciclista, y lleva las cámaras.
 import * as T from '../terceros/three.module.min.js';
+import { VECINOS } from '../bromas/frases.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
 import { Acompanantes, cargarAcompanantes } from './acompanantes.js';
+import { ParadaDibujada } from './bromas/parada.js';
+import { RodandoDibujado } from './bromas/rodando.js';
 import { crearCasco } from './ciclista.js';
 import { FantasmaDibujado } from './fantasma.js';
 import { crearMuneco } from './munecos.js';
@@ -91,6 +94,31 @@ export class VistaCarretera {
     this.compania = new Acompanantes(this.modelo, mallas, this.reflejos);
     this.escena.add(this.compania.grupo);
     this.compania.estrenar(this.pintor, this.escena, this.ojo);
+  }
+
+  /** Monta los trastos y la gente de las bromas y los pinta una vez, por lo mismo. */
+  async traerBromas() {
+    if (this.rodando) return;
+    await document.fonts.load('40px "Lilita One"');
+    const [parada, rodando] = [new ParadaDibujada(VECINOS), new RodandoDibujado()];
+    rodando.vestir(this.ciclista);
+    this.ciclista.cabeza.add(parada.setas);
+    this.escena.add(parada.grupo, rodando.grupo);
+    const antes = [];
+    for (const raiz of [parada.grupo, rodando.grupo, ...rodando.puesto, parada.setas]) raiz.traverse((o) => { antes.push([o, o.visible, o.frustumCulled]); Object.assign(o, { visible: true, frustumCulled: false }); });
+    this.pintor.render(this.escena, this.ojo);
+    for (const [o, visible, frustumCulled] of antes) Object.assign(o, { visible, frustumCulled });
+    Object.assign(this, { parada, rodando });
+    this.ciclista.verDesdeDentro(this.#desdeDentro);
+  }
+
+  /** Dónde está en la pantalla la cabeza de quien habla en una broma, o null si no se le ve. */
+  cabezaDe(quien) {
+    const dentro = this.#desdeDentro;
+    // Desde sus ojos no se ve a sí mismo: la viñeta sale abajo, en el medio
+    if (quien === 'yo' && dentro) return { x: this.pintor.domElement.clientWidth / 2, y: this.pintor.domElement.clientHeight * 0.62 };
+    const sitio = quien === 'yo' ? this.ciclista.cabeza.localToWorld(new T.Vector3(0, 0.24, 0)) : quien === 'vecino' ? this.parada.cabezaDelVecino : this.rodando.cabezaDe(quien);
+    return sitio && this.enPantalla(sitio, 0);
   }
 
   /** Coloca a los otros ciclistas. Va después de mover(), que es quien coloca la cámara. */
@@ -296,30 +324,41 @@ export class VistaCarretera {
 
   #abrirOjo() {
     const vertical = this.ojo.aspect < 1;
-    this.ojo.fov = this.camara === OJOS ? (vertical ? 84 : 74) : vertical ? 66 : 52;
+    this.ojo.fov = this.#desdeDentro ? (vertical ? 84 : 74) : vertical ? 66 : 52;
     this.ojo.updateProjectionMatrix();
   }
 
   cambiarCamara(cual = (this.camara + 1) % CAMARAS.length) {
     this.camara = cual;
-    this.ciclista.verDesdeDentro(cual === OJOS);
+    this.ciclista.verDesdeDentro(this.#desdeDentro);
     this.#colocada = false;
     this.#abrirOjo();
     return CAMARAS[cual];
   }
 
-  saltar() { this.#colocada = false; }
+  get #desdeDentro() { return this.camara === OJOS && !this.parada?.cuanto; }
 
-  /** @param rodado metros desde la salida, contando la vuelta */
-  mover(dt, { rodado, velocidad, vatios, cadencia, metros, ftp }) {
+  saltar() {
+    this.#colocada = false;
+    this.parada?.recoger();
+  }
+
+  /**
+   * @param rodado metros desde la salida, contando la vuelta
+   * @param bromas las cuentas de las bromas, ya al día
+   */
+  mover(dt, { rodado, velocidad, vatios, cadencia, metros, ftp, bromas = null }) {
     const p = this.recorrido.punto(rodado);
     const { grupo } = this.ciclista;
-    grupo.position.set(p.x, p.y, p.z);
+    // Con la pájara se va de lado, y la cámara no: que no maree a quien pedalea
+    const bandazo = bromas?.bandazo ?? 0;
+    grupo.position.set(p.x - Math.cos(p.rumbo) * bandazo, p.y, p.z + Math.sin(p.rumbo) * bandazo);
     const meta = T.MathUtils.clamp(Math.atan((velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5);
     this.#inclinacion += (meta - this.#inclinacion) * Math.min(1, dt * 4);
-    grupo.rotation.set(-Math.atan(p.pendiente / 100), p.rumbo, -this.#inclinacion);
-    this.ciclista.mover(dt, { metros, cadencia, vatios, dePie: this.#levantarse.mirar(dt, vatios, cadencia, ftp), giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1) });
-    const c = grupo.position;
+    grupo.rotation.set(-Math.atan(p.pendiente / 100), p.rumbo, -this.#inclinacion - bandazo * 0.12);
+    this.ciclista.mover(dt, { metros, cadencia, vatios, mareo: bromas?.pajara.fuerza ?? 0, dePie: this.#levantarse.mirar(dt, vatios, cadencia, ftp), giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1) });
+    if (this.rodando && bromas) this.#moverBromas(dt, bromas, { rodado, velocidad, cuesta: Math.atan(p.pendiente / 100) });
+    const c = new T.Vector3(p.x, p.y, p.z);
     this.sol.position.set(c.x + 34, c.y + 52, c.z + 26);
     this.sol.target.position.copy(c);
     this.#colocar(dt, rodado, p, c);
@@ -357,6 +396,31 @@ export class VistaCarretera {
     this.#colocada = true;
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
     if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.2);
+    this.#mirarParada(c);
+  }
+
+  #moverBromas(dt, bromas, datos) {
+    const { ciclista, parada, rodando } = this;
+    const antes = parada.cuanto > 0;
+    parada.mover(dt, bromas.parada, ciclista, datos.cuesta);
+    rodando.mover(dt, ciclista, { ...datos, bromas, recorrido: this.recorrido });
+    // Fuera de la bici se le ve entero, aunque se fuera en sus ojos
+    if (this.camara === OJOS && antes !== parada.cuanto > 0) {
+      ciclista.verDesdeDentro(!parada.cuanto);
+      this.#abrirOjo();
+      this.#colocada = false;
+    }
+    if (this.#desdeDentro) rodando.quitarDeLaCara();
+  }
+
+  /** Parado, la cámara se va con él a la orilla. */
+  #mirarParada(c) {
+    if (!this.parada?.cuanto) return;
+    const k = this.camara === OJOS ? 1 : T.MathUtils.smoothstep(this.parada.cuanto, 0, 1);
+    const { ojo, hacia } = this.parada.camara;
+    this.ojo.position.lerp(ojo, k);
+    this.ojo.position.y = Math.max(this.ojo.position.y, this.via.suelo(this.ojo.position.x, this.ojo.position.z) + 0.5);
+    this.ojo.lookAt(this.#mira.clone().add(c).lerp(hacia, k));
   }
 
   /** Sigue montando el mundo unos milisegundos: lo de alrededor y lo que viene. */

@@ -92,15 +92,15 @@ export class Compania {
   }
 
   /**
-   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, esfuerzo }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; esfuerzo: un Esfuerzo
+   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora; esfuerzo: un Esfuerzo
    */
-  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, esfuerzo = null }) {
+  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null }) {
     this.#esfuerzo = esfuerzo;
     // Parado o en pausa, los demás siguen a lo que ibas tú
     if (enMarcha && velocidad > 1.2) this.#ritmo = this.#ritmo === null ? velocidad : this.#ritmo + (velocidad - this.#ritmo) * (1 - Math.exp(-dt / 5));
     if (this.#ritmo === null) return;
     const cuesta = recorrido.punto(rodado).pendiente;
-    if (enMarcha && velocidad > 1.2) this.#llamar(dt, rodado, recorrido);
+    if (enMarcha && velocidad > 1.2 && !cerrado) this.#llamar(dt, rodado, recorrido);
     if (enMarcha) this.#avisar();
     this.#moverGrupeta(dt, enMarcha, cuesta);
     this.#seguirCharla(dt);

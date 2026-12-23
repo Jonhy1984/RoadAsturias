@@ -2,7 +2,7 @@
 // Las cuentas (cuándo y qué) están en js/bromas; aquí solo se coloca y se mueve cada cosa.
 import * as T from '../../terceros/three.module.min.js';
 import { ADIOS, LLEGA_RADAR } from '../../bromas/excesos.js';
-import { CACA_CAE, CELEBRA, CONTROLA, MONTADO, MORDISCOS, NUBE, PINCHA, VUELO } from '../../bromas/sorpresas.js';
+import { AMBULANCIA, CACA_CAE, CELEBRA, CONTROLA, MONTADO, MORDISCOS, NUBE, PINCHA, VUELO } from '../../bromas/sorpresas.js';
 import { ensamblar, palo, pintura, tono, V } from '../juguete.js';
 import { en, lamina } from '../piezas.js';
 import { esfera, limitar, mezclar, suave } from '../torno.js';
@@ -31,32 +31,39 @@ export class RodandoDibujado {
 
   constructor() {
     this.barniz = pintura(0.4);
-    const hacer = (nombre, partes = TRASTOS[nombre]()) => this.#malla(partes);
-    for (const n of ['nube', 'trasgu', 'radar', 'caracol', 'sofa', 'moto', 'patinete', 'helicoptero', 'ovni', 'carretilla']) this.#cosas[n] = this.#suelta(hacer(n));
-    const { trasgu, helicoptero, ovni, moto } = this.#cosas;
+    // Lo que lleva puesto el muñeco va con su propio barniz: al mirar desde sus ojos se esconde
+    this.puestoBarniz = pintura(0.4);
+    const hacer = (nombre, material) => this.#malla(TRASTOS[nombre](), material);
+    for (const n of ['nube', 'trasgu', 'radar', 'caracol', 'sofa', 'moto', 'patinete', 'helicoptero', 'ovni', 'carretilla', 'ambulancia']) this.#cosas[n] = this.#suelta(hacer(n));
+    const { trasgu, helicoptero, ovni, moto, ambulancia } = this.#cosas;
     this.manitas = [1, -1].map((k) => { const m = hacer('brazoTrasgu'); m.position.set(0.075 * k, 0.17, 0.02); trasgu.add(m); return m; });
     this.helices = hacer('helices');
     this.helices.position.set(0, 0.86, 0.1);
     helicoptero.add(this.helices);
     const luz = () => new T.Mesh(new T.SphereGeometry(0.07, 12, 8), new T.MeshBasicMaterial({ color: '#3aa0ff' }));
-    this.luces = [luz(), luz(), luz()];
+    this.luces = [luz(), luz(), luz(), luz(), luz()];
     this.luces[0].position.set(-0.17, 1.4, -0.88);
     moto.add(this.luces[0]);
     this.luces[1].position.set(0, 1.06, 0.4);
     this.#cosas.patinete.add(this.luces[1]);
     this.luces[2].position.set(0, -0.6, 0.2);
     helicoptero.add(this.luces[2]);
+    for (const [i, x] of [[3, 0.42], [4, -0.42]]) {
+      this.luces[i].position.set(x, 2.27, 0.75);
+      this.luces[i].scale.setScalar(1.9);
+      ambulancia.add(this.luces[i]);
+    }
     this.rayo = new T.Mesh(new T.CylinderGeometry(0.45, 1.5, 1, 32, 1, true).translate(0, -0.5, 0), new T.MeshBasicMaterial({ color: '#9dffb0', transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false }));
     ovni.add(this.rayo);
 
     // La lluvia, que cae solo debajo de la nube
     this.lluvia = this.#muchos(new T.CylinderGeometry(0.004, 0.004, 0.16, 5), '#bfe2f5', 70);
     this.gotas = Array.from({ length: 70 }, (_, i) => [((i * 0.618) % 1) * 1.1 - 0.55, ((i * 0.381) % 1) * 0.62 - 0.31, (i * 0.271) % 1]);
-    this.goma = chubasquero(this.barniz);
+    this.goma = chubasquero(this.puestoBarniz);
     this.bocadillo = this.#suelta(hacer('bocadillo'));
     this.mosca = this.#suelta(hacer('mosca'));
-    this.susto = hacer('susto');
-    this.lengua = hacer('lengua');
+    this.susto = hacer('susto', this.puestoBarniz);
+    this.lengua = hacer('lengua', this.puestoBarniz);
     this.flash = this.#suelta(new T.Mesh(new T.SphereGeometry(0.16, 14, 10), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, depthWrite: false })));
 
     // La gente
@@ -99,11 +106,11 @@ export class RodandoDibujado {
     // Las aves: las que esperan y la que apunta
     this.buitres = [0, 1, 2].map(() => this.#ave());
     this.gaviota = this.#ave(new T.Color('#ffffff').multiplyScalar(3.2));
-    this.pegote = this.#malla([[esfera(0.034, 0.012, 0.03, 14, 8), LADRILLO[2]], [esfera(0.014, 0.01, 0.045, 10, 8), LADRILLO[2], en(0.016, -0.004, -0.035)], [esfera(0.012, 0.008, 0.04, 10, 8), LADRILLO[2], en(-0.018, -0.006, -0.03)]]);
+    this.pegote = this.#malla([[esfera(0.034, 0.012, 0.03, 14, 8), LADRILLO[2]], [esfera(0.014, 0.01, 0.045, 10, 8), LADRILLO[2], en(0.016, -0.004, -0.035)], [esfera(0.012, 0.008, 0.04, 10, 8), LADRILLO[2], en(-0.018, -0.006, -0.03)]], this.puestoBarniz);
     this.plasta = this.#suelta(new T.Mesh(new T.SphereGeometry(0.03, 10, 8), new T.MeshBasicMaterial({ color: '#fffdf6' })));
 
     this.tela = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: telarana(), transparent: true, side: T.DoubleSide, depthWrite: false }));
-    this.arana = hacer('arana');
+    this.arana = hacer('arana', this.puestoBarniz);
 
     // La pájara
     this.pajarinos = [0, 1, 2, 3].map(() => this.#suelta(hacer('pajarin')));
@@ -123,8 +130,8 @@ export class RodandoDibujado {
 
   #dosCaras() { return (this.doble ??= Object.assign(this.barniz.clone(), { side: T.DoubleSide })); }
 
-  #malla(partes) {
-    const m = new T.Mesh(ensamblar(partes), this.barniz);
+  #malla(partes, material = this.barniz) {
+    const m = new T.Mesh(ensamblar(partes), material);
     m.castShadow = m.receiveShadow = true;
     return m;
   }
@@ -175,7 +182,7 @@ export class RodandoDibujado {
    */
   mover(dt, ciclista, datos) {
     this.#reloj += dt;
-    if (this.#ciclista !== ciclista) this.#vestir(ciclista);
+    if (this.#ciclista !== ciclista) this.vestir(ciclista);
     this.#recoger();
     const { sorpresas, excesos, pajara } = datos.bromas;
     ciclista.grupo.updateMatrixWorld(true);
@@ -186,7 +193,7 @@ export class RodandoDibujado {
   }
 
   /** Lo que va pegado al muñeco se cambia de uno a otro. */
-  #vestir(ciclista) {
+  vestir(ciclista) {
     this.#ciclista = ciclista;
     ciclista.tronco.add(this.goma.tronco);
     ciclista.lados.forEach((l, i) => { l.brazo.add(this.goma.brazos[i][0]); l.antebrazo.add(this.goma.brazos[i][1]); });
@@ -198,8 +205,14 @@ export class RodandoDibujado {
 
   #recoger() {
     for (const o of this.grupo.children) o.visible = false;
-    for (const o of [this.susto, this.lengua, this.pegote, this.arana, this.tela, this.goma.tronco, ...this.goma.brazos.flat()]) o.visible = false;
+    for (const o of this.puesto) o.visible = false;
   }
+
+  /** Lo que lleva pegado el muñeco. */
+  get puesto() { return [this.susto, this.lengua, this.pegote, this.arana, this.tela, this.goma.tronco, ...this.goma.brazos.flat()]; }
+
+  /** Mirando desde sus ojos, lo de la cabeza estorba. */
+  quitarDeLaCara() { for (const o of [this.susto, this.lengua, this.pegote, this.arana]) o.visible = false; }
 
   /** Pone algo en ese metro del recorrido, a «lado» metros a la derecha del ciclista, mirando hacia delante o girado. */
   #poner(cosa, { recorrido }, m, lado, alto = 0, giro = 0) {
@@ -467,6 +480,16 @@ export class RodandoDibujado {
     this.#dolor(t - PINCHA.medico);
   }
 
+  _ambulancia({ lleva: t }, datos) {
+    const { ambulancia } = this.#cosas;
+    const { llega, seVa, fin } = AMBULANCIA;
+    const delante = mezclar(-45, 0.6, suave(0, llega, t)) + 0.25 * Math.sin(t) + 90 * limitar((t - seVa) / (fin - seVa), 0, 1) ** 2;
+    this.#poner(ambulancia, datos, datos.rodado + delante, -3.35);
+    ambulancia.rotation.x = -datos.cuesta;
+    this.#azules(this.luces[3]);
+    this.#azules(this.luces[4], Math.PI);
+  }
+
   /** El respingo del pinchazo. */
   #dolor(t) {
     this.susto.visible = t > 0 && t < 3;
@@ -672,7 +695,7 @@ export class RodandoDibujado {
     const { guela, agente, andarina, carretillero, comodo, piraguista, guaje, motorista, minero0, medico, control } = this.#personas;
     const gente = { guela, agente, andarina, carretilla: carretillero, sofa: comodo, piragua: piraguista, guajes: guaje, moto: motorista, patinete: motorista, piquete: minero0, medico, control };
     if (gente[quien]) return gente[quien].grupo.visible ? gente[quien].grupo.localToWorld(V(0, 1.98, 0)) : null;
-    const alto = { trasgu: 0.6, caracol: 0.62, radar: 2.05, helicoptero: 0.95, ovni: 0.65 }[quien];
+    const alto = { ambulancia: 2.4, trasgu: 0.6, caracol: 0.62, radar: 2.05, helicoptero: 0.95, ovni: 0.65 }[quien];
     const cosa = this.#cosas[quien];
     return cosa?.visible ? cosa.localToWorld(V(0, alto, 0)) : null;
   }

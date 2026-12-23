@@ -219,7 +219,7 @@ export class ParadaDibujada {
     this.rabo.position.set(0, 0.12, -0.3);
     this.vende = seVende();
     this.grupo.add(this.vende);
-    this.setas = new T.Mesh(ensamblar(setas()), barniz);
+    this.setas = new T.Mesh(ensamblar(setas()), pintura(0.4)); // con el suyo, que en la cabeza se esconde al mirar desde sus ojos
     for (const v of vecinos) {
       const p = new Persona(barniz, v);
       p.coger(1, LLEVA[v.lleva](), barniz);
@@ -417,6 +417,9 @@ export class ParadaDibujada {
     this.setas.visible = this.#setas > 0;
     this.setas.scale.setScalar(suave(0, crecen ? 1 : 0.1, this.#setas) || 0.001);
   }
+
+  /** Encima de la cabeza del vecino, en el mundo. Si no hay nadie, null. */
+  get cabezaDelVecino() { return this.#vecino && this.#vecino.grupo.localToWorld(V(0, 1.98, 0)); }
 
   /** Recoge todo de golpe: se ha saltado a otro sitio. */
   recoger() {

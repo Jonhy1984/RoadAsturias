@@ -1,11 +1,15 @@
 // Todas las bromas juntas: les dice cómo va la salida y quién puede hablar. Solo cuentas, sin pantalla, y nada que toque el rodillo ni lo que se guarda.
 import { Excesos } from './excesos.js';
 import { PAJARAS } from './frases.js';
+import { Largo } from './largo.js';
 import { Pajara } from './pajara.js';
 import { Parada } from './parada.js';
 import { Sorpresas } from './sorpresas.js';
 
 const QUEJAS = [2, 14]; // segundos desde que le da la pájara hasta cada frase
+
+/** Pone cada frase para quien la dice o la oye: «sol{u|a}». */
+export const paraQuien = (frase, muneco) => frase.replace(/\{([^{}|]*)\|([^{}|]*)\}/g, (_, uno, dos) => (muneco === 2 ? dos : uno));
 
 export class Bromas {
   /** Metros que se va hacia los lados, con la pájara. */
@@ -15,16 +19,19 @@ export class Bromas {
   #quejas = 0;
   #decir;
   #memoria;
+  #muneco = 1;
   #marca = null; // el último resultado de un puerto que ya se ha mirado
 
   /** @param decir(quien, nombre, frase) */
-  constructor({ memoria, decir, azar }) {
+  constructor({ memoria, decir: soltar, azar }) {
+    const decir = (quien, nombre, frase) => soltar(quien, nombre, paraQuien(frase, this.#muneco));
     this.#decir = decir;
     this.#memoria = memoria;
     this.parada = new Parada({ memoria, decir, azar });
     this.sorpresas = new Sorpresas({ memoria, decir, azar });
     this.excesos = new Excesos({ memoria, decir, azar });
     this.pajara = new Pajara();
+    this.largo = new Largo({ memoria, decir, azar });
   }
 
   /** Se ha saltado a otro sitio o se empieza de nuevo. */
@@ -37,14 +44,15 @@ export class Bromas {
   }
 
   /**
-   * @param datos {{ estado, corte, rodado, metros, velocidad, vatios, cadencia, ftp, muneco, recorrido, ocupado }}
+   * @param datos {{ estado, corte, rodado, metros, velocidad, vatios, cadencia, pedaleado, ftp, muneco, recorrido, ocupado, acompanado }}
    *   y del esfuerzo, si se saben: conEntreno, fuerte, objetivo y cambia; y resultado, el del último puerto, tal como lo da el fantasma.
-   *   estado: el del cronómetro; corte: si hay a la vista un aviso de que algo se ha perdido
+   *   estado: el del cronómetro; acompanado: si lleva a alguien cerca; corte: si hay a la vista un aviso de que algo se ha perdido
    */
   avanzar(dt, datos) {
     const { estado, corte, metros } = datos;
     const enMarcha = estado === 'en marcha' && !corte;
-    const { parada, sorpresas, excesos, pajara } = this;
+    const { parada, sorpresas, excesos, pajara, largo } = this;
+    this.#muneco = datos.muneco;
     pajara.avanzar(dt, { ...datos, enMarcha });
     this.#quejarse(dt);
     parada.avanzar(dt, { ...datos, coronado: Boolean(sorpresas.coronado && metros - sorpresas.coronado.metros < 300) });
@@ -57,7 +65,9 @@ export class Bromas {
     const mareado = pajara.fuerza > 0;
     if (enMarcha) {
       excesos.avanzar(dt, { ...datos, liado: mareado || Object.keys(sorpresas.hay).length > 0 });
-      sorpresas.avanzar(dt, { ...datos, mareado, liado: excesos.activo });
+      sorpresas.avanzar(dt, { ...datos, mareado, liado: excesos.activo || Boolean(datos.acompanado) });
+      const libre = !mareado && !excesos.activo && !Object.keys(sorpresas.hay).length && !datos.fuerte && !datos.cambia;
+      if (largo.avanzar({ pedaleado: datos.pedaleado ?? 0, muneco: datos.muneco, libre })) sorpresas.auxilio();
     } else excesos.vaciar();
     this.#reloj += dt;
     const t = this.#reloj;
@@ -73,6 +83,9 @@ export class Bromas {
       this.#decir('yo', 'Tú', this.#memoria.sacar('bromas: pájara', PAJARAS));
     }
   }
+
+  /** Si está pasando algo y no conviene que se junte más gente. */
+  get activas() { return this.parada.escena !== null || this.excesos.activo || Object.keys(this.sorpresas.hay).length > 0; }
 
   /** Segundos que lleva con la pájara. */
   get mal() { return this.#mal; }

@@ -126,6 +126,16 @@ export const TRASTOS = {
     ...[0, 1, 2, 3].map((i) => caja(0, 0.076, -0.18 - i * 0.09, i % 2 ? 0.05 : 0.08, 0.006, 0.01, NEGRO)), rulo(0, 0, -0.64, 0.02, 0.2, CLARO, { gx: Math.PI / 2 }, 12), rulo(0, 0, -0.75, 0.075, 0.025, BLANCO, { gx: Math.PI / 2 }), caja(0, 0, -0.55, 0.26, 0.05, 0.02, BLANCO),
   ],
   maletin: () => [caja(0, -0.16, 0, 0.09, 0.22, 0.3, NEGRO), caja(0, -0.16, 0, 0.1, 0.05, 0.16, BLANCO), caja(0, -0.16, 0, 0.102, 0.16, 0.05, ROJO), rosca(0, -0.03, 0, 0.045, 0.01, GRIS, { gy: Math.PI / 2 })],
+  /** La ambulancia, sin emblemas de verdad: un corazón con su tirita. */
+  ambulancia: () => [
+    caja(0, 1.25, -0.55, 1.9, 1.75, 3.2, BLANCO), caja(0, 0.85, 1.55, 1.86, 0.95, 1.3, BLANCO), caja(0, 1.55, 1.2, 1.8, 0.75, 0.75, tono('#2c3a48'), { gx: -0.25 }), caja(0, 1.05, -0.55, 1.93, 0.22, 3.22, AMARILLO), caja(0, 0.83, 0.1, 1.94, 0.14, 4.3, ROJO),
+    caja(0, 2.17, 0.75, 1.3, 0.1, 0.3, GRIS), ...deLado((x) => [bola(0.13, AMARILLO, en(0.68 * x, 0.85, 2.2), 14), caja(0.96 * x, 1.6, 1.12, 0.03, 0.5, 0.55, tono('#9fd3ea')), ...[-1.35, 1.45].flatMap((z) => [rosca(0.85 * x, 0.36, z, 0.25, 0.11, GOMA, { gy: Math.PI / 2 }), rulo(0.88 * x, 0.36, z, 0.2, 0.12, CLARO, { gz: Math.PI / 2 })])]),
+    // Los corazones: uno a cada lado y otro atrás
+    ...[[0.97, -0.5, Math.PI / 2], [-0.97, -0.5, -Math.PI / 2], [0, -2.17, Math.PI]].flatMap(([x, z, gy]) => {
+      const suyo = (matriz) => en(x, 1.62, z, { gy }).multiply(matriz);
+      return [...deLado((k) => [[esfera(0.15, 0.26, 0.03, 16, 12), ROJO, suyo(en(0.1 * k, 0, 0, { gz: -0.65 * k }))]]), [new T.BoxGeometry(0.3, 0.09, 0.075), tono('#f0c79a'), suyo(en(0, 0.03, 0, { gz: 0.6 }))]];
+    }),
+  ],
   /** El bote del control, con tapa. */
   bote: () => [rulo(0, 0.05, 0.03, 0.05, 0.12, tono('#f5e06a')), rulo(0, 0.12, 0.03, 0.054, 0.03, AZUL)],
   tablilla: () => [caja(0, 0.06, 0.03, 0.2, 0.28, 0.015, TABLA, { gx: -0.5 }), caja(0, 0.07, 0.02, 0.17, 0.23, 0.012, BLANCO, { gx: -0.5 })],
