@@ -20,7 +20,7 @@
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
     <button id="elegir-ruta" class="principal" type="button">Carreteras</button>
-    <span id="version">Versión 0.23</span>
+    <span id="version">Versión 0.24</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -91,25 +91,6 @@
     </div>
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="cuestas-monte"/></svg><div id="cuestas-hecho"></div></div>
   </section>
-  <section id="ruta" class="caja" aria-label="Carretera" hidden>
-    <div class="cabecera">
-      <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b> · <span id="ruta-datos"></span> · altura <span id="ruta-altura"></span> m</span>
-      <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
-      <button id="quitar-ruta" class="discreto" type="button">Quitar</button>
-    </div>
-    <div id="ruta-ahora" hidden>
-      <div><small>Cuesta</small><output id="ruta-pendiente"></output> %</div>
-      <div><small>Velocidad</small><output id="ruta-velocidad"></output> km/h</div>
-    </div>
-    <p id="ruta-pista" role="status"></p>
-    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
-    <div class="botones">
-      <button id="ir-carretera" class="principal" type="button">Ver la carretera</button>
-      <label id="ruta-antes">Salir desde <select id="ruta-desde"></select></label>
-    </div>
-    <p id="ruta-pega" role="alert"></p>
-  </section>
   <section id="entreno" class="caja" aria-label="Entreno" hidden>
     <div class="cabecera">
       <h2 id="entreno-nombre"></h2>
@@ -132,6 +113,25 @@
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
+  <section id="ruta" class="caja" aria-label="Carretera" hidden>
+    <div class="cabecera">
+      <h2 id="ruta-nombre"></h2>
+      <span><b id="ruta-hacia"></b> · <span id="ruta-datos"></span> · altura <span id="ruta-altura"></span> m</span>
+      <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
+      <button id="quitar-ruta" class="discreto" type="button">Quitar</button>
+    </div>
+    <div class="botones">
+      <button id="ir-carretera" class="principal" type="button">Ver la carretera</button>
+      <label id="ruta-antes">Salir desde <select id="ruta-desde"></select></label>
+    </div>
+    <div id="ruta-ahora" hidden>
+      <div><small>Cuesta</small><output id="ruta-pendiente"></output> %</div>
+      <div><small>Velocidad</small><output id="ruta-velocidad"></output> km/h</div>
+    </div>
+    <p id="ruta-pista" role="status"></p>
+    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
+    <p id="ruta-pega" role="alert"></p>
+  </section>
   <div class="aparatos">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
       <span id="estado-rodillo" class="estado">Sin conectar</span>
