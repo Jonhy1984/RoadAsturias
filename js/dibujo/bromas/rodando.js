@@ -211,8 +211,11 @@ export class RodandoDibujado {
   /** Lo que lleva pegado el muñeco. */
   get puesto() { return [this.susto, this.lengua, this.pegote, this.arana, this.tela, this.goma.tronco, ...this.goma.brazos.flat()]; }
 
-  /** Mirando desde sus ojos, lo de la cabeza estorba. */
-  quitarDeLaCara() { for (const o of [this.susto, this.lengua, this.pegote, this.arana]) o.visible = false; }
+  /** Mirando desde sus ojos, lo de la cabeza estorba, y la comida taparía la carretera. */
+  quitarDeLaCara() {
+    for (const o of [this.susto, this.lengua, this.pegote, this.arana]) o.visible = false;
+    for (const c of Object.values(this.comidas)) if (c.visible) { c.scale.multiplyScalar(0.45); c.position.y -= 0.14; }
+  }
 
   /** Pone algo en ese metro del recorrido, a «lado» metros a la derecha del ciclista, mirando hacia delante o girado. */
   #poner(cosa, { recorrido }, m, lado, alto = 0, giro = 0) {

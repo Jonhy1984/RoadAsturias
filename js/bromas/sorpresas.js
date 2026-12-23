@@ -310,6 +310,7 @@ export class Sorpresas {
     // Saliendo de casi arriba no hay nada que celebrar
     if (!alto || metros < 1500) return;
     this.coronado = { s: alto.s, metros, categoria: categoria(alto) };
-    if (!mareado) this.hay.cima = { lleva: 0, dicho: 0 };
+    // Con la comida en la mano no se levantan los brazos
+    if (!mareado && !this.hay.bocadillo) this.hay.cima = { lleva: 0, dicho: 0 };
   }
 }
