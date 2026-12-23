@@ -1,9 +1,11 @@
 // La red de carreteras: qué rotondas se unen, por dónde y en qué fichas está cada tramo. Es lo que deja elegir en los cruces.
 //
 // carreteras/red/red.json lo escribe herramientas/red.mjs leyendo todas las fichas. Lleva una lista de caminos:
-//   { de, a, metros, sube, baja, rotulos: [en «de», en «a»], angulos: [en «de», en «a»], pasa, fichas: [[archivo, sDe, sA], …] }
+//   { de, a, metros, sube, baja, rotulos: [en «de», en «a»], angulos: [en «de», en «a»], pasa, fichas: [[archivo, sDe, sA], …],
+//     puntas: [en «de», en «a»] }
 //   «sube» y «baja» son los metros de desnivel yendo de «de» a «a». El rótulo es lo que pone la flecha de esa salida, o null.
 //   «pasa» son los sitios que hay por el camino, en orden. El ángulo dice por qué lado sale de la rotonda, o null si ahí no hay rotonda. sDe y sA son los metros de esa ficha en cada punta: si sDe es mayor, en esa ficha el camino se recorre hacia atrás.
+//   «puntas» es el dibujo de los primeros 3,5 km por cada punta, para el minimapa: x, z, x, z… en metros desde el centro de la rotonda.
 import { COGER } from './recorrido.js';
 
 /** De un ángulo cualquiera, el giro. Volver casi por donde se vino es siempre por la izquierda, que es como se hace en una rotonda. */
@@ -89,6 +91,15 @@ export class Red {
       o.nombre = o.atras ? 'Dar la vuelta' : nombres[i][suyo] ?? o.destino;
     });
     return lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
+  }
+
+  /** El camino que lleva esa ficha en su metro «s», y si se recorre de «a» a «de» yendo hacia donde se va. Null si ahí no hay ninguno. */
+  enFicha(archivo, s, vuelve) {
+    for (const camino of this.caminos) {
+      const ficha = camino.fichas.find(([nombre, de, a]) => nombre === archivo && s > Math.min(de, a) - 1 && s < Math.max(de, a) + 1);
+      if (ficha) return { camino, vuelve: vuelve !== ficha[2] < ficha[1] };
+    }
+    return null;
   }
 
   /** Una de las SALIDAS, como opción: el final de una carretera, para llegar a la rotonda y elegir allí. */

@@ -1,5 +1,6 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
 import { anotar, medidas, rodada, ruta } from './app.js';
+import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual } from './perfiles/almacen.js';
 
@@ -7,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
+const mapa = new Minimapa($('minimapa'));
 let vista = null;
 let abierta = false;
 let ultimaImagen = 0;
@@ -86,6 +88,7 @@ function imagen(ahora) {
   vista.vigilarFluidez(ms);
   // El mundo se monta en el rato que sobra entre imagen e imagen
   vista.montar(rodado, ms < 20 ? 4 : 2);
+  mapa.pintar(ms, ruta.elegida, ruta.red, rodado);
   escribir('velocidad', conComa(rodada.velocidad * 3.6, 0));
   escribir('distancia', conComa(rodada.metros / 1000, 2));
 }

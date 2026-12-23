@@ -11,7 +11,7 @@ export class Libre {
   camino = null;
   /** Lo que se puede hacer en la próxima rotonda: { sitio, opciones, marcada, aLaVista, metros }. */
   oferta = null;
-  /** Lo último que se ha cogido, hasta que se deja atrás la rotonda: { sitio, opcion, hasta }. */
+  /** Lo último que se ha cogido, hasta que se deja atrás la rotonda: { sitio, opcion, opciones, hasta }. */
   decidido = null;
   #red;
   #cargar;
@@ -123,7 +123,7 @@ export class Libre {
     if (puede !== opciones[marcada]) this.#registrar(`En ${sitio} no ha llegado a tiempo la carretera de ${opciones[marcada].nombre}`);
     this.#registrar(`En ${sitio}: ${puede.nombre}, hacia ${puede.destino}`);
     camino.seguir(puede, this.archivoDe(puede), this.#lista(puede));
-    this.decidido = { sitio, opcion: puede, hasta: camino.ultima.inicio };
+    this.decidido = { sitio, opcion: puede, opciones, hasta: camino.ultima.inicio };
     this.#ofrecer();
   }
 }
