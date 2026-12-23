@@ -3,7 +3,7 @@ import * as T from '../../terceros/three.module.min.js';
 import { pintura } from '../../dibujo/juguete.js';
 import { en } from '../../dibujo/piezas.js';
 import { crearCasa } from '../casa/casa.js';
-import { casaDe } from '../casa/datos.js';
+import { LA_CASA, casaDe } from '../casa/datos.js';
 import { cartelMarron } from './formas.js';
 import { MONUMENTOS } from './monumentos.js';
 import { cartelesDe, despejado, miradas, monumentosDe, visitasDe } from './sitios.js';
@@ -63,12 +63,9 @@ function crearBandada(barniz) {
 
 // ---------- Todo junto ----------
 
-/**
- * Elige los sitios de esa carretera, los allana y los despeja. Va antes de montar el terreno.
- * @param datosDeCasa los de la casa de la familia, o null
- */
-export function crearLugar(via, casas, datosDeCasa = null, azar = Math.random) {
-  const casa = casaDe(via, datosDeCasa);
+/** Elige los sitios de esa carretera, los allana y los despeja. Va antes de montar el terreno. */
+export function crearLugar(via, casas, azar = Math.random) {
+  const casa = casaDe(via);
   const monumentos = monumentosDe(via);
   via.explanar([]);
   const visitas = visitasDe(via, casas, casa ? [...monumentos, casa] : monumentos, azar, vistas);
@@ -92,7 +89,7 @@ export function crearLugar(via, casas, datosDeCasa = null, azar = Math.random) {
     };
     let familia; // la casa, para saber qué hacen y ponerles voz
     for (const m of todos) {
-      const { cosas, mover, casa: suya } = yield* (m === casa ? crearCasa(datosDeCasa, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que])(barniz));
+      const { cosas, mover, casa: suya } = yield* (m === casa ? crearCasa(LA_CASA, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que])(barniz));
       familia ??= suya;
       poner(cosas, { ...m, y: m.y + 0.03 }, Math.min(1500, Math.max(450, m.alto * 42)), mover);
       yield;

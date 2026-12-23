@@ -5,7 +5,6 @@ import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
-import { leerCasa } from '../perfiles/almacen.js';
 import { Acompanantes, cargarAcompanantes } from './acompanantes.js';
 import { ParadaDibujada } from './bromas/parada.js';
 import { RodandoDibujado } from './bromas/rodando.js';
@@ -174,7 +173,7 @@ export class VistaCarretera {
     this.soltarEncargo();
     if (this.paisaje) tirar(this.paisaje.grupo);
     this.paisaje = null;
-    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), casa: leerCasa(), salida: recorrido.punto(inicio), avisar });
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida: recorrido.punto(inicio), avisar });
     paisaje.barnizar(this.reflejos);
     this.escena.add(paisaje.grupo);
     Object.assign(this, { via, recorrido, paisaje });
@@ -195,7 +194,7 @@ export class VistaCarretera {
 
   async #montarAparte(encargo, salida) {
     const { via, turno } = encargo;
-    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), casa: leerCasa(), salida, turno, avisar: (parte) => { encargo.parte = parte * 0.9; } });
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida, turno, avisar: (parte) => { encargo.parte = parte * 0.9; } });
     paisaje.barnizar(this.reflejos);
     paisaje.grupo.visible = false;
     this.escena.add(paisaje.grupo);
