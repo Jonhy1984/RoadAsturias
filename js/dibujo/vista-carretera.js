@@ -5,6 +5,7 @@ import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
 import { crearCasco } from './ciclista.js';
+import { FantasmaDibujado } from './fantasma.js';
 import { crearMuneco } from './munecos.js';
 
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
@@ -99,7 +100,19 @@ export class VistaCarretera {
     Object.assign(this, { ciclista: nuevo, muneco: cual });
     this.pintor.domElement.dataset.muneco = cual;
     this.escena.add(nuevo.grupo);
+    if (this.fantasma) this.escena.remove(this.fantasma.grupo);
+    this.fantasma = new FantasmaDibujado(nuevo);
+    this.escena.add(this.fantasma.grupo);
   }
+
+  /** Pone al fantasma en ese metro o, con null, lo quita. Va antes de mover(), que coloca otra vez al ciclista. */
+  moverFantasma(dt, sitio, datos) {
+    if (sitio === null || sitio < 0 || sitio > this.recorrido.largo) this.fantasma.grupo.visible = false;
+    else this.fantasma.mover(dt, this.recorrido, sitio, datos, this.ojo.position);
+  }
+
+  /** Deja al fantasma listo en la tarjeta gráfica, para que no dé un tirón la primera vez que salga. */
+  prepararFantasma() { this.pintor.compile(this.fantasma.grupo, this.ojo, this.escena); }
 
   /** Cambia de carretera: monta la nueva y tira la que hubiera. */
   async ponerCarretera(via, avisar, { recorrido = new Recorrido(via), inicio = 0 } = {}) {

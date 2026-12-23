@@ -82,3 +82,28 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta .numero { padding-inline: 3px; }
   .en-ruta .recorrido { grid-column: 5; }
 }
+
+/* ---------- El fantasma de los puertos ---------- */
+#fantasma-cual { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; }
+#fantasma-cual select { min-height: 44px; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
+#fantasma-cual select:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
+#fantasma { padding: 8px 18px 10px; border-left-width: 12px; }
+#fantasma[data-va=delante] { border-left-color: #2f8f3a; }
+#fantasma[data-va=detras] { border-left-color: #cf4a26; }
+#fantasma p { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
+#fantasma #fantasma-va { font-size: clamp(1.6rem, 2.4vw, 2.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
+#fantasma #fantasma-cuando { font-weight: 400; }
+.velodromo:not(.en-ruta) #fantasma { display: none; }
+/* Al lado de la ficha de la ruta: a la derecha van los botones */
+.en-ruta #fantasma {
+  grid-area: 5 / 1 / 6 / -1; place-self: start; z-index: 1; margin: 10px 0 0 calc(min(560px, 46vw) + 14px); padding: 5px 14px 7px;
+  background: rgb(255 253 246 / .9); border-width: 3px; border-left-width: 12px; border-radius: 16px;
+}
+@media (max-width: 1100px) {
+  .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
+}
+@media (max-width: 760px) {
+  /* En el móvil, abajo, a la izquierda del minimapa */
+  .en-ruta #fantasma { max-width: calc(100% - 144px); margin-bottom: 0; }
+  .en-ruta #fantasma #fantasma-cuando { display: none; }
+}

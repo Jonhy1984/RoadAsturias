@@ -25,7 +25,7 @@
       <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
     </div>
   </div>
-  <span id="version">Versión 0.30</span>
+  <span id="version">Versión 0.31</span>
 </section>
 
 <main>
@@ -158,6 +158,9 @@
     <div class="botones">
       <button id="ir-carretera" class="principal" type="button">Ver la carretera</button>
       <label id="ruta-antes">Salir desde <select id="ruta-desde"></select></label>
+      <label id="fantasma-cual">En los puertos, contra <select>
+        <option value="mejor">mi mejor subida</option><option value="ultima">mi última subida</option><option value="no">nadie</option>
+      </select></label>
     </div>
     <div id="ruta-ahora" hidden>
       <div><small>Cuesta</small><output id="ruta-pendiente"></output> %</div>
@@ -166,6 +169,11 @@
     <p id="ruta-pista" role="status"></p>
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
+  </section>
+  <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
+    <p id="fantasma-puerto"></p>
+    <p id="fantasma-va"></p>
+    <p id="fantasma-cuando"></p>
   </section>
   <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">

@@ -9,7 +9,7 @@ import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
 import { PantallaNube } from './nube/pantalla.js';
 import { ir, pantalla } from './pantallas.js';
-import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
+import { guardarManda, leerFantasma, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
 import { Ruta } from './ruta/ruta.js';
@@ -306,6 +306,7 @@ function actualizar() {
     enMarcha: sesion.estado === 'en marcha',
     metros: rodada.metros,
     velocidad: rodada.velocidad,
+    tiempo: sesion.milisegundos,
     vatios: medidas.vatios,
     cadencia: medidas.cadencia,
     velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora),
@@ -521,7 +522,7 @@ accion('empezar', async (ahora) => {
     if (!aparatos[manda].recibiendo(ahora)) { aparatos.rodillo.soltarMando(SUELTO); return; }
     if (marcha.entreno) marcha.empezar(ahora);
     else if (cuestas.elegida) cuestas.empezar(ahora);
-    if (ruta.elegida) ruta.empezar(ahora, { conEntreno: Boolean(marcha.entreno) });
+    if (ruta.elegida) ruta.empezar(ahora, { conEntreno: Boolean(marcha.entreno), quien: { persona: persona ?? null, simulada: simulando, cual: leerFantasma() } });
   }
   final.cerrar();
   sesion.empezar(ahora);

@@ -113,7 +113,7 @@ export class Grabadora {
 
   /**
    * Se llama a menudo, con el cronómetro y lo que se mide ahora mismo.
-   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, altura?, ruta?: string, fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
+   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, altura?, ruta?: string, subidas?: object[], fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
    */
   seguir(ahora, sesion, medidas) {
     const { estado } = sesion;
@@ -124,6 +124,7 @@ export class Grabadora {
     if (!actual) return;
     actual.ficha.duracion = Math.round(sesion.milisegundos);
     actual.ficha.cortes = sesion.cortes;
+    if (medidas.subidas?.length) actual.ficha.subidas = medidas.subidas;
     if (estado === 'en marcha') {
       if (cambia) actual.tramoNuevo();
       actual.apuntar(ahora, medidas);
