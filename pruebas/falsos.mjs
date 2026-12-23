@@ -82,3 +82,15 @@ export async function parar(p) {
   await p.click('#parar');
   await p.click('#final-hacer:text-is("Solo guardarla")');
 }
+
+/** Va a una pantalla desde cualquier otra, pinchando como lo haría cualquiera. quien: el nombre de la tarjeta, si hay perfiles. */
+export async function irA(p, sitio, quien) {
+  const donde = () => p.evaluate(() => document.body.dataset.pantalla);
+  if (await donde() === 'portada') await p.click(quien ? `.persona-posible:has(strong:text-is("${quien}"))` : '#sin-perfil, .persona-posible');
+  if (await p.isVisible('#salir-carretera')) await p.click('#salir-carretera');
+  if (await donde() === sitio) return;
+  if (await donde() === 'velodromo') await p.click('#salir-velodromo');
+  while (await donde() !== 'menu') await p.click('#volver');
+  if (sitio !== 'menu') await p.click(`#ir-${sitio}`);
+  if (sitio === 'velodromo') await p.waitForSelector('body.velodromo', { timeout: 60000 });
+}

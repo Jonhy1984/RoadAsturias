@@ -10,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 const DATOS = {
   ftp: ['FTP', (v) => `${v} W`], peso: ['Peso', (v) => `${v} kg`], estatura: ['Estatura', (v) => `${v} cm`],
   manda: ['Los vatios los mandan', (v) => (v === 'rodillo' ? 'el rodillo' : 'los pedales')], nombre: ['Nombre', (v) => v],
+  muneco: ['Muñeco', (v) => (v === 2 ? 'el del maillot coral' : 'el del maillot negro')],
 };
 const cosas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
 
@@ -45,7 +46,7 @@ export class PantallaNube {
     $('nube').hidden = !CLIENTE || !persona;
     $('nube').disabled = !parada || this.#ocupado;
     const texto = !enlaceDe(persona) ? 'Guardar en Drive' : this.#alDia === persona ? 'Drive: al día ✓' : 'Drive: ponerlo al día';
-    if ($('nube').textContent !== texto) $('nube').textContent = texto;
+    if ($('nube-texto').textContent !== texto) $('nube-texto').textContent = texto;
   }
 
   /** Al acabar una salida, sin molestar: solo si ya se había entrado y el permiso sigue valiendo. */

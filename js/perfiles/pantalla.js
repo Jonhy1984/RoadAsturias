@@ -1,15 +1,18 @@
-// Elegir quién rueda: el botón de arriba y la ventana con los perfiles.
+// Elegir quién rueda: las tarjetas de la portada, el botón de arriba y la ventana con los datos de cada uno.
 import { moverCuenta, quitarCuenta } from '../intervals/cuenta.js';
 import { FichaIntervals } from '../intervals/ficha.js';
 import { moverEnlace, quitarEnlace } from '../nube/enlaces.js';
 import { cambiarPersona, listar } from '../salidas/almacen.js';
+import { ir } from '../pantallas.js';
 import { limpiarNombre } from '../salidas/modelo.js';
 import {
-  cambiarPerfil, crearPerfil, deAntes, elegirPerfil, pegaPerfil, perfilActual, perfiles, quitarPerfil,
+  cambiarPerfil, crearPerfil, deAntes, elegirPerfil, leerPeso, munecoDe, pegaPerfil, perfilActual, perfiles, quitarPerfil,
 } from './almacen.js';
 
 const $ = (id) => document.getElementById(id);
-const textoFtp = ({ ftp }) => (ftp ? `FTP ${ftp} W` : 'sin FTP');
+const retrato = (muneco, cual = 'busto') => `imagenes/muneco-${muneco}-${cual}.webp`;
+/** Un número escrito en la ficha: null si está vacío y NaN si no se entiende. */
+const leido = (id) => ($(id).validity.badInput ? NaN : $(id).value === '' ? null : Number($(id).value));
 
 export class Quien {
   #alCambiar;
@@ -20,10 +23,12 @@ export class Quien {
 
   constructor({ alCambiar }) {
     this.#alCambiar = alCambiar;
-    $('quien').addEventListener('click', () => this.abrir());
+    $('quien').addEventListener('click', () => (perfiles().length ? ir('portada') : this.#abrirFicha(null)));
+    $('mis-datos').addEventListener('click', () => this.abrirDatos());
+    $('sin-perfil').addEventListener('click', () => ir('menu'));
     $('cerrar-quien').addEventListener('click', () => $('dialogo-quien').close());
     $('otra-persona').addEventListener('click', () => this.#abrirFicha(null));
-    $('ficha-volver').addEventListener('click', () => this.abrir());
+    for (const opcion of document.querySelectorAll('[name=ficha-muneco]')) opcion.addEventListener('change', () => this.#pintarMuneco());
     $('ficha-quitar').addEventListener('click', () => { $('seguro-quitar').hidden = false; $('no-quitar').focus(); });
     $('no-quitar').addEventListener('click', () => { $('seguro-quitar').hidden = true; });
     $('si-quitar').addEventListener('click', () => this.#quitar());
@@ -31,6 +36,9 @@ export class Quien {
       evento.preventDefault();
       this.#guardar();
     });
+    // Se ha podido crear o cambiar un perfil en otra pestaña, o al recuperar una copia
+    addEventListener('storage', () => this.#pintarTarjetas());
+    this.#pintarTarjetas();
   }
 
   /** Con varias personas, cada vez que se abre la página hay que decir quién es: el FTP de otro no vale. */
@@ -50,36 +58,37 @@ export class Quien {
   /** Directo a los datos de quien rueda. */
   abrirDatos() { this.#abrirFicha(this.perfil ?? null); }
 
-  abrir() {
+  /** Las tarjetas de la portada, una por persona. */
+  #pintarTarjetas() {
     const lista = perfiles();
-    if (!lista.length) { this.#abrirFicha(null); return; }
-    $('quien-titulo').textContent = '¿Quién va a rodar?';
-    $('ficha-persona').hidden = true;
-    $('personas-posibles').hidden = false;
-    $('otra-persona').hidden = false;
-    const actual = this.perfil?.nombre;
-    $('personas-posibles').replaceChildren(...lista.map((perfil) => {
+    $('sin-perfil').hidden = lista.length > 0;
+    $('otra-persona').textContent = lista.length ? '+ Otra persona' : 'Crear mi perfil';
+    $('otra-persona').classList.toggle('principal', !lista.length);
+    $('personas-posibles').replaceChildren(...lista.map(({ nombre }) => {
+      const muneco = munecoDe(nombre);
+      const foto = document.createElement('img');
+      foto.src = retrato(muneco);
+      foto.alt = '';
+      const titulo = document.createElement('strong');
+      titulo.textContent = nombre;
+      const entrar = document.createElement('span');
+      entrar.textContent = 'Entrar';
       const elegir = document.createElement('button');
       elegir.type = 'button';
       elegir.className = 'persona-posible';
-      elegir.setAttribute('aria-pressed', perfil.nombre === actual);
-      const nombre = document.createElement('strong');
-      nombre.textContent = perfil.nombre;
-      const datos = document.createElement('small');
-      datos.textContent = `${textoFtp(perfil)} · vatios ${perfil.manda === 'pedales' ? 'de los pedales' : 'del rodillo'}`;
-      elegir.append(nombre, datos);
-      elegir.addEventListener('click', () => this.#elegir(perfil.nombre));
+      elegir.append(foto, titulo, entrar);
+      elegir.addEventListener('click', () => this.#elegir(nombre));
       const cambiar = document.createElement('button');
       cambiar.type = 'button';
       cambiar.className = 'discreto';
-      cambiar.textContent = 'Cambiar datos';
-      cambiar.setAttribute('aria-label', `Cambiar los datos de ${perfil.nombre}`);
-      cambiar.addEventListener('click', () => this.#abrirFicha(perfil));
+      cambiar.textContent = 'Mis datos';
+      cambiar.setAttribute('aria-label', `Los datos de ${nombre}`);
+      cambiar.addEventListener('click', () => this.#abrirFicha(perfiles().find((p) => p.nombre === nombre)));
       const fila = document.createElement('li');
+      fila.dataset.muneco = muneco;
       fila.append(elegir, cambiar);
       return fila;
     }));
-    this.#enseñar();
   }
 
   #enseñar() {
@@ -90,7 +99,15 @@ export class Quien {
     try { elegirPerfil(nombre); } catch { /* sin sitio en el disco: vale para esta vez si ya era el último */ }
     this.#elegido = true;
     $('dialogo-quien').close();
+    this.#pintarTarjetas();
     this.#alCambiar();
+    ir('menu');
+  }
+
+  #pintarMuneco() {
+    const { value } = document.querySelector('[name=ficha-muneco]:checked');
+    $('ficha-foto').src = retrato(value, 'entero');
+    $('ficha-lado').dataset.muneco = value;
   }
 
   async #abrirFicha(perfil) {
@@ -100,10 +117,15 @@ export class Quien {
     const antes = primero ? deAntes() : {};
     // Sin perfiles, lo que hay guardado es de alguien: se ofrece, y quien lo rellena decide
     if (primero) this.#huerfanas = await listar().then((l) => l.filter((f) => f.persona === null).length, () => 0);
-    const { nombre = '', ftp, manda } = perfil ?? antes;
-    $('quien-titulo').textContent = perfil ? `Los datos de ${nombre}` : primero ? 'Tu perfil' : 'Otra persona';
+    const { nombre = '', ftp, manda, peso = primero ? leerPeso() : null, estatura } = perfil ?? antes;
+    $('quien-titulo').textContent = perfil ? 'Mis datos' : primero ? 'Tu perfil' : 'Otra persona';
     $('ficha-nombre').value = nombre;
     $('ficha-ftp').value = ftp ?? '';
+    $('ficha-peso').value = peso ?? '';
+    $('ficha-estatura').value = estatura ?? '';
+    const muneco = perfil ? munecoDe(nombre) : primero ? 1 : 2;
+    for (const opcion of document.querySelectorAll('[name=ficha-muneco]')) opcion.checked = Number(opcion.value) === muneco;
+    this.#pintarMuneco();
     for (const opcion of document.querySelectorAll('[name=ficha-manda]')) opcion.checked = opcion.value === manda;
     $('ficha-antes').hidden = !antes.ftp;
     $('ficha-huerfanas').hidden = !this.#huerfanas;
@@ -113,20 +135,18 @@ export class Quien {
     $('ficha-aviso').textContent = '';
     $('seguro-quitar').hidden = true;
     $('ficha-quitar').hidden = !perfil || perfiles().length < 2;
-    $('ficha-volver').hidden = primero;
-    $('personas-posibles').hidden = true;
-    $('otra-persona').hidden = true;
-    $('ficha-persona').hidden = false;
     this.#intervals.abrir(perfil?.nombre ?? null);
     this.#enseñar();
-    $('ficha-nombre').focus();
+    if (!perfil) $('ficha-nombre').focus();
   }
 
   async #guardar() {
-    const campo = $('ficha-ftp');
     const datos = {
       nombre: limpiarNombre($('ficha-nombre').value),
-      ftp: campo.validity.badInput ? NaN : campo.value === '' ? null : Number(campo.value),
+      ftp: leido('ficha-ftp'),
+      peso: leido('ficha-peso'),
+      estatura: leido('ficha-estatura'),
+      muneco: Number(document.querySelector('[name=ficha-muneco]:checked').value),
       manda: document.querySelector('[name=ficha-manda]:checked')?.value,
     };
     const anterior = this.#editando?.nombre;
@@ -153,14 +173,15 @@ export class Quien {
     // Quien se acaba de crear es quien está delante. Al cambiar los datos de otro, no se le elige.
     if (!anterior) this.#elegir(datos.nombre);
     else {
+      $('dialogo-quien').close();
+      this.#pintarTarjetas();
       this.#alCambiar();
-      this.abrir();
     }
   }
 
   #quitar() {
     const { nombre } = this.#editando;
-    if (this.perfil?.nombre === nombre) this.#elegido = false;
+    const suyo = this.perfil?.nombre === nombre;
     try {
       quitarPerfil(nombre);
       quitarCuenta(nombre);
@@ -169,18 +190,23 @@ export class Quien {
       $('ficha-aviso').textContent = error.message;
       return;
     }
+    $('dialogo-quien').close();
+    this.#pintarTarjetas();
+    if (suyo) { this.#elegido = false; ir('portada'); }
     this.#alCambiar();
-    this.abrir();
   }
 
   /** parada: si no se está rodando. A media salida no se cambia de persona. */
   pintar({ parada }) {
-    const { perfil, falta } = this;
-    const texto = perfil ? perfil.nombre : falta ? '¿Quién va a rodar?' : 'Crea tu perfil';
+    const { perfil } = this;
+    const texto = perfil?.nombre ?? 'Crea tu perfil';
     if ($('quien-nombre').textContent !== texto) $('quien-nombre').textContent = texto;
-    $('quien-datos').textContent = perfil ? textoFtp(perfil) : '';
-    $('quien').classList.toggle('principal', !perfil);
-    $('quien').disabled = !parada;
-    $('quien').title = parada ? '' : 'Para cambiar de persona, primero dale a Parar';
+    const foto = perfil ? retrato(munecoDe(perfil.nombre)) : '';
+    if ($('quien-foto').getAttribute('src') !== foto) $('quien-foto').setAttribute('src', foto);
+    $('quien-foto').hidden = $('quien-cambiar').hidden = $('mis-datos').hidden = !perfil;
+    for (const id of ['quien', 'mis-datos']) {
+      $(id).disabled = !parada;
+      $(id).title = parada ? '' : 'Para cambiar esto, primero dale a Parar';
+    }
   }
 }

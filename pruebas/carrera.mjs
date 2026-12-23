@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar } from './falsos.mjs';
+import { irA, parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -34,11 +34,11 @@ const aLaVista = (id) => pagina.evaluate((n) => {
   const c = document.getElementById(n).getBoundingClientRect();
   return document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)?.closest('button')?.id === n;
 }, id);
-/** Adelanta el reloj desde la pantalla de datos, donde no hay que dibujar la pista. */
+/** Adelanta el reloj desde el menú, donde no hay que dibujar la pista. */
 const adelantar = async (segundos) => {
   await pagina.click('#salir-velodromo');
   await pagina.clock.runFor(segundos * 1000);
-  await pagina.click('#ir-velodromo');
+  await irA(pagina, 'velodromo');
   await pagina.waitForTimeout(700);
 };
 const elegir = async (rivales, nivel) => {
@@ -47,16 +47,15 @@ const elegir = async (rivales, nivel) => {
 };
 
 // Sin aparatos no hay salida, y se dice por qué
-await pagina.click('#ir-velodromo');
-await pagina.waitForSelector('body.velodromo', { timeout: 60000 });
+await irA(pagina, 'velodromo');
 await pagina.click('#carrera');
 await pagina.waitForSelector('#carrera-salir:not(:disabled)', { timeout: 60000 });
 await pagina.click('#carrera-salir');
 assert.match(await texto('carrera-pega'), /No llegan vatios/);
-await pagina.click('#salir-velodromo');
+await irA(pagina, 'conexiones');
 await pagina.click('#simular');
-await pagina.waitForSelector('#empezar:not(:disabled)');
-await pagina.click('#ir-velodromo');
+await pagina.waitForFunction(() => !document.getElementById('empezar').disabled);
+await irA(pagina, 'velodromo');
 await elegir(7, 'globero');
 await foto('carrera_elegir');
 
@@ -142,10 +141,9 @@ await pagina.click('#carrera-fin');
 await parar(pagina);
 
 // Con un entreno puesto no se corre: en el rodillo solo puede mandar uno
-await pagina.click('#salir-velodromo');
-await pagina.click('#elegir');
+await pagina.click('#entreno-pista');
 await pagina.click('#entrenos-posibles button');
-await pagina.click('#ir-velodromo');
+assert.match(await texto('entreno-pista'), /^Entreno: ./);
 await pagina.click('#carrera');
 await pagina.waitForSelector('#carrera-salir:not(:disabled)');
 await pagina.click('#carrera-salir');

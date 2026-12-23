@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar } from './falsos.mjs';
+import { irA, parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -107,7 +107,8 @@ const estado = (p) => p.evaluate(async () => {
     salidas: Object.fromEntries(fichas.map((f) => [f.id, f.persona])), sensaciones: Object.fromEntries(fichas.filter((f) => f.sensacion).map((f) => [f.id, f.sensacion.animo])),
   };
 });
-async function alDia(p, { esperado = 'Todo al día' } = {}) {
+async function alDia(p, { esperado = 'Todo al día', quien } = {}) {
+  await irA(p, 'menu', quien);
   await p.click('#nube');
   await boton(p, 'Entrar con Google');
   await texto(p, 'nube-nota', esperado);
@@ -118,24 +119,25 @@ try {
   const sin = await ordenador({ cliente: '' });
   await poner(sin, { perfiles: [{ nombre: 'Uno', ftp: 200, manda: 'pedales' }] });
   await sin.reload();
-  await texto(sin, 'quien-nombre', 'Uno');
-  assert.equal(await sin.isVisible('#nube'), false);
-  await sin.click('#quien');
+  assert.equal(await sin.isVisible('#otra-persona'), true);
   assert.equal(await sin.isVisible('#traer-de-drive'), false);
+  await irA(sin, 'menu', 'Uno');
+  assert.equal(await sin.isVisible('#nube'), false);
   await sin.context().close();
   paso('Sin el alta de Google, no se enseña nada');
 
   // El gimnasio: dos personas, salidas de cada una, una del simulador y una sin nombre
   const gym = await ordenador();
   await poner(gym, {
-    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72 }, { nombre: 'Dos', ftp: 180, manda: 'rodillo' }],
+    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72, estatura: 176, muneco: 1 }, { nombre: 'Dos', ftp: 180, manda: 'rodillo' }],
     entrenos: [entreno('a'), entreno('b')],
   });
   await gym.evaluate(() => localStorage.setItem('intervals-roadasturias', JSON.stringify({ Uno: { clave: 'SECRETO123', atleta: 'i1', nombre: 'x' } })));
   await rodadas(gym, [{ id: 'g1', persona: 'Uno' }, { id: 'g2', persona: 'Uno' }, { id: 'g3', persona: 'Dos' }, { id: 'g4', persona: 'Uno', simulada: true }, { id: 'g5' }]);
   await gym.reload();
-  await gym.click('.persona-posible:has(strong:text-is("Uno"))');
-  await texto(gym, 'nube', 'Guardar en Drive');
+  await irA(gym, 'menu', 'Uno');
+  await texto(gym, 'nube-texto', 'Guardar en Drive');
+  await gym.waitForTimeout(capturas ? 500 : 0);
   await foto(gym, 'boton');
   await gym.click('#nube');
   await foto(gym, 'entrar');
@@ -143,7 +145,7 @@ try {
   await alDia(gym, { esperado: 'Todo al día.*2 salidas subidas.*1 salida sin nombre se queda' });
   await foto(gym, 'subido');
   await cerrar(gym);
-  await texto(gym, 'nube', 'al día ✓');
+  await texto(gym, 'nube-texto', 'al día ✓');
   assert.deepEqual(Object.keys(enDrive('uno')).sort(), ['perfil.json', 'salida-g1.json', 'salida-g2.json']);
   assert.equal(JSON.stringify(enDrive('uno')).includes('SECRETO'), false);
   assert.equal(JSON.stringify(enDrive('uno')).includes('"Dos"'), false);
@@ -157,7 +159,6 @@ try {
 
   // Un ordenador recién estrenado
   const nuevo = await ordenador();
-  await nuevo.click('#quien');
   await nuevo.waitForSelector('#traer-de-drive', { state: 'visible', timeout: 3000 });
   await foto(nuevo, 'traer');
   await nuevo.click('#traer-de-drive');
@@ -165,10 +166,12 @@ try {
   await texto(nuevo, 'nube-nota', 'Hola, Uno.*2 salidas traídas');
   await cerrar(nuevo);
   await texto(nuevo, 'quien-nombre', '^Uno$');
-  assert.equal(await nuevo.isVisible('#dialogo-quien'), false);
-  await nuevo.waitForFunction(() => document.getElementById('peso').value === '72', null, { timeout: 3000 });
+  assert.equal(await nuevo.evaluate(() => document.body.dataset.pantalla), 'menu');
+  await nuevo.click('#mis-datos');
+  assert.deepEqual(await nuevo.evaluate(() => ['ftp', 'peso', 'estatura'].map((d) => document.getElementById(`ficha-${d}`).value)), ['240', '72', '176']);
+  await nuevo.click('#cerrar-quien');
   assert.deepEqual(await estado(nuevo), {
-    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72 }], entrenos: { a: 70, b: 70 }, salidas: { g1: 'Uno', g2: 'Uno' }, sensaciones: {},
+    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72, estatura: 176, muneco: 1 }], entrenos: { a: 70, b: 70 }, salidas: { g1: 'Uno', g2: 'Uno' }, sensaciones: {},
   });
   assert.deepEqual(await nuevo.evaluate(async () => (await import('./js/salidas/almacen.js')).leer('g1')), await gym.evaluate(async () => (await import('./js/salidas/almacen.js')).leer('g1')));
   paso('En un ordenador vacío trae todo, y la salida es idéntica');
@@ -193,7 +196,7 @@ try {
   await texto(portatil, 'nube-nota', 'Todo al día.*1 salida subida.*2 salidas traídas');
   await cerrar(portatil);
   assert.deepEqual(await estado(portatil), {
-    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72 }], entrenos: { a: 70, b: 70, p: 70 }, salidas: { g1: 'Uno', g2: 'Uno', p1: 'Uno' }, sensaciones: {},
+    perfiles: [{ nombre: 'Uno', ftp: 240, manda: 'pedales', peso: 72, estatura: 176, muneco: 1 }], entrenos: { a: 70, b: 70, p: 70 }, salidas: { g1: 'Uno', g2: 'Uno', p1: 'Uno' }, sensaciones: {},
   });
   assert.equal(enDrive('uno')['salida-p1.json'].ficha.persona, 'Uno');
   paso('Junta dos ordenadores que ya tenían cosas, preguntando lo que no coincide');
@@ -221,7 +224,7 @@ try {
   await alDia(portatil); await cerrar(portatil);
   const [a, b] = [await estado(gym), await estado(portatil)];
   assert.deepEqual(b, {
-    perfiles: [{ nombre: 'Uno', ftp: 250, manda: 'pedales', peso: 71 }], entrenos: { b: 80, p: 70 }, salidas: { g1: 'Uno', p1: 'Uno' }, sensaciones: { g1: 2 },
+    perfiles: [{ nombre: 'Uno', ftp: 250, manda: 'pedales', peso: 71, estatura: 176, muneco: 1 }], entrenos: { b: 80, p: 70 }, salidas: { g1: 'Uno', p1: 'Uno' }, sensaciones: { g1: 2 },
   });
   assert.deepEqual(a, { ...b, perfiles: [b.perfiles[0], { nombre: 'Dos', ftp: 180, manda: 'rodillo' }], salidas: { ...b.salidas, g3: 'Dos', g4: 'Uno', g5: null } });
   assert.equal('salida-g2.json' in enDrive('uno'), false);
@@ -229,7 +232,7 @@ try {
 
   // La otra persona, en el gimnasio, con la cuenta equivocada y luego con la suya
   await gym.click('#quien');
-  await gym.click('.persona-posible:has(strong:text-is("Dos"))');
+  await irA(gym, 'menu', 'Dos');
   await alDia(gym, { esperado: 'Esa cuenta de Google es la de Uno' });
   await gym.evaluate(() => { window.cuentaGoogle = 'dos'; });
   await boton(gym, 'Probar otra vez');
@@ -274,18 +277,22 @@ try {
 
   // Rodar y que suba sola al cerrar el cuadro del final
   antes = google.escrituras;
+  await irA(nuevo, 'conexiones');
   await nuevo.click('#simular');
+  await irA(nuevo, 'indoor');
   await texto(nuevo, 'vatios', '^\\d{3}$');
   await nuevo.click('#empezar');
   await texto(nuevo, 'tiempo', '00:02');
   assert.equal(await nuevo.isDisabled('#nube'), true);
   await parar(nuevo);
-  await texto(nuevo, 'nube', 'al día ✓');
+  await irA(nuevo, 'menu');
+  await texto(nuevo, 'nube-texto', 'al día ✓');
   assert.equal(google.escrituras, antes);
   paso('Rodando no se puede tocar, y lo del simulador no sube');
 
   // Una salida de verdad acabada sube sola, con cómo ha ido
   await rodadas(nuevo, [{ id: 'z1', persona: 'Uno' }]);
+  await irA(nuevo, 'indoor');
   await nuevo.click('#empezar');
   await texto(nuevo, 'tiempo', '00:01');
   await parar(nuevo);
@@ -296,7 +303,6 @@ try {
   // En un ordenador recién estrenado, en su Drive no hay nada
   google.cuentas.uno.clear();
   const vacio = await ordenador();
-  await vacio.click('#quien');
   await vacio.click('#traer-de-drive');
   await boton(vacio, 'Entrar con Google');
   await texto(vacio, 'nube-nota', 'no hay ningún perfil');

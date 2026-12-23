@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar, ponerFalsos } from './falsos.mjs';
+import { irA, parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -36,7 +36,9 @@ const cuesta = (p, valor, timeout = 5000) =>
   p.waitForFunction((v) => falso.cuesta === v, valor, { timeout })
     .catch(async () => assert.fail(`al rodillo: esperaba ${valor} %, hay ${await p.evaluate(() => falso.cuesta)}`));
 const conectar = async (p) => {
+  await irA(p, 'conexiones');
   for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
+  await irA(p, 'indoor');
 };
 const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
@@ -44,17 +46,19 @@ const paso = (nombre) => console.log(`✓ ${nombre}`);
 const pruebas = [
   async () => {
     const p = await abrir();
+    await irA(p, 'indoor');
     await p.click('#elegir-cuestas');
     await texto(p, 'impedimento', 'conectado el rodillo');
-    assert.equal(await p.isVisible('#ir-velodromo'), false);
     await p.click('#quitar-cuestas');
     assert.equal(await p.isVisible('#elegir'), true);
-    assert.equal(await p.isVisible('#ir-velodromo'), true);
     await p.click('#elegir-cuestas');
     await conectar(p);
     assert.deepEqual(await p.evaluate(() => falso.ordenes), []);
     await foto(p, 'elegida');
     await p.click('#empezar');
+    await irA(p, 'menu');
+    assert.deepEqual(await p.evaluate(() => ['ruta', 'velodromo', 'indoor'].map((x) => document.getElementById(`ir-${x}`).disabled)), [true, true, false]);
+    await irA(p, 'indoor');
     await texto(p, 'cuestas-tramo', 'Subida del 4 %', 60000);
     await cuesta(p, 4, 8000);
     await foto(p, 'subiendo');
@@ -104,7 +108,9 @@ const pruebas = [
   },
   async () => {
     const p = await abrir({ viewport: { width: 390, height: 844 } });
+    await irA(p, 'conexiones');
     await p.click('#simular');
+    await irA(p, 'indoor');
     await p.click('#elegir-cuestas');
     await p.click('#empezar');
     await texto(p, 'cuestas-tramo', 'Subida del 2 %', 40000);
