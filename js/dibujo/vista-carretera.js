@@ -4,6 +4,7 @@ import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
+import { Acompanantes, cargarAcompanantes } from './acompanantes.js';
 import { crearCasco } from './ciclista.js';
 import { FantasmaDibujado } from './fantasma.js';
 import { crearMuneco } from './munecos.js';
@@ -80,6 +81,26 @@ export class VistaCarretera {
     await vista.ponerMuneco(muneco);
     await vista.ponerCarretera(via, avisar, { recorrido, inicio });
     return vista;
+  }
+
+  /** Trae a los otros ciclistas y los deja listos en la tarjeta gráfica, para que no haya un tirón cuando salga el primero. */
+  async traerCompania() {
+    if (this.compania) return;
+    // Los nombres de los maillots se pintan una sola vez: la letra tiene que estar ya
+    const [mallas] = await Promise.all([cargarAcompanantes(), document.fonts.load('40px "Lilita One"')]);
+    this.compania = new Acompanantes(this.modelo, mallas, this.reflejos);
+    this.escena.add(this.compania.grupo);
+    this.compania.estrenar(this.pintor, this.escena, this.ojo);
+  }
+
+  /** Coloca a los otros ciclistas. Va después de mover(), que es quien coloca la cámara. */
+  moverCompania(dt, marcha) { this.compania?.mover(dt, marcha, this.ojo); }
+
+  /** Dónde cae en la pantalla lo que está a «alto» metros sobre ese punto, en píxeles. Si no se ve, null. */
+  enPantalla({ x, y, z }, alto) {
+    const p = new T.Vector3(x, y + alto, z).project(this.ojo);
+    if (p.z > 1 || Math.abs(p.x) > 1.02 || Math.abs(p.y) > 1.02) return null;
+    return { x: ((p.x + 1) / 2) * this.pintor.domElement.clientWidth, y: ((1 - p.y) / 2) * this.pintor.domElement.clientHeight };
   }
 
   /** Cambia quién va en la bici, con la postura que llevara. */
