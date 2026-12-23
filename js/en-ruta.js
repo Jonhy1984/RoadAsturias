@@ -236,5 +236,5 @@ $('sonido').addEventListener('click', () => { sirena.callar(!sirena.callada); pi
 pintarSonido();
 addEventListener('resize', () => { if (abierta) vista.medir(innerWidth, innerHeight); });
 
-/** Para las pruebas. */
+/** Para pruebas/bromas.mjs. */
 export const vistaDePrueba = () => vista;

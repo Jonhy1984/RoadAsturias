@@ -64,6 +64,7 @@ export class VistaCarretera {
   #levantarse = new Levantarse();
   #mira = new T.Vector3();
   #colocada = false;
+  #lado = -4.6;
   #inclinacion = 0;
   #tiempos = [];
   #fallos = CALIDADES.map(() => 0);
@@ -375,7 +376,11 @@ export class VistaCarretera {
       ojo = [c.x - dx * 5.4, c.y + 2.2 - cuesta * 5.4, c.z - dz * 5.4];
       mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
     } else if (this.camara === 1) {
-      ojo = recorrido.junto(rodado + 0.9, -4.6, 1.15);
+      // Con algo grande por la izquierda se mira desde la derecha
+      const lado = this.rodando?.porLaIzquierda ? 4.6 : -4.6;
+      if (lado !== this.#lado) this.#colocada = false;
+      this.#lado = lado;
+      ojo = recorrido.junto(rodado + 0.9, lado, 1.15);
       mira = [c.x, c.y + 0.85, c.z];
     } else if (this.camara === 2) {
       ojo = recorrido.junto(rodado + 5, -0.7, 1.4);

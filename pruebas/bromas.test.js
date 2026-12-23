@@ -1,6 +1,6 @@
 // Las cuentas de las bromas: cuándo pasa cada cosa, que no se pisen y que no toquen nada de la salida.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Bromas, paraQuien } from '../js/bromas/bromas.js';
 import * as frases from '../js/bromas/frases.js';
@@ -207,6 +207,11 @@ test('no cambian nada de lo que reciben: ni velocidad, ni vatios, ni metros', ()
   const datos = Object.freeze({ estado: 'en marcha', corte: false, rodado: 6000, metros: 5000, pedaleado: 5000, velocidad: 20, vatios: 900, cadencia: 90, ftp: 200, muneco: 1, recorrido });
   for (let i = 0; i < 3000; i += 1) bromas.avanzar(0.1, datos);
   assert.ok(bromas.pajara);
+});
+
+test('solo hacen cuentas: ninguna conoce el rodillo, la velocidad ni lo que se guarda', () => {
+  const suya = new URL('../js/bromas/', import.meta.url);
+  for (const archivo of readdirSync(suya)) assert.doesNotMatch(readFileSync(new URL(archivo, suya), 'utf8'), /from '.*(conexion|rodada|salidas|cuestas|entrenos|app)/, archivo);
 });
 
 test('cada comarca, donde toca', () => {

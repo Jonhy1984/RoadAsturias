@@ -694,6 +694,9 @@ export class RodandoDibujado {
     this.alas.forEach((a) => { a.rotation.z = 0.35 * Math.sin(s * 8) * Math.sign(a.scale.x); });
   }
 
+  /** Si algo grande va por el otro carril, que taparía a la cámara de ese lado. */
+  get porLaIzquierda() { return ['ambulancia', 'moto', 'patinete'].some((n) => this.#cosas[n].visible); }
+
   // ---------- Para la viñeta ----------
 
   /** Dónde está la cabeza de quien habla, en el mundo, o null si ya no está. */
