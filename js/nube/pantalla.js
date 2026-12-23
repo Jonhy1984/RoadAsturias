@@ -10,7 +10,7 @@ const $ = (id) => document.getElementById(id);
 const DATOS = {
   ftp: ['FTP', (v) => `${v} W`], peso: ['Peso', (v) => `${v} kg`], estatura: ['Estatura', (v) => `${v} cm`],
   manda: ['Los vatios los mandan', (v) => (v === 'rodillo' ? 'el rodillo' : 'los pedales')], nombre: ['Nombre', (v) => v],
-  muneco: ['Muñeco', (v) => (v === 2 ? 'el del maillot coral' : 'el del maillot negro')],
+  muneco: ['Muñeco', (v) => (v === 2 ? 'el del maillot rosa y morado' : 'el del maillot negro')],
 };
 const cosas = (n, una, varias) => `${n} ${n === 1 ? una : varias}`;
 
