@@ -1,6 +1,6 @@
 // Lo que hay en el último kilómetro antes de las rotondas de salida: la ría en Avilés, el mercado de La Pola en la fiesta de
 // los güevos pintos, una mina en Langreo, la fábrica de sidra de la Villa, piraguas en el Sella y la bienvenida de Pola de Lena. Todo de madera pintada.
-// Las ideas son de Jonathan; las formas y los sitios exactos, inventados.
+// Las formas y los sitios exactos son inventados.
 import * as T from '../terceros/three.module.min.js';
 import { bola, curvo, ensamblar, palo, pintura, tono, unaVez } from '../dibujo/juguete.js';
 import { en, lamina, LETRA } from '../dibujo/piezas.js';
