@@ -176,7 +176,7 @@ function pintarLista() {
   $('vacia').hidden = suyas(ver).length > 0;
   $('vacia').textContent = typeof ver === 'string'
     ? `${ver} no tiene ninguna salida todavía.`
-    : 'Ni una salida todavía. Dale a Empezar en la pantalla de rodar y aparecerá aquí sola al Parar.';
+    : 'Ni una salida todavía. Dale a Empezar en cualquiera de los sitios para rodar y aparecerá aquí sola al Parar.';
 }
 
 // ---------- Detalle ----------
@@ -245,7 +245,7 @@ async function ver(id) {
     crear('dt', { textContent: que }), crear('dd', { textContent: valor }), crear('dd', { className: 'pequeño', textContent: nota }))));
   $('colores').textContent = [
     ficha.simulada && 'Son datos de mentira, del simulador.',
-    ficha.ftp ? `Colores según el FTP que había puesto ese día (${ficha.ftp} W), por ratos de 30 segundos.` : 'Sin colores: ese día no había un FTP puesto en Entrenos.',
+    ficha.ftp ? `Colores según el FTP que había puesto ese día (${ficha.ftp} W), por ratos de 30 segundos.` : 'Sin colores: ese día no había un FTP puesto.',
     abierta.trozos.at(-1).tramo > 0 && 'Las rayas de puntos son las pausas.',
   ].filter(Boolean).join(' ');
   pintarPersonas();
@@ -287,6 +287,8 @@ $('archivo').addEventListener('change', () => intentar(async () => {
 }));
 
 // ---------- Volver y arrancar ----------
+
+document.documentElement.classList.toggle('dentro', window.parent !== window); // en el menú ya hay título y botón de volver
 
 $('rodar').addEventListener('click', (evento) => {
   // Si se abrió desde la pantalla de rodar, se vuelve a esa pestaña, que tiene el Bluetooth conectado

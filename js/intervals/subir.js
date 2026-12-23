@@ -17,7 +17,7 @@ export function yaSubida({ persona, intervals }) {
 export function pegaSubir(ficha) {
   if (ficha.simulada) return 'Es del simulador: a Intervals solo van las de verdad.';
   if (!ficha.persona) return 'Di antes de quién es la salida.';
-  if (!cuentaDe(ficha.persona)) return `${ficha.persona} no tiene Intervals conectado. Se hace en la pantalla de rodar: el botón con el nombre, y Cambiar datos.`;
+  if (!cuentaDe(ficha.persona)) return `${ficha.persona} no tiene Intervals conectado. Se hace en el menú, en Mis datos.`;
   return null;
 }
 

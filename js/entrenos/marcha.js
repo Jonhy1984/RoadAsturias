@@ -32,6 +32,8 @@ export class Marcha {
     $('elegir').addEventListener('click', () => this.#abrirLista());
     $('cambiar-entreno').addEventListener('click', () => this.#abrirLista());
     $('quitar-entreno').addEventListener('click', () => this.elegir(null));
+    $('entreno-pista').addEventListener('click', () => $('elegir').click()); // el calendario también escucha ese
+    $('lista-sin').addEventListener('click', () => { $('lista-entrenos').close(); this.elegir(null); });
     $('cerrar-lista').addEventListener('click', () => $('lista-entrenos').close());
     $('menos').addEventListener('click', () => this.#intensidad(-1));
     $('mas').addEventListener('click', () => this.#intensidad(1));
@@ -71,6 +73,7 @@ export class Marcha {
       return fila;
     }));
     $('lista-aviso').textContent = aviso;
+    $('lista-sin').hidden = !this.entreno;
     if (!$('lista-entrenos').open) $('lista-entrenos').showModal();
   }
 
@@ -94,7 +97,7 @@ export class Marcha {
   /** Por qué no se puede empezar el entreno elegido, o null si se puede. */
   impedimento({ rodillo }) {
     if (!this.entreno) return null;
-    if (!tramosEnVatios(this.entreno, this.#ftp)) return 'Este entreno va en % y me falta tu FTP. Ponlo en Entrenos, arriba del todo.';
+    if (!tramosEnVatios(this.entreno, this.#ftp)) return 'Este entreno va en % y me falta tu FTP. Ponlo en Mis datos, desde el menú.';
     return rodillo ? null : 'Para hacer un entreno tiene que estar conectado el rodillo.';
   }
 

@@ -95,9 +95,11 @@ export class Calendario {
   #pintarHoy(persona) {
     const de = this.#deHoy();
     $('hoy').hidden = !de;
-    const texto = de ? `Hoy toca: ${de.nombre} · ${formatoDuracion(duracion(de.entreno))}` : '';
-    if ($('hoy').textContent !== texto) $('hoy').textContent = texto;
-    $('elegir').classList.toggle('principal', !de);
+    const texto = de ? `${de.nombre} · ${formatoDuracion(duracion(de.entreno))}` : '';
+    if ($('hoy-entreno').textContent !== texto) {
+      $('hoy-entreno').textContent = texto;
+      $('hoy-dibujo').replaceChildren(...(de ? [miniatura(de.entreno, leerFtp())] : []));
+    }
     $('conectar-intervals').hidden = !persona || Boolean(this.#cuenta);
   }
 

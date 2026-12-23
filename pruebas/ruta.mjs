@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar, ponerFalsos } from './falsos.mjs';
+import { irA, parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -31,10 +31,13 @@ const texto = (p, id, esperado, timeout = 5000) =>
   p.waitForFunction(([i, e]) => new RegExp(e).test(document.getElementById(i).textContent), [id, esperado], { timeout })
     .catch(async () => assert.fail(`#${id}: esperaba /${esperado}/, hay «${await p.textContent(`#${id}`)}»\n${(await p.textContent('#registro')).split('\n').slice(-15).join('\n')}`));
 const conectar = async (p) => {
+  const antes = await p.evaluate(() => document.body.dataset.pantalla);
+  await irA(p, 'conexiones');
   for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
+  if (antes === 'ruta') await irA(p, 'ruta');
 };
 const elegir = async (p, nombre, desde) => {
-  await p.click('#elegir-ruta');
+  await irA(p, 'ruta');
   await p.click(`#rutas-posibles button:has(strong:text-is("${nombre}"))`);
   await p.waitForSelector('#ruta:not([hidden])');
   if (desde) await p.selectOption('#ruta-desde', await p.evaluate((n) => [...document.querySelectorAll('#ruta-desde option')].find((o) => o.text.startsWith(n)).value, desde));
@@ -48,7 +51,6 @@ const pruebas = [
     const p = await abrir();
     await elegir(p, 'El Angliru', 'Cueña les Cabres');
     await texto(p, 'impedimento', 'conectado el rodillo');
-    assert.equal(await p.isVisible('#ir-velodromo'), false);
     await conectar(p);
     assert.deepEqual(await p.evaluate(() => falso.ordenes), []);
     await foto(p, 'elegida');
@@ -93,13 +95,19 @@ const pruebas = [
     await parar(p);
     paso('Con un entreno manda el entreno, y no se mezclan las órdenes');
     await p.click('#quitar-entreno');
-    await p.click('#quitar-ruta');
-    assert.equal(await p.isVisible('#ir-velodromo'), true);
+    await irA(p, 'indoor');
+    assert.equal(await p.isVisible('#ruta'), false);
     assert.equal(await p.isVisible('#elegir-cuestas'), true);
+    await irA(p, 'ruta');
+    assert.equal(await p.isVisible('#lista-rutas'), true);
+    await p.click('#cerrar-rutas');
+    await p.waitForSelector('body[data-pantalla=menu]');
+    paso('En indoor no queda carretera, y sin elegir una se vuelve al menú');
     await p.close();
   },
   async () => {
     const p = await abrir({ falsos: false, viewport: { width: 390, height: 844 } });
+    await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p, 'La Madera');
     assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
@@ -112,7 +120,7 @@ const pruebas = [
     await p.click('#camara-carretera');
     await parar(p);
     await p.click('#salir-carretera');
-    assert.equal(await p.isVisible('#conectar-rodillo') || await p.isVisible('#soltar-rodillo'), true);
+    assert.equal(await p.isVisible('#ruta'), true);
     paso('La carretera se ve y se rueda, también en el móvil');
     await p.close();
   },

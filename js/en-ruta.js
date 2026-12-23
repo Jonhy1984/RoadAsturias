@@ -1,5 +1,6 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
 import { anotar, medidas, rodada, ruta } from './app.js';
+import { alIr, pantalla } from './pantallas.js';
 import { leerFtp } from './perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,7 +43,7 @@ async function entrar() {
   const { via, recorrido } = ruta.elegida;
   const inicio = () => ruta.sitio(rodada.metros);
   // Mientras se monta no se cambia nada
-  for (const id of ['ir-carretera', 'cambiar-ruta', 'quitar-ruta', 'ruta-desde']) $(id).disabled = true;
+  for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = true;
   montando(0);
   try {
     if (!vista) {
@@ -56,10 +57,11 @@ async function entrar() {
     escribir('ruta-pega', 'La carretera no se deja dibujar en este ordenador. Puedes rodarla igual desde aquí, con los números. El motivo está en Detalles técnicos.');
     return;
   } finally {
-    for (const id of ['ir-carretera', 'cambiar-ruta', 'quitar-ruta', 'ruta-desde']) $(id).disabled = false;
+    for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = false;
     $('ir-carretera').textContent = 'Ver la carretera';
   }
   escribir('ruta-pega', '');
+  if (pantalla() !== 'ruta') return; // se ha ido con el botón Atrás mientras se montaba
   abierta = true;
   ftp = leerFtp();
   document.body.classList.add('velodromo', 'en-ruta');
@@ -80,5 +82,6 @@ function salir() {
 
 $('ir-carretera').addEventListener('click', entrar);
 $('salir-carretera').addEventListener('click', salir);
+alIr(() => { if (abierta) salir(); });
 $('camara-carretera').addEventListener('click', () => { $('camara-carretera').textContent = `Cámara: ${vista.cambiarCamara()}`; });
 addEventListener('resize', () => { if (abierta) vista.medir(innerWidth, innerHeight); });

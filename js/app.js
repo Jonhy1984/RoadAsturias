@@ -7,6 +7,7 @@ import { Cuestas } from './cuestas/cuestas.js';
 import { Calendario } from './intervals/calendario.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
+import { ir, pantalla } from './pantallas.js';
 import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
@@ -34,7 +35,7 @@ const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 /** La carretera por la que se va, si se ha elegido una. */
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 const quien = new Quien({ alCambiar: cambiarPersona });
-const calendario = new Calendario({ elegir: (entreno) => marcha.elegir(entreno), conectar: () => quien.abrirDatos(), registrar: anotar });
+const calendario = new Calendario({ elegir: elegirDelCalendario, conectar: () => quien.abrirDatos(), registrar: anotar });
 const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar() });
 let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
@@ -99,6 +100,12 @@ function cambiarPersona() {
 /** Con el cronómetro parado, manda lo que diga el almacén: se ha podido cambiar en otra pestaña. */
 function vigilarPersona() {
   if (sesion.estado === 'parada' && !tomando && quien.perfil?.nombre !== persona) cambiarPersona();
+}
+
+/** Lo de hoy se hace en Entreno indoor, salvo que se elija ya dentro de otro sitio. */
+function elegirDelCalendario(entreno) {
+  marcha.elegir(entreno);
+  if (pantalla() === 'menu') ir('indoor');
 }
 
 function mandaEnCadencia(ahora) {
@@ -167,6 +174,7 @@ function apuntarMinuto(ahora) {
 async function tomarMando() {
   const { rodillo } = aparatos;
   if (rodillo.mandando) return true;
+  const { estado } = sesion;
   tomando = true;
   actualizar();
   try {
@@ -174,7 +182,8 @@ async function tomarMando() {
     return true;
   } catch (error) {
     anotar(`No consigo el mando del rodillo (${error.message})`);
-    if (aviso?.tipo !== 'corte') {
+    // Si mientras tanto se ha dado a Parar, ya da igual
+    if (aviso?.tipo !== 'corte' && sesion.estado === estado) {
       aviso = { tipo: 'corte', texto: 'El rodillo no me deja mandar. Cierra Zwift y la app de Wahoo si están abiertas, y prueba otra vez.' };
     }
     return false;
@@ -217,7 +226,7 @@ const grabadora = new Grabadora({
   alGuardar: (ficha) => {
     anotar(`Salida guardada: ${formatoTiempo(ficha.duracion)}`);
     if (sesion.estado === 'parada' && aviso?.tipo !== 'corte') {
-      aviso = { tipo: 'info', texto: `Salida guardada: ${formatoTiempo(ficha.duracion)} rodados, ${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}. La tienes arriba, en Salidas.` };
+      aviso = { tipo: 'info', texto: `Salida guardada: ${formatoTiempo(ficha.duracion)} rodados, ${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}. La tienes en Mis salidas.` };
       final.abrir(ficha);
       actualizar();
     }
@@ -248,7 +257,7 @@ function medidasSalida(ahora) {
 async function recuperarAMedias() {
   try {
     for (const ficha of await recuperar()) {
-      const texto = `La última vez se cortó sin darle a Parar. He recuperado la salida: ${formatoTiempo(ficha.duracion)}. La tienes arriba, en Salidas.`;
+      const texto = `La última vez se cortó sin darle a Parar. He recuperado la salida: ${formatoTiempo(ficha.duracion)}. La tienes en Mis salidas.`;
       anotar(texto);
       aviso ??= { tipo: 'info', texto };
     }
@@ -342,8 +351,7 @@ function pintar(ahora) {
     const suelto = aparato.estado === 'desconectado';
     const caja = $(`caja-${clave}`);
     caja.dataset.estado = aparato.estado === 'conectado' && !aparato.recibiendo(ahora) ? 'mudo' : aparato.estado;
-    $(`estado-${clave}`).textContent = textoEstado(aparato, ahora);
-    $(`estado-${clave}`).hidden = sobra;
+    $(`estado-${clave}`).textContent = sobra ? 'No hacen falta: manda el rodillo' : textoEstado(aparato, ahora);
     $(`conectar-${clave}`).hidden = !suelto || sobra;
     $(`todos-${clave}`).hidden = !suelto || simulando || sobra;
     $(`soltar-${clave}`).hidden = suelto;
@@ -358,23 +366,31 @@ function pintar(ahora) {
   marcha.pintar(sesion, { tomando });
   const libre = sesion.estado === 'parada' && !tomando;
   cuestas.pintar({ estado: sesion.estado, libre, metros: rodada.metros, velocidad: rodada.velocidad });
-  ruta.pintar({ estado: sesion.estado, libre: libre && !cuestas.elegida, metros: rodada.metros, velocidad: rodada.velocidad });
+  ruta.pintar({ estado: sesion.estado, libre, metros: rodada.metros, velocidad: rodada.velocidad });
   $('que-hacer').hidden = !libre || Boolean(marcha.entreno) || cuestas.elegida;
   if (ruta.elegida) $('elegir-cuestas').hidden = true;
-  // La pista es llana: con cuestas no pinta nada
-  $('ir-velodromo').hidden = cuestas.elegida || Boolean(ruta.elegida);
-  document.body.classList.toggle('con-entreno', Boolean(marcha.entreno || ruta.elegida) || cuestas.elegida);
+  // A media salida no se cambia de recorrido. La pista es llana: con cuestas no pinta nada
+  const enRuta = Boolean(ruta.elegida);
+  $('ir-ruta').disabled = !libre && !enRuta;
+  $('ir-indoor').disabled = !libre && enRuta;
+  $('ir-velodromo').disabled = !libre && (enRuta || cuestas.elegida);
+  $('menu-rodando').hidden = libre;
+  $('entreno-pista').hidden = !libre;
+  $('entreno-pista').textContent = marcha.entreno ? `Entreno: ${marcha.entreno.nombre}` : 'Entreno';
+  document.body.classList.toggle('rodando', sesion.estado !== 'parada');
+  document.body.classList.toggle('con-entreno', Boolean(marcha.entreno) || enRuta || cuestas.elegida);
   quien.pintar({ parada: libre });
   if (libre) calendario.mirar(persona);
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
   const impedimento = sesion.estado !== 'parada' ? null
-    : quien.falta ? 'Antes de empezar, dime arriba quién va a rodar.' : marcha.impedimento({ rodillo: conRodillo })
+    : quien.falta ? 'Antes de empezar, dime en la portada quién va a rodar.' : marcha.impedimento({ rodillo: conRodillo })
       ?? ((cuestas.elegida || ruta.elegida) && !conRodillo ? 'Para notar las cuestas tiene que estar conectado el rodillo.' : null);
   $('empezar').disabled = !listo || impedimento !== null;
   $('empezar').textContent = tomando ? 'Avisando al rodillo…' : persona ? `Empezar como ${persona}` : 'Empezar';
   $('seguir').disabled = !listo || (mandamos() && !conRodillo);
-  $('impedimento').textContent = impedimento ?? '';
+  $('impedimento').textContent = impedimento ?? (sesion.estado === 'parada' && !listo && !tomando && !document.body.classList.contains('velodromo') ? 'No llegan vatios. Conecta los aparatos y podrás empezar.' : '');
+  $('falta-conectar').hidden = tomando || (listo && (conRodillo || !(marcha.entreno || cuestas.elegida || enRuta)));
 
   const caja = $('aviso');
   const texto = aviso?.texto ?? '';
@@ -384,6 +400,20 @@ function pintar(ahora) {
 
   $('simulado').hidden = !simulando;
   $('simular').hidden = simulando || Object.values(aparatos).some((a) => a.estado !== 'desconectado');
+}
+
+/** Al entrar en un sitio, quita lo que era de otro. Rodando no toca nada. */
+export function preparar(pantalla) {
+  if (sesion.estado !== 'parada' || tomando) return;
+  if (['indoor', 'velodromo'].includes(pantalla)) ruta.elegida = null;
+  if (['ruta', 'velodromo'].includes(pantalla)) cuestas.elegida = false;
+  pintar(performance.now());
+}
+
+/** Quita el recado que hubiera. Los de cortes se quedan. Solo repinta: tras montar el 3D los datos llegan tarde y parecería un corte. */
+export function olvidarAviso() {
+  if (aviso?.tipo === 'info') aviso = null;
+  pintar(performance.now());
 }
 
 /** Lo que se está midiendo ahora mismo, para quien lo quiera dibujar. */
@@ -568,5 +598,4 @@ crearAparatos(AparatoBluetooth);
 anotar('Página abierta');
 navigator.bluetooth?.getAvailability?.().then((hay) => anotar(`Bluetooth en este PC: ${hay ? 'sí' : 'no o apagado'}`));
 actualizar();
-if (quien.falta) quien.abrir();
 recuperarAMedias();
