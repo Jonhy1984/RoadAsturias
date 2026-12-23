@@ -33,6 +33,9 @@ export function borrar(id) {
   escribir(propios().filter((e) => e.id !== id));
 }
 
+/** Cambia la lista entera, ya comprobada. Lo usa Drive al juntar la de dos ordenadores. */
+export function ponerTodos(lista) { escribir(lista); }
+
 /** Los que trae el programa. Añadir uno es añadir su archivo y apuntarlo en indice.json. */
 export async function deSerie() {
   const leer = async (archivo) => {

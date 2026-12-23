@@ -16,6 +16,7 @@
   <header>
     <h1>RoadAsturias</h1>
     <button id="quien" type="button" aria-haspopup="dialog"><span id="quien-nombre"></span> <small id="quien-datos"></small></button>
+    <button id="nube" type="button" aria-haspopup="dialog" hidden></button>
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
@@ -284,6 +285,7 @@
   </div>
   <ul id="personas-posibles"></ul>
   <button id="otra-persona" class="discreto" type="button">+ Otra persona</button>
+  <button id="traer-de-drive" class="discreto" type="button" hidden>Traer mi perfil de Google Drive</button>
   <form id="ficha-persona" novalidate hidden>
     <label class="dato-persona">Nombre <input id="ficha-nombre" type="text" maxlength="30" autocomplete="off"></label>
     <label class="dato-persona">FTP en vatios <input id="ficha-ftp" type="number" inputmode="numeric" min="50" max="600" placeholder="--"></label>
@@ -320,6 +322,13 @@
       <button id="no-quitar" type="button">No, déjalo</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="dialogo-nube" aria-labelledby="nube-titulo">
+  <h2 id="nube-titulo"></h2>
+  <p id="nube-explica">Tu perfil, los entrenos y tus salidas se guardan en una carpeta escondida de tu Google Drive, para tenerlos en cualquier ordenador. El programa no ve nada más de tu Drive. <a href="privacidad.html" target="_blank" rel="noopener">Qué se guarda</a></p>
+  <p id="nube-nota" role="status"></p>
+  <div id="nube-opciones" class="mandos"></div>
 </dialog>
 
 <svg viewBox="-300 120 1800 380" preserveAspectRatio="xMidYMax slice" aria-hidden="true">

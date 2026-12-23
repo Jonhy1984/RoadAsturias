@@ -7,6 +7,7 @@ import { Cuestas } from './cuestas/cuestas.js';
 import { Calendario } from './intervals/calendario.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
+import { PantallaNube } from './nube/pantalla.js';
 import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
@@ -35,7 +36,8 @@ const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 const quien = new Quien({ alCambiar: cambiarPersona });
 const calendario = new Calendario({ elegir: (entreno) => marcha.elegir(entreno), conectar: () => quien.abrirDatos(), registrar: anotar });
-const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar() });
+const nube = new PantallaNube({ registrar: anotar, persona: () => quien.perfil?.nombre ?? null, alTraer: (nombre) => quien.poner(nombre) });
+const final = new Final({ registrar: anotar, alSubir: () => calendario.caducar(), alCerrar: () => { if (sesion.estado === 'parada') nube.callando(); } });
 let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
 const FRASES = {
@@ -365,6 +367,7 @@ function pintar(ahora) {
   $('ir-velodromo').hidden = cuestas.elegida || Boolean(ruta.elegida);
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno || ruta.elegida) || cuestas.elegida);
   quien.pintar({ parada: libre });
+  nube.pintar({ parada: libre });
   if (libre) calendario.mirar(persona);
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;

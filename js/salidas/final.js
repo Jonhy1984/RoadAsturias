@@ -12,13 +12,15 @@ export class Final {
   #ficha = null;
   #registrar;
   #alSubir;
+  #alCerrar;
   #sensacion = {}; // { animo?, esfuerzo? }
   #duda = false; // ha dicho que hay otra a la misma hora
   #ocupado = false;
 
-  constructor({ registrar, alSubir }) {
+  constructor({ registrar, alSubir, alCerrar }) {
     this.#registrar = registrar;
     this.#alSubir = alSubir;
+    this.#alCerrar = alCerrar;
     this.#escala('animo', ANIMOS.map((texto, i) => [i + 1, texto]));
     this.#escala('esfuerzo', ESFUERZOS.map((n) => [n, n]));
     $('final-intervals').addEventListener('change', () => { this.#duda = false; this.#pintar(); });
@@ -141,7 +143,10 @@ export class Final {
   #cerrado() {
     const ficha = this.#ficha;
     this.#ficha = null;
-    if (ficha) this.#guardarSensacion(ficha).catch((error) => this.#registrar(`No se han guardado las sensaciones (${error.message})`));
+    if (!ficha) return;
+    this.#guardarSensacion(ficha)
+      .catch((error) => this.#registrar(`No se han guardado las sensaciones (${error.message})`))
+      .then(() => this.#alCerrar?.());
   }
 
   #decir(texto) { $('final-nota').textContent = texto; }
