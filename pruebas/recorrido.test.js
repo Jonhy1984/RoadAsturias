@@ -10,7 +10,7 @@ const leer = (nombre) => {
   return new Carretera(JSON.parse(readFileSync(new URL(`${nombre}.json`, carpeta))), bruto.buffer.slice(bruto.byteOffset, bruto.byteOffset + bruto.length));
 };
 
-for (const nombre of ['gijon-la-pola', 'gijon-la-villa', 'gijon-los-lagos']) {
+for (const nombre of ['gijon-la-pola', 'gijon-la-villa', 'gijon-los-lagos', 'gijon-san-lorenzo']) {
   const via = leer(nombre);
   const recorrido = new Recorrido(via);
   test(`${nombre}: se va y se vuelve sin saltos, sin quiebros y sin escalones`, () => {
@@ -171,7 +171,9 @@ test('cada flecha de rotonda está en la hierba y al lado de una carretera', () 
     // Y antes de cada rotonda con flechas hay un panel, también fuera del asfalto
     const { paneles, flechas, rotondas } = via.ficha;
     const conFlechas = new Recorrido(via).giros.filter((g) => rotondas.some((r, i) => flechas.some((f) => f[1] === i) && g.some((p) => Math.hypot(p.x - r.x, p.z - r.z) < r.radio + 3)));
-    assert.equal(paneles.length, conFlechas.length, `${archivo}: paneles`);
+    // En las de ida y vuelta, además, uno a la ida en cada rotonda por la que se pasa de largo
+    const deIda = via.ficha.vuelta ? 0 : rotondas.filter((r, i) => r.s[1] < via.largo - 1 && flechas.some((f) => f[1] === i)).length;
+    assert.equal(paneles.length, conFlechas.length + deIda, `${archivo}: paneles`);
     for (const [x, z, , destinos] of paneles) {
       assert.ok(destinos.length > 0, archivo);
       assert.ok(Math.min(aCalle(x, z), via.distancia(x, z, 40) - 3.6) > 0.5, `${archivo}: panel encima del asfalto en ${x}, ${z}`);
