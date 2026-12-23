@@ -701,27 +701,44 @@ function crearCasasLejanas(via, material) {
 /** El cartel de entrada a un pueblo: blanco, con el borde rojo y el nombre en negro. */
 function crearCartel(nombre) {
   const grupo = new T.Group();
-  const lineas = nombre.length > 14 ? [nombre.slice(0, nombre.lastIndexOf(' ', 15)), nombre.slice(nombre.lastIndexOf(' ', 15) + 1)] : [nombre];
-  const ancho = Math.max(1.7, Math.max(...lineas.map((l) => l.length)) * 0.21 + 0.5);
-  const alto = lineas.length > 1 ? 1.05 : 0.72;
+  // Como los de verdad: mayúsculas, y el apellido del pueblo más pequeño en la segunda línea
+  const corte = nombre.length > 9 ? nombre.search(/ (de|del) /) : -1;
+  const lineas = corte > 0 ? [nombre.slice(0, corte), nombre.slice(corte + 1)] : nombre.length > 16 ? [nombre.slice(0, nombre.lastIndexOf(' ', 17)), nombre.slice(nombre.lastIndexOf(' ', 17) + 1)] : [nombre];
+  const letra = corte > 0 ? [0.36, 0.22] : lineas.map(() => 0.36);
+  const ancho = Math.max(1.8, ...lineas.map((l, i) => l.length * letra[i] * 0.72 + 0.6));
+  const alto = lineas.length > 1 ? 1.02 : 0.76;
   const dibujo = lamina(Math.round(ancho * 300), Math.round(alto * 300), (l, w, h) => {
-    l.fillStyle = '#d3222a';
-    l.fillRect(0, 0, w, h);
     l.fillStyle = '#ffffff';
+    l.fillRect(0, 0, w, h);
+    l.strokeStyle = '#d3222a';
+    l.lineWidth = 19;
     l.beginPath();
-    l.roundRect(20, 20, w - 40, h - 40, 16);
-    l.fill();
+    l.roundRect(18, 18, w - 36, h - 36, 34);
+    l.stroke();
     l.fillStyle = '#15181d';
     l.textAlign = 'center';
     l.textBaseline = 'middle';
-    l.font = `800 104px ${LETRA}`;
-    lineas.forEach((t, i) => l.fillText(t, w / 2, (h * (i + 0.5 + 0.12 * (lineas.length > 1 ? 1 - i * 2 : 0))) / lineas.length + 5, w - 80));
+    const sitios = lineas.length === 1 ? [0.5] : corte > 0 ? [0.38, 0.72] : [0.31, 0.69];
+    lineas.forEach((t, i) => {
+      l.font = `800 ${Math.round(letra[i] * 300)}px ${LETRA}`;
+      l.fillText(t.toUpperCase(), w / 2, h * sitios[i] + 5, w - 90);
+    });
   });
-  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo }));
+  // La chapa, con las esquinas redondeadas; por detrás, gris
+  const silueta = new T.Shape();
+  const [x, y, r] = [ancho / 2, alto / 2, 0.15];
+  silueta.moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r).lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y);
+  silueta.lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r).lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y);
+  const forma = new T.ShapeGeometry(silueta, 8);
+  const uv = forma.attributes.uv;
+  for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) / ancho + 0.5, uv.getY(i) / alto + 0.5);
+  const chapa = new T.Mesh(forma, new T.MeshLambertMaterial({ map: dibujo }));
+  const dorso = new T.Mesh(forma, new T.MeshLambertMaterial({ color: '#aab2ba', side: T.BackSide }));
   chapa.position.set(0, 1.95, 0.05);
-  const postes = new T.Mesh(juntar([-1, 1].map((k) => caja(0.08, 3.2, 0.06, '#9aa3ac', en(k * ancho * 0.34, 0.75, 0))).concat([caja(ancho, alto, 0.05, '#aab2ba', en(0, 1.95, 0.01))])), new T.MeshLambertMaterial({ vertexColors: true }));
+  dorso.position.set(0, 1.95, 0.045);
+  const postes = new T.Mesh(juntar([-1, 1].map((k) => caja(0.07, 3.2, 0.05, '#9aa3ac', en(k * ancho * 0.4, 0.75, 0)))), new T.MeshLambertMaterial({ vertexColors: true }));
   postes.castShadow = true;
-  grupo.add(chapa, postes);
+  grupo.add(chapa, dorso, postes);
   return grupo;
 }
 
@@ -750,15 +767,19 @@ function crearCarteles(via) {
     corte.rotation.y = Math.atan2(-Math.cos(angulo), -Math.sin(angulo));
     grupo.add(corte);
   }
-  // En las rotondas, una flecha en la esquina de cada salida que se sabe adónde va
-  for (const [nombre, cual, angulo] of via.ficha.flechas ?? []) {
-    const r = via.rotondas[cual];
-    const a = angulo - 7 / r.radio;
+  // En las rotondas, una flecha junto a cada salida que se sabe adónde va, en la hierba y apuntando hacia la carretera
+  for (const [nombre, cual, angulo, x, z] of via.ficha.flechas ?? []) {
     const flecha = crearFlecha(nombre);
-    const [x, z] = [r.x + Math.cos(a) * (r.radio + r.fuera + 2.6), r.z + Math.sin(a) * (r.radio + r.fuera + 2.6)];
-    flecha.position.set(x, Math.max(r.y - 0.5, via.suelo(x, z)), z);
-    flecha.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+    flecha.position.set(x, Math.max(via.rotondas[cual].y - 0.8, via.suelo(x, z)), z);
+    flecha.rotation.y = Math.atan2(-Math.sin(angulo), Math.cos(angulo));
     grupo.add(flecha);
+  }
+  // Y un poco antes de entrar, un panel con los destinos, de cara a quien llega
+  for (const [x, z, rumbo, destinos] of via.ficha.paneles ?? []) {
+    const panel = crearPanel(destinos);
+    panel.position.set(x, via.suelo(x, z), z);
+    panel.rotation.y = rumbo + Math.PI;
+    grupo.add(panel);
   }
   // En un cruce sin rotonda, una flecha por cada carretera, de cara a quien llega
   for (const [nombre, x, z, angulo, izquierda] of via.ficha.desvios ?? []) {
@@ -768,6 +789,43 @@ function crearCarteles(via) {
     flecha.rotation.y = Math.atan2(-Math.sin(giro), Math.cos(giro));
     grupo.add(flecha);
   }
+  return grupo;
+}
+
+/** Panel de antes de una rotonda. Cada destino es [nombre, giro]: 0 es de frente; más, hacia la derecha, y menos, hacia la izquierda. */
+function crearPanel(destinos) {
+  const grupo = new T.Group();
+  const FILA = 0.56;
+  const [ancho, alto] = [Math.max(...destinos.map(([n]) => n.length)) * 0.24 + 1.3, destinos.length * FILA + 0.24];
+  const dibujo = lamina(Math.round(ancho * 200), Math.round(alto * 200), (l, w, h) => {
+    l.fillStyle = '#ffffff';
+    l.fillRect(0, 0, w, h);
+    l.strokeStyle = '#15181d';
+    l.lineWidth = 7;
+    l.strokeRect(9, 9, w - 18, h - 18);
+    l.fillStyle = '#15181d';
+    l.textBaseline = 'middle';
+    l.font = `800 72px ${LETRA}`;
+    destinos.forEach(([nombre, giro], i) => {
+      const y = (0.12 + FILA * (i + 0.5)) * 200;
+      l.save();
+      l.translate(76, y);
+      // De lado para atrás la flecha se abre menos: si no, parece que manda dar la vuelta
+      l.rotate(Math.sign(giro) * Math.min(Math.abs(giro), Math.PI / 2 + (Math.abs(giro) - Math.PI / 2) * 0.4));
+      l.beginPath();
+      [[0, -42], [32, -4], [11, -4], [11, 40], [-11, 40], [-11, -4], [-32, -4]].forEach(([a, b], k) => l[k ? 'lineTo' : 'moveTo'](a, b));
+      l.closePath();
+      l.fill();
+      l.restore();
+      l.fillText(nombre, 140, y + 4, w - 165);
+    });
+  });
+  const altura = 1.1 + alto / 2;
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo }));
+  chapa.position.set(0, altura, 0.05);
+  const postes = new T.Mesh(juntar([-1, 1].map((k) => caja(0.1, 2 + alto, 0.07, '#9aa3ac', en(k * ancho * 0.36, alto / 2, 0))).concat([caja(ancho, alto, 0.05, '#aab2ba', en(0, altura, 0.01))])), new T.MeshLambertMaterial({ vertexColors: true }));
+  postes.castShadow = true;
+  grupo.add(chapa, postes);
   return grupo;
 }
 

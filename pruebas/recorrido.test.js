@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Carretera } from '../js/mundo/carretera.js';
 import { Recorrido } from '../js/mundo/recorrido.js';
@@ -137,4 +137,37 @@ test('vuelta-la-cobertoria: se sube al puerto, se da la vuelta arriba y se baja 
   assert.equal(recorrido.punto(sigue).vuelve, false);
   const antes = recorrido.punto(sigue - 600);
   assert.ok(antes.vuelve && Math.hypot(antes.x - abajo.x, antes.z - abajo.z) < 200);
+});
+
+test('cada flecha de rotonda está en la hierba y al lado de una carretera', () => {
+  for (const archivo of readdirSync(carpeta).filter((f) => f.endsWith('.json'))) {
+    const via = leer(archivo.slice(0, -5));
+    const otras = via.ficha.otras.map(([ancho, ...p]) => ({ ancho, p }));
+    // Distancia al borde del asfalto de la calle más cercana
+    const aCalle = (x, z) => Math.min(...otras.map(({ ancho, p }) => {
+      let menor = Infinity;
+      for (let i = 0; i < p.length - 2; i += 2) {
+        const [dx, dz] = [p[i + 2] - p[i], p[i + 3] - p[i + 1]];
+        const t = Math.min(1, Math.max(0, ((x - p[i]) * dx + (z - p[i + 1]) * dz) / (dx * dx + dz * dz || 1)));
+        menor = Math.min(menor, Math.hypot(x - p[i] - dx * t, z - p[i + 1] - dz * t));
+      }
+      return menor - ancho / 2;
+    }));
+    for (const [nombre, cual, , x, z] of via.ficha.flechas) {
+      const r = via.rotondas[cual];
+      const donde = `${archivo}, ${r.nombre}: ${nombre}`;
+      assert.ok(Math.hypot(x - r.x, z - r.z) > r.radio + r.fuera + 1, `${donde}, dentro de la rotonda`);
+      const borde = Math.min(aCalle(x, z), via.distancia(x, z, 40) - 3.6);
+      assert.ok(borde > 0.5, `${donde}, encima del asfalto`);
+      assert.ok(borde < 8, `${donde}, a ${borde.toFixed(1)} m de cualquier carretera`);
+    }
+    // Y antes de cada rotonda con flechas hay un panel, también fuera del asfalto
+    const { paneles, flechas, rotondas } = via.ficha;
+    const conFlechas = new Recorrido(via).giros.filter((g) => rotondas.some((r, i) => flechas.some((f) => f[1] === i) && g.some((p) => Math.hypot(p.x - r.x, p.z - r.z) < r.radio + 3)));
+    assert.equal(paneles.length, conFlechas.length, `${archivo}: paneles`);
+    for (const [x, z, , destinos] of paneles) {
+      assert.ok(destinos.length > 0, archivo);
+      assert.ok(Math.min(aCalle(x, z), via.distancia(x, z, 40) - 3.6) > 0.5, `${archivo}: panel encima del asfalto en ${x}, ${z}`);
+    }
+  }
 });
