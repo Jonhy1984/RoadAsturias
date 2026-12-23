@@ -5,12 +5,12 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar, ponerFalsos } from './falsos.mjs';
+import { irA, parar, ponerFalsos } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
 const capturas = process.argv[2];
-const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
 const servidor = createServer(async (peticion, respuesta) => {
   const ruta = new URL(peticion.url, 'http://x').pathname;
   try {
@@ -31,10 +31,11 @@ const texto = (p, id, esperado, timeout = 5000) =>
   p.waitForFunction(([i, e]) => new RegExp(e).test(document.getElementById(i).textContent), [id, esperado], { timeout })
     .catch(async () => assert.fail(`#${id}: esperaba /${esperado}/, hay «${await p.textContent(`#${id}`)}»\n${(await p.textContent('#registro')).split('\n').slice(-15).join('\n')}`));
 const conectar = async (p) => {
+  await irA(p, 'conexiones');
   for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
 };
 const elegir = async (p, desde) => {
-  await p.click('#elegir-ruta');
+  await irA(p, 'ruta');
   await p.click('#rutas-posibles button:has(strong:text-is("Rodar libre"))');
   await p.waitForSelector('#ruta:not([hidden])');
   if (desde) {
@@ -94,6 +95,7 @@ const pruebas = [
   },
   async () => {
     const p = await abrir({ falsos: false, viewport: { width: 1280, height: 720 } });
+    await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p);
     await p.click('#ir-carretera');
@@ -118,6 +120,7 @@ const pruebas = [
   },
   async () => {
     const p = await abrir({ falsos: false, viewport: { width: 390, height: 844 } });
+    await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p, 'Langreo');
     await p.click('#empezar');

@@ -56,7 +56,7 @@ function pintarFtp() {
   $('ftp').disabled = sinElegir;
   $('ftp').value = ftp ?? '';
   $('ftp').removeAttribute('aria-invalid');
-  $('ftp-nota').textContent = sinElegir ? 'Di antes quién va a rodar, en la pantalla de rodar.' : ftp
+  $('ftp-nota').textContent = sinElegir ? 'Di antes quién va a rodar, en la portada.' : ftp
     ? 'Se queda guardado solo en este ordenador.'
     : 'Ponlo y verás los vatios de cada bloque. Se queda solo en este ordenador.';
 }
@@ -475,6 +475,7 @@ $('rodar').addEventListener('click', (evento) => {
   window.close();
 });
 
+document.documentElement.classList.toggle('dentro', window.parent !== window);
 pintarFtp();
 pintarBiblioteca();
 deSerie().then((lista) => {

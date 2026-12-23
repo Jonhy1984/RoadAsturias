@@ -12,13 +12,15 @@ export class Final {
   #ficha = null;
   #registrar;
   #alSubir;
+  #alDescartar;
   #sensacion = {}; // { animo?, esfuerzo? }
   #duda = false; // ha dicho que hay otra a la misma hora
   #ocupado = false;
 
-  constructor({ registrar, alSubir }) {
+  constructor({ registrar, alSubir, alDescartar }) {
     this.#registrar = registrar;
     this.#alSubir = alSubir;
+    this.#alDescartar = alDescartar;
     this.#escala('animo', ANIMOS.map((texto, i) => [i + 1, texto]));
     this.#escala('esfuerzo', ESFUERZOS.map((n) => [n, n]));
     $('final-intervals').addEventListener('change', () => { this.#duda = false; this.#pintar(); });
@@ -27,6 +29,9 @@ export class Final {
       evento.preventDefault();
       this.#hacer();
     });
+    $('final-descartar').addEventListener('click', () => { $('seguro-descartar').hidden = false; $('no-descartar').focus(); });
+    $('no-descartar').addEventListener('click', () => { $('seguro-descartar').hidden = true; });
+    $('si-descartar').addEventListener('click', () => this.#descartar());
     $('final').addEventListener('cancel', (evento) => { if (this.#ocupado) evento.preventDefault(); });
     $('final').addEventListener('close', () => this.#cerrado());
   }
@@ -46,6 +51,7 @@ export class Final {
     for (const id of ['final-intervals', 'final-descargar']) Object.assign($(id), { checked: false, disabled: false });
     $('final-intervals').disabled = Boolean(pega);
     $('final-enlace').hidden = true;
+    $('seguro-descartar').hidden = true;
     this.#decir('');
     this.#pintar();
     if (!$('final').open) $('final').showModal();
@@ -83,6 +89,9 @@ export class Final {
         : subir ? (descargar ? 'Subir y descargar' : 'Subir')
           : descargar ? 'Descargar' : algoHecho ? 'Cerrar' : 'Solo guardarla';
     $('final-hacer').disabled = this.#ocupado;
+    // Una vez en Intervals, borrarla solo de aquí liaría más que otra cosa
+    $('final-descartar').hidden = this.#ocupado || subida;
+    if (this.#ocupado || subida) $('seguro-descartar').hidden = true;
   }
 
   #guardarSensacion(ficha) {
@@ -135,6 +144,21 @@ export class Final {
       r.pega,
       r.estado === 'subida' && $('final-descargar').checked && 'Si llevas el FIT a Garmin, mira que en Intervals no salga repetida.',
     ].filter(Boolean).join(' ');
+  }
+
+  /** Como si no se hubiera rodado: se borra lo que se ha ido guardando. */
+  async #descartar() {
+    const ficha = this.#ficha;
+    try {
+      await almacen.borrar(ficha.id);
+    } catch (error) {
+      this.#decir(`No la he podido borrar: ${error.message}.`);
+      return;
+    }
+    this.#registrar('Salida descartada');
+    this.#ficha = null; // ya no hay dónde apuntar las sensaciones
+    this.cerrar();
+    this.#alDescartar();
   }
 
   /** Se cierre como se cierre, lo que se haya dicho de cómo ha ido se queda apuntado. */

@@ -1,7 +1,7 @@
 // Quién rueda: el FTP de cada persona y qué manda en sus vatios. Vive en este Chrome y no sale de él.
 //
-// Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo', peso?: kilos o null }. El nombre es también la llave:
-// es lo que llevan apuntado las salidas (el campo persona).
+// Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo', peso?: kilos o null, estatura?: centímetros o null,
+// muneco?: 1 o 2 }. El nombre es también la llave: es lo que llevan apuntado las salidas (el campo persona).
 import { LIMITES, dentro } from '../entrenos/modelo.js';
 import { limpiarNombre, mismoNombre } from '../salidas/modelo.js';
 
@@ -15,6 +15,7 @@ const PESO = 'roadasturias.peso'; // solo si no hay perfiles
 
 const ftpBueno = (ftp) => (dentro(ftp, LIMITES.fichaFtp) ? ftp : null);
 const pesoBueno = (peso) => (peso >= 30 && peso <= 200 ? peso : null);
+const estaturaBuena = (cm) => (cm >= 100 && cm <= 230 ? cm : null);
 const mandaBueno = (manda) => (manda === 'rodillo' ? 'rodillo' : 'pedales');
 
 /** Lee una lista de perfiles en texto. Falla si no la entiende. Respeta los datos que no conozca. */
@@ -60,10 +61,12 @@ export function elegirPerfil(nombre) {
 }
 
 /** Por qué no valen estos datos, o null. anterior es el nombre que tenía, si ya existía. */
-export function pegaPerfil({ nombre, ftp, manda }, anterior) {
+export function pegaPerfil({ nombre, ftp, manda, peso = null, estatura = null }, anterior) {
   if (!limpiarNombre(nombre)) return 'Falta el nombre.';
   if (perfiles().some((p) => p.nombre !== anterior && mismoNombre(p.nombre, nombre))) return `Ya hay un perfil que se llama ${nombre}.`;
   if (ftp !== null && ftpBueno(ftp) === null) return `El FTP tiene que ser un número entero entre ${LIMITES.fichaFtp.min} y ${LIMITES.fichaFtp.max} W. Si no lo sabes, déjalo vacío.`;
+  if (peso !== null && pesoBueno(peso) === null) return 'El peso tiene que estar entre 30 y 200 kg. Si no quieres ponerlo, déjalo vacío.';
+  if (estatura !== null && estaturaBuena(estatura) === null) return 'La estatura va en centímetros, entre 100 y 230. Si no quieres ponerla, déjala vacía.';
   if (!['pedales', 'rodillo'].includes(manda)) return 'Falta decir qué manda en los vatios.';
   return null;
 }
@@ -87,6 +90,13 @@ export function traerPerfiles(traidos) {
   const nuevos = traidos.filter((t) => !perfiles().some((p) => mismoNombre(p.nombre, t.nombre)));
   if (nuevos.length) escribir((lista) => [...lista, ...nuevos]);
   return nuevos.length;
+}
+
+/** El muñeco de cada perfil. Si no lo ha elegido, el primero que llegó lleva el 1 y los demás, el 2. */
+export function munecoDe(nombre) {
+  const lista = perfiles();
+  const sitio = lista.findIndex((p) => p.nombre === nombre);
+  return [1, 2].includes(lista[sitio]?.muneco) ? lista[sitio].muneco : sitio > 0 ? 2 : 1;
 }
 
 /** El FTP y quién mandaba antes de que hubiera perfiles. */

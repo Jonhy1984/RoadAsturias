@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { irA } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -303,12 +304,18 @@ try {
   await p.context().close();
   p = await abrir();
   await p.goto(direccion);
-  const [otra] = await Promise.all([p.waitForEvent('popup'), p.click('header a')]);
-  await otra.waitForSelector('#lista li');
-  await Promise.all([otra.waitForEvent('close'), otra.evaluate(() => { setTimeout(() => document.getElementById('rodar').click()); })]);
+  await irA(p, 'entrenos');
+  const hoja = p.frameLocator('#hoja-entrenos');
+  await hoja.locator('#lista li').first().waitFor();
+  assert.equal(await hoja.locator('#rodar').isVisible(), false);
+  await hoja.locator('#nuevo').click();
+  await hoja.locator('#nombre').fill('A medias');
+  await irA(p, 'conexiones');
   assert.equal(await p.isVisible('#conectar-rodillo'), true);
-  await foto(p, 'principal');
-  paso('Se abre aparte de la pantalla de rodar y vuelve a ella');
+  await irA(p, 'entrenos');
+  assert.equal(await hoja.locator('#nombre').inputValue(), 'A medias');
+  await foto(p, 'dentro');
+  paso('Se abre dentro del menú, y lo que está a medias sigue ahí al volver');
   await p.context().close();
 
   p = await abrir({ viewport: { width: 390, height: 844 } });

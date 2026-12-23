@@ -34,8 +34,8 @@ export class Mandar {
     const cuenta = cuentaDe(persona);
     $('mandar-que').textContent = `${entreno.nombre} · ${formatoDuracion(duracion(entreno))}`;
     $('mandar-a').textContent = cuenta ? `Va al calendario de ${persona}.`
-      : persona ? `${persona} no tiene Intervals conectado. Se hace en la pantalla de rodar, con el botón «Conectar Intervals».`
-        : 'Di antes quién eres, en la pantalla de rodar: arriba, el botón con el nombre.';
+      : persona ? `${persona} no tiene Intervals conectado. Se hace en el menú, en Mis datos.`
+        : 'Di antes quién eres, en la portada.';
     $('mandar-ftp').hidden = !cuenta || entreno.unidad !== 'ftp';
     $('mandar-cuando').hidden = !cuenta;
     $('mandar-hacer').hidden = !cuenta;

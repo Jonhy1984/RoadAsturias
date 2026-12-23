@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
-import { parar } from './falsos.mjs';
+import { irA, parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -50,7 +50,9 @@ async function bajar(p, selector) {
   return { nombre: descarga.suggestedFilename(), ruta: await descarga.path() };
 }
 async function simular(p) {
+  await irA(p, 'conexiones');
   await p.click('#simular');
+  await irA(p, 'indoor');
   await texto(p, 'vatios', '^\\d{3}$');
   await p.click('#empezar');
 }
@@ -99,7 +101,7 @@ try {
   await p.click('#seguir');
   await p.waitForTimeout(2200);
   await parar(p);
-  await texto(p, 'aviso', 'Salida guardada: 00:\\d\\d rodados, 0 cortes.*en Salidas');
+  await texto(p, 'aviso', 'Salida guardada: 00:\\d\\d rodados, 0 cortes.*en Mis salidas');
   await foto(p, 'guardada');
   let [salida] = await guardadas(p);
   assert.equal(salida.ficha.estado, 'terminada');
@@ -123,6 +125,8 @@ try {
   cdp.send('Page.crash').catch(() => {});
   await new Promise((listo) => { p.once('crash', listo); });
   p = await abrir(contexto);
+  await irA(p, 'menu');
+  await p.waitForSelector('#aviso', { state: 'visible' });
   await texto(p, 'aviso', 'se cortó sin darle a Parar. He recuperado la salida: 00:0[5-8]');
   await foto(p, 'recuperada');
   [salida] = await guardadas(p);
@@ -131,6 +135,7 @@ try {
   assert.ok(salida.trozos[0].puntos[0][4] < 5, 'la segunda salida empieza de cero');
   assert.ok(salida.ficha.resumen.metros > 0);
   await p.reload();
+  await irA(p, 'menu');
   await p.waitForTimeout(300);
   assert.equal(await p.isVisible('#aviso'), false);
   paso('Si la página revienta a media salida, al volver está lo rodado hasta 5 segundos antes');

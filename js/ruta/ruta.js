@@ -34,9 +34,7 @@ export class Ruta {
   constructor({ registrar, alCambiar }) {
     this.#registrar = registrar;
     this.#alCambiar = alCambiar;
-    $('elegir-ruta').addEventListener('click', () => this.#abrirLista());
-    $('cambiar-ruta').addEventListener('click', () => this.#abrirLista());
-    $('quitar-ruta').addEventListener('click', () => { this.elegida = null; alCambiar(); });
+    $('cambiar-ruta').addEventListener('click', () => this.abrirLista());
     $('cerrar-rutas').addEventListener('click', () => $('lista-rutas').close());
     $('ruta-desde').addEventListener('change', () => {
       const valor = Number($('ruta-desde').value);
@@ -53,7 +51,7 @@ export class Ruta {
 
   // ---------- Antes ----------
 
-  #abrirLista() {
+  abrirLista() {
     escribir('rutas-aviso', '');
     const boton = (titulo, explica, alPulsar) => {
       const b = document.createElement('button');
@@ -251,14 +249,12 @@ export class Ruta {
   /** datos: { estado, libre, metros, velocidad } */
   pintar({ estado, libre, metros, velocidad }) {
     const { elegida } = this;
-    $('elegir-ruta').hidden = !libre;
     $('ruta').hidden = !elegida;
     const rodando = this.#rodando;
     const { oferta, decidido } = (rodando && elegida?.libre) || {};
     this.#cruce.pintar(oferta?.aLaVista ? oferta : null, decidido);
     if (!elegida) return;
     $('cambiar-ruta').hidden = !libre;
-    $('quitar-ruta').hidden = !libre;
     $('ruta-antes').hidden = !libre;
     $('ruta-ahora').hidden = !rodando;
     const { recorrido } = elegida;

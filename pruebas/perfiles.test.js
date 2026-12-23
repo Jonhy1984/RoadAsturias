@@ -96,3 +96,25 @@ test('La copia lleva los perfiles, y al traerlos no se pisa a nadie', () => {
   assert.equal(p.traerPerfiles(perfiles), 1);
   assert.deepEqual(p.perfiles(), [UNO, DOS]);
 });
+
+test('El peso y la estatura del perfil se quedan guardados, y se avisa si son raros', () => {
+  const datos = { ...UNO, peso: 72.5, estatura: 178, muneco: 2 };
+  assert.equal(p.pegaPerfil(datos), null);
+  assert.match(p.pegaPerfil({ ...UNO, peso: 7 }), /peso/);
+  assert.match(p.pegaPerfil({ ...UNO, estatura: 1.78 }), /centímetros/);
+  p.crearPerfil(datos);
+  p.elegirPerfil('Uno');
+  assert.deepEqual(p.perfilActual(), datos);
+  p.cambiarPerfil('Uno', { ftp: 260 });
+  assert.equal(p.perfilActual().estatura, 178);
+  assert.equal(p.leerPeso(), 72.5);
+});
+
+test('Cada perfil tiene su muñeco, elegido o por orden de llegada', () => {
+  p.crearPerfil(UNO);
+  p.crearPerfil(DOS);
+  assert.deepEqual(['Uno', 'Dos'].map(p.munecoDe), [1, 2]);
+  p.cambiarPerfil('Uno', { muneco: 2 });
+  p.cambiarPerfil('Dos', { muneco: 1 });
+  assert.deepEqual(['Uno', 'Dos'].map(p.munecoDe), [2, 1]);
+});

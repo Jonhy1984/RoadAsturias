@@ -1,0 +1,219 @@
+/* La portada, el menú y las pantallas de dentro. El velódromo y la carretera, a pantalla completa, van aparte. */
+@font-face { font-family: "Lilita One"; src: url(../letras/lilita-one.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url(../letras/baloo-2.woff2) format("woff2"); font-weight: 400 800; font-display: swap; }
+:root {
+  --letrero: "Lilita One", "Trebuchet MS", sans-serif;
+  /* Todo crece con la pantalla: 1 en una de 1440 × 810 */
+  --u: clamp(.72px, min(100vw / 1440, 100vh / 810), 1.6px);
+}
+body:not(.velodromo) { font-family: "Baloo 2", "Trebuchet MS", system-ui, sans-serif; font-weight: 500; }
+
+/* ---------- Qué sale en cada pantalla ---------- */
+[data-pantalla=portada] > main, body:not([data-pantalla=portada]) > #portada,
+[data-pantalla=menu] [data-en]:not([data-en~=menu]),
+[data-pantalla=conexiones] [data-en]:not([data-en~=conexiones]),
+[data-pantalla=indoor] [data-en]:not([data-en~=indoor]),
+[data-pantalla=ruta] [data-en]:not([data-en~=ruta]),
+[data-pantalla=velodromo] [data-en]:not([data-en~=velodromo]),
+[data-pantalla=entrenos] [data-en]:not([data-en~=entrenos]),
+[data-pantalla=salidas] [data-en]:not([data-en~=salidas]) { display: none !important; }
+body:not(.velodromo) .en-pista, body:not(.en-ruta) .solo-ruta { display: none !important; }
+/* Rodando, el cronómetro y Parar salen en todas */
+body:not(.rodando):is([data-pantalla=menu], [data-pantalla=conexiones], [data-pantalla=entrenos], [data-pantalla=salidas]) .crono { display: none !important; }
+
+/* ---------- Piezas ---------- */
+.logo {
+  font-family: var(--letrero); font-weight: 400; color: var(--papel); line-height: 1;
+  -webkit-text-stroke: calc(12 * var(--u)) var(--tinta); paint-order: stroke fill; filter: drop-shadow(0 calc(4 * var(--u)) 0 var(--tinta));
+}
+.ico { position: static; flex: none; width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.chip {
+  display: flex; align-items: center; gap: .45em; height: calc(62 * var(--u)); min-height: 46px; padding: 0 calc(24 * var(--u));
+  font-size: max(17px, calc(25 * var(--u))); background: var(--papel); border-width: 4px; border-radius: 99px; overflow: hidden; white-space: nowrap;
+}
+.chip small { font-size: .82em; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+#quien { padding-left: calc(10 * var(--u)); }
+#quien:not(:has(img:not([hidden]))) { padding-left: calc(24 * var(--u)); }
+#quien img { align-self: end; width: calc(58 * var(--u)); }
+#quien-nombre { overflow: hidden; text-overflow: ellipsis; max-width: 12em; }
+
+/* ---------- Portada ---------- */
+#portada {
+  position: relative; display: flex; justify-content: space-between; align-items: center; gap: calc(30 * var(--u));
+  min-height: 100vh; padding: calc(40 * var(--u)) calc(52 * var(--u));
+  background: #7fb069 url(../imagenes/portada.webp) 0 60% / cover;
+}
+#logo { margin: 0; align-self: flex-start; font-size: calc(168 * var(--u)); line-height: .84; -webkit-text-stroke-width: calc(22 * var(--u)); filter: drop-shadow(0 calc(9 * var(--u)) 0 var(--tinta)); }
+.perfiles { display: grid; justify-items: center; gap: calc(24 * var(--u)); }
+#personas-posibles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(28 * var(--u)); margin: 0; padding: 0; list-style: none; }
+#personas-posibles li { width: calc(318 * var(--u)); background: var(--papel); border: 5px solid var(--tinta); border-radius: 30px; overflow: hidden; text-align: center; box-shadow: 0 calc(10 * var(--u)) 0 var(--tinta); }
+/* A partir de tres, más pequeñas para que quepan */
+#personas-posibles:has(li:nth-child(3)) li { width: calc(220 * var(--u)); }
+.persona-posible { display: block; width: 100%; min-height: 0; padding: 0; background: none; border: 0; border-radius: 24px 24px 0 0; }
+.persona-posible img { display: block; width: 100%; aspect-ratio: 318 / 350; object-fit: cover; object-position: 50% 0; padding-top: 8%; background: #5cc7b4; border-bottom: 5px solid var(--tinta); }
+[data-muneco="2"] .persona-posible img { background: #ffc23d; }
+.persona-posible strong { display: block; padding: .3em .2em .22em; font: 400 calc(56 * var(--u))/1 var(--letrero); overflow-wrap: anywhere; }
+.persona-posible strong:not(:only-of-type) { font-size: 1em; }
+.persona-posible span { display: block; margin: 0 calc(24 * var(--u)); padding: .5em 0 .4em; font-size: calc(34 * var(--u)); line-height: 1; background: var(--amarillo); border: 4px solid var(--tinta); border-radius: 18px; }
+.persona-posible:hover:not(:disabled) { filter: none; }
+.persona-posible:hover span { filter: brightness(.94); }
+.persona-posible:focus-visible { outline: none; box-shadow: none; }
+.persona-posible:focus-visible span { outline: 4px solid var(--tinta); outline-offset: 3px; }
+#personas-posibles .discreto { margin: calc(10 * var(--u)) 0; font-size: max(17px, calc(23 * var(--u))); font-weight: 700; }
+.otros { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.otros button { font-size: max(17px, calc(22 * var(--u))); border-width: 4px; border-radius: 99px; }
+#version { position: absolute; left: calc(52 * var(--u)); bottom: 16px; padding: 2px 12px; background: rgb(255 253 246 / .8); border-radius: 99px; }
+
+/* ---------- Marco de las demás ---------- */
+[data-pantalla]:not(.velodromo) > main { display: flex; flex-direction: column; gap: calc(18 * var(--u)); max-width: calc(1720 * var(--u)); min-height: 100vh; padding: calc(22 * var(--u)) calc(44 * var(--u)) calc(30 * var(--u)); }
+[data-pantalla]:not(.velodromo) > main > * { flex: none; }
+[data-pantalla] > main > header { gap: 10px calc(16 * var(--u)); }
+#titulo { margin-right: auto; padding: 0 .1em; font-size: calc(58 * var(--u)); }
+[data-pantalla=menu] #volver, body:not([data-pantalla=menu]) :is(#quien-cambiar, #mis-datos) { display: none; }
+body:not(.velodromo) h2 { font-family: var(--letrero); font-weight: 400; }
+body:not(.velodromo) .crono .mandos button { border-width: 4px; border-radius: 18px; font-size: max(20px, calc(29 * var(--u))); }
+
+/* ---------- Menú ---------- */
+[data-pantalla]:not(.velodromo) > main > #menu { flex: 1; display: flex; flex-direction: column; gap: calc(18 * var(--u)); min-height: 0; }
+#hoy { display: flex; align-items: center; gap: calc(18 * var(--u)); min-height: calc(84 * var(--u)); padding: 6px calc(26 * var(--u)); text-align: left; font-size: max(17px, calc(25 * var(--u))); background: var(--amarillo); border-width: 5px; border-radius: 24px; }
+#hoy b { flex: none; font: 400 calc(40 * var(--u))/1 var(--letrero); }
+#hoy .ico { width: calc(44 * var(--u)); height: calc(44 * var(--u)); }
+#hoy-entreno { overflow-wrap: anywhere; }
+#hoy-dibujo { flex: 0 1 calc(360 * var(--u)); height: calc(54 * var(--u)); margin-left: auto; }
+#hoy-dibujo > * { display: block; height: 100%; }
+#menu-rodando { margin: 0; padding: 8px 20px; font-size: 1.15rem; font-weight: 700; background: var(--papel); border: 4px solid var(--tinta); border-radius: 18px; }
+.losetas { flex: 1 0 calc(430 * var(--u)); display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: minmax(0, 1.32fr) minmax(0, 1fr); gap: calc(18 * var(--u)); min-height: 0; }
+.loseta { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; text-align: left; background: var(--papel); border-width: 5px; border-radius: 26px; overflow: hidden; box-shadow: 0 calc(6 * var(--u)) 0 var(--tinta); }
+.loseta:hover:not(:disabled) { filter: none; transform: translateY(-3px); }
+.loseta:focus-visible { box-shadow: 0 0 0 4px var(--tinta); }
+.loseta:disabled { opacity: .5; }
+.grande { grid-column: span 2; }
+.img { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; border-bottom: 5px solid var(--tinta); }
+.img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#ir-ruta img { object-position: 52% 70%; }
+#ir-velodromo img { object-position: 58% 62%; }
+.img .ico { width: calc(92 * var(--u)); height: calc(92 * var(--u)); color: #fff; }
+.creador .img { background: #ffe9b8; }
+.barras { position: absolute; inset: 12% 8% 0; width: 84%; height: 88%; }
+.barras rect { fill: var(--color); }
+.azul .img { background: #2f7fd0; }
+.coral .img { background: #ff7f63; }
+.tx { display: block; padding: calc(8 * var(--u)) calc(20 * var(--u)); line-height: 1.12; }
+.tx b { display: block; font: 400 max(17px, calc(28 * var(--u)))/1.1 var(--letrero); }
+.tx span { font-size: max(14px, calc(19 * var(--u))); font-weight: 500; }
+.grande .tx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(18 * var(--u)); }
+.grande .tx b { font-size: calc(40 * var(--u)); }
+.grande .tx span { font-size: max(14px, calc(23 * var(--u))); }
+
+/* ---------- Conexiones ---------- */
+[data-pantalla]:not(.velodromo) > main > .aparatos { flex: 1; gap: calc(24 * var(--u)); }
+.aparato { flex-flow: column nowrap; justify-content: flex-start; gap: calc(9 * var(--u)); padding: 0 calc(26 * var(--u)) calc(14 * var(--u)); border-width: 5px; border-radius: 30px; overflow: hidden; text-align: center; box-shadow: 0 calc(6 * var(--u)) 0 var(--tinta); }
+.aparato > img { flex: 1 1 calc(150 * var(--u)); width: calc(100% + 52 * var(--u)); min-height: calc(120 * var(--u)); object-fit: cover; border-bottom: 5px solid var(--tinta); }
+.aparato h2 { font-size: calc(40 * var(--u)); line-height: 1; padding-top: calc(8 * var(--u)); }
+.aparato .estado { font-size: max(17px, calc(24 * var(--u))); font-weight: 700; line-height: 1.2; }
+.aparato .principal, .aparato [id^=soltar] { width: 100%; padding: .4em; font-size: max(18px, calc(29 * var(--u))); font-weight: 700; text-decoration: none; border: 4px solid var(--tinta); border-radius: 18px; }
+.aparato [id^=soltar] { background: #fff; }
+.aparato [id^=todos] { min-height: 40px; }
+.barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: calc(12 * var(--u)) calc(26 * var(--u)); border-width: 5px; }
+.barra .manda { flex: 0 1 auto; }
+.barra .manda legend, .barra button { font-size: max(17px, calc(26 * var(--u))); font-weight: 700; }
+.barra .manda span { font-size: max(17px, calc(26 * var(--u))); padding: .3em 1em; border-width: 4px; }
+.barra button { border-width: 4px; border-radius: 18px; }
+
+/* ---------- Entreno indoor y la ficha de la carretera ---------- */
+/* Los números ocupan lo que quede libre, y crecen con su caja */
+body:not(.velodromo) .numeros { flex: 1 0 calc(190 * var(--u)); container-type: size; grid-template-columns: 1.25fr 1fr 1fr; border-width: 5px; border-radius: 30px; overflow: hidden; }
+body:not(.velodromo) .numero { display: flex; flex-direction: column; justify-content: center; }
+body:not(.velodromo) .numero + .numero { border-left: 5px solid var(--tinta); }
+body:not(.velodromo) .numero:first-child { background: var(--amarillo); }
+body:not(.velodromo) .numero h2 { font-size: calc(34 * var(--u)); }
+body:not(.velodromo) .numero output { font-size: min(14vw, 100cqh - 112 * var(--u)); font-weight: 800; letter-spacing: -.03em; line-height: .95; }
+body:not(.velodromo) .numero:first-child output { font-size: min(17vw, 100cqh - 98 * var(--u)); }
+body:not(.velodromo) :is(#entreno, #cuestas, #ruta) { border-width: 5px; }
+body:not(.velodromo) .crono { border-width: 5px; }
+/* En carretera, lo primero es la carretera */
+[data-pantalla=ruta] :is(#que-hacer, #entreno) { order: 1; }
+[data-pantalla=ruta] .crono { order: 2; }
+@media (min-width: 761px) {
+  /* Haciendo un entreno: objetivo, lo que queda y el dibujo, en una línea */
+  body:not(.velodromo) #entreno:has(#ahora:not([hidden])) { grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: 8px calc(32 * var(--u)); }
+  body:not(.velodromo) #ahora:not([hidden]) { display: contents; }
+  #entreno .cabecera, #entreno-explica { grid-column: 1 / -1; }
+  body:not(.velodromo) #ahora:not([hidden]) ~ .perfil { grid-column: 3 / -1; order: 1; }
+  body:not(.velodromo) #ahora .textos { grid-column: 1 / 4; order: 2; }
+  body:not(.velodromo) #ahora .intensidad { order: 2; }
+  #entreno-explica { order: 3; }
+  /* La carretera, igual: botones y cuesta a la izquierda, y el perfil al lado */
+  body:not(.velodromo) #ruta { grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 6px calc(28 * var(--u)); }
+  body:not(.velodromo) #ruta :is(.cabecera, p) { grid-column: 1 / -1; }
+  body:not(.velodromo) #ruta .perfil { grid-column: 3; grid-row: 2; }
+  body:not(.velodromo) #ruta:has(#ruta-ahora[hidden]) .perfil { grid-column: 2 / -1; }
+}
+#falta-conectar { margin-left: auto; font-size: 1.15rem; }
+.crono:has(#falta-conectar:not([hidden])) #impedimento { flex: 1 1 60%; }
+.velodromo #falta-conectar { display: none; }
+
+/* ---------- El creador y las salidas ---------- */
+[data-pantalla]:not(.velodromo) > main > iframe { flex: 1; width: 100%; min-height: 60vh; background: #8fd8f5; border: 0; }
+/* Dentro del menú ya hay título y botón de volver */
+.dentro main > header, .dentro body > svg { display: none; }
+.dentro main { padding-top: 4px; }
+
+/* ---------- Mis datos ---------- */
+#dialogo-quien { width: min(calc(1352 * var(--u)), 96vw); max-width: none; max-height: 96vh; padding: calc(20 * var(--u)); background: #8fd8f5; }
+#dialogo-quien .cabecera { align-items: center; gap: 10px calc(18 * var(--u)); }
+#quien-titulo { font-size: calc(50 * var(--u)); }
+#ficha-persona { grid-template-columns: calc(360 * var(--u)) 1fr; justify-items: stretch; gap: 0; margin-top: calc(16 * var(--u)); background: var(--papel); border: 5px solid var(--tinta); border-radius: 30px; overflow: hidden; }
+#ficha-lado { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; background: #5cc7b4; border-right: 5px solid var(--tinta); }
+#ficha-lado[data-muneco="2"] { background: #ffc23d; }
+#ficha-foto { height: calc(440 * var(--u)); max-width: 100%; object-fit: contain; }
+#ficha-munecos { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; }
+#ficha-munecos legend { float: left; margin-right: 8px; padding: 0; font-weight: 700; }
+#ficha-munecos input { position: absolute; opacity: 0; }
+#ficha-munecos img { display: block; width: 64px; height: 64px; object-fit: cover; object-position: 50% 0; background: #fff; border: 4px solid transparent; border-radius: 16px; cursor: pointer; }
+#ficha-munecos input:checked + img { border-color: var(--tinta); }
+#ficha-munecos input:focus-visible + img { outline: 4px solid var(--papel); }
+#ficha-campos p { font-size: max(16px, calc(19 * var(--u))); }
+#ficha-campos > .manda :is(legend, span) { font-size: max(17px, calc(24 * var(--u))); font-weight: 700; }
+#ficha-campos { display: grid; align-content: space-between; justify-items: start; gap: calc(12 * var(--u)); padding: calc(24 * var(--u)) calc(36 * var(--u)); min-width: 0; }
+.cuatro { display: grid; grid-template-columns: 1fr 1fr; gap: calc(12 * var(--u)) calc(26 * var(--u)); width: 100%; }
+.cuatro .dato-persona { display: grid; gap: 2px; font-size: max(17px, calc(24 * var(--u))); }
+.cuatro .dato-persona > span { display: flex; align-items: center; gap: 10px; padding-right: 16px; background: #fff; border: 4px solid var(--tinta); border-radius: 18px; overflow: hidden; }
+.cuatro .dato-persona:focus-within > span { outline: 4px solid var(--amarillo); outline-offset: 1px; }
+.cuatro .dato-persona input { flex: 1; width: 100%; min-width: 0; padding: calc(6 * var(--u)) 16px; font-size: max(22px, calc(36 * var(--u))); font-weight: 700; text-align: left; background: none; border: 0; outline: 0; }
+#dialogo-quien .mandos { flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; }
+
+@media (max-width: 760px) {
+  :root { --u: .72px; }
+  #portada { flex-direction: column; justify-content: flex-start; padding: 26px 14px 56px; background-position: 22% 100%; }
+  #logo { align-self: center; font-size: 21vw; }
+  #personas-posibles { flex-wrap: nowrap; justify-content: center; width: calc(100vw - 28px); }
+  #personas-posibles li, #personas-posibles:has(li:nth-child(3)) li { flex: 0 1 230px; width: auto; min-width: 0; border-radius: 22px; }
+  .persona-posible strong { font-size: 27px; }
+  .persona-posible span { margin: 0 10px; font-size: 22px; }
+  #version { left: 14px; }
+  [data-pantalla]:not(.velodromo) > main { padding: 12px 12px 20px; gap: 12px; }
+  #titulo { flex: 1 0 100%; order: -1; margin: 0; font-size: 34px; }
+  .losetas { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: minmax(150px, auto); }
+  .grande .tx b { font-size: 24px; }
+  #hoy { flex-wrap: wrap; }
+  #hoy b { font-size: 26px; }
+  #hoy-dibujo { flex-basis: 100%; height: 40px; }
+  .aparato h2 { font-size: 26px; }
+  .aparato > img { flex: none; height: 110px; }
+  #ficha-persona { grid-template-columns: minmax(0, 1fr); }
+  .cuatro { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #ficha-campos > .manda { flex-wrap: wrap; gap: 4px 0; }
+  #ficha-campos > .manda legend { width: 100%; }
+  #ficha-campos > * { max-width: 100%; }
+  .cuatro .dato-persona input { padding: 6px 4px 6px 10px; font-size: 20px; }
+  #dialogo-quien { padding: 10px; }
+  #ficha-lado { border: 0; border-bottom: 5px solid var(--tinta); }
+  #ficha-foto { height: 170px; }
+  #ficha-campos { padding: 14px; }
+  #quien-titulo { font-size: 30px; }
+  body:not(.velodromo) .numeros { flex: none; container-type: normal; grid-template-columns: 1fr 1fr; }
+  body:not(.velodromo) .numero + .numero { border-top: 5px solid var(--tinta); }
+  body:not(.velodromo) .numero:nth-child(2) { border-left: 0; }
+  body:not(.velodromo) .numero output { font-size: 24vw !important; }
+}
