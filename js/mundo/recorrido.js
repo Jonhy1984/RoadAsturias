@@ -114,17 +114,17 @@ export class Recorrido {
     this.#volver(tope, rotondas.filter((r) => r !== final));
   }
 
-  /** De vuelta a la salida desde el metro «s», pasando por esas rotondas. */
-  #volver(s, rotondas) {
+  /** De vuelta por el otro carril del metro «s» al metro «hasta», pasando por esas rotondas. */
+  #volver(s, rotondas, hasta = 12) {
     let desde = s;
     for (const r of [...rotondas].sort((a, b) => b.s[0] - a.s[0])) {
       const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
       this.#poner({ tipo: 'regreso', desde, largo: desde - b });
       const paso = new Vuelta(r, this.#regreso(b), this.#regreso(a), (a + b) / 2);
-      this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo });
+      this.#poner({ tipo: 'giro', giro: paso, largo: paso.largo, vuelve: true });
       desde = a;
     }
-    this.#poner({ tipo: 'regreso', desde, largo: desde - 12 });
+    this.#poner({ tipo: 'regreso', desde, largo: desde - hasta });
   }
 
   #redonda(rotondas) {
@@ -132,7 +132,7 @@ export class Recorrido {
     const { ramal } = this.via.ficha;
     for (const [i, r] of rotondas.entries()) {
       if (i === ramal?.arriba) {
-        s = this.#subirYBajar(s, r, rotondas[ramal.desde], (ramal.salto + 1) * this.via.paso + COGER);
+        s = this.#subirYBajar(s, r, rotondas[ramal.desde], (ramal.salto + 1) * this.via.paso + COGER, rotondas.slice(ramal.desde + 1, i));
         continue;
       }
       const [a, b] = [r.s[0] - COGER, r.s[1] + COGER];
@@ -150,13 +150,13 @@ export class Recorrido {
     this.#volver(sale, rotondas.slice(0, cierra));
   }
 
-  /** Del metro «s» a la rotonda de arriba, media vuelta y abajo otra vez, para coger en la otra rotonda la carretera que sigue en «sigue». */
-  #subirYBajar(s, arriba, abajo, sigue) {
+  /** Del metro «s» a la rotonda de arriba, media vuelta y abajo otra vez por las de en medio, para coger en la otra rotonda la carretera que sigue en «sigue». */
+  #subirYBajar(s, arriba, abajo, sigue, enMedio) {
     const [tope, pie] = [arriba.s[1] - COGER, abajo.s[1] + COGER];
     this.#poner({ tipo: 'ida', desde: s, largo: tope - s });
     const alto = new Vuelta(arriba, this.#ida(tope), this.#regreso(tope), tope);
     this.#poner({ tipo: 'giro', giro: alto, largo: alto.largo, vuelve: true });
-    this.#poner({ tipo: 'regreso', desde: tope, largo: tope - pie });
+    this.#volver(tope, enMedio, pie);
     const cruce = new Vuelta(abajo, this.#regreso(pie), this.#ida(sigue), pie);
     this.#poner({ tipo: 'giro', giro: cruce, largo: cruce.largo, vuelve: true });
     return sigue;
