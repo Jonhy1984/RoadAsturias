@@ -69,7 +69,8 @@ export function crearLugar(via, casas, azar = Math.random) {
   vistas.push(...visitas.map((v) => v.que));
   const todos = [...monumentos, ...visitas];
   via.explanar(todos).forEach((y, i) => { todos[i].y = y; });
-  for (const { x, z } of todos.flatMap((m) => [...despejado(m), ...miradas(via, casas, m)])) via.pisado.anadir(x, z);
+  const carteles = cartelesDe(via, monumentos);
+  for (const { x, z } of [...carteles, ...todos.flatMap((m) => [...despejado(m), ...miradas(via, casas, m)])]) via.pisado.anadir(x, z);
 
   function* montar() {
     const barniz = pintura(0.4);
@@ -88,7 +89,7 @@ export function crearLugar(via, casas, azar = Math.random) {
       poner(cosas, { ...m, y: m.y + 0.03 }, Math.min(1500, Math.max(450, m.alto * 42)), mover);
       yield;
     }
-    for (const c of cartelesDe(via, monumentos)) {
+    for (const c of carteles) {
       poner([cartelMarron(...c.cartel)], c, VE_CARTEL);
       yield;
     }
