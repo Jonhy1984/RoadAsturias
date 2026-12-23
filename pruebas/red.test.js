@@ -5,6 +5,7 @@ import { enTexto, hacerRed, leer } from '../herramientas/red.mjs';
 import { Camino } from '../js/mundo/camino.js';
 import { apartar } from '../js/mundo/recorrido.js';
 import { Red, fichaDe } from '../js/mundo/red.js';
+import { seguido } from '../js/ruta/cruce.js';
 
 const texto = readFileSync(new URL('../carreteras/red/red.json', import.meta.url), 'utf8');
 const red = new Red(JSON.parse(texto));
@@ -45,7 +46,26 @@ test('en cada rotonda las opciones tienen nombres distintos, y dar la vuelta es 
   }
 });
 
-test('en Avilés, las dos salidas hacia Oviedo se llaman por su puerto', () => {
+test('en cada rotonda, cada carretera sale por su lado: no hay dos flechas hacia el mismo sitio', () => {
+  for (const sitio of red.sitios) {
+    const salen = red.opciones(sitio).map((o) => [o.nombre, o.camino.angulos[o.vuelve ? 1 : 0]]).filter(([, a]) => a !== null);
+    for (const [i, [uno, a]] of salen.entries()) {
+      for (const [otro, b] of salen.slice(i + 1)) assert.ok(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 0.45, `${sitio}: ${uno} y ${otro}`);
+    }
+  }
+});
+
+test('en grande va lo más cercano, y lo que pone la flecha de la carretera no se pierde', () => {
+  const nombres = (sitio) => red.opciones(sitio).map((o) => o.nombre).sort();
+  assert.deepEqual(nombres('La Pola'), ['El Berrón', 'La Camperona', 'La Campa', 'Nava'].sort());
+  assert.deepEqual(nombres('Langreo'), ['El Berrón', 'El Entrego', 'Mieres', 'Santo Emiliano']);
+  const gijon = red.opciones('Langreo').find((o) => o.nombre === 'El Berrón');
+  assert.equal(red.masAlla(gijon)[0], 'Gijón');
+  // Villaviciosa es la Villa, y Gijón, El Molinón
+  assert.ok(nombres('Colunga').includes('Villaviciosa') && nombres('La Villa').includes('Gijón'));
+});
+
+test('en Avilés, las dos salidas hacia el sur se llaman por su puerto', () => {
   const llega = red.salida(['Avilés', 'Avilés', 'Gijón', 1000]);
   assert.deepEqual(red.opciones('Avilés', llega).map((o) => o.nombre).sort(), ['Dar la vuelta', 'La Granda', 'La Miranda', 'Salinas']);
 });
@@ -107,4 +127,34 @@ test('si no se dice nada se sigue la ruta de la ficha, y si no hay, lo más rect
       assert.equal(red.porDefecto(todas, { archivo: 'ninguna', s: 0, vuelve: false }).atras, todas.length === 1);
     }
   }
+});
+
+// Una red pequeña, como la de verdad por La Pola: B, C y D están una detrás de otra, y en B hay un desvío a E
+const tramo = (de, a, metros, sale, llega) => ({ de, a, metros, sube: 0, baja: 0, rotulos: [null, null], angulos: [sale, llega], pasa: [], fichas: [['x', 0, metros]] });
+const chica = new Red({ caminos: [
+  tramo('A', 'Cruce de B', 5000, 0, Math.PI), tramo('Cruce de B', 'C', 6000, 0, Math.PI), tramo('Cruce de B', 'E', 9000, Math.PI / 2, 0),
+  tramo('C', 'D', 7000, 0, Math.PI), tramo('A', 'F', 3000, Math.PI, 0),
+] });
+
+test('la letra pequeña dice adónde se llega después, primero lo de frente, sin repetir ni volver', () => {
+  const [haciaB] = chica.opciones('A').filter((o) => o.destino === 'Cruce de B');
+  assert.deepEqual(chica.masAlla(haciaB), ['C', 'E', 'D']);
+  assert.deepEqual(chica.masAlla(haciaB, ['E']), ['C', 'D']);
+  assert.deepEqual(chica.masAlla(haciaB, [], 1), ['C']);
+  const [haciaF] = chica.opciones('A').filter((o) => o.destino === 'F');
+  assert.deepEqual(chica.masAlla(haciaF), []);
+  const [vuelve] = chica.opciones('C').filter((o) => o.destino === 'Cruce de B');
+  assert.deepEqual(chica.masAlla(vuelve), ['A', 'E', 'F']);
+  for (const sitio of red.sitios) {
+    for (const o of red.opciones(sitio)) {
+      const luego = red.masAlla(o);
+      assert.ok(luego.length <= 3 && new Set(luego).size === luego.length && !luego.includes(o.nombre) && !luego.includes('Dar la vuelta'), `${sitio}, ${o.nombre}: ${luego}`);
+    }
+  }
+});
+
+test('en el cuadro, debajo del nombre van tres sitios como mucho: el puerto, la rotonda y lo de después', () => {
+  assert.equal(seguido({ nombre: 'Gijón', destino: 'El Berrón', pasa: ['Subida a Gargantada', 'Alto de Gargantada'], despues: ['La Madera', 'La Pola'] }), 'Gargantada, El Berrón, La Madera');
+  assert.equal(seguido({ nombre: 'Nava', destino: 'Nava', pasa: [], despues: ['Infiesto', 'Bimenes'] }), 'Infiesto, Bimenes');
+  assert.equal(seguido({ nombre: 'Infiesto', destino: 'Cruce de Infiesto', pasa: [] }), '');
 });
