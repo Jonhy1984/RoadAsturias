@@ -17,7 +17,7 @@
     <a href="entrenos.html" target="entrenos" rel="opener">Entrenos</a>
     <a href="salidas.html" target="salidas" rel="opener">Salidas</a>
     <button id="ir-velodromo" class="principal" type="button">Velódromo</button>
-    <span id="version">Versión 0.22</span>
+    <span id="version">Versión 0.23</span>
   </header>
 
   <p id="simulado" class="cinta" hidden>
@@ -26,6 +26,20 @@
     <button id="piernas" type="button">Dejar de pedalear</button>
     <button id="salir-simulado" type="button">Salir del simulador</button>
   </p>
+
+  <section id="final" class="caja" aria-labelledby="final-titulo" hidden>
+    <div class="cabecera">
+      <h2 id="final-titulo">¿Dónde la llevamos?</h2>
+      <span id="final-datos"></span>
+      <button id="final-cerrar" class="discreto" type="button">Cerrar</button>
+    </div>
+    <div class="botones">
+      <button id="final-subir" class="principal" type="button">Subir a Intervals</button>
+      <a id="final-enlace" target="_blank" rel="noopener" hidden>Verla en Intervals</a>
+      <button id="final-fit" type="button">Descargar FIT para Garmin</button>
+    </div>
+    <p id="final-nota" role="status"></p>
+  </section>
 
   <div class="caja numeros">
     <div class="numero">
@@ -52,8 +66,10 @@
   </div>
 
   <div id="que-hacer">
+    <button id="hoy" class="principal" type="button" hidden></button>
     <button id="elegir" class="principal" type="button">Elegir un entreno</button>
     <button id="elegir-cuestas" type="button">Probar las cuestas</button>
+    <button id="conectar-intervals" type="button" hidden>Conectar Intervals</button>
   </div>
   <section id="cuestas" class="caja" aria-label="Prueba de cuestas" hidden>
     <div class="cabecera">
@@ -76,7 +92,7 @@
       <button id="quitar-entreno" class="discreto" type="button">Quitar</button>
     </div>
     <div id="ahora" hidden>
-      <div class="objetivo"><small>Objetivo</small><output id="objetivo"></output> W</div>
+      <div class="objetivo"><small>Objetivo</small><output id="objetivo"></output> <span id="objetivo-unidad">W</span></div>
       <div><span id="tramo-nombre"></span><output id="tramo-queda"></output></div>
       <div class="textos"><p id="luego"></p><p id="pista" role="status"></p></div>
       <div class="intensidad" role="group" aria-label="Intensidad">
@@ -87,6 +103,7 @@
       </div>
     </div>
     <div class="perfil"><div id="perfil"></div><div id="hecho"></div></div>
+    <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
   <div class="aparatos">
@@ -206,7 +223,13 @@
     <span id="lista-aviso"></span>
     <button id="cerrar-lista" type="button">Cerrar</button>
   </div>
-  <ul id="entrenos-posibles"></ul>
+  <section id="de-intervals" aria-labelledby="intervals-titulo" hidden>
+    <h3 id="intervals-titulo">En tu calendario de Intervals</h3>
+    <p id="intervals-aviso" role="status"></p>
+    <ul id="entrenos-intervals" class="posibles"></ul>
+    <h3>En la biblioteca</h3>
+  </section>
+  <ul id="entrenos-posibles" class="posibles"></ul>
 </dialog>
 
 <dialog id="dialogo-quien" aria-labelledby="quien-titulo">
@@ -228,6 +251,19 @@
       <label><input type="radio" name="ficha-manda" value="rodillo"><span>Rodillo</span></label>
     </fieldset>
     <label id="ficha-huerfanas"><input id="ficha-adoptar" type="checkbox"> <span id="ficha-cuantas"></span></label>
+    <section id="ficha-intervals" aria-label="Intervals" hidden>
+      <div id="intervals-sin">
+        <label class="dato-persona">Clave de Intervals <input id="intervals-clave" type="text" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button id="intervals-conectar" type="button">Conectar</button>
+        <p>Está en los <a href="https://intervals.icu/settings" target="_blank" rel="noopener">ajustes de Intervals</a>, casi abajo del todo, en Developer Settings (API Key). Se queda solo en este ordenador y no va en la copia de seguridad.</p>
+      </div>
+      <div id="intervals-con">
+        <strong id="intervals-quien"></strong>
+        <button id="intervals-quitar" class="discreto" type="button">Desconectar</button>
+      </div>
+      <button id="intervals-ftp" type="button" hidden></button>
+      <p id="intervals-nota" role="status"></p>
+    </section>
     <p id="ficha-aviso" role="alert"></p>
     <div class="mandos">
       <button id="ficha-guardar" class="principal" type="submit">Guardar</button>

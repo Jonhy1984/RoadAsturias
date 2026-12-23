@@ -71,6 +71,8 @@ export class Erg {
   }
 
   get tramo() { return this.#fila[this.indice]; }
+  /** Ahora mismo no hay vatios que pedir: el rodillo tiene que hacer de carretera llana. */
+  get libre() { return this.estado === 'normal' && Boolean(this.tramo.libre); }
   get siguiente() { return this.#fila[this.indice + 1]; }
 
   /** Milisegundos que le quedan al tramo. */
@@ -140,6 +142,14 @@ export class Erg {
         this.estado = 'terminado';
       }
     }
+    if (this.estado === 'aliviando' && this.tramo.libre) this.estado = 'normal';
+    if (this.libre) {
+      // Al salir de aquí se vuelve a subir desde suelto, poco a poco
+      this.#actual = SUELTO;
+      this.#suave = true;
+      delete this.#desde.estable;
+      return SUELTO;
+    }
     const { objetivo } = this;
     if (this.estado === 'terminado') {
       this.#acercar(SUELTO, ms / 1000);
@@ -170,7 +180,7 @@ export class Erg {
     // Sin sensor de cadencia solo se sabe si hay vatios
     const pedalea = this.#lleva('pedalea', cadencia === undefined ? vatios >= 20 : cadencia >= CADENCIA_BUENA, ahora);
     if (this.estado !== 'esperando' && parado >= PARADO) this.soltar();
-    else if (this.estado === 'normal' && lento >= 2000 && this.objetivo > 2 * SUELTO) this.estado = 'aliviando';
+    else if (this.estado === 'normal' && lento >= 2000 && !this.tramo.libre && this.objetivo > 2 * SUELTO) this.estado = 'aliviando';
     else if (this.estado !== 'normal' && pedalea >= 1000) this.estado = 'normal';
   }
 

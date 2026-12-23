@@ -1,4 +1,6 @@
 // Elegir quién rueda: el botón de arriba y la ventana con los perfiles.
+import { moverCuenta, quitarCuenta } from '../intervals/cuenta.js';
+import { FichaIntervals } from '../intervals/ficha.js';
 import { cambiarPersona, listar } from '../salidas/almacen.js';
 import { limpiarNombre } from '../salidas/modelo.js';
 import {
@@ -12,6 +14,7 @@ export class Quien {
   #alCambiar;
   #elegido = false; // si se ha dicho quién es desde que se abrió la página
   #editando = null; // el perfil que se está cambiando; null si es nuevo
+  #intervals = new FichaIntervals();
   #huerfanas = 0; // salidas sin nombre que se ofrecen al primer perfil
 
   constructor({ alCambiar }) {
@@ -39,6 +42,9 @@ export class Quien {
   get perfil() {
     return this.falta ? undefined : perfilActual();
   }
+
+  /** Directo a los datos de quien rueda. */
+  abrirDatos() { this.#abrirFicha(this.perfil ?? null); }
 
   abrir() {
     const lista = perfiles();
@@ -107,6 +113,7 @@ export class Quien {
     $('personas-posibles').hidden = true;
     $('otra-persona').hidden = true;
     $('ficha-persona').hidden = false;
+    this.#intervals.abrir(perfil?.nombre ?? null);
     this.#enseñar();
     $('ficha-nombre').focus();
   }
@@ -124,11 +131,14 @@ export class Quien {
     if (pega) return;
     $('ficha-guardar').disabled = true;
     try {
+      if (!await this.#intervals.terminar()) return;
       // Primero las salidas: si eso falla, no se ha cambiado nada
       if (anterior !== datos.nombre) await cambiarPersona(anterior ?? datos.nombre, datos.nombre);
       if (this.#huerfanas && $('ficha-adoptar').checked) await cambiarPersona(null, datos.nombre);
-      if (anterior) cambiarPerfil(anterior, datos);
-      else crearPerfil(datos);
+      if (anterior) {
+        cambiarPerfil(anterior, datos);
+        moverCuenta(anterior, datos.nombre);
+      } else crearPerfil(datos);
     } catch (error) {
       $('ficha-aviso').textContent = `No se ha guardado: ${error.message}`;
       return;
@@ -148,6 +158,7 @@ export class Quien {
     if (this.perfil?.nombre === nombre) this.#elegido = false;
     try {
       quitarPerfil(nombre);
+      quitarCuenta(nombre);
     } catch (error) {
       $('ficha-aviso').textContent = error.message;
       return;
