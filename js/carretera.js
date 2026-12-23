@@ -10,7 +10,7 @@ const FTP = 220;
 const CAMBIO = 3; // metros por segundo que gana o pierde cada segundo, hasta coger la velocidad elegida
 
 const estado = { rodado: 0, velocidad: 0, parado: false };
-// Adónde se puede ir desde la rotonda de El Molinón
+// Las rutas hechas: todas salen de Gijón menos el bucle de Cangas
 const RUTAS = [
   { nombre: 'La Madera', archivo: 'gijon-la-pola', hasta: 'La Pola, por El Berrón', km: '47,5', alto: 'Punto más alto: 335 m' },
   { nombre: 'El Infanzón', archivo: 'gijon-la-villa', hasta: 'La Villa, por el Pedroso', km: '58,3', alto: 'Punto más alto: 245 m' },
@@ -27,6 +27,7 @@ const RUTAS = [
   { nombre: 'Avilés', archivo: 'vuelta-aviles', hasta: 'La Campa, La Pola, Lugones y la Miranda', km: '113,2', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
   { nombre: 'Pravia', archivo: 'vuelta-pravia', hasta: 'Avilés, Salinas, Pravia y Santullano', km: '104,1', como: 'vuelta por Avilés', alto: 'Punto más alto: 284 m' },
   { nombre: 'Los Lagos', archivo: 'gijon-los-lagos', hasta: 'Nava, Arriondas, Cangas y Covadonga', km: '202,6', como: 'ida y vuelta', alto: 'Punto más alto: 1.124 m' },
+  { nombre: 'Bucle de Cangas', archivo: 'bucle-cangas', hasta: 'Sale de Cangas de Onís: Moandi y la Llomena', km: '81,3', como: 'vuelta redonda', alto: 'Punto más alto: 995 m' },
 ];
 let via;
 let vista;
