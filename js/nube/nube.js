@@ -46,7 +46,9 @@ async function emparejar({ persona, cuenta, enDrive, preguntar }) {
   const enlace = enlaceDe(elegido);
   if (enlace && enlace.cuenta !== cuenta.id) throw new Error(`${elegido} va con otra cuenta de Google (${enlace.correo}). Entra con esa`);
   if (!enDrive) {
-    if (!elegido) throw new Error('En ese Drive todavía no hay ningún perfil. Crea aquí el tuyo y luego guárdalo en Drive');
+    if (!elegido) {
+      throw new Error(`En ese Drive todavía no hay ningún perfil. Cierra esto, ${perfiles().length ? 'entra con tu tarjeta' : 'crea el tuyo'} y pulsa arriba «Guardar en Drive»`);
+    }
     return elegido;
   }
   const { nombre } = enDrive.perfil;
