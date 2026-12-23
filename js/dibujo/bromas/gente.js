@@ -47,9 +47,9 @@ export class Persona {
   #anda = 0;
 
   /**
-   * @param vestido {{ mujer, ropa, bajo, gorro, pelo, tez, gafas, saya }} gorro: el nombre de uno de GORROS o una función que dé sus piezas
+   * @param vestido {{ mujer, ropa, bajo, gorro, pelo, tez, gafas, saya, sonrie }} gorro: el nombre de uno de GORROS o una función que dé sus piezas
    */
-  constructor(material, { mujer = false, gorro = mujer ? 'panuelo' : 'boina', saya = mujer, gafas = null, ...colores }) {
+  constructor(material, { mujer = false, gorro = mujer ? 'panuelo' : 'boina', saya = mujer, gafas = null, sonrie = false, ...colores }) {
     const malla = (partes, eje, [x, y, z] = [0, 0, 0]) => {
       const m = new T.Mesh(vestir(partes, colores, eje), material);
       m.castShadow = m.receiveShadow = true;
@@ -61,7 +61,7 @@ export class Persona {
     const de = saya ? PIERNAS.saya() : PIERNAS.pantalon({ mujer });
     this.piernas = saya ? [malla(de, [0, INGLE], [0, INGLE, 0])] : [malla(de.slice(2), [0, INGLE], [0, INGLE, 0]), malla(de.slice(0, 2), [0, INGLE], [0, INGLE, 0])];
     this.tronco = malla(tronco({ mujer }));
-    this.cabeza = malla([...cara({ mujer, gafas }), ...(GORROS[gorro] ?? gorro)()], [0, CUELLO], [0, CUELLO, 0]);
+    this.cabeza = malla([...cara({ mujer, gafas, sonrie }), ...(GORROS[gorro] ?? gorro)()], [0, CUELLO], [0, CUELLO, 0]);
     // Los brazos, algo doblados por el codo
     this.brazos = [1, -1].map((k) => malla(brazo(k, [0.3 * k, 1.04, 0], [0.27 * k, 0.9, 0.24], undefined, { mujer }), [HOMBRO * k, HOMBROS], [HOMBRO * k, HOMBROS, 0]));
     this.saya = saya;

@@ -47,14 +47,14 @@ export function tronco({ mujer = false, camisa = BLANCO, tela = ROPA } = {}) {
   return [[torneado(0.76, 1.42, mujer ? deMujer : deHombre, { vueltas: 12, anillos: mujer ? 9 : 6 }), camisa, null, { mueve: QUIETO, tela }], vara([0, 1.36, 0], [0, 1.52, 0.01], 0.06, 0.058, PIEL, CABEZA, TEZ)];
 }
 
-/** La cabeza con su cara, sin pelo. */
-export function cara({ mujer = false, gafas = null } = {}) {
+/** La cabeza con su cara, sin pelo. Con «sonrie», la boca cerrada y contenta. */
+export function cara({ mujer = false, gafas = null, sonrie = false } = {}) {
   const k = mujer ? 0.94 : 1;
   const partes = [
     huevo(0, 1.62, 0.01, [0.165 * k, 0.185 * k, 0.165 * k], PIEL, CABEZA, TEZ, [12, 8]),
     huevo(0, 1.615, 0.175, [0.03 * k, 0.028 * k, 0.03 * k], tono('#d98a5e'), CABEZA, TEZ, [6, 4]),
     // La boca, bien abierta, que están animando
-    huevo(0, 1.54, 0.143, [0.05 * k, 0.034 * k, 0.025], tono(mujer ? '#b3323a' : '#7d2620'), CABEZA, NADA, [8, 4]),
+    sonrie ? deCabeza(new T.TorusGeometry(0.05 * k, 0.009, 5, 10, 2.1).rotateZ(-Math.PI / 2 - 1.05), tono(mujer ? '#b3323a' : '#7d2620'), en(0, 1.585, 0.158, { gx: 0.25 })) : huevo(0, 1.54, 0.143, [0.05 * k, 0.034 * k, 0.025], tono(mujer ? '#b3323a' : '#7d2620'), CABEZA, NADA, [8, 4]),
   ];
   for (const x of [-1, 1]) {
     if (gafas === 'sol') partes.push(huevo(0.07 * x, 1.655, 0.15, [0.052, 0.034, 0.022], CARBON, CABEZA, NADA, [8, 4]));

@@ -2,6 +2,7 @@
 import { anotar, medidas, rodada, ruta } from './app.js';
 import { Bromas } from './bromas/bromas.js';
 import { Sirena } from './bromas/sirena.js';
+import { VozDeCasa } from './compania/familia.js';
 import { Compania } from './compania/compania.js';
 import { Gallo } from './compania/gallo.js';
 import { Memoria } from './compania/memoria.js';
@@ -24,6 +25,7 @@ let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, 
 export const compania = new Compania({ memoria, gallo, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.quien.nombre, frase); } });
 /** Y esta, pruebas/bromas.mjs. */
 export const bromas = new Bromas({ memoria, decir: (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; } });
+const vozDeCasa = new VozDeCasa({ memoria, decir: (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; } });
 const sirena = new Sirena();
 const ESPERA = 4; // segundos que se deja acabar a quien esté hablando
 /** Cómo vas de esfuerzo. */
@@ -158,6 +160,7 @@ function imagen(ahora) {
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
   vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
   bromear(dt, rodado, datos);
+  if (datos.estado === 'en marcha') vozDeCasa.avanzar(dt, vista.familia, vista.muneco);
   vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas });
   acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25));
   vista.pintar();

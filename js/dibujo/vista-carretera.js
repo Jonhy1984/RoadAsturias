@@ -5,6 +5,7 @@ import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { entreImagenes } from '../mundo/turno.js';
+import { leerCasa } from '../perfiles/almacen.js';
 import { Acompanantes, cargarAcompanantes } from './acompanantes.js';
 import { ParadaDibujada } from './bromas/parada.js';
 import { RodandoDibujado } from './bromas/rodando.js';
@@ -118,9 +119,12 @@ export class VistaCarretera {
     const dentro = this.#desdeDentro;
     // Desde sus ojos no se ve a sí mismo: la viñeta sale abajo, en el medio
     if (quien === 'yo' && dentro) return { x: this.pintor.domElement.clientWidth / 2, y: this.pintor.domElement.clientHeight * 0.62 };
-    const sitio = quien === 'yo' ? this.ciclista.cabeza.localToWorld(new T.Vector3(0, 0.24, 0)) : quien === 'vecino' ? this.parada.cabezaDelVecino : this.rodando.cabezaDe(quien);
+    const sitio = quien === 'yo' ? this.ciclista.cabeza.localToWorld(new T.Vector3(0, 0.24, 0)) : quien === 'vecino' ? this.parada.cabezaDelVecino : ['el', 'ella'].includes(quien) ? this.paisaje.familia?.cabezaDe(quien) : this.rodando.cabezaDe(quien);
     return sitio && this.enPantalla(sitio, 0);
   }
+
+  /** La casa de la familia, si pasa por delante. */
+  get familia() { return this.paisaje?.familia; }
 
   /** Coloca a los otros ciclistas. Va después de mover(), que es quien coloca la cámara. */
   moverCompania(dt, marcha) { this.compania?.mover(dt, marcha, this.ojo); }
@@ -170,7 +174,7 @@ export class VistaCarretera {
     this.soltarEncargo();
     if (this.paisaje) tirar(this.paisaje.grupo);
     this.paisaje = null;
-    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida: recorrido.punto(inicio), avisar });
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), casa: leerCasa(), salida: recorrido.punto(inicio), avisar });
     paisaje.barnizar(this.reflejos);
     this.escena.add(paisaje.grupo);
     Object.assign(this, { via, recorrido, paisaje });
@@ -191,7 +195,7 @@ export class VistaCarretera {
 
   async #montarAparte(encargo, salida) {
     const { via, turno } = encargo;
-    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), salida, turno, avisar: (parte) => { encargo.parte = parte * 0.9; } });
+    const paisaje = await crearPaisaje(via, { casco: () => crearCasco(this.modelo), casa: leerCasa(), salida, turno, avisar: (parte) => { encargo.parte = parte * 0.9; } });
     paisaje.barnizar(this.reflejos);
     paisaje.grupo.visible = false;
     this.escena.add(paisaje.grupo);
