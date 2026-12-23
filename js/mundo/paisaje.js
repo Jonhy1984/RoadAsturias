@@ -1,5 +1,6 @@
 // Lo que se ve alrededor de una carretera: el terreno de verdad, praos, árboles, casas, carteles y la autovía.
 import * as T from '../terceros/three.module.min.js';
+import { crearAdornos, pisadoEnSalidas } from './adornos.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO, suave } from './carretera.js';
 import { crearCanoa } from './canoa.js';
@@ -394,34 +395,50 @@ function* crearCalles(via, calles, material) {
   const piezas = [];
   for (const [ancho, ...puntos] of calles) {
     yield;
-    const linea = [];
+    const entera = [];
     for (let i = 0; i < puntos.length - 2; i += 2) {
       const [ax, az, bx, bz] = puntos.slice(i, i + 4);
       const largo = Math.hypot(bx - ax, bz - az);
       const n = Math.max(1, Math.ceil(largo / 4));
-      for (let k = i ? 1 : 0; k <= n; k += 1) linea.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
+      for (let k = i ? 1 : 0; k <= n; k += 1) entera.push([ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n]);
     }
-    if (linea.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
-    let metros = 0;
-    const uvs = [];
-    const filas = linea.map(([x, z], i) => {
-      const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
-      const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-      const [dx, dz] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
-      if (i) metros += Math.hypot(x - linea[i - 1][0], z - linea[i - 1][1]);
-      uvs.push([-1, 0, 1].map((k) => [(k + 1) / 2, metros / 12]));
-      return [-1, 0, 1].map((k) => {
-        const [a, b] = [x - (dz * ancho * k) / 2, z + (dx * ancho * k) / 2];
-        return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
-      });
-    });
-    piezas.push(tira(filas, { uvs }));
+    if (entera.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
+    for (const linea of fueraDelAgua(via, entera)) piezas.push(tenderCalle(via, linea, ancho));
   }
   if (!piezas.length) return null;
   const m = new T.Mesh(fundir(piezas), material);
   m.receiveShadow = true;
   m.userData.hasta = 2600;
   return m;
+}
+
+/** Los trozos de una calle que no se meten en la ría ni en el Sella. Los cabos sueltos que quedan se quitan. */
+function fueraDelAgua(via, entera) {
+  const moja = ([x, z]) => { const lago = via.lagoCerca(x, z); return lago?.corta && lago.d < 7; };
+  if (!entera.some(moja)) return [entera];
+  const trozos = [[]];
+  for (const p of entera) {
+    if (!moja(p)) trozos.at(-1).push(p);
+    else if (trozos.at(-1).length) trozos.push([]);
+  }
+  return trozos.filter((t) => t.length > 8);
+}
+
+function tenderCalle(via, linea, ancho) {
+  let metros = 0;
+  const uvs = [];
+  const filas = linea.map(([x, z], i) => {
+    const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const [dx, dz] = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+    if (i) metros += Math.hypot(x - linea[i - 1][0], z - linea[i - 1][1]);
+    uvs.push([-1, 0, 1].map((k) => [(k + 1) / 2, metros / 12]));
+    return [-1, 0, 1].map((k) => {
+      const [a, b] = [x - (dz * ancho * k) / 2, z + (dx * ancho * k) / 2];
+      return [a, via.suelo(a, b) + (via.distancia(a, b, 12) < 12 ? 0.3 : 0.14), b];
+    });
+  });
+  return tira(filas, { uvs });
 }
 
 // ---------- La autovía, su puente y su paso por debajo ----------
@@ -1012,7 +1029,7 @@ function* armar(via, casco) {
   yield 0;
   // Tampoco en medio de las otras carreteras
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
-  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...calzadas]);
+  via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
   yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
@@ -1047,6 +1064,7 @@ function* armar(via, casco) {
   // El escanciador gigante de Nava se mueve, así que va con los del prau
   const nava = via.rotondas.find((r) => r.nombre === 'Nava');
   const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
+  rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
   const estatuas = [];
@@ -1096,7 +1114,7 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turn
       }
     }
     for (const r of rebanos) {
-      r.grupo.visible = r.centro.distanceTo(ojo) < 350;
+      r.grupo.visible = r.centro.distanceTo(ojo) < (r.lejos ?? 350);
       if (r.grupo.visible) r.mover(dt, ciclista);
     }
   }

@@ -257,7 +257,7 @@ function niemeyer() {
 
 // ---------- Figaredo: el castillete ----------
 
-function castillete() {
+export function castillete() {
   const HIERRO = tono('#b5382c');
   const OSCURO = tono('#3a3d45');
   const LADRILLO = tono('#c56a45');
