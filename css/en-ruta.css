@@ -103,5 +103,7 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
 }
 @media (max-width: 760px) {
-  .en-ruta #fantasma { margin-bottom: 130px; }
+  /* En el móvil, abajo, a la izquierda del minimapa */
+  .en-ruta #fantasma { max-width: calc(100% - 144px); margin-bottom: 0; }
+  .en-ruta #fantasma #fantasma-cuando { display: none; }
 }
