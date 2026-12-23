@@ -4,6 +4,7 @@ import { duracion, formatoDuracion } from '../entrenos/modelo.js';
 import { leerFtp } from '../perfiles/almacen.js';
 import { calendario, dia } from './api.js';
 import { cuentaDe } from './cuenta.js';
+import { CANAL } from './mandar.js';
 import { esBici, traducir } from './traducir.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,7 @@ export class Calendario {
     this.#elegir = elegir;
     this.#conectar = conectar;
     this.#registrar = registrar;
+    new BroadcastChannel(CANAL).addEventListener('message', () => this.caducar());
     $('hoy').addEventListener('click', () => this.#elegir(this.#deHoy().entreno));
     $('conectar-intervals').addEventListener('click', () => this.#conectar());
     for (const id of ['elegir', 'cambiar-entreno']) $(id).addEventListener('click', () => { this.#leer(); this.#pintarLista(); });
@@ -60,7 +62,7 @@ export class Calendario {
     this.#pintarHoy(persona);
   }
 
-  /** Se ha subido algo: puede que lo de hoy ya esté hecho. */
+  /** Se ha subido una salida o se ha puesto un entreno: lo que hay aquí ya no vale. */
   caducar() { this.#cuando = -Infinity; }
 
   async #leer() {

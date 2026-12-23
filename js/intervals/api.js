@@ -27,12 +27,14 @@ export function limpiarClave(texto) {
   return /^[\x21-\x7e]{8,100}$/.test(clave) ? clave : null;
 }
 
-async function pedir(clave, camino, { consulta = {}, espera = 20000, ...opciones } = {}) {
+/** Con dato, lo manda en JSON. */
+async function pedir(clave, camino, { consulta = {}, espera = 20000, dato, ...opciones } = {}) {
   let respuesta;
   try {
     respuesta = await fetch(`${RAIZ}${camino}?${new URLSearchParams(consulta)}`, {
       ...opciones,
-      headers: { Authorization: `Basic ${btoa(`API_KEY:${clave}`)}` },
+      ...(dato && { body: JSON.stringify(dato) }),
+      headers: { Authorization: `Basic ${btoa(`API_KEY:${clave}`)}`, ...(dato && { 'Content-Type': 'application/json' }) },
       credentials: 'omit', // solo la clave: nada de la sesión que haya abierta en Chrome
       referrerPolicy: 'no-referrer',
       cache: 'no-store',
@@ -69,6 +71,23 @@ export async function calendario(clave, hoy, dias = 7) {
   return lista;
 }
 
+/** Los nombres de los entrenos que ya hay un día (2026-12-23). */
+export async function entrenosDelDia(clave, fecha) {
+  const lista = await pedir(clave, '/athlete/0/events', { consulta: { oldest: fecha, newest: fecha, category: 'WORKOUT' } });
+  if (!Array.isArray(lista)) throw new FalloIntervals('otro', 'No entiendo el calendario que ha mandado Intervals');
+  return lista.map((e) => String(e.name ?? ''));
+}
+
+/** Pone un entreno de rodillo en el calendario, escrito como los escribe Intervals. Devuelve los segundos que ha entendido. */
+export async function ponerEntreno(clave, { fecha, nombre, texto }) {
+  const evento = await pedir(clave, '/athlete/0/events', {
+    method: 'POST',
+    dato: { category: 'WORKOUT', type: 'Ride', indoor: true, start_date_local: `${fecha}T00:00:00`, name: nombre, description: texto },
+  });
+  if (!evento?.id) throw new FalloIntervals('otro', 'Intervals no confirma que lo haya guardado');
+  return evento.moving_time ?? evento.workout_doc?.duration ?? 0;
+}
+
 /** Las actividades que ya hay en Intervals alrededor de un momento, con lo justo para reconocerlas. */
 export async function actividadesCerca(clave, momento) {
   const lista = await pedir(clave, '/athlete/0/activities', {
@@ -91,4 +110,13 @@ export async function subirFit(clave, archivo, { nombre, externo, evento }) {
   const id = respuesta?.activities?.[0]?.id ?? respuesta?.id;
   if (!id) throw new FalloIntervals('otro', 'Intervals no confirma que la haya guardado');
   return String(id);
+}
+
+/** Cómo ha ido una actividad: animo de 1 (fuerte) a 5 (débil), y esfuerzo de 1 a 10. */
+export async function ponerSensacion(clave, id, { animo, esfuerzo }) {
+  const hecho = await pedir(clave, `/activity/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    dato: { ...(animo && { feel: animo }), ...(esfuerzo && { icu_rpe: esfuerzo }) },
+  });
+  if ((animo && hecho.feel !== animo) || (esfuerzo && hecho.icu_rpe !== esfuerzo)) throw new FalloIntervals('otro', 'Intervals no confirma que lo haya guardado');
 }

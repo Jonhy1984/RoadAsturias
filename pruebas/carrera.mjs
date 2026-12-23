@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -104,7 +105,7 @@ await pagina.click('#carrera-salir');
 assert.equal(await texto('carrera-puesto'), 'Sois 24');
 await adelantar(30);
 await foto('carrera_24');
-await pagina.click('#parar');
+await parar(pagina);
 await pagina.waitForSelector('#carrera-marcador', { state: 'hidden' });
 assert.ok(await pagina.isVisible('#carrera'));
 assert.match(await pagina.textContent('#registro'), /Carrera abandonada/);
@@ -138,7 +139,7 @@ assert.ok(await pagina.isHidden('#carrera-tabla'));
 assert.match(await texto('carrera-podio'), /puntos/);
 await foto('puntuacion_final');
 await pagina.click('#carrera-fin');
-await pagina.click('#parar');
+await parar(pagina);
 
 // Con un entreno puesto no se corre: en el rodillo solo puede mandar uno
 await pagina.click('#salir-velodromo');

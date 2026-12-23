@@ -352,7 +352,6 @@ function pintar(ahora) {
   quien.pintar({ parada: libre });
   if (libre) {
     calendario.mirar(persona);
-    final.repasar();
   }
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;

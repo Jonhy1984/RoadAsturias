@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -56,7 +57,7 @@ async function rodar(p) {
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:02');
   assert.equal(await p.isDisabled('#quien'), true);
-  await p.click('#parar');
+  await parar(p);
   await texto(p, 'aviso', 'Salida guardada');
 }
 async function ponerEntreno(p, nombre) {

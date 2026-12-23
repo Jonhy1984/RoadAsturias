@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -183,7 +184,7 @@ try {
   assert.equal(await p.textContent('#cortes'), '3');
   await p.waitForTimeout(1500);
   assert.equal(await p.evaluate(() => falso.aparatos.rodillo.gatt.connected), false);
-  await p.click('#parar');
+  await parar(p);
   await texto(p, 'aviso', 'Salida guardada: 00:\\d\\d rodados, 3 cortes');
   paso('Desconectar a mano no cuenta como corte ni se reconecta');
 

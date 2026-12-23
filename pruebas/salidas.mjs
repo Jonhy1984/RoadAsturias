@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
+import { parar } from './falsos.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const raiz = new URL('..', import.meta.url).pathname;
@@ -97,7 +98,7 @@ try {
   await p.waitForTimeout(2500);
   await p.click('#seguir');
   await p.waitForTimeout(2200);
-  await p.click('#parar');
+  await parar(p);
   await texto(p, 'aviso', 'Salida guardada: 00:\\d\\d rodados, 0 cortes.*en Salidas');
   await foto(p, 'guardada');
   let [salida] = await guardadas(p);

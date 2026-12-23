@@ -1,7 +1,7 @@
 // Subir una salida a la cuenta de Intervals de quien la hizo, sin que salga dos veces.
 import * as almacen from '../salidas/almacen.js';
 import { crearFit } from '../salidas/fit.js';
-import { actividadesCerca, subirFit } from './api.js';
+import { actividadesCerca, ponerSensacion, subirFit } from './api.js';
 import { cuentaDe } from './cuenta.js';
 
 const MISMA = 0.5; // si se pisan en más de esta parte de la salida, es el mismo rato
@@ -32,7 +32,7 @@ export function otraALaVez(lista, { inicio, duracion }) {
 }
 
 /**
- * Devuelve { estado: 'subida' | 'estaba', id } o { estado: 'duda', otra: nombre } si hay otra a la misma hora:
+ * Devuelve { estado: 'subida' | 'estaba', id, pega? }, con pega si ha llegado la salida pero no cómo ha ido, o { estado: 'duda', otra: nombre } si hay otra a la misma hora:
  * entonces solo se sube llamando otra vez con aunqueHaya. Si algo va mal, falla explicándolo.
  */
 export function subirSalida(id, { aunqueHaya = false } = {}) {
@@ -49,7 +49,12 @@ export function subirSalida(id, { aunqueHaya = false } = {}) {
     const { clave, atleta } = cuentaDe(ficha.persona);
     const apuntar = async (suId, estado) => {
       await almacen.apuntarIntervals(id, { id: suId, atleta });
-      return { estado, id: suId };
+      try {
+        if (ficha.sensacion) await ponerSensacion(clave, suId, ficha.sensacion);
+        return { estado, id: suId };
+      } catch (error) {
+        return { estado, id: suId, pega: `Lo que no ha llegado es cómo te has sentido (${error.message}): apúntalo allí.` };
+      }
     };
     // Si la otra vez se cortó justo al final, puede que ya esté
     const lista = await actividadesCerca(clave, ficha.inicio);
@@ -60,7 +65,7 @@ export function subirSalida(id, { aunqueHaya = false } = {}) {
     if (otra && !aunqueHaya) return { estado: 'duda', otra: otra.name || 'una actividad' };
 
     const suId = await subirFit(clave, crearFit(salida), {
-      nombre: ficha.entreno ?? 'RoadAsturias',
+      nombre: ficha.entreno ?? ficha.ruta ?? 'RoadAsturias',
       externo: id,
       // El calendario es de una cuenta: si la salida ha cambiado de dueño, no se empareja
       evento: ficha.evento?.atleta === atleta ? ficha.evento.id : undefined,
