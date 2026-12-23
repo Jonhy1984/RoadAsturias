@@ -8,6 +8,7 @@ import { crearCanoa } from './canoa.js';
 import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { crearEscanciador, crearFigura } from './figuras.js';
+import { crearLugar } from './lugar/lugar.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { Recorrido, apartar } from './recorrido.js';
 import { Turno } from './turno.js';
@@ -1031,6 +1032,8 @@ function* armar(via, casco) {
   // Tampoco en medio de las otras carreteras
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
   via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
+  // Antes que el terreno, que se allana donde van
+  const lugar = crearLugar(via, casas);
   yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
@@ -1067,6 +1070,7 @@ function* armar(via, casco) {
   const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
+  rebanos.push(...yield* parte(lugar.montar(), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
   const estatuas = [];

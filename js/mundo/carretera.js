@@ -20,12 +20,16 @@ class Rejilla {
   #celdas = new Map();
   constructor(xs, zs, celda = 40) {
     Object.assign(this, { xs, zs, celda });
-    for (let i = 0; i < xs.length; i += 1) {
-      const clave = this.#clave(Math.floor(xs[i] / celda), Math.floor(zs[i] / celda));
-      if (!this.#celdas.has(clave)) this.#celdas.set(clave, []);
-      this.#celdas.get(clave).push(i);
-    }
+    for (let i = 0; i < xs.length; i += 1) this.#apuntar(i);
   }
+
+  #apuntar(i) {
+    const clave = this.#clave(Math.floor(this.xs[i] / this.celda), Math.floor(this.zs[i] / this.celda));
+    if (!this.#celdas.has(clave)) this.#celdas.set(clave, []);
+    this.#celdas.get(clave).push(i);
+  }
+
+  anadir(x, z) { this.#apuntar(this.xs.push(x) - 1, this.zs.push(z)); }
 
   #clave(a, b) { return a * 100003 + b; }
 
@@ -73,6 +77,7 @@ export async function cargarCarretera(nombre, carpeta = 'carreteras/') {
 
 export class Carretera {
   #suelos = new Map();
+  #explanadas = [];
 
   constructor(ficha, bruto) {
     this.ficha = ficha;
@@ -221,6 +226,23 @@ export class Carretera {
   /** Apunta otros sitios pisados, como aceras o entradas a las rotondas, para que no nazca nada encima. */
   pavimentar(puntos) { this.pisado = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
 
+  /**
+   * Deja llano el prau donde van cosas grandes: [{ x, z, giro, ancho, fondo }], con el fondo a lo largo de donde miran.
+   * Devuelve a qué altura queda cada una. Junto a la calzada no toca nada. Lo que hubiera allanado de antes se olvida.
+   */
+  explanar(sitios) {
+    this.#explanadas = [];
+    this.#suelos.clear();
+    const llanas = sitios.map(({ x, z, giro, ancho, fondo }) => {
+      const [c, s] = [Math.cos(giro), Math.sin(giro)];
+      const altos = [-0.5, 0, 0.5].flatMap((a) => [-0.5, 0, 0.5].map((b) => this.suelo(x + a * ancho * c + b * fondo * s, z - a * ancho * s + b * fondo * c)));
+      return { x, z, c, s, a: ancho / 2 + 6, b: fondo / 2 + 6, y: altos.reduce((n, alto) => n + alto) / altos.length };
+    });
+    this.#explanadas = llanas;
+    this.#suelos.clear();
+    return llanas.map(({ y }) => y);
+  }
+
   /** Metros hasta la calzada, o Infinity si queda a más de «radio». */
   distancia(x, z, radio = 90) {
     let { d } = this.linea.mirar(x, z, radio, this.alturas);
@@ -309,7 +331,13 @@ export class Carretera {
     if (alto === undefined) {
       // En las rutas largas, lo que quedó atrás se olvida y se vuelve a calcular si hace falta
       if (this.#suelos.size > 500000) this.#suelos.clear();
-      alto = this.orilla(i * CUADRO, j * CUADRO) ?? this.#allanar(i * CUADRO, j * CUADRO);
+      const [x, z] = [i * CUADRO, j * CUADRO];
+      alto = this.orilla(x, z) ?? this.#allanar(x, z);
+      for (const e of this.#explanadas) {
+        const [dx, dz] = [x - e.x, z - e.z];
+        const fuera = Math.max(Math.abs(dx * e.c - dz * e.s) - e.a, Math.abs(dx * e.s + dz * e.c) - e.b);
+        if (fuera < 14) alto = mezclar(alto, e.y, (1 - suave(0, 14, fuera)) * suave(9, 13, this.linea.mirar(x, z, 20, this.alturas).d));
+      }
       this.#suelos.set(clave, alto);
     }
     return alto;
