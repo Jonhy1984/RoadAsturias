@@ -41,10 +41,10 @@ export const SALIDAS = [
   ['Gijón', 'El Molinón', 'Escalera 1', Infinity],
   ['La Villa', 'La Villa', 'La Campa', 1000],
   ['Avilés', 'Avilés', 'Gijón', 1000],
-  ['La Pola', 'La Pola', 'Gijón', 1000],
+  ['La Pola', 'La Pola', 'El Berrón', 1000],
   ['Langreo', 'Langreo', 'Santo Emiliano', 1000],
-  ['Arriondas', 'Arriondas', 'La Pola', 1000],
-  ['Pola de Lena', 'Pola de Lena', 'Mieres', 1000],
+  ['Arriondas', 'Arriondas', 'Puente Tendi', 1000],
+  ['Pola de Lena', 'Pola de Lena', 'Figaredo', 1000],
 ];
 
 /** El primer puerto que se sube, sin lo de «Alto de». */
@@ -55,6 +55,15 @@ const corto = (n) => n.replace(/^Alto del /, 'El ').replace(/^Alto (de )?/, '').
 
 /** «La Granda» y «Granda» se confunden en un cartel, aunque sean dos sitios. */
 const sinArticulo = (n) => n.replace(/^(El|La|Los|Las) /, '');
+
+/** «Cruce de Infiesto» es la rotonda; en el cuadro basta «Infiesto». */
+const sinCruce = (n) => n.replace(/^Cruce de /, '');
+
+/** Sitios con dos nombres: el de la flecha y el de la rotonda. */
+const TAMBIEN = { Gijón: 'El Molinón', Villaviciosa: 'La Villa' };
+
+/** Si lo que pone la flecha queda antes de la rotonda siguiente. «Gijón», en Langreo, no: antes está El Berrón. */
+const estaCerca = (rotulo, destino, pasa) => [destino, ...pasa].some((n) => n.includes(sinArticulo(rotulo)) || n === TAMBIEN[rotulo]);
 
 export class Red {
   constructor({ caminos }) { this.caminos = caminos; }
@@ -87,10 +96,10 @@ export class Red {
         giro: atras ? -Math.PI : Number.isFinite(angulo) && Number.isFinite(entrada) ? giroDe(angulo - entrada - Math.PI) : 0,
       };
     }));
-    // Lo que pone la flecha; si hay varios caminos por esa salida, lo que los distinga
-    const nombres = lista.map(({ rotulo, destino, pasa }) => [rotulo, destino, alto(pasa), pasa[0] && corto(pasa[0])]);
+    // Lo que pone la flecha, si es lo más cercano; si no, la rotonda siguiente. Y si dos coinciden, lo que los distinga
+    const nombres = lista.map(({ rotulo, destino, pasa }) => [rotulo && estaCerca(rotulo, destino, pasa) ? rotulo : null, sinCruce(destino), alto(pasa), pasa[0] && corto(pasa[0])]);
     const suyos = nombres.map((mios, i) => mios.filter((n, k) => n && nombres.every((otros, j) => j === i || otros[k] !== n)));
-    lista.forEach((o, i) => { o.nombre = o.atras ? 'Dar la vuelta' : suyos[i][0] ?? o.destino; });
+    lista.forEach((o, i) => { o.nombre = o.atras ? 'Dar la vuelta' : suyos[i][0] ?? sinCruce(o.destino); });
     // Si dos solo se distinguen en el artículo, uno pasa a llamarse por lo siguiente que tenga suyo
     lista.forEach((o, i) => {
       const seConfunde = (n) => lista.some((otra) => otra !== o && sinArticulo(otra.nombre) === sinArticulo(n));
@@ -101,20 +110,20 @@ export class Red {
 
   /**
    * A qué otros sitios lleva una opción, del más cercano al más lejano: lo que se podrá elegir en la rotonda siguiente y,
-   * siguiendo de frente, en las de después. Es la letra pequeña del cartel, así que son pocos.
+   * siguiendo de frente, en las de después. Va primero lo que ponga la flecha de la carretera, si no es ya el nombre de la
+   * opción. Es la letra pequeña del cartel, así que son pocos.
    * @param sin nombres que no hay que repetir: los de las otras flechas de la rotonda
    */
   masAlla(opcion, sin = [], cuantos = 3) {
     const sale = opcion.vuelve ? opcion.camino.a : opcion.camino.de;
-    const nombres = [];
+    const nombres = [opcion.rotulo].filter((n) => n && ![opcion.nombre, ...sin].includes(n));
     const vistos = new Set([sale]);
     let va = opcion;
     while (va && nombres.length < cuantos && !vistos.has(va.destino)) {
       vistos.add(va.destino);
       const siguen = this.opciones(va.destino, va).filter((o) => !o.atras && !vistos.has(o.destino)).sort((a, b) => Math.abs(a.giro) - Math.abs(b.giro));
       for (const o of siguen) {
-        const nombre = o.nombre.replace(/^Cruce de /, '');
-        if (![opcion.nombre, ...sin, ...nombres].includes(nombre)) nombres.push(nombre);
+        if (![opcion.nombre, ...sin, ...nombres].includes(o.nombre)) nombres.push(o.nombre);
       }
       va = siguen.find((o) => Math.abs(o.giro) < Math.PI / 4);
     }

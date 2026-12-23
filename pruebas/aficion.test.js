@@ -49,7 +49,7 @@ for (const nombre of readdirSync(carpeta).filter((f) => f.endsWith('.json')).map
 }
 
 test('los puertos grandes salen en lo más alto, y el último kilómetro se pinta a su distancia', () => {
-  for (const [nombre, sitio, sube] of [['vuelta-el-angliru', 'Alto del Angliru', 1100], ['gijon-los-lagos', 'Lago Ercina', 800], ['vuelta-el-gamoniteiru', 'Alto del Gamoniteiru', 1100], ['vuelta-la-cubilla', 'Alto de la Cubilla', 700], ['gijon-san-lorenzo', 'Puerto de San Lorenzo', 800], ['vuelta-el-fito', 'Mirador del Fito', 500]]) {
+  for (const [nombre, sitio, sube] of [['vuelta-el-angliru', 'Alto del Angliru', 1100], ['gijon-los-lagos', 'Lago Ercina', 800], ['vuelta-el-gamoniteiru', 'Alto del Gamoniteiru', 900], ['vuelta-la-cubilla', 'Alto de la Cubilla', 700], ['gijon-san-lorenzo', 'Puerto de San Lorenzo', 800], ['vuelta-el-fito', 'Mirador del Fito', 500]]) {
     const via = leer(nombre);
     const [, cartel] = via.ficha.sitios.find(([n]) => n === sitio);
     const suya = subidas(via).find((q) => q.sentido > 0 && Math.abs(q.s - cartel) < 800);

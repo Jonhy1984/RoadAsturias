@@ -46,7 +46,26 @@ test('en cada rotonda las opciones tienen nombres distintos, y dar la vuelta es 
   }
 });
 
-test('en Avilés, las dos salidas hacia Oviedo se llaman por su puerto', () => {
+test('en cada rotonda, cada carretera sale por su lado: no hay dos flechas hacia el mismo sitio', () => {
+  for (const sitio of red.sitios) {
+    const salen = red.opciones(sitio).map((o) => [o.nombre, o.camino.angulos[o.vuelve ? 1 : 0]]).filter(([, a]) => a !== null);
+    for (const [i, [uno, a]] of salen.entries()) {
+      for (const [otro, b] of salen.slice(i + 1)) assert.ok(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 0.45, `${sitio}: ${uno} y ${otro}`);
+    }
+  }
+});
+
+test('en grande va lo más cercano, y lo que pone la flecha de la carretera no se pierde', () => {
+  const nombres = (sitio) => red.opciones(sitio).map((o) => o.nombre).sort();
+  assert.deepEqual(nombres('La Pola'), ['El Berrón', 'La Camperona', 'La Campa', 'Nava'].sort());
+  assert.deepEqual(nombres('Langreo'), ['El Berrón', 'El Entrego', 'Mieres', 'Santo Emiliano']);
+  const gijon = red.opciones('Langreo').find((o) => o.nombre === 'El Berrón');
+  assert.equal(red.masAlla(gijon)[0], 'Gijón');
+  // Villaviciosa es la Villa, y Gijón, El Molinón
+  assert.ok(nombres('Colunga').includes('Villaviciosa') && nombres('La Villa').includes('Gijón'));
+});
+
+test('en Avilés, las dos salidas hacia el sur se llaman por su puerto', () => {
   const llega = red.salida(['Avilés', 'Avilés', 'Gijón', 1000]);
   assert.deepEqual(red.opciones('Avilés', llega).map((o) => o.nombre).sort(), ['Dar la vuelta', 'La Granda', 'La Miranda', 'Salinas']);
 });

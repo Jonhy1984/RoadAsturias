@@ -9,7 +9,7 @@ const GUARDADAS = 3; // carreteras que se tienen a mano, por si se vuelve a ella
 
 export class Libre {
   camino = null;
-  /** Lo que se puede hacer en la próxima rotonda: { sitio, opciones, marcada, aLaVista, metros }. */
+  /** Lo que se puede hacer en la próxima rotonda: { sitio, opciones, marcada, aLaVista, pregunta, metros }. «pregunta» es que haya algo que elegir. */
   oferta = null;
   /** Lo último que se ha cogido, hasta que se deja atrás la rotonda: { sitio, opcion, opciones, hasta }. */
   decidido = null;
@@ -71,7 +71,7 @@ export class Libre {
     const nombres = opciones.map((o) => o.nombre);
     for (const o of opciones) o.despues = o.atras ? [] : this.#red.masAlla(o, nombres);
     const siga = this.#red.porDefecto(opciones, { archivo, s: vuelve ? sale - largo : sale + largo, vuelve });
-    this.oferta = { sitio: opcion.destino, opciones, marcada: opciones.indexOf(siga), aLaVista: false, metros: largo };
+    this.oferta = { sitio: opcion.destino, opciones, marcada: opciones.indexOf(siga), aLaVista: false, pregunta: opciones.filter((o) => !o.atras).length !== 1, metros: largo };
     this.#pedir(siga);
   }
 
@@ -88,7 +88,7 @@ export class Libre {
 
   marcar(cual) {
     const { oferta } = this;
-    if (!oferta?.aLaVista || !oferta.opciones[cual]) return;
+    if (!oferta?.aLaVista || !oferta.pregunta || !oferta.opciones[cual]) return;
     oferta.marcada = cual;
     this.#pedir(oferta.opciones[cual]);
   }
