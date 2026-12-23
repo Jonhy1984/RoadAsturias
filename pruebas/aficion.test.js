@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { anchoDe } from '../js/mundo/aficionados.js';
 import { repartirAficion } from '../js/mundo/aficion.js';
 import { Carretera } from '../js/mundo/carretera.js';
 import { subidas } from '../js/mundo/cimas.js';
@@ -26,6 +27,15 @@ for (const nombre of readdirSync(carpeta).filter((f) => f.endsWith('.json')).map
     }
   });
 
+  test(`${nombre}: ni las bicis ni las pancartas asoman a la calzada`, () => {
+    for (const { tipo, x, z, giro } of corros.flat()) {
+      for (const k of [-1, 1]) {
+        const punta = via.distancia(x + k * anchoDe(tipo) * Math.cos(giro), z - k * anchoDe(tipo) * Math.sin(giro), 30);
+        assert.ok(punta > 3.6, `${tipo}, a ${punta} m`);
+      }
+    }
+  });
+
   test(`${nombre}: las pintadas caen en carretera seguida, sin rotondas ni saltos`, () => {
     for (const [cual, s, sentido] of pintadas.flat()) {
       const punta = s + sentido * largoDe(cual);
@@ -47,6 +57,11 @@ test('los puertos grandes salen en lo más alto, y el último kilómetro se pint
     const kilometro = repartirAficion(via, SIN_CASAS).pintadas.flat().find(([cual, s, sentido]) => cual === 'kilometro' && sentido > 0 && s < suya.s && s > suya.s - 1100);
     assert.equal(Math.round(suya.s - kilometro[1]), 1000);
   }
+});
+
+test('arriba del Angliru hay de todo: paisanas y paisanos, bicis, pancartas y banderas', () => {
+  const tipos = new Set(repartirAficion(leer('vuelta-el-angliru'), SIN_CASAS).corros.flat().map(({ tipo }) => tipo));
+  for (const tipo of ['ciclista', 'ciclistaElla', 'pancarta', 'cartoneroElla', 'abanderado', 'abanderadoElla', 'guela', 'guaje']) assert.ok(tipos.has(tipo), tipo);
 });
 
 test('un llano no tiene afición', () => {

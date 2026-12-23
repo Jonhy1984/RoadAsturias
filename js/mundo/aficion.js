@@ -1,6 +1,6 @@
 // La afición de los puertos: dónde se pone la gente y qué se pinta en el asfalto según se llega arriba.
 import * as T from '../terceros/three.module.min.js';
-import { crearGentio } from './aficionados.js';
+import { anchoDe, crearGentio } from './aficionados.js';
 import { categoria, subidas } from './cimas.js';
 import { SUELTAS, crearBrocha, largoDe } from './pintadas.js';
 
@@ -22,7 +22,11 @@ const PLANES = [
   { desde: 0.2, corros: [[520, 495, 5], [215, 190, 6], [90, 4, 30]], pintadas: [[500, 'quinientos'], [300, 'sidra'], [205, null], [115, null], [40, 'puxa']] },
   { desde: 0, corros: [[60, 4, 16]], pintadas: [[130, null], [40, 'puxa']] },
 ];
-const REPARTO = ['sidrero', 'brincador', 'escanciador', 'brincador', 'guela', 'abanderado', 'sidrero', 'vaca', 'brincador', 'gaitero', 'sidrero'];
+// Quién viene, y cuántos de cada. Se barajan en cada puerto
+const REPARTO = Object.entries({
+  brincador: 2, brincadorElla: 3, sidrero: 2, sidreroElla: 2, escanciador: 1, escanciadorElla: 1, abanderado: 1, abanderadoElla: 1, banderines: 1, banderinesElla: 2, ciclista: 2, ciclistaElla: 2,
+  cartonero: 1, cartoneroElla: 2, pancarta: 2, fotografo: 1, fotografoElla: 1, sentado: 1, sentadoElla: 1, guaje: 1, guajeElla: 1, aHombros: 1, guela: 1, guelu: 1, gaitero: 1, gaiteroElla: 1, vaca: 1,
+}).flatMap(([tipo, cuantos]) => Array(cuantos).fill(tipo));
 const BORDE = 4.5; // metros del eje a la primera fila: nadie pisa la calzada
 const SE_VE = { gente: 260, pintadas: 190 };
 
@@ -42,7 +46,9 @@ export function repartirAficion(via, casas) {
     const { s: alto, sentido } = subida;
     const azar = dado(Math.round(alto) * 2 + sentido);
     const plan = PLANES.find((p) => categoria(subida) >= p.desde);
-    let turno = Math.floor(azar() * REPARTO.length);
+    const cola = [...REPARTO];
+    for (let i = cola.length - 1; i > 0; i -= 1) { const j = Math.floor(azar() * (i + 1)); [cola[i], cola[j]] = [cola[j], cola[i]]; }
+    let turno = 0;
     // Si arriba hay una rotonda, el gentío se queda antes de entrar en ella
     let tope = 4;
     while (tope < 60 && !sirve(via, alto - sentido * tope, 0)) tope += 1;
@@ -55,17 +61,19 @@ export function repartirAficion(via, casas) {
         // Apretados según se llega arriba, y por pandillas
         const metros = hasta + (desde - hasta) * ((Math.floor(k / 3) * 3 + 1.1 * (k % 3) + azar() * 0.4) / cuantos) ** 1.3;
         const s = alto - sentido * metros;
-        const fila = BORDE + azar() * 0.35 + (k % 3 === 1 ? 0.9 : 0);
+        // Arriba del todo, quien echa la sidra prometida
+        const tipo = arriba && !corro.length ? (azar() < 0.5 ? 'escanciador' : 'escanciadorElla') : cola[turno % cola.length];
+        const ancho = anchoDe(tipo);
+        // Los guajes y lo que hay que leer, en primera fila
+        const fila = BORDE + azar() * 0.35 + (ancho > 0.7 ? 0.35 : k % 3 === 1 && !tipo.startsWith('guaje') ? 0.9 : 0);
         if (!sirve(via, s, 0)) continue;
         const [x, y, z] = via.junto(s, fila * lado);
-        if (via.libre(x, z, 30) < BORDE - 0.2 || corro.some((q) => Math.hypot(q.x - x, q.z - z) < 0.75) || casas.tocan(x, z, 0.6) || senales.some(([a, , b]) => Math.hypot(a - x, b - z) < 1.8)) continue;
+        if (via.libre(x, z, 30) < BORDE - 0.2 || corro.some((q) => Math.hypot(q.x - x, q.z - z) < anchoDe(q.tipo) + ancho) || casas.tocan(x, z, ancho + 0.2) || senales.some(([a, , b]) => Math.hypot(a - x, b - z) < 1.4 + ancho)) continue;
         // En la cuneta mandan sus medidas, como con la hierba
         const suelo = Math.max(via.suelo(x, z), y - 0.12 - (Math.max(0, fila - 5.1) / 3.5) * 0.61);
         if (Math.abs(suelo - y) > 0.9) continue;
-        // Miran a quien está a punto de llegar
-        const [mx, , mz] = via.junto(s - sentido * 3.5, sentido * 1.2);
-        // Arriba del todo, el de la sidra prometida
-        const tipo = arriba && !corro.length ? 'escanciador' : REPARTO[turno % REPARTO.length];
+        // Miran a quien está a punto de llegar; los que ocupan mucho, de frente a la carretera, para no meterse en ella
+        const [mx, , mz] = via.junto(s - sentido * (ancho > 0.7 ? 1 : 3.5), sentido * 1.2);
         corro.push({ tipo, x, y: suelo, z, giro: Math.atan2(mx - x, mz - z), azar: azar() });
         turno += 1;
       }
