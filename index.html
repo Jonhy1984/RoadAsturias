@@ -32,7 +32,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.38.2</span>
+    <span id="version">Versión 0.38.3</span>
   </div>
 </section>
 
@@ -81,9 +81,9 @@
 
   <p id="simulado" class="cinta" data-en="conexiones indoor ruta velodromo" hidden>
     <strong>Simulador<span>: estos datos son de mentira.</span></strong>
-    <button id="cortar" type="button">Provocar un corte</button>
+    <button id="cortar" type="button"><span class="sobra">Provocar un </span>corte</button>
     <button id="piernas" type="button">Dejar de pedalear</button>
-    <button id="salir-simulado" type="button">Salir del simulador</button>
+    <button id="salir-simulado" type="button">Salir<span class="sobra"> del simulador</span></button>
   </p>
 
   <div class="caja numeros" data-en="indoor ruta velodromo">
@@ -161,7 +161,7 @@
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b> · <span id="ruta-datos"></span> · altura <span id="ruta-altura"></span> m</span>
+      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span class="sobra"> · altura <span id="ruta-altura"></span> m</span></span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
     </div>
     <div class="botones">
@@ -292,10 +292,10 @@
     <button id="salir-velodromo" type="button">‹ Menú</button>
   </div>
   <div class="solo-ruta esquina">
-    <button id="camara-carretera" type="button">Cámara: detrás</button>
+    <button id="camara-carretera" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14h9l4-6h12l4 6h9v26H5z"/><circle cx="24" cy="26" r="8"/></svg><span class="sobra">Cámara: detrás</span></button>
     <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
     <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
-    <button id="salir-carretera" type="button">Volver a los datos</button>
+    <button id="salir-carretera" type="button"><span class="sobra">Volver a los </span>datos</button>
     <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
   </div>
   <p id="sin-vatios" class="en-pista">No llegan vatios. <button class="a-conexiones" type="button">Ir a Conexiones</button></p>

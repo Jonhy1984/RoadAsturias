@@ -9,10 +9,10 @@ import { DE_VISITA, Visitas } from './visitas.js';
 const entre = (x, a, b) => Math.min(b, Math.max(a, x));
 const suave = (a, b, x) => { const t = entre((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-const PRIMERO = [20, 40]; // segundos hasta que sale el primero
-const DESCANSO = [12, 45]; // y entre uno y otro
+const PRIMERO = [60, 120]; // segundos hasta que sale el primero
+const DESCANSO = [210, 390]; // y entre uno y otro
 const RATO_JUNTOS = [120, 220]; // lo que rueda contigo una grupeta
-const CHARLA = [22, 42]; // cada cuánto dice algo la grupeta
+const CHARLA = [40, 70]; // cada cuánto dice algo la grupeta
 const LEJOS = 200; // metros por delante a los que sale o desaparece alguien, si no hay antes una curva que lo tape
 const CERCA = 120; // y subiendo despacio, que si no se tarda un siglo en llegar a él
 const DETRAS = 110; // y por detrás
