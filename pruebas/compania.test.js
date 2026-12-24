@@ -7,7 +7,7 @@ import { Gallo } from '../js/compania/gallo.js';
 import { Memoria } from '../js/compania/memoria.js';
 import { PERSONAJES } from '../js/compania/personajes.js';
 import { Esfuerzo } from '../js/esfuerzo.js';
-import { ponerVineta } from '../js/ruta/vineta.js';
+import { huecoFijo, ponerVineta } from '../js/ruta/vineta.js';
 import { Rodada } from '../js/rodada.js';
 
 /** Azar siempre igual. */
@@ -94,7 +94,7 @@ for (const [como, velocidad, pendiente] of [['en llano', 9, 0], ['en el Angliru'
 
 test('a tope hablan poco, corto y de lo que toca; suave, más y con conversación', () => {
   const [suave, aTope] = [{ zona: 1, suave: true }, { zona: 5, fuerte: true, aTope: true }].map((esfuerzo) => rodar({ segundos: 7200, esfuerzo }));
-  assert.ok(aTope.dicho.length > 8 && aTope.dicho.length < suave.dicho.length / 2.5, `${aTope.dicho.length} y ${suave.dicho.length}`);
+  assert.ok(aTope.dicho.length > 4 && aTope.dicho.length < suave.dicho.length / 2.5, `${aTope.dicho.length} y ${suave.dicho.length}`);
   const cortas = [...Object.values(AHORA.fuerte).flat(), ...Object.values(FAMOSOS).flatMap((f) => f.corta)];
   for (const { frase } of aTope.dicho) assert.ok(cortas.includes(frase), frase);
   assert.ok(!aTope.fotos.flat().some((f) => ['grupeta', 'tandem', 'peloton'].includes(f.papel)));
@@ -306,5 +306,20 @@ test('la viñeta no pisa los paneles ni se sale', () => {
     assert.ok(x >= 0 && y >= 0 && x + ancho <= 1366 && y + alto <= 768);
     for (const p of paneles) assert.ok(x > p.right || x + ancho < p.left || y > p.bottom || y + alto < p.top, `${cabeza.x}, ${cabeza.y}`);
     if (!deLado) assert.ok(Math.abs(x + pico - cabeza.x) < 1);
+  }
+});
+
+test('en el móvil la viñeta se queda en un hueco limpio, de pie y tumbado', () => {
+  const caja = (left, top, right, bottom) => ({ left, top, right, bottom });
+  const casos = [
+    [[412, 892], [caja(14, 7, 98, 50), caja(260, 55, 330, 84), caja(14, 94, 192, 136), caja(198, 94, 398, 134), caja(14, 141, 398, 225), caja(288, 700, 398, 810)]],
+    [[843, 412], [caja(14, 5, 98, 52), caja(600, 14, 660, 42), caja(14, 64, 214, 106), caja(629, 64, 829, 104), caja(14, 111, 214, 275), caja(709, 109, 829, 229)]],
+  ];
+  for (const [[ancho, alto], paneles] of casos) {
+    const hueco = huecoFijo(paneles, [ancho, alto]);
+    assert.ok(hueco.ancho > 380, `${hueco.ancho}`);
+    const [izquierda, derecha, abajo] = [hueco.x - hueco.ancho / 2, hueco.x + hueco.ancho / 2, hueco.y + 90];
+    assert.ok(izquierda >= 0 && derecha <= ancho && abajo < alto * 0.45);
+    for (const p of paneles) assert.ok(izquierda >= p.right || derecha <= p.left || hueco.y >= p.bottom || abajo <= p.top, JSON.stringify(p));
   }
 });

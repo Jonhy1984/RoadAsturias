@@ -5,7 +5,7 @@ import {
 } from './frases.js';
 
 const PRIMERA = [150, 330]; // segundos rodando hasta la primera
-const DESCANSO = [240, 480]; // y entre una y otra
+const DESCANSO = [480, 840]; // y entre una y otra
 const DELANTE = 170; // metros a los que se pone lo que espera en la orilla
 const HUECO = 70; // metros entre cartel y cartel
 const EN_SERIO = 1.8; // apretando de verdad, se espacian más

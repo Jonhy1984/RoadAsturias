@@ -235,7 +235,7 @@ function salir() {
 $('ir-carretera').addEventListener('click', entrar);
 $('salir-carretera').addEventListener('click', salir);
 alIr(() => { if (abierta) salir(); });
-$('camara-carretera').addEventListener('click', () => { $('camara-carretera').textContent = `Cámara: ${vista.cambiarCamara()}`; });
+$('camara-carretera').addEventListener('click', () => { $('camara-carretera').lastElementChild.textContent = `Cámara: ${vista.cambiarCamara()}`; });
 const pintarSonido = () => $('sonido').setAttribute('aria-pressed', !sirena.callada);
 $('sonido').addEventListener('click', () => { sirena.callar(!sirena.callada); pintarSonido(); });
 pintarSonido();

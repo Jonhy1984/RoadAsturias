@@ -9,7 +9,7 @@ const entre = (x, a, b) => Math.min(b, Math.max(a, x));
 
 export const DE_VISITA = ['vecino', 'famoso'];
 // Segundos rodando hasta que viene, y los que pasan hasta la siguiente
-const CUANDO = { vecino: { primera: [240, 540], otra: [1200, 2100] }, famoso: { primera: [840, 2400], otra: [2700, 4800] } };
+const CUANDO = { vecino: { primera: [240, 540], otra: [2100, 3300] }, famoso: { primera: [840, 2400], otra: [2700, 4800] } };
 const A_TU_LADO = 1; // metros que te lleva mientras habla
 const TE_ESPERA = 20; // segundos parado hasta que se cansa
 const PUERTO = 5; // % desde el que un famoso te anima

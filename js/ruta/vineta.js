@@ -1,8 +1,10 @@
 // La viñeta de tebeo: sale encima de la cabeza de quien habla y le sigue hasta que acaba o se va de la pantalla.
+// En el móvil no: ahí quien pasa se sale enseguida de la pantalla y no daba tiempo a leer. Se queda quieta arriba hasta que acaba.
 const MARGEN = 14; // píxeles que se dejan hasta el borde
 const HUECO = 6; // y hasta los paneles
 const PICO = 26; // lo que mide el pico
 const ESQUINA = 40; // lo más cerca de una esquina que puede salir el pico
+const MIRAR = 0.5; // cada cuánto se mira, en el móvil, si ha cambiado el hueco
 const [MINIMO, POR_LETRA] = [3.2, 0.065]; // segundos que dura, y los que se suman por cada letra que haya que leer
 
 /** Segundos que se queda una frase en pantalla. */
@@ -31,6 +33,20 @@ export function ponerVineta(cabeza, [ancho, alto], tapados, [pantalla, altura]) 
   return { x: centro, y: Math.max(MARGEN, y), pico: limitar(cabeza.x - centro, ESQUINA, ancho - ESQUINA), deLado: false };
 }
 
+/**
+ * En el móvil, el hueco donde se queda quieta, en el cielo: de pie, debajo de los paneles de arriba; tumbado, entre los de la izquierda y los de la derecha.
+ * @returns {{ x, y, ancho }} por dónde pasa su centro, su borde de arriba y lo más ancha que puede ser
+ */
+export function huecoFijo(tapados, [pantalla, altura]) {
+  const arriba = tapados.filter((t) => t.top < altura * 0.45);
+  if (pantalla < altura) return { x: pantalla / 2, y: Math.max(MARGEN, ...arriba.map((t) => t.bottom + HUECO)), ancho: pantalla - 2 * MARGEN };
+  // La tira de datos va de lado a lado: es lo que empieza pegado al borde de arriba
+  const [tira, demas] = [arriba.filter((t) => t.top < altura * 0.12), arriba.filter((t) => t.top >= altura * 0.12)];
+  const izquierda = Math.max(MARGEN, ...demas.filter((t) => t.left < pantalla * 0.25).map((t) => t.right + HUECO));
+  const derecha = Math.min(pantalla - MARGEN, ...demas.filter((t) => t.right > pantalla * 0.75).map((t) => t.left - HUECO));
+  return { x: (izquierda + derecha) / 2, y: Math.max(MARGEN, ...tira.map((t) => t.bottom + 2 * HUECO)), ancho: derecha - izquierda };
+}
+
 export class Vineta {
   /** Quien está hablando, tal como lo da la compañía. Si no hay nadie, null. */
   quien = null;
@@ -38,6 +54,8 @@ export class Vineta {
   #paneles;
   #queda = 0;
   #medidas = null;
+  #pequena = matchMedia('(max-width: 760px), (max-height: 500px)');
+  #mirado = 0; // segundos hasta volver a mirar el hueco
   #corre = null; // lo que se ha corrido respecto a la cabeza: se decide al salir, para que no vaya dando saltos
 
   /** @param paneles() los elementos que no se deben tapar */
@@ -56,6 +74,7 @@ export class Vineta {
     this.#caja.hidden = true;
     this.#medidas = null;
     this.#corre = null;
+    this.#mirado = 0;
   }
 
   callar() {
@@ -67,9 +86,13 @@ export class Vineta {
   mover(dt, cabeza) {
     if (!this.quien) return;
     this.#queda -= dt;
-    if (this.#queda <= 0 || !cabeza) { this.callar(); return; }
+    const fija = this.#pequena.matches;
+    if (this.#queda <= 0 || (!cabeza && !fija)) { this.callar(); return; }
     const caja = this.#caja;
     caja.hidden = false;
+    caja.classList.toggle('fija', fija);
+    if (fija) { this.#dejarQuieta(dt, cabeza); return; }
+    caja.style.maxWidth = '';
     this.#medidas ??= { tamano: [caja.offsetWidth, caja.offsetHeight], tapados: this.#paneles().map((p) => p.getBoundingClientRect()).filter((r) => r.width) };
     const { tamano, tapados } = this.#medidas;
     const { x, y, pico, deLado } = ponerVineta(cabeza, tamano, tapados, [innerWidth, innerHeight]);
@@ -79,5 +102,21 @@ export class Vineta {
     caja.classList.toggle('de-lado', deLado);
     caja.style.translate = `${(cabeza.x + this.#corre.x).toFixed(1)}px ${(cabeza.y + this.#corre.y).toFixed(1)}px`;
     caja.style.setProperty('--pico', `${(deLado ? pico : limitar(-this.#corre.x, 24, tamano[0] - 24)).toFixed(1)}px`);
+  }
+
+  /** El pico señala hacia quien habla mientras se le vea. */
+  #dejarQuieta(dt, cabeza) {
+    const caja = this.#caja;
+    this.#mirado -= dt;
+    if (this.#mirado <= 0) {
+      this.#mirado = MIRAR;
+      const { x, y, ancho } = huecoFijo(this.#paneles().map((p) => p.getBoundingClientRect()).filter((r) => r.width), [innerWidth, innerHeight]);
+      caja.classList.remove('de-lado');
+      caja.style.maxWidth = `${ancho}px`;
+      this.#medidas = { ancho: caja.offsetWidth, x: x - caja.offsetWidth / 2 };
+      caja.style.translate = `${this.#medidas.x.toFixed(1)}px ${y.toFixed(1)}px`;
+    }
+    caja.classList.toggle('sin-pico', !cabeza);
+    if (cabeza) caja.style.setProperty('--pico', `${limitar(cabeza.x - this.#medidas.x, 24, this.#medidas.ancho - 24).toFixed(1)}px`);
   }
 }

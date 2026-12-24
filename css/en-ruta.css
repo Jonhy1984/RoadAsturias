@@ -70,61 +70,78 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #cruce-opciones { gap: 4px; }
   .en-ruta #cruce button { min-height: 0; padding: 2px 10px; }
 }
+/* El dibujo de la cámara, solo donde no cabe su nombre */
+.en-ruta #camara-carretera .ico { display: none; }
+/* ---------- En el móvil: lo justo, y pequeño, para que se vea la carretera ---------- */
+@media (max-width: 760px), (max-height: 500px) {
+  .en-ruta .sobra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .en-ruta .esquina button { position: relative; min-width: 40px; padding: 0 8px; font-size: .9rem; border-width: 3px; border-radius: 12px; }
+  .en-ruta .esquina button::first-letter { text-transform: uppercase; }
+  .en-ruta #camara-carretera .ico { display: inline; }
+  .en-ruta .solo-ruta.esquina { gap: 5px; margin-top: 6px; pointer-events: none; }
+  .en-ruta .solo-ruta.esquina button { pointer-events: auto; }
+  /* Hacia dónde vas y cuánto queda, en dos renglones */
+  .en-ruta #ruta { gap: 2px; margin-top: 6px; padding: 2px 8px 3px; border-radius: 12px; }
+  .en-ruta #ruta h2, .en-ruta #ruta-pista { display: none; }
+  .en-ruta #ruta .cabecera { display: block; font-size: .8rem; line-height: 1.15; }
+  .en-ruta #ruta :is(#ruta-hacia, #ruta-datos) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .en-ruta #ruta-hacia { font-size: .9rem; }
+  .en-ruta #ruta svg { height: 16px; }
+  .en-ruta main:has(#cruce:not([hidden])) #ruta .perfil { display: none; }
+  /* Las salidas: la flecha, el nombre y, en pequeño, lo que viene después. A cuánto está ya lo dice la ficha de arriba */
+  .en-ruta #cruce { margin-top: 5px; padding: 0; background: none; border: 0; box-shadow: none; }
+  .en-ruta #cruce h2 { width: fit-content; padding: 3px 10px; font-size: .95rem; background: rgb(255 253 246 / .9); border: 3px solid var(--tinta); border-radius: 12px; }
+  .en-ruta #cruce:has(button) h2, .en-ruta #cruce small:last-child { display: none; }
+  .en-ruta #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  .en-ruta #cruce-opciones:not(:empty) { margin-top: 0; }
+  .en-ruta #cruce button { grid-template-columns: 18px minmax(0, 1fr); align-content: center; column-gap: 6px; height: 40px; min-height: 0; padding: 0 7px; background: rgb(255 253 246 / .88); border-width: 3px; border-radius: 12px; box-shadow: none; }
+  .en-ruta #cruce button[aria-pressed=true] { background: var(--amarillo); }
+  .en-ruta #cruce i { width: 18px; height: 18px; }
+  .en-ruta #cruce strong { font-size: .95rem; line-height: 1.1; }
+  .en-ruta #cruce small { font-size: .7rem; line-height: 1.1; }
+  .en-ruta #cruce :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .en-ruta #simulado strong { display: none; }
+  .en-ruta #simulado { flex-wrap: nowrap; gap: 5px; padding: 3px; }
+  .en-ruta #simulado button { position: relative; min-height: 34px; padding: 0 8px; font-size: .8rem; line-height: 1.05; }
+  .en-ruta #simulado button::first-letter { text-transform: uppercase; }
+  #minimapa canvas { border-bottom: 0; }
+  #minimapa p { display: none; }
+}
 @media (max-width: 760px) {
-  /* En el móvil, todo en fila hacia abajo, cada caja en su renglón: así nada se pisa aunque un texto salte de línea.
-     De arriba abajo: datos (1 y 2), avisos (3 y 4), botones, ruta, cruce, la carretera, el simulador y los mandos. */
-  .en-ruta main { grid-template-rows: repeat(7, auto) minmax(0, 1fr) auto auto; }
+  /* De pie, cada cosa en su renglón: así nada se pisa aunque un texto salte de línea.
+     De arriba abajo: datos (1 y 2), avisos (3 y 4), ruta y botones, cruce, la carretera, el simulador y los mandos. */
+  .en-ruta main { grid-template-rows: repeat(6, auto) minmax(0, 1fr) auto auto; column-gap: 6px; }
   .en-ruta .solo-ruta.esquina { grid-area: 5 / 1 / 6 / -1; }
-  .en-ruta #ruta { grid-area: 6 / 1 / 7 / -1; width: 100%; margin-top: 6px; }
-  .en-ruta #ruta svg { height: 34px; }
-  .en-ruta #cruce { grid-area: 7 / 1 / 8 / -1; width: 100%; margin-top: 6px; }
-  .en-ruta #impedimento, .en-ruta .intensidad { grid-area: 8 / 1 / 9 / -1; }
-  /* A la izquierda del minimapa */
-  .en-ruta #simulado { grid-area: 9 / 1 / 10 / -1; justify-content: start; width: calc(100% - 144px); margin-bottom: 10px; }
-  .en-ruta .crono .mandos { grid-row: 10; }
+  .en-ruta #ruta { grid-area: 5 / 1 / 6 / -1; width: calc(100% - 206px); }
+  .en-ruta #cruce { grid-area: 6 / 1 / 7 / -1; width: 100%; }
+  .en-ruta #impedimento, .en-ruta .intensidad { grid-area: 7 / 1 / 8 / -1; }
+  /* La intensidad, encima del minimapa; el simulador y los avisos, a su izquierda */
+  .en-ruta .intensidad { position: fixed; right: 14px; bottom: 198px; margin: 0; }
+  .en-ruta .intensidad button { min-width: 44px; min-height: 42px; padding: 2px 10px; font-size: 1rem; }
+  .en-ruta #impedimento { place-self: end start; max-width: calc(100% - 118px); }
+  .en-ruta #simulado { grid-area: 8 / 1 / 9 / -1; max-width: calc(100% - 118px); margin-bottom: 10px; }
+  .en-ruta .crono .mandos { grid-row: 9; }
   /* Abajo a la derecha y sin letrero, que arriba no cabe */
-  #minimapa { position: fixed; right: 14px; bottom: 88px; width: 130px; }
+  #minimapa { position: fixed; right: 14px; bottom: 82px; width: 110px; }
   .en-ruta .numero { padding-inline: 3px; }
   .en-ruta .recorrido { grid-column: 5; }
 }
-/* El móvil tumbado: poca altura, así que la ruta y el cruce, uno debajo del otro, a la izquierda, y lo demás a la derecha */
+/* Tumbado hay poca altura: la ruta y el cruce, uno debajo del otro, a la izquierda, y lo demás a la derecha */
 @media (min-width: 761px) and (max-height: 500px) {
   .en-ruta main { grid-template-rows: repeat(6, auto) minmax(0, 1fr) auto; }
   .en-ruta .solo-ruta.esquina, .en-ruta #impedimento, .en-ruta .intensidad { grid-area: 5 / 1 / 8 / -1; }
   .en-ruta .intensidad { place-self: end; margin-bottom: 6px; }
-  .en-ruta #ruta { width: 36vw; margin-top: 6px; padding-block: 3px 5px; }
-  .en-ruta #ruta svg { height: 30px; }
-  .en-ruta #ruta p { font-size: .95rem; }
-  .en-ruta main:has(#cruce:not([hidden])) #ruta .perfil { display: none; }
-  .en-ruta #cruce { grid-area: 6 / 1 / 7 / -1; width: 46vw; margin-top: 5px; }
-  .en-ruta #cruce:has(button:nth-child(5)) { width: 62vw; }
+  .en-ruta #ruta { width: 200px; }
+  .en-ruta #cruce { grid-area: 6 / 1 / 7 / -1; width: 200px; }
+  .en-ruta #cruce-opciones { grid-template-columns: minmax(0, 1fr); }
+  .en-ruta #cruce button { height: 38px; }
+  .en-ruta #cruce:has(button:nth-child(5)) { width: 330px; }
+  .en-ruta #cruce:has(button:nth-child(5)) #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .en-ruta #fantasma { grid-area: 7 / 1 / 8 / -1; margin-bottom: 6px; }
   .en-ruta #simulado { grid-area: 8 / 1 / 9 / 4; place-self: center start; margin: 0; }
-  .en-ruta #simulado strong { display: none; }
   .en-ruta .crono .mandos { grid-row: 8; }
   .en-ruta .crono .mandos button { min-height: 48px; padding-inline: 16px; }
-  #minimapa { width: 140px; }
-}
-/* En cualquier móvil, las salidas de dos en dos y el minimapa sin letrero */
-@media (max-width: 760px), (max-height: 500px) {
-  .en-ruta main:has(#cruce:not([hidden])) #ruta-pista { display: none; }
-  .en-ruta #cruce { padding: 5px 8px 8px; }
-  .en-ruta #cruce h2 { font-size: 1.05rem; }
-  .en-ruta #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
-  .en-ruta #cruce-opciones:not(:empty) { margin-top: 3px; }
-  .en-ruta #cruce button { grid-template-columns: 20px minmax(0, 1fr); align-content: center; column-gap: 6px; min-height: 52px; padding: 3px 7px; border-radius: 12px; }
-  .en-ruta #cruce i { grid-row: 1; width: 20px; height: 20px; }
-  .en-ruta #cruce strong { font-size: 1.05rem; }
-  .en-ruta #cruce small { grid-column: 1 / -1; font-size: .8rem; }
-  .en-ruta #cruce :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .en-ruta .esquina button { padding-inline: 9px; font-size: .95rem; }
-  .en-ruta .solo-ruta.esquina { pointer-events: none; }
-  .en-ruta .solo-ruta.esquina button { pointer-events: auto; }
-  #minimapa canvas { border-bottom: 0; }
-  #minimapa p { display: none; }
-}
-@media (min-width: 761px) and (max-height: 500px) {
-  .en-ruta #cruce:has(button:nth-child(5)) #cruce-opciones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #minimapa { width: 120px; }
 }
 
 /* ---------- El fantasma de los puertos ---------- */
@@ -147,8 +164,8 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
 }
 @media (max-width: 760px) {
-  /* En el móvil, abajo, a la izquierda del minimapa */
-  .en-ruta #fantasma { grid-area: 8 / 1 / 9 / -1; max-width: calc(100% - 144px); margin-bottom: 8px; }
+  /* En el móvil, debajo de la ficha de la ruta */
+  .en-ruta #fantasma { grid-area: 7 / 1 / 8 / -1; place-self: start; max-width: 100%; margin: 5px 0 0; padding-block: 2px 4px; }
   .en-ruta #fantasma #fantasma-cuando { display: none; }
 }
 
@@ -168,5 +185,10 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #vineta.de-lado::before, #vineta.de-lado::after { clip-path: polygon(0 0, 0 100%, 100% 62%); margin: 0; }
 #vineta.de-lado::before { left: calc(100% - 1px); top: calc(60% - 17px); width: 27px; height: 34px; }
 #vineta.de-lado::after { left: calc(100% - 3px); top: calc(60% - 11.5px); width: 20px; height: 23px; }
+/* En el móvil, quieta y arriba (vineta.js) */
+#vineta.fija { padding: 5px 14px 7px; border-width: 3px; border-radius: 20px; }
+#vineta.fija b { font-size: 1rem; }
+#vineta.fija p { font-size: 1.3rem; }
+#vineta.sin-pico::before, #vineta.sin-pico::after { display: none; }
 @keyframes vineta { from { scale: .3; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #vineta { animation: none; } }

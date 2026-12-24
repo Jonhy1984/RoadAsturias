@@ -185,10 +185,13 @@ const pruebas = [
     await p.click('#empezar');
     const moviles = [[412, 892], [360, 740], [892, 412], [843, 412], [800, 360]];
     await p.waitForSelector('#cruce button');
+    // Lo que tapan los carteles de la mitad de arriba, que es donde se ve la carretera
+    const tapado = () => p.evaluate(() => ['#ruta', '#cruce', '.solo-ruta.esquina button'].flatMap((cual) => [...document.querySelectorAll(cual)]).reduce((n, e) => { const c = e.getBoundingClientRect(); return n + c.width * c.height; }, 0) / (innerWidth * innerHeight));
     for (const [width, height] of moviles) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(300);
       await cadaUnaEnSuSitio(p, ['#cruce']);
+      assert.ok(await tapado() < 0.19, `tapado ${await tapado()} en ${width} × ${height}`);
       for (const nombre of ['Colunga', 'La Campa']) {
         await p.click(`#cruce button:has(strong:text-is("${nombre}"))`);
         assert.equal(await marcada(p), nombre);

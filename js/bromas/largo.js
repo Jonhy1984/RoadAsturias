@@ -2,7 +2,7 @@
 // Solo cuentas, sin pantalla.
 import { A_SOLAS, COMIDAS } from './frases.js';
 
-const HABLA = [420, 840]; // segundos pedaleados entre una frase y otra
+const HABLA = [780, 1380]; // segundos pedaleados entre una frase y otra
 const EMPIEZA = [0, 240]; // y desde que ya puede hablar hasta la primera
 const AMBULANCIA = [4800, 6300]; // la primera, entre 80 y 105 minutos
 const OTRA = [3600, 5400]; // y las siguientes
