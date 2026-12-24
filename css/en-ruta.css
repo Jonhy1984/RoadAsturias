@@ -71,17 +71,60 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #cruce button { min-height: 0; padding: 2px 10px; }
 }
 @media (max-width: 760px) {
-  .en-ruta #cruce { width: 100%; margin-top: 170px; }
-  .en-ruta #cruce button { min-height: 0; padding: 3px 10px; }
-  .en-ruta #cruce small { font-size: .85rem; }
-  .en-ruta #ruta { grid-column: 1 / -1; width: 100%; margin-top: 60px; }
-  .en-ruta .esquina { grid-column: 1 / -1; }
-  /* En el móvil, abajo a la derecha y sin letrero, que arriba no cabe */
+  /* En el móvil, todo en fila hacia abajo, cada caja en su renglón: así nada se pisa aunque un texto salte de línea.
+     De arriba abajo: datos (1 y 2), avisos (3 y 4), botones, ruta, cruce, la carretera, el simulador y los mandos. */
+  .en-ruta main { grid-template-rows: repeat(7, auto) minmax(0, 1fr) auto auto; }
+  .en-ruta .solo-ruta.esquina { grid-area: 5 / 1 / 6 / -1; }
+  .en-ruta #ruta { grid-area: 6 / 1 / 7 / -1; width: 100%; margin-top: 6px; }
+  .en-ruta #ruta svg { height: 34px; }
+  .en-ruta #cruce { grid-area: 7 / 1 / 8 / -1; width: 100%; margin-top: 6px; }
+  .en-ruta #impedimento, .en-ruta .intensidad { grid-area: 8 / 1 / 9 / -1; }
+  /* A la izquierda del minimapa */
+  .en-ruta #simulado { grid-area: 9 / 1 / 10 / -1; justify-content: start; width: calc(100% - 144px); margin-bottom: 10px; }
+  .en-ruta .crono .mandos { grid-row: 10; }
+  /* Abajo a la derecha y sin letrero, que arriba no cabe */
   #minimapa { position: fixed; right: 14px; bottom: 88px; width: 130px; }
-  #minimapa canvas { border-bottom: 0; }
-  #minimapa p { display: none; }
   .en-ruta .numero { padding-inline: 3px; }
   .en-ruta .recorrido { grid-column: 5; }
+}
+/* El móvil tumbado: poca altura, así que la ruta y el cruce, uno debajo del otro, a la izquierda, y lo demás a la derecha */
+@media (min-width: 761px) and (max-height: 500px) {
+  .en-ruta main { grid-template-rows: repeat(6, auto) minmax(0, 1fr) auto; }
+  .en-ruta .solo-ruta.esquina, .en-ruta #impedimento, .en-ruta .intensidad { grid-area: 5 / 1 / 8 / -1; }
+  .en-ruta .intensidad { place-self: end; margin-bottom: 6px; }
+  .en-ruta #ruta { width: 36vw; margin-top: 6px; padding-block: 3px 5px; }
+  .en-ruta #ruta svg { height: 30px; }
+  .en-ruta #ruta p { font-size: .95rem; }
+  .en-ruta main:has(#cruce:not([hidden])) #ruta .perfil { display: none; }
+  .en-ruta #cruce { grid-area: 6 / 1 / 7 / -1; width: 46vw; margin-top: 5px; }
+  .en-ruta #cruce:has(button:nth-child(5)) { width: 62vw; }
+  .en-ruta #fantasma { grid-area: 7 / 1 / 8 / -1; margin-bottom: 6px; }
+  .en-ruta #simulado { grid-area: 8 / 1 / 9 / 4; place-self: center start; margin: 0; }
+  .en-ruta #simulado strong { display: none; }
+  .en-ruta .crono .mandos { grid-row: 8; }
+  .en-ruta .crono .mandos button { min-height: 48px; padding-inline: 16px; }
+  #minimapa { width: 140px; }
+}
+/* En cualquier móvil, las salidas de dos en dos y el minimapa sin letrero */
+@media (max-width: 760px), (max-height: 500px) {
+  .en-ruta main:has(#cruce:not([hidden])) #ruta-pista { display: none; }
+  .en-ruta #cruce { padding: 5px 8px 8px; }
+  .en-ruta #cruce h2 { font-size: 1.05rem; }
+  .en-ruta #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+  .en-ruta #cruce-opciones:not(:empty) { margin-top: 3px; }
+  .en-ruta #cruce button { grid-template-columns: 20px minmax(0, 1fr); align-content: center; column-gap: 6px; min-height: 52px; padding: 3px 7px; border-radius: 12px; }
+  .en-ruta #cruce i { grid-row: 1; width: 20px; height: 20px; }
+  .en-ruta #cruce strong { font-size: 1.05rem; }
+  .en-ruta #cruce small { grid-column: 1 / -1; font-size: .8rem; }
+  .en-ruta #cruce :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .en-ruta .esquina button { padding-inline: 9px; font-size: .95rem; }
+  .en-ruta .solo-ruta.esquina { pointer-events: none; }
+  .en-ruta .solo-ruta.esquina button { pointer-events: auto; }
+  #minimapa canvas { border-bottom: 0; }
+  #minimapa p { display: none; }
+}
+@media (min-width: 761px) and (max-height: 500px) {
+  .en-ruta #cruce:has(button:nth-child(5)) #cruce-opciones { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* ---------- El fantasma de los puertos ---------- */
@@ -100,12 +143,12 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   grid-area: 5 / 1 / 6 / -1; place-self: start; z-index: 1; margin: 10px 0 0 calc(min(560px, 46vw) + 14px); padding: 5px 14px 7px;
   background: rgb(255 253 246 / .9); border-width: 3px; border-left-width: 12px; border-radius: 16px;
 }
-@media (max-width: 1100px) {
+@media (max-width: 1100px) and (min-height: 501px) {
   .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
 }
 @media (max-width: 760px) {
   /* En el móvil, abajo, a la izquierda del minimapa */
-  .en-ruta #fantasma { max-width: calc(100% - 144px); margin-bottom: 0; }
+  .en-ruta #fantasma { grid-area: 8 / 1 / 9 / -1; max-width: calc(100% - 144px); margin-bottom: 8px; }
   .en-ruta #fantasma #fantasma-cuando { display: none; }
 }
 
