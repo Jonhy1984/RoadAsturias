@@ -56,6 +56,15 @@ const sinPisar = async (p) => assert.deepEqual(await p.evaluate(() => {
     return c.width && c.left < mapa.right && c.right > mapa.left && c.top < mapa.bottom && c.bottom > mapa.top;
   });
 }), []);
+/** En el móvil, que ninguna caja pise a otra ni se salga de la pantalla. */
+const cadaUnaEnSuSitio = async (p, ademas = []) => assert.deepEqual(await p.evaluate((mas) => {
+  const cajas = [...mas, '#ruta', '#minimapa', '#simulado', '#pausar', '#parar', '#camara-carretera', '#sonido', '#salir-carretera', '.numeros']
+    .map((cual) => [cual, document.querySelector(cual).getBoundingClientRect()]);
+  const fuera = cajas.filter(([, c]) => !c.width || c.left < 0 || c.right > innerWidth || c.top < 0 || c.bottom > innerHeight).map(([cual]) => `${cual} fuera`);
+  const pisadas = cajas.flatMap(([una, a], i) => cajas.slice(i + 1)
+    .filter(([, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1).map(([otra]) => `${una} pisa ${otra}`));
+  return [...fuera, ...pisadas];
+}, ademas), []);
 const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
 
@@ -163,6 +172,41 @@ const pruebas = [
     await texto(p, 'cruce-titulo', 'En Langreo: ');
     await p.context().setOffline(false);
     paso('Cabe en el móvil, y sin internet no se queda parado');
+    await p.close();
+  },
+  async () => {
+    const p = await abrir({ falsos: false, viewport: { width: 412, height: 892 } });
+    await irA(p, 'conexiones');
+    await p.click('#simular');
+    await elegir(p, 'La Villa');
+    await p.click('#ir-carretera');
+    await p.waitForSelector('body.en-ruta', { timeout: 60000 });
+    for (let i = 0; i < 6 && !/ojos/.test(await p.textContent('#camara-carretera')); i += 1) await p.click('#camara-carretera'); // el nombre más largo
+    await p.click('#empezar');
+    const moviles = [[412, 892], [360, 740], [892, 412], [843, 412], [800, 360]];
+    await p.waitForSelector('#cruce button');
+    for (const [width, height] of moviles) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await cadaUnaEnSuSitio(p, ['#cruce']);
+      for (const nombre of ['Colunga', 'La Campa']) {
+        await p.click(`#cruce button:has(strong:text-is("${nombre}"))`);
+        assert.equal(await marcada(p), nombre);
+      }
+      await foto(p, `movil_${width}`);
+    }
+    // Y sin cruce a la vista, ya en la carretera
+    await saltar(p, 3000);
+    await p.waitForSelector('#cruce', { state: 'hidden' });
+    for (const [width, height] of moviles) {
+      await p.setViewportSize({ width, height });
+      await p.waitForTimeout(300);
+      await cadaUnaEnSuSitio(p);
+      await foto(p, `movil_sin_cruce_${width}`);
+    }
+    await p.click('#pausar');
+    await parar(p);
+    paso('En el móvil, de pie y tumbado, nada se pisa y todo se puede pulsar');
     await p.close();
   },
 ];
