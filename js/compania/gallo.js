@@ -7,7 +7,7 @@ import { PERSONAJES } from './personajes.js';
 const CLAVE = 'roadasturias.gallo';
 export const CABE = 62; // letras de una viñeta
 const RECIENTES = 150; // las últimas que no puede volver a soltar
-const NO_SON_PUERTOS = ['Avilés', 'Pravia', 'Bucle de Cangas', 'La Encrucijada'];
+const NO_SON_PUERTOS = ['Avilés', 'Pravia', 'Bucle de Cangas', 'La Encrucijada', 'Ribadesella'];
 const VECES = ['dos', 'tres', 'cuatro', 'cinco', 'siete', 'once', 'veinte'];
 const NUEVO = { veces: 0, tuyas: 0, suyas: 0, ultima: null, ftp: 304, dichas: [] };
 

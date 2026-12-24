@@ -7,8 +7,9 @@ import { ensamblar, palo, pintura, tono, V } from '../juguete.js';
 import { en, lamina } from '../piezas.js';
 import { esfera, limitar, mezclar, suave } from '../torno.js';
 import { Persona } from './gente.js';
-import { chubasquero, pintarTabla, telarana, TRASTOS } from './trastos.js';
+import { chubasquero, pintarTabla, porrazo, telarana, TRASTOS } from './trastos.js';
 
+const MAZO = { da: 1.6, seVa: 2.9, fuera: 5.2 }; // a los cuántos segundos da, se vuelve y desaparece
 const ORILLA = 1.65; // metros a la derecha del ciclista: en el borde de la calzada
 const BOCA = [-0.05, 1.33, 0.4]; // donde le queda la boca, sentado en la bici
 const CORONILLA = V(0, 0.12, 0); // en la cabeza, sin agrandar
@@ -115,6 +116,12 @@ export class RodandoDibujado {
     // La pájara
     this.pajarinos = [0, 1, 2, 3].map(() => this.#suelta(hacer('pajarin')));
     this.estrellas = [0, 1, 2, 3, 4].map(() => this.#suelta(hacer('estrella')));
+    // Quien la trae: el hombre del mazo, y el porrazo
+    const mazo = persona('mazo', { ropa: '#b3261e', bajo: '#2f3b4a', pelo: '#3a2618' });
+    mazo.grupo.scale.set(1.62, 1.35, 1.45);
+    mazo.grupo.rotation.order = 'YXZ';
+    mazo.coger(1, TRASTOS.mazo(), this.barniz);
+    this.pum = this.#suelta(new T.Sprite(new T.SpriteMaterial({ map: porrazo(), transparent: true, depthTest: false })));
     this.cachopo = this.#suelta(hacer('cachopo'));
     this.alas = [1, -1].map((k) => { const m = hacer('alaCachopo'); m.position.set(0.3 * k, 0.05, 0); m.scale.x = k; this.cachopo.add(m); return m; });
     for (const m of this.alas) m.material = this.#dosCaras();
@@ -189,7 +196,7 @@ export class RodandoDibujado {
     this.sitioCabeza = ciclista.cabeza.localToWorld(CORONILLA.clone());
     for (const [nombre, h] of Object.entries(sorpresas.hay)) this[`_${nombre}`]?.(h, datos, dt);
     for (const [nombre, h] of Object.entries(excesos.hay)) this[`_${nombre === 'radar' ? 'cajaRadar' : nombre}`](h, datos, dt);
-    if (pajara.fuerza > 0) this.#moverPajara(pajara.fuerza, datos);
+    if (pajara.fuerza > 0) this.#moverPajara(pajara.fuerza, datos, dt);
   }
 
   /** Lo que va pegado al muñeco se cambia de uno a otro. */
@@ -679,10 +686,32 @@ export class RodandoDibujado {
     });
   }
 
-  #moverPajara(fuerza, { bromas: { mal } }) {
+  /** Llega corriendo por detrás, se pone a tu izquierda, te suelta el mazazo y se queda atrás. @param mal segundos desde que da la pájara */
+  #moverMazo(dt, mal) {
+    if (mal > MAZO.fuera) return;
+    const { grupo, brazos } = this.#personas.mazo;
+    const vuelve = suave(MAZO.seVa, MAZO.seVa + 0.4, mal);
+    const deCara = suave(0.75, 1.1, mal) * (1 - vuelve);
+    this.#junto(grupo, 1.62, 0, mezclar(-7, 0.32, suave(0, 1, mal)) - 11 * suave(MAZO.seVa + 0.2, MAZO.fuera + 0.4, mal), -deCara * Math.PI / 2);
+    this.#personas.mazo.mover(dt, { anda: mal < 1 ? 2.4 : 1.1 });
+    // Lo levanta despacio y lo baja de golpe
+    const arriba = suave(0.55, 1.35, mal) * (1 - suave(MAZO.da - 0.13, MAZO.da, mal) ** 2);
+    const gira = mezclar(mezclar(-0.35, -1.12, suave(1, MAZO.da, mal)), -2.75, arriba) + 1.1 * vuelve;
+    brazos.forEach((b, i) => { b.rotation.set(gira, 0, i ? 0 : -0.3); });
+    grupo.rotation.x = 0.16 * suave(MAZO.da - 0.12, MAZO.da, mal) * (1 - vuelve) - 0.12 * arriba;
+    const t = (mal - MAZO.da) / 0.95;
+    this.pum.visible = t > 0 && t < 1;
+    this.pum.position.copy(this.sitioCabeza).y += 0.62 + 0.15 * t;
+    this.pum.scale.set(1.5, 1.05, 1).multiplyScalar(limitar(t * 9, 0.05, 1) * (1 + 0.12 * Math.sin(t * 25)) * (1 - suave(0.8, 1, t) * 0.95));
+  }
+
+  #moverPajara(cuanta, { bromas: { mal } }, dt) {
     const s = this.#reloj;
+    this.#moverMazo(dt, mal);
+    // Hasta el mazazo no se nota nada
+    const fuerza = cuanta * suave(MAZO.da, MAZO.da + 0.35, mal);
     this.#corona(this.pajarinos, s, 0.4, fuerza, 0.13, 2.3);
-    this.#corona(this.estrellas, s, 0.29, fuerza * suave(1, 3, mal), 0.27, -3);
+    this.#corona(this.estrellas, s, 0.29, fuerza * suave(MAZO.da, 2.6, mal), 0.27, -3);
     this.lengua.visible = fuerza > 0.5;
     this.susto.visible = fuerza > 0.5;
     // Y al rato, la aparición, que se aleja según te acercas
@@ -695,7 +724,7 @@ export class RodandoDibujado {
   }
 
   /** Si algo grande va por el otro carril, que taparía a la cámara de ese lado. */
-  get porLaIzquierda() { return ['ambulancia', 'moto', 'patinete'].some((n) => this.#cosas[n].visible); }
+  get porLaIzquierda() { return this.#personas.mazo.grupo.visible || ['ambulancia', 'moto', 'patinete'].some((n) => this.#cosas[n].visible); }
 
   // ---------- Para la viñeta ----------
 

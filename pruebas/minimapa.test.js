@@ -31,9 +31,9 @@ for (const { nombre, archivo } of RUTAS) {
     }
     cruces.forEach((c, i) => {
       assert.ok(i === 0 || c.entra > cruces[i - 1].fin, c.sitio);
-      // Al empezar la vuelta de Cangas se acaba en un cabo que no es de la red
+      // Las vueltas de Cangas y Ribadesella acaban en un cabo que no es de la red
       const salida = c.salidas[c.sigue];
-      if (!salida) { assert.ok(i === cruces.length - 1 && archivo === 'bucle-cangas', `${c.sitio}, en el ${Math.round(c.entra)}: sin salida`); return; }
+      if (!salida) { assert.ok(i === cruces.length - 1 && ['bucle-cangas', 'vuelta-ribadesella'].includes(archivo), `${c.sitio}, en el ${Math.round(c.entra)}: sin salida`); return; }
       // Lo rodado al salir, visto desde el centro de la rotonda, tiene que ir por el dibujo de la salida
       const centro = situar(recorrido, c.fin, { ...c, entra: c.entra });
       const { queda } = trazar(recorrido, c.fin, { atras: 0, delante: 800, paso: 8 });

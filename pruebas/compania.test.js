@@ -72,8 +72,10 @@ test('no se repite nada hasta haberlo dicho todo, ni de una salida a otra', () =
 for (const [como, velocidad, pendiente] of [['en llano', 9, 0], ['en el Angliru', 2, 14], ['bajando', 15, -7]]) {
   test(`en tres horas ${como} salen de todos: a unos los pasas y otros te pasan`, () => {
     const { fotos, dicho } = rodar({ segundos: 10800, velocidad, recorrido: recta(400000, pendiente) });
-    const papeles = new Set(fotos.flat().map((f) => f.papel));
-    assert.deepEqual([...papeles].sort(), ['famoso', 'gallo', 'globero', 'grupeta', 'parado', 'peloton', 'pro', 'tandem', 'vecino']);
+    // El que sale poco puede no tocar en una salida: se mira en otras dos
+    const otras = [11, 23].flatMap((semilla) => rodar({ segundos: 10800, velocidad, recorrido: recta(400000, pendiente), semilla }).fotos);
+    const papeles = new Set([...fotos, ...otras].flat().map((f) => f.papel));
+    assert.deepEqual([...papeles].sort(), ['famoso', 'frente', 'gallo', 'globero', 'grupeta', 'parado', 'peloton', 'pro', 'tandem', 'vecino']);
     // La grupeta se deja coger, rueda un par de minutos contigo y se va
     const conmigo = fotos.filter((gente) => gente.some((u) => u.papel === 'grupeta' && Math.abs(u.delante - 3.1) < 0.4)).length * 0.05;
     const suya = fotos.filter((gente) => gente.some((u) => u.papel === 'grupeta')).length * 0.05;
@@ -109,7 +111,9 @@ test('al llegar la serie se corta la conversación, y antes de ella avisa quien 
   const avisos = dicho.filter(({ frase }) => AHORA.yaViene.includes(frase));
   assert.ok(avisos.length > 0);
   for (const { t } of avisos) assert.ok(t % 360 > 287.9 && t % 360 < 300.1);
-  for (const { t, frase } of dicho) if (t % 360 > 300.1) assert.ok(frase.length <= 34, frase);
+  // Salvo Gallo, si lo fuerte ha pillado un pique a medias: ese lo remata
+  const delPique = Object.values(GALLO).flat(2);
+  for (const { t, frase } of dicho) if (t % 360 > 300.1) assert.ok(frase.length <= 34 || delPique.includes(frase), frase);
 });
 
 test('en las salidas largas te traen de comer: nunca antes de la hora, espaciado y sin molestar en lo fuerte', () => {
@@ -263,6 +267,27 @@ test('si te paras, Gallo te espera callado y luego se va', () => {
   const { dicho, fotos } = rodar({ segundos: 700, velocidad: (t) => (t < paro ? 8 : 0), enMarcha: (t) => { if (t > 560) paro = Math.min(paro, t); return true; } });
   assert.ok(dicho.filter(({ t }) => t > paro + 0.1).length <= 2);
   assert.equal(fotos.at(-1).filter((f) => f.papel === 'vecino').length, 0);
+});
+
+test('los que vienen de frente van por el otro carril, saludan, no hablan y no salen donde hay rotonda', () => {
+  const { fotos, dicho } = rodar({ segundos: 4 * 3600 });
+  const suyos = fotos.flat().filter((f) => f.papel === 'frente');
+  assert.ok(suyos.length > 0);
+  for (const f of suyos) assert.ok(f.lado < -3.5, `${f.lado}`);
+  assert.ok(!dicho.some((d) => d.uno.papel === 'frente'));
+  // Se cruzan enseguida: ninguno dura más de un minuto a la vista
+  let seguido = 0;
+  for (const gente of fotos) { seguido = gente.some((f) => f.papel === 'frente') ? seguido + 0.05 : 0; assert.ok(seguido < 60); }
+  const llena = { ...recta(), via: { enPuente: () => false, rotondas: [{ s: [-1e6, 1e6] }] }, punto: (m) => ({ s: m, x: 0, y: 0, z: m, rumbo: 0, curvatura: 0, pendiente: 0 }) };
+  assert.ok(!rodar({ segundos: 3600, recorrido: llena }).fotos.flat().some((f) => f.papel === 'frente'));
+  const compania = new Compania({ memoria: new Memoria({ azar: dado() }), azar: dado(), decir() {} });
+  let saludan = 0;
+  for (let t = 0, rodado = 0; t < 7200; t += 0.05) {
+    rodado += 0.4;
+    compania.avanzar(0.05, { rodado, velocidad: 8, enMarcha: true, recorrido: recta() });
+    for (const u of compania.colocados(0.05, rodado, recta())) if (u.papel === 'frente') { assert.ok(Math.abs(u.rumbo - Math.PI) < 1e-9); if (u.saluda > 0.8) saludan += 1; }
+  }
+  assert.ok(saludan > 0);
 });
 
 test('con el fantasma al lado, quien adelanta se abre más', () => {

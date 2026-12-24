@@ -3,7 +3,7 @@
 import { subidas } from '../cimas.js';
 
 // De qué rotonda se mide en cada ficha, que no todas tienen el mismo cero: [metros al este, metros al sur]
-const REFERENCIAS = { 'El Molinón': [0, 0], 'Cangas de Onís': [40891.6, 20718.6] };
+export const REFERENCIAS = { 'El Molinón': [0, 0], 'Cangas de Onís': [40891.6, 20718.6], Colunga: [29408.3, 5746.1] };
 
 /**
  * Los monumentos: { que, x, z, giro, cerca, ancho, fondo, alto, cartel }. «x» y «z», desde El Molinón; el giro, hacia dónde mira;
@@ -80,9 +80,9 @@ export function miradas(via, casas, m) {
 }
 
 /** Los metros de la carretera donde ya hay una señal. */
-const senales = (via) => [...via.ficha.carteles, ...(via.ficha.cartelesVuelta ?? [])].map((c) => c[1]);
+export const senales = (via) => [...via.ficha.carteles, ...(via.ficha.cartelesVuelta ?? [])].map((c) => c[1]);
 /** Si a ese metro le sobra sitio: ni rotondas, ni puentes, ni el túnel. */
-const suelto = (via, s, margen) => s > margen && s < via.largo - margen && !via.enPuente(s, 25) && via.saltos.every((i) => Math.abs(s - i * via.paso) > margen + 80) && via.rotondas.every(({ s: [a, b] }) => s < a - margen || s > b + margen);
+export const suelto = (via, s, margen) => s > margen && s < via.largo - margen && !via.enPuente(s, 25) && via.saltos.every((i) => Math.abs(s - i * via.paso) > margen + 80) && via.rotondas.every(({ s: [a, b] }) => s < a - margen || s > b + margen);
 
 /** Los dos carteles de cada monumento, uno por sentido y antes de llegar: [{ x, y, z, giro, cartel }]. */
 export function cartelesDe(via, monumentos) {
@@ -101,19 +101,21 @@ export function cartelesDe(via, monumentos) {
   }));
 }
 
-/** Si cabe ahí, en un prau llano, a la vista y sin nada alrededor. */
-function cabe(via, casas, m, y) {
+/** Si cabe ahí, en un prau llano, a la vista y sin nada alrededor. @param tuerce metros de desnivel que se le perdonan */
+export function cabe(via, casas, m, y, tuerce = 1.4) {
   let [min, max] = [Infinity, -Infinity];
-  for (const a of [-0.5, 0, 0.5]) {
-    for (const b of [-0.5, 0, 0.5]) {
-      const [x, z] = punto(m, a * m.ancho, b * m.fondo);
+  const [na, nb] = [m.ancho, m.fondo].map((largo) => Math.max(2, Math.ceil(largo / 12)));
+  for (let i = 0; i <= na; i += 1) {
+    for (let j = 0; j <= nb; j += 1) {
+      const [x, z] = punto(m, (i / na - 0.5) * m.ancho, (j / nb - 0.5) * m.fondo);
       if (via.libre(x, z, 40) < 11.8 || via.distanciaAutovia(x, z) < 20 || casas.tocan(x, z, 7)) return false;
       const alto = via.suelo(x, z);
       [min, max] = [Math.min(min, alto), Math.max(max, alto)];
+      if (max - min >= tuerce) return false;
     }
   }
   // Lo que se despeja delante tampoco puede llevarse ninguna casa
-  return max - min < 1.4 && min > y - 3.5 && max < y + 4 && despejado(m).every(({ x, z }) => !casas.tocan(x, z, 14));
+  return min > y - 3.5 && max < y + 4 && despejado(m).every(({ x, z }) => !casas.tocan(x, z, 14));
 }
 
 /** Si se ve desde la carretera según se llega, desde los dos lados. */

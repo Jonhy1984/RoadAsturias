@@ -1,6 +1,7 @@
 // Una carretera de verdad: por dónde va, cuánto sube y cómo es el terreno de alrededor. Solo números.
 // Metros, con x al este, z al sur e y la altura. «s» son los metros desde la salida y «lado», hacia la derecha del ciclista.
 
+import { Cauce, cruces } from './cauce.js';
 import { aguaDeSalida } from './salidas.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -16,7 +17,7 @@ export const CUADRO = 8;
 const HUECO = 0.38; // lo que queda la hierba por debajo del asfalto, para que no asome
 
 /** Busca deprisa los puntos de una línea que quedan cerca. */
-class Rejilla {
+export class Rejilla {
   #celdas = new Map();
   constructor(xs, zs, celda = 40) {
     Object.assign(this, { xs, zs, celda });
@@ -146,6 +147,9 @@ export class Carretera {
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
     });
     this.lagos.push(...aguaDeSalida(this));
+    this.rios = (ficha.rios ?? []).map((r) => new Cauce(r));
+    /** Los puentes sobre un río: [desde, hasta, río]. */
+    this.puentesRio = cruces(this.rios, ficha, this.paso);
     // Donde la carretera salta por encima de la autovía hay puente
     this.puentes = [];
     for (const { s } of this.autovias.filter((a) => !a.sobre).sort((a, b) => a.s - b.s)) {
@@ -179,7 +183,7 @@ export class Carretera {
     return lista;
   }
 
-  enPuente(s, margen = 0) { return this.puentes.some(([a, b]) => s > a - margen && s < b + margen); }
+  enPuente(s, margen = 0) { return [...this.puentes, ...this.puentesRio].some(([a, b]) => s > a - margen && s < b + margen); }
 
   punto(s) {
     const { x, y, z } = this.ficha;
@@ -233,10 +237,10 @@ export class Carretera {
   explanar(sitios) {
     this.#explanadas = [];
     this.#suelos.clear();
-    const llanas = sitios.map(({ x, z, giro, ancho, fondo }) => {
+    const llanas = sitios.map(({ x, z, giro, ancho, fondo, baja = 0 }) => {
       const [c, s] = [Math.cos(giro), Math.sin(giro)];
       const altos = [-0.5, 0, 0.5].flatMap((a) => [-0.5, 0, 0.5].map((b) => this.suelo(x + a * ancho * c + b * fondo * s, z - a * ancho * s + b * fondo * c)));
-      return { x, z, c, s, a: ancho / 2 + 6, b: fondo / 2 + 6, y: altos.reduce((n, alto) => n + alto) / altos.length };
+      return { x, z, c, s, a: ancho / 2 + 6, b: fondo / 2 + 6, y: altos.reduce((n, alto) => n + alto) / altos.length - baja };
     });
     this.#explanadas = llanas;
     this.#suelos.clear();
@@ -257,8 +261,13 @@ export class Carretera {
     return this.orilla(x, z) === null && !(this.lagoCerca(x, z)?.d < 3) ? d : 0;
   }
 
-  /** El lago más cercano y los metros que faltan hasta su orilla, negativos dentro del agua. Null si queda lejos. */
+  /** El agua más cercana, río o lago, y los metros que faltan hasta su orilla, negativos dentro. Null si queda lejos. */
   lagoCerca(x, z) {
+    const lago = this.#lago(x, z);
+    return this.rios.reduce((cerca, rio) => { const suyo = rio.mirar(x, z); return suyo && !(cerca?.d <= suyo.d) ? suyo : cerca; }, lago);
+  }
+
+  #lago(x, z) {
     const lago = this.lagos.find(({ x0, x1, z0, z1 }) => x > x0 - 40 && x < x1 + 40 && z > z0 - 40 && z < z1 + 40);
     if (!lago) return null;
     let [dentro, d] = [false, Infinity];
@@ -320,7 +329,14 @@ export class Carretera {
     if (calle.d < 40) alto = Math.min(alto, calle.y - HUECO + Math.max(0, calle.d - 12) * 0.6);
     // La orilla de los lagos baja en rampa hasta el agua, sin comerse el borde de la carretera
     const lago = this.lagoCerca(x, z);
-    if (lago && lago.d < 25 && calle.d > 8) alto = Math.min(alto, Math.max(lago.y + Math.max(-15, lago.d) * 0.3, calle.d < 40 ? calle.y - HUECO - (calle.d - 8) * 0.8 : -Infinity));
+    if (lago?.rio) {
+      // Por debajo de un puente el río pasa entero; la vega no queda nunca más baja que el agua
+      const bajoPuente = calle.d < 40 && this.puentesRio.some(([a, b]) => calle.i * this.paso > a + 6 && calle.i * this.paso < b - 6);
+      const orilla = lago.y + (lago.d < 0 ? Math.max(-2.4, lago.d * 0.3) : 0.35 + lago.d * 0.12);
+      if (bajoPuente) return orilla;
+      if (lago.d > 0) alto = Math.max(alto, Math.min(orilla, calle.d < 40 ? calle.y - HUECO : Infinity));
+      if (lago.d < 14 && calle.d > 6) alto = Math.min(alto, Math.max(orilla, calle.d < 40 ? calle.y - HUECO - (calle.d - 6) * 0.9 : -Infinity));
+    } else if (lago && lago.d < 25 && calle.d > 8) alto = Math.min(alto, Math.max(lago.y + Math.max(-15, lago.d) * 0.3, calle.d < 40 ? calle.y - HUECO - (calle.d - 8) * 0.8 : -Infinity));
     return alto;
   }
 

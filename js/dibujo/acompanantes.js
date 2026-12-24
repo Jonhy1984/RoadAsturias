@@ -4,7 +4,7 @@ import * as T from '../terceros/three.module.min.js';
 import { PERSONAJES } from '../compania/personajes.js';
 import { ACCESORIOS } from './accesorios.js';
 import { Ciclista, leerMallas } from './ciclista.js';
-import { alargarLaMano, contarte, enLaCuneta, recoger } from './cuneta.js';
+import { alargarLaMano, contarte, enLaCuneta, recoger, saludar } from './cuneta.js';
 import { COLUMNAS, FILAS, pintarMaillots } from './maillots.js';
 import { juntar, tebeo } from './piezas.js';
 import { aligerar } from './torno.js';
@@ -120,6 +120,7 @@ export class Acompanantes {
       if (uno.quien.pose) enLaCuneta(molde, uno.quien.pose, uno.estado.reloj);
       if (uno.da && uno.junto) alargarLaMano(molde);
       if (uno.gesto > 0.01) contarte(molde, uno.gesto, uno.estado.reloj);
+      if (uno.saluda > 0.01) saludar(molde, uno.saluda, uno.estado.reloj);
       uno.vuelo = molde.coleta.vuelo;
       this.#bola.center.copy(grupo.position).y += 0.9;
       if (!this.#campo.intersectsSphere(this.#bola)) continue;

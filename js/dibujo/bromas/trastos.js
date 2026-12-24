@@ -154,6 +154,16 @@ export const TRASTOS = {
   ],
   /** El bote del control, con tapa. */
   bote: () => [rulo(0, 0.05, 0.03, 0.05, 0.12, tono('#f5e06a')), rulo(0, 0.12, 0.03, 0.054, 0.03, AZUL)],
+  /** El mazo, que sigue la línea del brazo. */
+  mazo: () => {
+    const [ty, tz] = [-0.86, 0.51];
+    const sitio = (d) => [0, ty * d, tz * d];
+    const a = Math.atan2(tz, -ty);
+    return [
+      palo(sitio(-0.28), sitio(0.72), 0.026, 0.03, TABLA), [new T.CylinderGeometry(0.17, 0.17, 0.46, 20), tono('#8a5a34'), en(...sitio(0.72), { gx: Math.PI / 2 - a })],
+      ...deLado((k) => [[new T.CylinderGeometry(0.178, 0.178, 0.05, 20), NEGRO, en(...sitio(0.72), { gx: Math.PI / 2 - a }).multiply(en(0, 0.15 * k, 0))]]),
+    ];
+  },
   tablilla: () => [caja(0, 0.06, 0.03, 0.2, 0.28, 0.015, TABLA, { gx: -0.5 }), caja(0, 0.07, 0.02, 0.17, 0.23, 0.012, BLANCO, { gx: -0.5 })],
 
   /** Los hitos de piedra de lo alto. */
@@ -205,3 +215,27 @@ export function pintarTabla(l, w, h, texto) {
     l.fillText(r, w / 2, (h / renglones.length) * (i + 0.5) + 6);
   });
 }
+
+/** El golpe, como en los tebeos. */
+export const porrazo = () => lamina(420, 300, (l, w, h) => {
+  const picos = 13;
+  const estrella = (k, color) => {
+    l.beginPath();
+    for (let i = 0; i < picos * 2; i += 1) {
+      const a = (i / picos) * Math.PI;
+      const r = (i % 2 ? 0.66 : 0.94 + 0.05 * Math.sin(i * 3)) * k;
+      l.lineTo(w / 2 + Math.cos(a) * r * w * 0.5, h / 2 + Math.sin(a) * r * h * 0.5);
+    }
+    l.closePath();
+    l.fillStyle = color;
+    l.fill();
+  };
+  estrella(1, '#1b1e24');
+  estrella(0.94, '#ffc83d');
+  estrella(0.74, '#fffdf6');
+  Object.assign(l, { textAlign: 'center', textBaseline: 'middle', font: `900 74px "Arial Black", Impact, ${LETRA}`, fillStyle: '#d8342b', strokeStyle: '#1b1e24', lineWidth: 9, lineJoin: 'round' });
+  l.translate(w / 2, h / 2);
+  l.rotate(-0.12);
+  l.strokeText('¡PUMBA!', 0, 4);
+  l.fillText('¡PUMBA!', 0, 4);
+});
