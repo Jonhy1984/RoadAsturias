@@ -10,8 +10,12 @@ import { crearEstatua } from './estatua.js';
 import { crearGijon, crearTuneles, pisadoEnGijon } from './gijon.js';
 import { traerFiestas } from './fechas.js';
 import { crearEscanciador, crearFigura } from './figuras.js';
+import { crearCampo } from './campo/campo.js';
+import { repartirCampo } from './campo/reparto.js';
 import { crearLugar } from './lugar/lugar.js';
 import { crearPaisanaje } from './paisanaje.js';
+import { crearSella } from './parajes/sella.js';
+import { crearRio } from './rio.js';
 import { Recorrido, apartar } from './recorrido.js';
 import { Turno } from './turno.js';
 import { Zonas } from './zonas.js';
@@ -62,6 +66,16 @@ function tonoDelCampo(via, x, z, alto) {
   if (via.orilla(x, z) !== null) mezcla.copy(TIERRA.arena);
   else if (alto < 1) mezcla.lerp(TIERRA.arena, 0.7);
   return mezcla;
+}
+
+const NIEVE = color('#f4f8fc').multiplyScalar(1.3);
+const NIEVE_LEJOS = color('#ffffff').multiplyScalar(8); // mucho más que blanca, para que asome entre la calima
+/** Desde qué altura están nevados los picos, según el mes: de noviembre a mayo, y el resto del año nada. */
+export const cotaDeNieve = (mes) => [1050, 1050, 1200, 1500, 1900, Infinity, Infinity, Infinity, Infinity, Infinity, 1600, 1150][mes];
+/** Los picos de lejos, con su nieve si toca. Junto a la carretera ya pasó la quitanieves. */
+function nevar(tono, alto, cota, x, z, nieve = NIEVE) {
+  const t = suave(cota - 60, cota + 160, alto + 90 * Math.sin(x / 230) * Math.sin(z / 310));
+  return t > 0 ? tono.lerp(nieve, t) : tono;
 }
 
 /** Hierba dibujada en pequeño, para que se note que uno avanza. */
@@ -156,6 +170,7 @@ function* terrenoLejano(via, material) {
   const { cerca, lejos } = via.ficha;
   const grupo = new T.Group();
   const p = cerca.paso;
+  const cota = cotaDeNieve(new Date().getMonth());
   const tapados = new Set();
   const cubierto = (x, z) => tapados.has(`${Math.floor(x / LADO)},${Math.floor(z / LADO)}`);
   const altura = (x, z) => {
@@ -172,7 +187,7 @@ function* terrenoLejano(via, material) {
       const g = malla({
         nx, nz, dibujo: 9,
         sitio: (i, j) => [x0 + i * p, altura(x0 + i * p, z0 + j * p), z0 + j * p],
-        tono: (x, z) => tonoDelCampo(via, x, z, via.monte(x, z)),
+        tono: (x, z) => { const alto = via.monte(x, z); return nevar(tonoDelCampo(via, x, z, alto), alto, via.enCorredor(x, z) ? Infinity : cota, x, z); },
       });
       const normales = new Float32Array(nx * nz * 3);
       for (let k = 0; k < nx * nz; k += 1) {
@@ -231,7 +246,7 @@ function* terrenoLejano(via, material) {
       const [x, z] = [lejos.x + i * lejos.paso, lejos.z + j * lejos.paso];
       return [x, lejanos[j * lejos.nx + i], z];
     },
-    tono: (x, z, alto) => mezcla.copy(verde).lerp(monte, suave(500, 1500, alto)),
+    tono: (x, z, alto) => nevar(mezcla.copy(verde).lerp(monte, suave(500, 1500, alto)), alto, cota, x, z, NIEVE_LEJOS),
   });
   yield;
   remoto.computeVertexNormals();
@@ -408,6 +423,7 @@ function* crearCalles(via, calles, material) {
     }
     if (entera.some(([x, z]) => via.distanciaAutovia(x, z) < 16)) continue;
     for (const linea of fueraDelAgua(via, entera)) piezas.push(tenderCalle(via, linea, ancho));
+    if (ancho >= 6) for (const linea of sobreElRio(via, entera)) piezas.push(tenderPuente(via, linea, ancho));
   }
   if (!piezas.length) return null;
   const m = new T.Mesh(fundir(piezas), material);
@@ -426,6 +442,35 @@ function fueraDelAgua(via, entera) {
     else if (trozos.at(-1).length) trozos.push([]);
   }
   return trozos.filter((t) => t.length > 8);
+}
+
+/** Los trozos de una calle ancha que cruzan un río, de tierra a tierra. */
+function sobreElRio(via, entera) {
+  const trozos = [];
+  let abierto = null;
+  entera.forEach((p, i) => {
+    const lago = via.rios.length ? via.lagoCerca(...p) : null;
+    if (!lago?.rio || lago.d > 11) { abierto = null; return; }
+    if (!abierto) trozos.push(abierto = i ? [entera[i - 1]] : []);
+    abierto.push(p);
+  });
+  const seco = ([x, z]) => (via.lagoCerca(x, z)?.d ?? 99) > 3;
+  return trozos.filter((t) => t.length > 6 && t.length < 90 && seco(t[0]) && seco(t.at(-1)));
+}
+
+/** El puente de una calle: un tablero liso de orilla a orilla. */
+function tenderPuente(via, linea, ancho) {
+  const alto = ([x, z]) => via.suelo(x, z) + 0.2;
+  const [a, b] = [alto(linea[0]), alto(linea.at(-1))];
+  const agua = via.lagoCerca(...linea[linea.length >> 1])?.y ?? -99;
+  const filas = linea.map(([x, z], i) => {
+    const [p, q] = [linea[Math.max(0, i - 1)], linea[Math.min(linea.length - 1, i + 1)]];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const t = i / (linea.length - 1);
+    const y = Math.max(a + (b - a) * t, agua + 2.6 * Math.min(1, t * 5, (1 - t) * 5));
+    return [[-1, -0.8], [-1, 0], [1, 0], [1, -0.8]].map(([k, baja]) => [x - ((q[1] - p[1]) / l) * (ancho / 2 + 0.3) * k, y + baja, z + ((q[0] - p[0]) / l) * (ancho / 2 + 0.3) * k]);
+  });
+  return tira(filas, { uvs: filas.map((_, i) => [0, 0.1, 0.9, 1].map((u) => [u, i / 3])) });
 }
 
 function tenderCalle(via, linea, ancho) {
@@ -922,9 +967,9 @@ function praosParaVacas(via, casas) {
   return sitios;
 }
 
-function* crearRebanos(via, casas, casco) {
+function* crearRebanos(via, praos, casco) {
   const rebanos = [];
-  for (const [i, { s, x, z }] of praosParaVacas(via, casas).entries()) {
+  for (const [i, { s, x, z }] of praos.entries()) {
     yield;
     const rumbo = via.punto(s).rumbo;
     // Todo en coordenadas del mapa: las vacas andan sueltas por el prau
@@ -1007,9 +1052,6 @@ function* armar(via, casco, fiestas) {
   // Tampoco en medio de las otras carreteras
   const calzadas = yield* pisadoEnOtras(via.ficha.otras);
   via.pavimentar([...new Recorrido(via).giros.flat(), ...pisadoEnGijon(via), ...pisadoEnSalidas(via), ...calzadas]);
-  // Antes que el terreno, que se allana donde van
-  const lugar = crearLugar(via, casas);
-  yield 0.02;
   const parte = function* parte(obra, cuanto) {
     for (;;) {
       const { done, value } = obra.next();
@@ -1017,6 +1059,12 @@ function* armar(via, casco, fiestas) {
       yield cuanto;
     }
   };
+  // Antes que el terreno, que se allana donde van
+  const praos = praosParaVacas(via, casas);
+  const campo = yield* parte(sinRomper(repartirCampo(via, casas, praos), { fijos: [], animales: [], sendas: [], peregrinos: [], pisado: [] }), 0.02);
+  const lugar = crearLugar(via, casas, Math.random, campo.fijos);
+  for (const { x, z } of campo.pisado) via.pisado.anadir(x, z);
+  yield 0.02;
   // Lo de las fiestas busca sitio antes que los árboles
   const repartos = [];
   for (const { repartir: buscar, toca } of fiestas) repartos.push(yield* parte(sinRomper(buscar(via, casas, toca), { pisado: [] }), 0.02));
@@ -1046,7 +1094,10 @@ function* armar(via, casco, fiestas) {
   cielo.scale.setScalar(60000);
   // El escanciador gigante de Nava se mueve, así que va con los del prau
   const nava = via.rotondas.find((r) => r.nombre === 'Nava');
-  const rebanos = yield* parte(crearRebanos(via, casas, casco), 0.26);
+  const rebanos = yield* parte(crearRebanos(via, praos, casco), 0.26);
+  rebanos.push(...yield* parte(crearRio(via), 0.26));
+  rebanos.push(...yield* parte(sinRomper(crearSella(via), []), 0.26));
+  rebanos.push(...yield* parte(sinRomper(crearCampo(via, campo), []), 0.26));
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
   rebanos.push(...yield* parte(lugar.montar(), 0.26));

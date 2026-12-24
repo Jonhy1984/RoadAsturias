@@ -145,15 +145,15 @@ function crearCartel() {
   return cartel;
 }
 
-export function crearHorreo() {
+/** @param conCartel el de «Jueces y gochos», que solo va en el velódromo */
+export function crearHorreo(conCartel = true) {
   const horreo = new T.Group();
   const vueltas = [0, 1, 2, 3].map((n) => en(0, 0, 0, { gy: (n * Math.PI) / 2 }));
   const madera = pintura(0.55);
   const piedra = pintura(0.85);
+  horreo.add(new T.Mesh(formaMadera(vueltas), madera), new T.Mesh(formaPiedra(vueltas), piedra));
+  if (!conCartel) return horreo;
   const cuerdas = [-1.4, 1.4].map((x) => [curvo([[x, 3.2, VUELO + 0.02], [x, 3.15, VUELO + 0.06], [x, 3.08, VUELO + 0.05]], () => 0.014, 6, 6), OSCURO]);
-  horreo.add(
-    new T.Mesh(formaMadera(vueltas), madera), new T.Mesh(formaPiedra(vueltas), piedra),
-    new T.Mesh(ensamblar([tabla(3.42, 0.68, 0.06, OSCURO, en(0, 2.82, VUELO + 0.04)), ...cuerdas]), madera), crearCartel(),
-  );
+  horreo.add(new T.Mesh(ensamblar([tabla(3.42, 0.68, 0.06, OSCURO, en(0, 2.82, VUELO + 0.04)), ...cuerdas]), madera), crearCartel());
   return horreo;
 }

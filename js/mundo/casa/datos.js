@@ -5,7 +5,7 @@
  * Los colores, como '#aabbcc'. Con «dentro», la ropa es una chaqueta abierta sobre un jersey de ese color.
  */
 export const LA_CASA = {
-  rotulo: 'LA HUERTA', rotonda: 'Colunga', dx: 661.6, dz: 27.8, giro: -0.154,
+  rotulo: 'LA HUERTA', rotonda: 'Colunga', dx: 3121, dz: 1636.2, giro: -0.477,
   el: { nombre: 'César', ropa: '#8f2230', dentro: null, bajo: '#6f7a6c', pelo: '#a9a8a4', gorro: 'calvo', barba: 'perilla', gafas: 'caidas' },
   ella: { nombre: 'Maribel', ropa: '#9a8cc8', dentro: '#f4f1ea', bajo: '#3b3f52', pelo: '#3a302c', gorro: 'ondas', barba: 'no', gafas: 'no' },
 };

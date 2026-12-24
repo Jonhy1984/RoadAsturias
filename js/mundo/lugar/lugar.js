@@ -1,15 +1,20 @@
-// Lo que no pinta nada donde está: monumentos de otros sitios y visitas de más lejos todavía. Los sitios los dice sitios.js; las formas, monumentos.js y visitas.js.
+// Lo que hay plantado junto a la carretera: los sitios de verdad (../parajes) y lo que no pinta nada donde está, monumentos de otros sitios y visitas de más lejos todavía.
+// Los sitios los dice sitios.js; las formas, monumentos.js y visitas.js.
 import * as T from '../../terceros/three.module.min.js';
 import { pintura } from '../../dibujo/juguete.js';
 import { en } from '../../dibujo/piezas.js';
+import { DEL_CAMPO } from '../campo/modelos.js';
 import { crearCasa } from '../casa/casa.js';
 import { LA_CASA, casaDe } from '../casa/datos.js';
+import { LUGARES } from '../parajes/modelos.js';
+import { parajesDe } from '../parajes/sitios.js';
 import { cartelMarron } from './formas.js';
 import { MONUMENTOS } from './monumentos.js';
 import { cartelesDe, despejado, miradas, monumentosDe, visitasDe } from './sitios.js';
 import { VISITAS, platillo } from './visitas.js';
 
 const VE_CARTEL = 170;
+const DE_LEJOS = 14000; // lo que se ve lo que corona un monte
 const vistas = []; // las visitas que ya salieron, para ir cambiando al pasar de una carretera a otra
 
 // ---------- La bandada ----------
@@ -63,15 +68,22 @@ function crearBandada(barniz) {
 
 // ---------- Todo junto ----------
 
-/** Elige los sitios de esa carretera, los allana y los despeja. Va antes de montar el terreno. */
-export function crearLugar(via, casas, azar = Math.random) {
+/**
+ * Elige los sitios de esa carretera, los allana y los despeja. Va antes de montar el terreno.
+ * @param delCampo los merenderos, gasolineras y polígonos que ya tienen sitio
+ */
+export function crearLugar(via, casas, azar = Math.random, delCampo = []) {
   const casa = casaDe(via);
   const monumentos = monumentosDe(via);
   via.explanar([]);
-  const visitas = visitasDe(via, casas, casa ? [...monumentos, casa] : monumentos, azar, vistas);
+  const parajes = parajesDe(via);
+  const delMonte = parajes.filter((m) => m.suelto);
+  const fijos = [...monumentos, ...parajes.filter((m) => !m.suelto), ...(casa ? [casa] : []), ...delCampo];
+  const visitas = visitasDe(via, casas, fijos, azar, vistas);
   vistas.push(...visitas.map((v) => v.que));
-  const todos = [...monumentos, ...visitas, ...(casa ? [casa] : [])];
+  const todos = [...fijos, ...visitas];
   via.explanar(todos).forEach((y, i) => { todos[i].y = y; });
+  for (const m of delMonte) m.y = via.suelo(m.x, m.z);
   const carteles = cartelesDe(via, monumentos);
   for (const { x, z } of [...carteles, ...todos.flatMap((m) => [...despejado(m), ...miradas(via, casas, m)])]) via.pisado.anadir(x, z);
 
@@ -88,10 +100,10 @@ export function crearLugar(via, casas, azar = Math.random) {
       trozos.push({ g, radio, mover, centro: g.position });
     };
     let familia; // la casa, para saber qué hacen y ponerles voz
-    for (const m of todos) {
-      const { cosas, mover, casa: suya } = yield* (m === casa ? crearCasa(LA_CASA, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que])(barniz));
+    for (const m of [...todos, ...delMonte]) {
+      const { cosas, mover, casa: suya } = yield* (m === casa ? crearCasa(LA_CASA, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que] ?? LUGARES[m.que] ?? DEL_CAMPO[m.que])(barniz, m, via));
       familia ??= suya;
-      poner(cosas, { ...m, y: m.y + 0.03 }, Math.min(1500, Math.max(450, m.alto * 42)), mover);
+      poner(cosas, { ...m, y: m.y + 0.03 }, m.suelto ? DE_LEJOS : Math.min(1500, Math.max(450, m.alto * 42)), mover);
       yield;
     }
     for (const c of carteles) {

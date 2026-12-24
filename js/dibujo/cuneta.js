@@ -85,6 +85,18 @@ export function alargarLaMano(molde) {
   estirar(molde);
 }
 
+/** El que viene de frente se cruza por tu izquierda, que es también la suya: levanta esa mano y te mira. @param cuanto de 0 a 1 */
+export function saludar({ tronco, cabeza, lados }, cuanto, t) {
+  const { brazo, antebrazo, mano } = lados[0];
+  cabeza.rotation.y += 0.45 * cuanto;
+  mano.position.lerp(V(0.42 + 0.09 * Math.sin(t * 9), 1.78, 0.2), cuanto);
+  mano.quaternion.slerp(new T.Quaternion(), cuanto);
+  const hombro = V(HOMBRO.x, HOMBRO.y, HOMBRO.z).applyMatrix4(tronco.matrix);
+  const codo = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, V(1, -0.5, 0));
+  apuntar(brazo, hombro, codo);
+  apuntar(antebrazo, codo, mano.position);
+}
+
 /** El que va a tu izquierda te mira y te lo cuenta con la mano. @param cuanto de 0, a lo suyo, a 1 */
 export function contarte(molde, cuanto, t) {
   const { mano } = molde.lados[1];

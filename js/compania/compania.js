@@ -21,10 +21,10 @@ const UN_DICHO = 0.12; // parte de las veces que uno de casa suelta un dicho
 // Según tu esfuerzo. PRISA: por zonas, de la 0 (no se sabe) a la 7, lo deprisa que pasa el tiempo entre uno y otro, y entre frase y frase
 const PRISA = [1, 1.3, 1.1, 0.8, 0.45, 0.25, 0.2, 0.2];
 const A_TONO = { recupera: 0.6, suave: 0.3, fuerte: 0.6 }; // parte de las veces que hablan de cómo vas. A tope, siempre
-const A_TOPE_SALEN = ['pro', 'gallo', 'globero', 'parado']; // a tope no se está para compañía larga
+const A_TOPE_SALEN = ['pro', 'gallo', 'globero', 'parado', 'frente']; // a tope no se está para compañía larga
 const A_DOS = 0.4; // y de las que en la grupeta se contestan
-/** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón. */
-const TURNOS = { globero: 29, pro: 22, gallo: 13, grupeta: 12, parado: 11, tandem: 6, fuga: 7 };
+/** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón; los de «frente» vienen por el otro carril. */
+const TURNOS = { globero: 25, pro: 19, gallo: 11, grupeta: 11, parado: 9, tandem: 5, fuga: 6, frente: 14 };
 const POR_DETRAS = ['pro', 'gallo', 'fuga'];
 const PASA = ['pro', 'gallo', 'peloton', 'regala', ...DE_VISITA];
 // En las salidas largas, alguien te trae de comer: segundos pedaleados hasta el primero, y los que pasan hasta el siguiente
@@ -36,6 +36,9 @@ const CUNETA = 1.5; // el que está parado, al borde del asfalto
 // La grupeta rueda delante, y el primero te deja su rueda: [metros por delante, metros a la derecha]
 const FORMACION = [[3.1, 0], [5.4, 0.7], [7.6, -0.1], [9.8, 0.7]];
 const EL_TANDEM = { hueco: 5.5, entre: 0.85 }; // a cuánto va de ti mientras discuten, y del uno al otro
+// Los que vienen de frente, por su derecha: metros a los que quedan de ti, los que se llevan entre ellos y desde dónde saludan
+const EL_OTRO_CARRIL = -3.8;
+const [EN_FILA, SALUDAN] = [3.2, [34, 3]];
 const PERSIGUEN = 45; // metros que le saca el escapado al pelotón
 const DEL_PELOTON = 6;
 const [FILA, AL_LADO] = [2.4, 0.85]; // el pelotón pasa de dos en dos
@@ -58,6 +61,18 @@ function sePara(recorrido, m) {
   return !via || !(via.enPuente(s, 12) || via.rotondas.some(({ s: [a, b] }) => s > a - 50 && s < b + 50) || (via.saltoEn && Math.abs(s - via.saltoEn) < 50));
 }
 
+/** Si de ahí a «lejos» metros el otro carril está libre: ni rotondas, ni curvas de herradura, ni cambios de carretera. */
+function vaDerecho(recorrido, m, lejos) {
+  const { via } = recorrido;
+  for (let d = -45; d <= lejos; d += 15) {
+    if (m + d < 0) continue;
+    if (Math.abs(recorrido.punto(m + d).curvatura) > 0.045) return false;
+    const { s } = recorrido.punto(m + d);
+    if (via && (via.rotondas.some(({ s: [a, b] }) => s > a - 25 && s < b + 25) || (via.saltoEn && Math.abs(s - via.saltoEn) < 50))) return false;
+  }
+  return true;
+}
+
 export class Compania {
   /** Los que hay ahora: { quien, papel, delante, lado, velocidad, … }. «delante» son los metros que te lleva. */
   gente = [];
@@ -70,6 +85,7 @@ export class Compania {
   #esfuerzo = null;
   #avisado = false;
   #pedaleado = 0;
+  #cuesta = 0;
   #regalo = HAMBRE; // a los cuántos segundos pedaleados toca
   #visitas; // Gallo y los famosos
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
@@ -115,6 +131,7 @@ export class Compania {
     if (enMarcha && velocidad > 1.2) this.#ritmo = this.#ritmo === null ? velocidad : this.#ritmo + (velocidad - this.#ritmo) * (1 - Math.exp(-dt / 5));
     if (this.#ritmo === null) return;
     const cuesta = recorrido.punto(rodado).pendiente;
+    this.#cuesta = cuesta;
     if (enMarcha && velocidad > 1.2) this.#visitas.rodar(dt);
     if (enMarcha && velocidad > 1.2 && !cerrado) this.#llamar(dt, rodado, recorrido);
     if (enMarcha) this.#avisar();
@@ -124,7 +141,7 @@ export class Compania {
       const meta = this.#meta(uno, velocidad);
       uno.velocidad += (meta - uno.velocidad) * (1 - Math.exp(-dt / 0.9));
       uno.metros = Math.max(0, uno.velocidad) * dt;
-      uno.delante += uno.metros - velocidad * dt;
+      uno.delante += (uno.papel === 'frente' ? -uno.metros : uno.metros) - velocidad * dt;
       const lado = this.#carril(uno, conFantasma);
       uno.lado += entre(lado - uno.lado, -dt * 0.9, dt * 0.9);
       if (DE_VISITA.includes(uno.papel)) this.#visitas.avanzar(dt, uno, { rodado, velocidad, ritmo: this.#ritmo, enMarcha, callado: cerrado, recorrido, conFantasma, esfuerzo, pedaleado });
@@ -160,6 +177,9 @@ export class Compania {
     else if (papel === 'parado') {
       if (!sePara(recorrido, rodado + donde)) { this.#espera = 1; return; } // ahí no cabe: se mira un poco más adelante
       this.#poner(this.#sacar(papel), donde, CUNETA).velocidad = 0;
+    } else if (papel === 'frente') {
+      if (!vaDerecho(recorrido, rodado, donde + 12)) { this.#espera = 2; return; }
+      this.#sacarDeFrente(donde);
     } else this.#poner(this.#sacar(papel), donde, papel === 'globero' ? ARCEN : 0);
   }
 
@@ -182,6 +202,18 @@ export class Compania {
     delante.pareja = detras;
     detras.llevado = delante;
   }
+
+  /** Uno, dos o tres que vienen por el otro carril y saludan al cruzarse. No dicen nada: a esa velocidad no daría tiempo a leerlo. */
+  #sacarDeFrente(donde) {
+    const cuantos = 1 + Math.floor(this.#azar() ** 1.6 * 3);
+    for (let i = 0; i < cuantos; i += 1) {
+      const nombre = this.#memoria.sacar('de frente', PERSONAJES.filter((p) => ['pro', 'gallo', 'globero'].includes(p.papel)).map((p) => p.nombre));
+      this.#poner(PERSONAJES.find((p) => p.nombre === nombre), donde + i * EN_FILA, EL_OTRO_CARRIL, { papel: 'frente', puesto: i, hablo: true, velocidad: this.#deFrente(0) });
+    }
+  }
+
+  /** A lo que baja o sube el que viene: lo que para ti es cuesta arriba, para él es cuesta abajo. */
+  #deFrente(cuesta) { return entre(7.5 + cuesta * 0.75, 2.4, 14); }
 
   /** Con la boca llena no se hacen series: solo yendo suave si hay entreno, y nunca en lo fuerte. */
   get #tocaRegalo() {
@@ -254,6 +286,7 @@ export class Compania {
     const { papel, delante } = uno;
     const v = this.#ritmo;
     if (papel === 'parado') return 0;
+    if (papel === 'frente') return this.#deFrente(this.#cuesta);
     if (papel === 'globero') return Math.max(0.9, v * (0.55 + 0.2 * suave(60, 15, delante)));
     if (papel === 'tandem') {
       const { llevado = uno } = uno;
@@ -284,6 +317,7 @@ export class Compania {
 
   #carril({ papel, delante, puesto, corre }, conFantasma) {
     if (papel === 'parado') return CUNETA;
+    if (papel === 'frente') return EL_OTRO_CARRIL;
     if (papel === 'globero' || papel === 'tandem') return ARCEN;
     // El pelotón no se cierra hasta haber pasado entero
     if (papel === 'peloton') return (conFantasma ? ABIERTO : ADELANTAR) - corre;
@@ -410,6 +444,7 @@ export class Compania {
       const m = rodado + uno.delante;
       if (m < 0 || m > recorrido.largo || !seVe(m)) continue;
       const p = recorrido.punto(m);
+      if (uno.papel === 'frente') { lista.push(this.#colocarDeFrente(dt, uno, p, recorrido.junto(m, uno.lado))); continue; }
       // En las curvas cerradas y en las rotondas se cierran, para no comerse el bordillo
       const [x, y, z] = recorrido.junto(m, uno.lado * entre(1 - (Math.abs(p.curvatura) - 0.03) * 12, 0.5, 1));
       uno.reloj += dt;
@@ -423,5 +458,19 @@ export class Compania {
       lista.push(uno);
     }
     return lista;
+  }
+
+  /** El que viene de frente ve la carretera al revés. */
+  #colocarDeFrente(dt, uno, { rumbo, pendiente, curvatura }, [x, y, z]) {
+    uno.reloj += dt;
+    const deja = pendiente > 4;
+    const [lejos, cerca] = SALUDAN;
+    // Levanta la mano al verte, uno detrás de otro
+    const meta = uno.delante < lejos - uno.puesto * 4 && uno.delante > cerca ? 1 : 0;
+    uno.saluda = (uno.saluda ?? 0) + (meta - (uno.saluda ?? 0)) * (1 - Math.exp(-dt * 7));
+    return Object.assign(uno, {
+      x, y, z, rumbo: rumbo + Math.PI, cuesta: -Math.atan(pendiente / 100), inclinacion: entre(-Math.atan((uno.velocidad ** 2 * curvatura) / 9.81), -0.5, 0.5), giro: entre(-curvatura * 21, -1, 1),
+      vatios: deja ? 0 : 200, cadencia: deja ? 0 : 62 + Math.min(26, uno.velocidad * 4), dePie: false,
+    });
   }
 }

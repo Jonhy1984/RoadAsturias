@@ -168,6 +168,14 @@ class Vaca {
     this.sombra = hueso();
   }
 
+  /** La lleva a otro prau. */
+  mudar(x, z) {
+    this.casa.set(x, 0, z);
+    this.grupo.position.copy(this.casa);
+    this.#estado = 'mira';
+    this.#velocidad = 0;
+  }
+
   #azar(min, max) {
     this.#semilla = (this.#semilla * 9301 + 49297) % 233280;
     return mezclar(min, max, this.#semilla / 233280);
@@ -270,10 +278,10 @@ class Vaca {
 
 // ---------- El rebaño ----------
 
-/** @param sitios [x, z, si lleva casco] */
 /** Las piezas de una vaca, en el orden en que se montan abajo. */
 const piezas = unaVez(() => [formaCuerpo, formaPescuezo, formaCabeza, formaQuijada, formaBocado, formaRabo, formaMuslo, formaCana].map((forma) => forma()));
 
+/** @param sitios [x, z, si lleva casco] */
 export function crearRebano(sitios, barniz, sombra, casco) {
   const grupo = new T.Group();
   const vacas = sitios.map((sitio, i) => new Vaca(sitio, i));
@@ -312,5 +320,5 @@ export function crearRebano(sitios, barniz, sombra, casco) {
       malla.instanceMatrix.needsUpdate = true;
     }
   }
-  return { grupo, mover };
+  return { grupo, mover, mudar: (nuevos) => vacas.forEach((vaca, i) => vaca.mudar(...nuevos[i])) };
 }
