@@ -107,6 +107,7 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 }
 /* En cualquier móvil, las salidas de dos en dos y el minimapa sin letrero */
 @media (max-width: 760px), (max-height: 500px) {
+  .en-ruta main:has(#cruce:not([hidden])) #ruta-pista { display: none; }
   .en-ruta #cruce { padding: 5px 8px 8px; }
   .en-ruta #cruce h2 { font-size: 1.05rem; }
   .en-ruta #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
