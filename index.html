@@ -171,7 +171,7 @@
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span class="sobra"> · altura <span id="ruta-altura"></span> m</span></span>
+      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><span class="sobra" id="ruta-a-que-altura"> · altura <span id="ruta-altura"></span> m</span></span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
     </div>
     <div class="botones">
@@ -186,7 +186,7 @@
       <div><small>Velocidad</small><output id="ruta-velocidad"></output> km/h</div>
     </div>
     <p id="ruta-pista" role="status"></p>
-    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
+    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
   </section>
   <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>

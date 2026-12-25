@@ -113,7 +113,7 @@ test('la primera vez solo se cronometra, y la segunda se corre contra ella', asy
   // A la vuelta se sube por El Berrón: dónde empieza, en metros del recorrido
   let desde = recorrido.mitad;
   while (recorrido.punto(desde).s > pie + 400) desde += 10;
-  const datos = { ruta: 'gijon-la-pola', desde, hasta: desde + largo + 480 };
+  const datos = { ruta: 'gijon-la-pola', desde, hasta: desde + largo + 440 };
   const primera = await rodar(almacen, { ...datos, vatios: 200, mirar: (c) => assert.equal(c, null) });
   assert.equal(primera.ficha.subidas.length, 1);
   const [subida] = primera.ficha.subidas;

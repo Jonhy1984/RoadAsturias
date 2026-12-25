@@ -3,8 +3,10 @@ import { Seguir } from '../cuestas/seguir.js';
 import { LIMITE } from '../cuestas/dureza.js';
 import { cargarCarretera } from '../mundo/carretera.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { puertoEn } from '../mundo/puertos.js';
 import { Red, SALIDAS } from '../mundo/red.js';
 import { RUTAS } from '../mundo/rutas.js';
+import { rampas, trazoDe } from './altimetria.js';
 import { hacia, silueta } from './camino.js';
 import { Cruce } from './cruce.js';
 import { Fantasma } from './fantasma.js';
@@ -166,10 +168,10 @@ export class Ruta {
     return libre ? Math.min(metros, recorrido.largo) : (this.inicio + metros) % recorrido.largo;
   }
 
-  /** La carretera de la que son los metros «s» de ese punto. */
-  #via(metros) {
+  /** La carretera de la que son los metros «s» de ese metro del recorrido. */
+  #via(m) {
     const { libre, recorrido } = this.elegida;
-    return libre ? recorrido.pieza(this.sitio(metros)).via : recorrido.via;
+    return libre ? recorrido.pieza(m).via : recorrido.via;
   }
 
   punto(metros) { return this.elegida.recorrido.punto(this.sitio(metros)); }
@@ -206,7 +208,7 @@ export class Ruta {
     this.elegida.libre?.avanzar(datos.metros);
     const punto = this.punto(datos.metros);
     const { pendiente } = punto;
-    this.fantasma.actualizar(ahora, this.#via(datos.metros), punto, datos);
+    this.fantasma.actualizar(ahora, this.#via(this.sitio(datos.metros)), punto, datos);
     this.#seguir?.paso(ahora, { ...datos, pendiente });
     this.#medir(ahora, pendiente, datos);
   }
@@ -259,19 +261,47 @@ export class Ruta {
     $('ruta-desde').value = '0';
   }
 
-  /** De qué va el dibujo del perfil: la ruta entera o, rodando libre, el tramo hasta la próxima rotonda. */
+  /** De qué va el dibujo del perfil: el puerto que se está subiendo, la ruta entera o, rodando libre, el tramo hasta la próxima rotonda. */
   #tramo(m) {
     const { libre, recorrido } = this.elegida;
-    if (!libre) return { clave: recorrido, inicio: 0, largo: recorrido.largo, hacia: hacia(recorrido, m), datos: `km ${conComa(m / 1000)} de ${conComa(recorrido.largo / 1000)}` };
+    if (this.#rodando) {
+      const p = recorrido.punto(m);
+      const via = this.#via(m);
+      const puerto = puertoEn(via, p.s, p.vuelve);
+      if (puerto) {
+        const { nombre, pie, cima, largo } = puerto;
+        const falta = Math.abs(cima - p.s);
+        const sube = Math.max(0, via.punto(cima).y - p.y);
+        return {
+          clave: puerto, rampas: rampas(via, puerto), hecho: Math.abs(p.s - pie) / largo, hacia: nombre,
+          datos: `km ${conComa((largo - falta) / 1000)} de ${conComa(largo / 1000)}`, queda: `quedan ${conComa(falta / 1000)} km, +${conComa(sube, 0)} m`,
+        };
+      }
+    }
+    if (!libre) return { clave: recorrido, inicio: 0, largo: recorrido.largo, hecho: m / recorrido.largo, hacia: hacia(recorrido, m), datos: `km ${conComa(m / 1000)} de ${conComa(recorrido.largo / 1000)}` };
     const clave = libre.camino.tramo(m);
     const { inicio, largo, opcion } = clave;
-    return { clave, inicio, largo, hacia: `hacia ${opcion.destino}`, datos: `quedan ${conComa((inicio + largo - Math.max(m, inicio)) / 1000)} km` };
+    return { clave, inicio, largo, hecho: Math.max(0, (m - inicio) / largo), hacia: `hacia ${opcion.destino}`, datos: `quedan ${conComa((inicio + largo - Math.max(m, inicio)) / 1000)} km` };
   }
 
-  #dibujarPerfil({ clave, inicio, largo }) {
+  #dibujarPerfil({ clave, inicio, largo, rampas: cuestas = [] }) {
     if (this.#perfil === clave) return;
     this.#perfil = clave;
     const { recorrido } = this.elegida;
+    $('ruta').classList.toggle('subida', cuestas.length > 0);
+    $('ruta-rampas').replaceChildren(...cuestas.map((rampa) => {
+      const trazo = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      trazo.setAttribute('d', trazoDe(rampa));
+      trazo.setAttribute('fill', rampa.fondo);
+      return trazo;
+    }));
+    $('ruta-porcentajes').replaceChildren(...cuestas.map(({ pendiente, letra }) => {
+      const numero = document.createElement('span');
+      numero.textContent = conComa(pendiente, 0);
+      numero.style.color = letra;
+      return numero;
+    }));
+    if (cuestas.length) return;
     $('ruta-monte').setAttribute('d', silueta({ largo, punto: (m) => recorrido.punto(inicio + m) }));
   }
 
@@ -292,8 +322,9 @@ export class Ruta {
     const p = recorrido.punto(m);
     const tramo = this.#tramo(m);
     this.#dibujarPerfil(tramo);
-    $('ruta-hecho').style.width = `${Math.max(0, (m - tramo.inicio) / tramo.largo) * 100}%`;
+    $('ruta-hecho').style.width = `${tramo.hecho * 100}%`;
     escribir('ruta-datos', tramo.datos);
+    escribir('ruta-queda', tramo.queda ?? '');
     escribir('ruta-altura', conComa(p.y, 0));
     escribir('ruta-hacia', tramo.hacia);
     for (const id of ['ruta-pendiente', 'ruta-cuesta']) escribir(id, conComa(p.pendiente));

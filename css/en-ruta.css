@@ -19,6 +19,12 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #ruta-desde:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
 #ruta svg { position: static; display: block; width: 100%; height: clamp(60px, 11vh, 110px); }
 #ruta-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+/* Subiendo un puerto, el dibujo es el suyo: cada rampa, del color de lo que pica */
+#ruta-rampas path { stroke: var(--tinta); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#ruta.subida #ruta-monte, #ruta.subida h2, #ruta.subida #ruta-a-que-altura { display: none; }
+#ruta-queda:not(:empty)::before { content: " · "; }
+#ruta-porcentajes { position: absolute; inset: auto 0 1px; display: flex; pointer-events: none; }
+#ruta-porcentajes span { flex: 1 1 0; min-width: 0; text-align: center; font-size: clamp(.68rem, 1.1vw, 1rem); font-weight: 800; line-height: 1.15; }
 #ruta-hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
 #ruta-ahora { display: flex; gap: 6px 36px; font-size: 1.3rem; }
 #ruta-ahora small { display: block; font-size: 1.15rem; font-weight: 700; }
@@ -46,6 +52,7 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 .en-ruta #ruta .cabecera { font-size: 1rem; }
 .en-ruta #ruta .cabecera button, .en-ruta #ruta .botones, .en-ruta #ruta-ahora, .en-ruta #ruta-pega { display: none; }
 .en-ruta #ruta svg { height: 46px; }
+.en-ruta #ruta.subida svg { height: 74px; }
 .en-ruta #ruta p { font-size: 1.05rem; }
 .velodromo:not(.en-ruta) #cruce { display: none; }
 .en-ruta #cruce {
@@ -87,6 +94,11 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #ruta :is(#ruta-hacia, #ruta-datos) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .en-ruta #ruta-hacia { font-size: .9rem; }
   .en-ruta #ruta svg { height: 16px; }
+  .en-ruta #ruta.subida svg { height: 30px; }
+  .en-ruta #ruta-porcentajes { display: none; }
+  /* Lo que falta para la cima, en su propio renglón */
+  .en-ruta #ruta.subida #ruta-queda { display: block; }
+  .en-ruta #ruta.subida #ruta-queda::before { content: none; }
   .en-ruta main:has(#cruce:not([hidden])) #ruta .perfil { display: none; }
   /* Las salidas: la flecha, el nombre y, en pequeño, lo que viene después. A cuánto está ya lo dice la ficha de arriba */
   .en-ruta #cruce { margin-top: 5px; padding: 0; background: none; border: 0; box-shadow: none; }

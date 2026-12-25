@@ -1,6 +1,7 @@
 // Los puertos de una carretera, en los dos sentidos: dónde está el pie y dónde la cima. Solo números.
-// La ficha dice en «sitios» cómo se llama cada alto y más o menos dónde está: la cima es lo más alto que haya por allí.
-// El pie, el que diga la ficha o, si no lo dice, donde empieza la cuesta de verdad.
+// La ficha dice en «sitios» cómo se llama cada alto y más o menos dónde está: la cima es lo más alto que haya por allí,
+// salvo que diga en «altos» ([puerto, metro]) dónde se corona de verdad.
+// El pie, el que diga la ficha, en «pies» ([puerto, metro, vuelve]) o en «sitios», o, si no lo dice, donde empieza la cuesta de verdad.
 import { COGER } from './recorrido.js';
 
 const CIMAS = /^(Alto|Collada|Mirador|Puerto|El Infanzón|El Pedroso|Lago Ercina)/;
@@ -55,6 +56,7 @@ function dondeEmpina(via, cima, bajo, hacia) {
 
 /**
  * Los puertos de esa carretera: [{ nombre, vuelve, pie, cima, largo, desnivel, lado }].
+ * desnivel es hasta lo más alto, aunque se corone algo después.
  * pie y cima son metros de la carretera; con «vuelve» se sube hacia atrás, así que el pie es el mayor.
  * lado es dónde queda el pie visto desde la cima, en metros [al este, al sur]: dice por qué vertiente se sube, también
  * si la misma carretera sale en otra ficha.
@@ -66,15 +68,19 @@ export function puertosDe(via) {
   const lista = [];
   for (const [nombre, s] of sitios.filter(([n]) => CIMAS.test(n))) {
     for (const vuelve of [false, true]) {
-      const cima = cimaDe(via, indice(s));
-      const bajo = masAbajo(via, cima, vuelve ? -1 : 1);
-      let pie = dondeEmpina(via, cima, bajo, vuelve ? -1 : 1);
+      const alto = cimaDe(via, indice(s));
+      const bajo = masAbajo(via, alto, vuelve ? -1 : 1);
+      const dicha = via.ficha.altos?.find(([n]) => n === nombre);
+      const cima = dicha ? indice(dicha[1]) : alto;
+      let pie = dondeEmpina(via, alto, bajo, vuelve ? -1 : 1);
       if (pie === null) continue;
       if (!vuelve) {
-        const escritos = sitios.filter(([n, m]) => PIES.test(n) && !CIMAS.test(n) && indice(m) >= bajo && indice(m) < cima).map(([, m]) => indice(m));
+        const escritos = sitios.filter(([n, m]) => PIES.test(n) && !CIMAS.test(n) && indice(m) >= bajo && indice(m) < alto).map(([, m]) => indice(m));
         if (escritos.length) pie = escritos.reduce((a, b) => (Math.abs(b - pie) < Math.abs(a - pie) ? b : a));
       }
-      const desnivel = y[cima] - y[pie];
+      const puesto = via.ficha.pies?.find(([n, , v]) => n === nombre && v === vuelve);
+      if (puesto) pie = indice(puesto[1]);
+      const desnivel = Math.max(y[cima], y[alto]) - y[pie];
       if (desnivel < MINIMO) continue;
       const [a, b] = [pie * via.paso, fueraDeRotonda(via, cima * via.paso, vuelve)];
       lista.push({

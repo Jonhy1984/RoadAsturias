@@ -151,6 +151,16 @@ class Bicho {
     this.#queda = this.azar() * 3;
   }
 
+  /** Al lado de quien lo lleva: va por donde le digan, al paso que le digan. */
+  seguir(dt, { x, z, rumbo, ritmo }) {
+    Object.assign(this, { x, z, ritmo });
+    this.reloj += dt;
+    this.rumbo += derecho(rumbo - this.rumbo) * Math.min(1, dt * 5);
+    this.paso += (ritmo * dt) / (this.especie.cadera * 1.1 * this.talla);
+    this.baja += (0.12 - this.baja) * Math.min(1, dt * 2);
+    this.mira += (0.35 * Math.sin(this.reloj * 0.6) - this.mira) * Math.min(1, dt * 3);
+  }
+
   mover(dt, ciclista) {
     const { especie, azar } = this;
     this.reloj += dt;
@@ -231,13 +241,13 @@ export class Manada {
     this.#crias?.soltar({ x: x + 0.7, z: z + 0.7, van: van - 1 });
   }
 
-  /** @param suelo(x, z) a qué altura está el prau */
-  mover(dt, ciclista, suelo) {
+  /** @param suelo(x, z) a qué altura está el prau; guia, si va al lado de alguien, { x, z, rumbo, ritmo } */
+  mover(dt, ciclista, suelo, guia) {
     const { especie } = this;
     const { cuerpo, cabeza, cara, rabo, pata } = this.#mallas;
     this.#bichos.forEach((b, i) => {
       if (!b.esta) return;
-      b.mover(dt, ciclista);
+      if (guia) b.seguir(dt, guia); else b.mover(dt, ciclista);
       const { talla, reloj } = b;
       // El cuerpo se inclina con el prau
       const [sx, cz] = [Math.sin(b.rumbo), Math.cos(b.rumbo)];

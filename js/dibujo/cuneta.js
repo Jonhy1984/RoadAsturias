@@ -21,6 +21,11 @@ const POSES = {
     const cerca = Math.max(0, Math.sin(t * 1.7));
     return { manos: [V(0.27, 0.98, 0.02), V(-0.06 - 0.1 * (1 - cerca), 1.24 + 0.17 * cerca, 0.36 - 0.1 * cerca)], espalda: 0.02, cabeza: 0.1, giro: 0 };
   },
+  // Mira el reloj, y de vez en cuando te hace señas de que vengas
+  espera: (t) => {
+    const llama = Math.min(1, Math.max(0, Math.sin(t * 0.9) * 3));
+    return { manos: [V(0.04, 1.2, 0.34), V(-0.27 - 0.1 * llama, 0.98 + (0.68 + 0.12 * Math.sin(t * 9)) * llama, 0.02 + 0.22 * llama)], espalda: 0.03, cabeza: 0.42 * (1 - llama), giro: 0.12 * (1 - llama) };
+  },
   foto: (t) => ({ manos: [V(0.1, 1.42, 0.3), V(-0.07, 1.42, 0.3)], espalda: 0.12 + 0.03 * Math.sin(t), cabeza: 0.02, giro: 0 }),
 };
 

@@ -2,6 +2,7 @@
 // Añadir uno es añadir su ficha aquí y sus frases en frases.js.
 //
 // papel: a qué viene. «pro» te adelanta como un tiro, «gallo» te pasa sin despeinarse, «globero» va más despacio que tú,
+//   «casa» es la otra persona de la casa, que te espera en la «cita» de la carretera (cita.js),
 //   «vecino» es Gallo y «famoso», los que se aparecen de tarde en tarde: los dos se te ponen al lado (visitas.js),
 //   «grupeta» rueda un rato contigo con los de su «grupo», «tandem» va en pareja y «parado» está en la cuneta, en su «pose».
 // maillot: [fondo, segundo color, dibujo de maillots.js, letrero de la espalda]. manga, casco, bici y pelo son colores.
@@ -145,4 +146,10 @@ const FAMOSOS = [
 
 const EL_VECINO = { nombre: 'Gallo', papel: 'vecino', maillot: ['#d4af37', '#7a1f3d', 'pico', 'EL MEJOR'], manga: '#7a1f3d', casco: '#d4af37', bici: '#d4af37', cuerpo: [1.12, 1.2], lleva: ['medallas', 'copa'] };
 
-export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA, EL_VECINO, ...FAMOSOS].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], sin: [], ...p }));
+// Quien comparte casa contigo, uno por muñeco. En la viñeta sale el nombre de su perfil, no este
+const EN_CASA = [
+  { nombre: 'De casa, 1', papel: 'casa', muneco: 1, pose: 'espera', maillot: ['#20252e', '#3f8fd0', 'gotas', ''], manga: '#20252e', casco: '#20252e', bici: '#20252e', lleva: ['barba'] },
+  { nombre: 'De casa, 2', papel: 'casa', muneco: 2, pose: 'espera', maillot: ['#f2529f', '#7a3ab8', 'pico', ''], manga: '#7a3ab8', casco: '#f2529f', bici: '#fbf8f2', pelo: '#1c1719', lleva: ['coleta'] },
+];
+
+export const PERSONAJES = [...PROS.map((p) => ({ papel: 'pro', ...p })), ...DE_CASA, EL_VECINO, ...FAMOSOS, ...EN_CASA].map((p) => ({ cuerpo: [1, 1], talla: 1, pelo: CASTANO, casco: BLANCO, lleva: [], sin: [], ...p }));
