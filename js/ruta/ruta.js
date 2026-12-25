@@ -303,7 +303,7 @@ export class Ruta {
       : estado !== 'en marcha' ? 'En pausa: el rodillo está suelto.'
         : !dureza ? 'En el rodillo manda el entreno. La cuesta solo cambia la velocidad.'
           : dureza.estado === 'esperando' ? 'Dale a los pedales. La cuesta entra poco a poco.'
-            : p.pendiente > LIMITE.max ? `El rodillo no sube más: se queda en el ${LIMITE.max} %.` : '';
+            : dureza.topada ? `El rodillo no sube más: se queda en el ${LIMITE.max} %.` : '';
     escribir('ruta-pista', pista);
   }
 }

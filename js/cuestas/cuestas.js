@@ -61,7 +61,7 @@ export class Cuestas {
     this.#ultimo = ahora;
     const tramo = tramoEn(metros);
     if (this.#medida && this.#medida.tramo !== tramo) this.#cerrarMedida();
-    if (!tramo || !enMarcha || this.dureza.actual !== tramo.pendiente || this.dureza.estado !== 'normal') return;
+    if (!tramo || !enMarcha || !this.dureza.asentada || this.dureza.estado !== 'normal') return;
     this.#medida ??= { tramo, sumas: {} };
     for (const [clave, valor] of Object.entries({ vatios, cadencia, velocidad: velocidad * 3.6, velocidadRodillo })) {
       if (valor === undefined) continue;

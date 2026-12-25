@@ -6,6 +6,7 @@ export const LIMITE = { min: -10, max: 16 };
 
 const SUBIDA = 1; // puntos por segundo: una rampa del 8 % se nota entera a los 8 segundos
 const BAJADA = 2;
+const CAMBIO = 3; // recién cambiada la marcha virtual, en los dos sentidos: hay que notarla, pero sin golpe
 const PARADO = 3000;
 const PEDALEA = 1000;
 const SALTO_MAXIMO = 1000; // si el PC se atasca, que la dureza no pegue un salto al volver
@@ -16,29 +17,38 @@ export class Dureza {
   /** esperando: suelto hasta que se pedalee. normal: a por la pendiente. */
   estado = 'esperando';
   actual = 0; // la pendiente que lleva puesta el rodillo
+  asentada = false; // ya lleva puesta la que toca
+  topada = false; // tocaría más de lo que admite el rodillo
   #ultimo = null;
+  #entrando = true; // viene de estar suelto y aún no ha llegado: aquí no hay prisas que valgan
   #desde = {};
 
   /** Quita la cuesta de golpe. Una bajada se queda, que ya va suelta. Para volver hay que pedalear, y sube poco a poco. */
   soltar() {
     this.estado = 'esperando';
+    this.#entrando = true;
+    this.asentada = false;
     this.actual = Math.min(0, this.actual);
     this.#desde = {};
   }
 
   /**
    * Un paso más. Devuelve la pendiente que hay que pedirle al rodillo.
-   * lectura: { enMarcha, pendiente, vatios, cadencia }. Los datos que no lleguen, undefined.
+   * lectura: { enMarcha, pendiente, vatios, cadencia, prisa? }. Los datos que no lleguen, undefined.
    */
-  paso(ahora, { enMarcha, pendiente = 0, vatios, cadencia }) {
+  paso(ahora, { enMarcha, pendiente = 0, vatios, cadencia, prisa = false }) {
     const segundos = this.#ultimo === null ? 0 : acotar(ahora - this.#ultimo, 0, SALTO_MAXIMO) / 1000;
     this.#ultimo = ahora;
+    this.topada = pendiente > LIMITE.max;
     if (!enMarcha) this.soltar();
     else {
       this.#mirarPiernas(ahora, vatios, cadencia);
       if (this.estado === 'normal') {
         const meta = acotar(pendiente, LIMITE.min, LIMITE.max);
-        this.actual = acotar(meta, this.actual - BAJADA * segundos, this.actual + SUBIDA * segundos);
+        const [baja, sube] = prisa && !this.#entrando ? [CAMBIO, CAMBIO] : [BAJADA, SUBIDA];
+        this.actual = acotar(meta, this.actual - baja * segundos, this.actual + sube * segundos);
+        this.asentada = this.actual === meta;
+        if (this.asentada) this.#entrando = false;
       }
     }
     return Math.round(this.actual * 10) / 10 + 0;
