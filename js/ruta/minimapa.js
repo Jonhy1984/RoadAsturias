@@ -1,25 +1,31 @@
 // Lo que enseña el minimapa: el camino de alrededor, la rotonda que viene y adónde lleva cada salida. Solo cuentas, sin pantalla.
 // Todo en metros desde donde se está, con x al este y z al sur.
 import { rotondaEn } from '../mundo/camino.js';
+import { girar, giroDelSalto, seSalta } from '../mundo/salto.js';
 
 /** De aquí para allá se enseñan las salidas. Es también cuando se pregunta rodando libre. */
 export const CERCA = 2000;
 
 const alOrigen = { corrida: { x: 0, y: 0, z: 0 } };
 
-/** Los puntos del camino en esos metros, que van en orden desde «m». En los túneles la carretera salta a otro sitio: ahí se cose, como si siguiera recta. */
+/**
+ * Los puntos del camino en esos metros, que van en orden desde «m»: [x, z, giro]. En los túneles la carretera salta a otro sitio y mira hacia
+ * otro lado: ahí se cose recta, y lo que viene detrás sale girado. «giro» es lo girado en ese punto.
+ */
 function andar(recorrido, m, metros) {
   let antes = recorrido.punto(m);
-  let [x, z, ultimo] = [0, 0, m];
+  let [x, z, ultimo, giro] = [0, 0, m, 0];
   return metros.map((cual) => {
     const p = recorrido.punto(cual);
-    const [dx, dz, tramo] = [p.x - antes.x, p.z - antes.z, cual - ultimo];
-    const salta = Math.hypot(dx, dz) > Math.abs(tramo) * 1.5 + 5;
-    x += salta ? Math.sin(antes.rumbo) * tramo : dx;
-    z += salta ? Math.cos(antes.rumbo) * tramo : dz;
+    const tramo = cual - ultimo;
+    const salta = seSalta(antes, p, tramo);
+    const [dx, dz] = girar(salta ? [Math.sin(antes.rumbo) * tramo, Math.cos(antes.rumbo) * tramo] : [p.x - antes.x, p.z - antes.z], giro);
+    x += dx;
+    z += dz;
+    if (salta) giro -= giroDelSalto(antes, p);
     antes = p;
     ultimo = cual;
-    return [x, z];
+    return [x, z, giro];
   });
 }
 
@@ -33,11 +39,12 @@ export function trazar(recorrido, m, { atras, delante, paso }) {
   return { hecho: [[0, 0], ...andar(recorrido, m, a)], queda: [[0, 0], ...andar(recorrido, m, b)] };
 }
 
-/** Dónde cae la rotonda, vista desde el ciclista. */
+/** Dónde cae la rotonda, vista desde el ciclista, y lo girado que se ve todo allí: [x, z, giro]. */
 export function situar(recorrido, m, { entra, centro }) {
   const pasos = Math.max(1, Math.ceil(Math.abs(entra - m) / 20));
-  const [x, z] = andar(recorrido, m, Array.from({ length: pasos }, (_, i) => m + ((entra - m) * (i + 1)) / pasos)).at(-1);
-  return [x + centro[0], z + centro[1]];
+  const [x, z, giro] = andar(recorrido, m, Array.from({ length: pasos }, (_, i) => m + ((entra - m) * (i + 1)) / pasos)).at(-1);
+  const [dx, dz] = girar(centro, giro);
+  return [x + dx, z + dz, giro];
 }
 
 const salidaDe = ({ camino, vuelve }) => ({ angulo: camino.angulos[vuelve ? 1 : 0], punta: camino.puntas?.[vuelve ? 1 : 0] });

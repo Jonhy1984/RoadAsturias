@@ -1,5 +1,6 @@
 // Quién anda por la carretera contigo: cuándo sale cada uno, por dónde va, cuándo habla y cuánto aire te quita. Solo cuentas, sin pantalla.
 // Cada uno va a su ritmo comparado con el tuyo, así que hay a quien pasar y quien te pase tanto a 8 por hora como a 50.
+import { vistoDesde } from '../mundo/salto.js';
 import { loQueDura } from '../ruta/vineta.js';
 import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, REGALOS, RESPUESTAS } from './frases.js';
 import { Gallo } from './gallo.js';
@@ -449,7 +450,8 @@ export class Compania {
   // ---------- Para el dibujo ----------
 
   /** Dónde está cada uno y en qué postura. @param seVe(metro) si ese metro del recorrido está en la carretera que se ve */
-  colocados(dt, rodado, recorrido, seVe = () => true) {
+  colocados(dt, rodado, camino, seVe = () => true) {
+    const recorrido = vistoDesde(camino, rodado);
     const lista = [];
     for (const uno of this.gente) {
       const m = rodado + uno.delante;

@@ -1,4 +1,5 @@
 // Pinta el minimapa: lo de delante, arriba. Se acerca solo al llegar a una rotonda.
+import { girar, giroDelSalto, seSalta } from '../mundo/salto.js';
 import { aCuanto } from '../ruta/cruce.js';
 import { CERCA, Guia, situar, trazar } from '../ruta/minimapa.js';
 
@@ -18,7 +19,7 @@ export class Minimapa {
   #sitio;
   #sigue;
   #espera = 0;
-  #antes = null; // metro del último dibujo
+  #antes = null; // { m, p }: metro y sitio del último dibujo
   #tramo = NORMAL;
   #rumbo = 0;
 
@@ -67,8 +68,10 @@ export class Minimapa {
       const cabe = Math.max(delante, (Math.abs(lado) * alto * SUBE) / (ancho * 0.32), CORTO);
       tramo = falta < 1000 ? cabe : Math.max(cabe, tramo);
     }
-    const seguido = this.#antes !== null && Math.abs(m - this.#antes) < 100;
-    this.#antes = m;
+    const seguido = this.#antes !== null && Math.abs(m - this.#antes.m) < 100;
+    // Al pasar de un túnel atajo al otro gira todo a la vez, y no se tiene que notar
+    if (seguido && seSalta(this.#antes.p, p, m - this.#antes.m)) this.#rumbo += giroDelSalto(this.#antes.p, p);
+    this.#antes = { m, p };
     this.#tramo = seguido ? this.#tramo * (tramo / this.#tramo) ** (1 - Math.exp(-dt * 1.6)) : tramo;
     this.#rumbo = seguido ? this.#rumbo + derecho(rumbo - this.#rumbo) * (1 - Math.exp(-dt * 2.5)) : rumbo;
 
@@ -94,8 +97,9 @@ export class Minimapa {
       c.salidas.forEach((salida, i) => {
         if (!salida.punta) return;
         const { angulo } = salida;
-        const puntos = [[medio[0] + Math.cos(angulo) * c.radio, medio[1] + Math.sin(angulo) * c.radio]];
-        for (let k = 0; k < salida.punta.length; k += 2) puntos.push([medio[0] + salida.punta[k], medio[1] + salida.punta[k + 1]]);
+        const desdeElMedio = [[Math.cos(angulo) * c.radio, Math.sin(angulo) * c.radio]];
+        for (let k = 0; k < salida.punta.length; k += 2) desdeElMedio.push([salida.punta[k], salida.punta[k + 1]]);
+        const puntos = desdeElMedio.map((q) => { const [x, z] = girar(q, medio[2]); return [medio[0] + x, medio[1] + z]; });
         const vistos = puntos.map(ver);
         const marcada = c === viene && i === c.sigue;
         aro.salidas.push({ ...salida, vistos, marcada });
@@ -112,7 +116,7 @@ export class Minimapa {
       this.#aro(medio, radio, PAPEL, 5);
       if (c !== viene) continue;
       if (radio < 12) this.#aro(medio, radio, AMARILLO, 5);
-      else if (elige) this.#porElAro(c, medio, radio, ver);
+      else if (elige) this.#porElAro(c, medio, radio, (q) => ver(girar(q, centro[2])));
       else this.#linea(queda.map(ver), AMARILLO, 7);
     }
 
