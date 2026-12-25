@@ -33,7 +33,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.42</span>
+    <span id="version">Versión 0.43</span>
   </div>
 </section>
 
@@ -188,6 +188,13 @@
     <p id="ruta-pista" role="status"></p>
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
+  </section>
+  <!-- A pantalla completa, el perfil de la etapa abajo: arriba solo queda el puerto que se esté subiendo -->
+  <section id="etapa" class="solo-ruta" aria-label="Perfil de la etapa">
+    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="etapa-monte"/></svg>
+    <div id="etapa-hecho"></div>
+    <p><b id="etapa-hacia"></b> · <span id="etapa-datos"></span> · altura <span id="etapa-altura"></span> m</p>
+    <p id="etapa-pista" role="status"></p>
   </section>
   <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
     <p id="fantasma-puerto"></p>

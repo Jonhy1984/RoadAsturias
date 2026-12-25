@@ -156,6 +156,32 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   #minimapa { width: 120px; }
 }
 
+/* ---------- El perfil de la etapa, abajo ---------- */
+#etapa { display: none; }
+/* En el móvil no: ahí abajo van los botones y el minimapa */
+@media (min-width: 761px) and (min-height: 501px) {
+  .en-ruta.perfil-abajo { --franja: clamp(88px, 15vh, 130px); }
+  /* Las columnas de los números; en las otras dos van Pausar y Parar, que no los tapa nada */
+  .en-ruta.perfil-abajo #etapa {
+    grid-area: 5 / 1 / 7 / 4; place-self: end stretch; position: relative; display: block; height: var(--franja); margin: 0 0 -12px -14px; overflow: hidden;
+    background: rgb(255 253 246 / .5); border: solid rgb(23 50 77 / .75); border-width: 3px 3px 0 0; border-radius: 0 18px 0 0; pointer-events: none;
+  }
+  #etapa svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 70%; opacity: .72; }
+  #etapa-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+  #etapa-hecho { position: absolute; inset: 0 auto 0 0; background: rgb(255 253 246 / .4); box-shadow: 4px 0 0 var(--tinta); }
+  #etapa p { position: relative; margin: 0; padding: 4px 16px 0; font-size: 1.02rem; line-height: 1.2; text-align: right; text-shadow: 0 0 4px #fffdf6, 0 0 8px #fffdf6; }
+  #etapa #etapa-pista { font-weight: 700; }
+  /* Arriba solo queda el puerto, mientras se sube */
+  .en-ruta.perfil-abajo #ruta:not(.subida), .en-ruta.perfil-abajo main:has(#ruta.subida) #etapa-pista { display: none; }
+  .en-ruta.perfil-abajo main:not(:has(#ruta.subida)) #cruce { margin-top: 10px; }
+  .en-ruta main:has(#ruta.subida) #cruce { margin-top: 134px; }
+  /* Lo que iba en ese hueco, justo encima */
+  .en-ruta.perfil-abajo :is(#simulado, .intensidad) { grid-area: 5 / 1 / 6 / 4; margin-bottom: calc(var(--franja) - 56px); }
+  .en-ruta.perfil-abajo #simulado { place-self: end start; }
+  .en-ruta.perfil-abajo .intensidad { place-self: end; }
+  .en-ruta.perfil-abajo #impedimento { margin-bottom: calc(var(--franja) - 56px); }
+}
+
 /* ---------- El fantasma de los puertos ---------- */
 #fantasma-cual { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; }
 #fantasma-cual select { min-height: 44px; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
@@ -174,6 +200,7 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 }
 @media (max-width: 1100px) and (min-height: 501px) {
   .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
+  .en-ruta.perfil-abajo #fantasma { margin-bottom: calc(var(--franja) + 4px); }
 }
 @media (max-width: 760px) {
   /* En el móvil, debajo de la ficha de la ruta */

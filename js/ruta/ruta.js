@@ -29,6 +29,7 @@ export class Ruta {
   #medida = null; // el kilómetro que se está midiendo, para el informe
   #ultimo = 0;
   #perfil = null; // de qué es el perfil que está dibujado
+  #etapaDibujada = null; // y el de abajo, a pantalla completa
   /** Uno mismo otro día, en los puertos. */
   fantasma;
   #cartel = new CartelFantasma();
@@ -261,9 +262,9 @@ export class Ruta {
     $('ruta-desde').value = '0';
   }
 
-  /** De qué va el dibujo del perfil: el puerto que se está subiendo, la ruta entera o, rodando libre, el tramo hasta la próxima rotonda. */
+  /** De qué va el dibujo del perfil: el puerto que se está subiendo o, si no, la etapa. */
   #tramo(m) {
-    const { libre, recorrido } = this.elegida;
+    const { recorrido } = this.elegida;
     if (this.#rodando) {
       const p = recorrido.punto(m);
       const via = this.#via(m);
@@ -278,6 +279,12 @@ export class Ruta {
         };
       }
     }
+    return this.#etapa(m);
+  }
+
+  /** La ruta entera o, rodando libre, el tramo hasta la próxima rotonda. */
+  #etapa(m) {
+    const { libre, recorrido } = this.elegida;
     if (!libre) return { clave: recorrido, inicio: 0, largo: recorrido.largo, hecho: m / recorrido.largo, hacia: hacia(recorrido, m), datos: `km ${conComa(m / 1000)} de ${conComa(recorrido.largo / 1000)}` };
     const clave = libre.camino.tramo(m);
     const { inicio, largo, opcion } = clave;
@@ -305,6 +312,20 @@ export class Ruta {
     $('ruta-monte').setAttribute('d', silueta({ largo, punto: (m) => recorrido.punto(inicio + m) }));
   }
 
+  /** La franja de abajo: siempre la etapa, aunque arriba esté el puerto. */
+  #pintarEtapa(m, altura) {
+    const { clave, inicio, largo, hecho, hacia: destino, datos } = this.#etapa(m);
+    if (this.#etapaDibujada !== clave) {
+      this.#etapaDibujada = clave;
+      const { recorrido } = this.elegida;
+      $('etapa-monte').setAttribute('d', silueta({ largo, punto: (q) => recorrido.punto(inicio + q) }));
+    }
+    $('etapa-hecho').style.width = `${hecho * 100}%`;
+    escribir('etapa-hacia', destino);
+    escribir('etapa-datos', datos);
+    escribir('etapa-altura', altura);
+  }
+
   /** datos: { estado, libre, metros, velocidad } */
   pintar({ estado, libre, metros, velocidad }) {
     const { elegida } = this;
@@ -326,6 +347,7 @@ export class Ruta {
     escribir('ruta-datos', tramo.datos);
     escribir('ruta-queda', tramo.queda ?? '');
     escribir('ruta-altura', conComa(p.y, 0));
+    this.#pintarEtapa(m, conComa(p.y, 0));
     escribir('ruta-hacia', tramo.hacia);
     for (const id of ['ruta-pendiente', 'ruta-cuesta']) escribir(id, conComa(p.pendiente));
     escribir('ruta-velocidad', conComa(rodando ? velocidad * 3.6 : 0, 0));
@@ -336,5 +358,6 @@ export class Ruta {
           : dureza.estado === 'esperando' ? 'Dale a los pedales. La cuesta entra poco a poco.'
             : dureza.topada ? `El rodillo no sube más: se queda en el ${LIMITE.max} %.` : '';
     escribir('ruta-pista', pista);
+    escribir('etapa-pista', pista);
   }
 }

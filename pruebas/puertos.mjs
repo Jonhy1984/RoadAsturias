@@ -48,12 +48,20 @@ try {
   assert.ok(altos.every((y, i) => !i || Math.abs(y - altos[i - 1]) < 3), 'el perfil da un salto');
   paso('El perfil de la etapa sube y baja sin escalones');
 
+  /** Si se ven el cuadro de arriba y la franja de abajo, y si la franja tapa Pausar o Parar. */
+  const cuadros = () => p.evaluate(() => {
+    const [cuadro, franja, ...botones] = ['ruta', 'etapa', 'pausar', 'parar'].map((id) => document.getElementById(id));
+    const { right, top } = franja.getBoundingClientRect();
+    return [cuadro.checkVisibility(), franja.checkVisibility(), botones.some((b) => { const c = b.getBoundingClientRect(); return c.left < right && c.bottom > top; })];
+  });
   await p.click('#ir-carretera');
   await p.waitForSelector('body.en-ruta');
   await p.click('#empezar');
   await espera('tiempo', '00:0[1-9]');
   await foto('perfil');
   assert.equal(await p.locator('#ruta.subida').count(), 0);
+  assert.deepEqual(await cuadros(), [false, true, false]);
+  assert.match(await p.textContent('#etapa-datos'), /^km 0,\d de 47,5$/);
   await saltar(4520);
   await p.waitForTimeout(2500);
   await foto('pie');
@@ -63,6 +71,8 @@ try {
   assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,4$/);
   assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
   assert.equal(await p.locator('#ruta-rampas path').count(), await p.locator('#ruta-porcentajes span').count());
+  assert.match(await p.textContent('#etapa-datos'), /^km 6,\d de 47,5$/);
+  assert.deepEqual(await cuadros(), [true, true, false]);
   await p.waitForTimeout(1500);
   await foto('subida');
   if (capturas) {
@@ -78,6 +88,8 @@ try {
   // Alguien a la izquierda, visto desde los ojos
   for (let i = 0; i < 3; i += 1) await p.click('#camara-carretera');
   await espera('camara-carretera', 'en tus ojos');
+  assert.deepEqual(await cuadros(), [true, false, false]);
+  paso('El perfil de la etapa va abajo sin tapar los botones, y desde el manillar sigue arriba');
   const lados = await p.evaluate(async () => {
     const { vistaDePrueba } = await import('./js/en-ruta.js');
     const { rodada, ruta } = await import('./js/app.js');

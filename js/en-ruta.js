@@ -20,7 +20,7 @@ const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, 
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 const mapa = new Minimapa($('minimapa'));
-const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
+const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #etapa, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
 const memoria = new Memoria({ almacen: globalThis.localStorage });
 const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
 let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
@@ -193,6 +193,9 @@ function imagen(ahora) {
 
 const montando = (parte) => { $('ir-carretera').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; };
 
+/** El perfil de la etapa va abajo, menos desde el manillar, que taparía las manos: ahí sigue arriba. */
+function colocarPerfil() { document.body.classList.toggle('perfil-abajo', !vista.desdeElManillar); }
+
 async function entrar() {
   const inicio = () => ruta.sitio(rodada.metros);
   const { via, recorrido, corrida: suya } = aqui(inicio());
@@ -228,6 +231,7 @@ async function entrar() {
   abierta = true;
   ftp = leerFtp();
   document.body.classList.add('velodromo', 'en-ruta');
+  colocarPerfil();
   $('carretera').hidden = false;
   vista.medir(innerWidth, innerHeight);
   vista.saltar();
@@ -255,7 +259,10 @@ function salir() {
 $('ir-carretera').addEventListener('click', entrar);
 $('salir-carretera').addEventListener('click', salir);
 alIr(() => { if (abierta) salir(); });
-$('camara-carretera').addEventListener('click', () => { $('camara-carretera').lastElementChild.textContent = `Cámara: ${vista.cambiarCamara()}`; });
+$('camara-carretera').addEventListener('click', () => {
+  $('camara-carretera').lastElementChild.textContent = `Cámara: ${vista.cambiarCamara()}`;
+  colocarPerfil();
+});
 const pintarSonido = () => $('sonido').setAttribute('aria-pressed', !sirena.callada);
 $('sonido').addEventListener('click', () => { sirena.callar(!sirena.callada); pintarSonido(); });
 pintarSonido();

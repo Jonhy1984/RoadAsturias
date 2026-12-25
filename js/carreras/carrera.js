@@ -9,10 +9,11 @@ export const FTP_DE_EJEMPLO = 200;
 
 /**
  * Cómo de fuertes son los rivales, contado en FTP de quien corre. Números inventados y ajustados con carreras simuladas.
- * ritmo: a lo que va el pelotón entre esprints; flojo y fuerte: el FTP del peor y del mejor rival.
+ * ritmo: a lo que va el pelotón entre esprints; flojo y fuerte: el FTP del peor y del mejor rival;
+ * tirones: en la eliminación, el pelotón entero acelera antes de cada meta.
  */
 export const NIVELES = {
-  globero: { nombre: 'Globero', ritmo: 0.62, flojo: 0.42, fuerte: 0.76 },
+  globero: { nombre: 'Globero', ritmo: 0.62, flojo: 0.42, fuerte: 0.76, tirones: true },
   dominguero: { nombre: 'Dominguero', ritmo: 0.78, flojo: 0.56, fuerte: 0.95 },
   pro: { nombre: 'Pro', ritmo: 0.94, flojo: 0.7, fuerte: 1.15 },
 };
@@ -68,6 +69,7 @@ export class Carrera {
   cabeza = 0; // por dónde va el pelotón
   caza = 1.13; // cuánto aprietan si te escapas
   chispa = 1; // cuánto más que su FTP puede dar un rival fresco esprintando
+  recupera = RESERVA * 2; // y segundos de FTP que tarda en volver a estarlo
 
   /** @param quienes los números de los rivales que corren @param aguante la fuerza mínima de un rival, en partes del ritmo del nivel */
   constructor({ quienes, nivel = 'dominguero', ftp = FTP_DE_EJEMPLO, peso, azar = Math.random, aguante = 0 }) {
@@ -164,7 +166,7 @@ export class Carrera {
     const empuje = resistencia(c.velocidad, this.peso, 0, bici) + (this.peso + bici.peso) * entre(objetivo - c.velocidad, -1, 1.3);
     const tope = c.ftp * (1 + (c.esprinta ? this.chispa : 0.35) * c.reserva);
     c.vatios = entre((empuje * Math.max(c.velocidad, 1.5)) / bici.transmision, 0, tope);
-    c.reserva = entre(c.reserva - ((c.vatios / c.ftp - 1) * dt) / (c.vatios > c.ftp ? RESERVA : RESERVA * 2), 0, 1);
+    c.reserva = entre(c.reserva - ((c.vatios / c.ftp - 1) * dt) / (c.vatios > c.ftp ? RESERVA : this.recupera), 0, 1);
     const paso = avanzar({ velocidad: c.velocidad, segundos: dt, vatios: c.vatios, peso: this.peso, bici });
     c.velocidad = tapado ? Math.min(paso.velocidad, tapado.velocidad) : paso.velocidad;
     c.sitio += paso.metros;
