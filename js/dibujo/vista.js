@@ -3,7 +3,7 @@ import * as T from '../terceros/three.module.min.js';
 import { AMBIENTES, crearReflejos, iluminar, pintarCielo } from '../mundo/ambiente.js';
 import { crearAroRueda } from '../mundo/neon.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
-import { enMadera, junto, punto } from '../mundo/pista.js';
+import { apoyada, enMadera, junto, punto } from '../mundo/pista.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearCasco } from './ciclista.js';
 import { crearMuneco } from './munecos.js';
@@ -251,15 +251,16 @@ export class Vista {
     // Si no llega cadencia, se le pone una de paseo para que no ruede tieso
     const giros = cadencia ?? (vatios > 20 ? 85 : 0);
     const { grupo } = this.ciclista;
-    grupo.position.set(...enMadera(sitio, carril));
+    const { sitio: pisa, rumbo, cuesta } = apoyada(sitio, carril);
+    grupo.position.set(...pisa);
     // La inclinación que pide la curva a esa velocidad, sin despegarse mucho del peralte
     const justa = Math.atan((velocidad ** 2 * p.curvatura) / 9.81);
     const meta = Math.max(justa, p.peralte * 0.55 * Math.min(1, p.curvatura * 21));
     this.#inclinacion += (meta - this.#inclinacion) * Math.min(1, dt * 4);
-    grupo.rotation.set(0, p.rumbo, -this.#inclinacion);
+    grupo.rotation.set(-cuesta, rumbo, -this.#inclinacion);
 
     this.mancha.position.copy(grupo.position).y += 0.03;
-    this.mancha.rotation.set(0, p.rumbo, -p.peralte);
+    this.mancha.rotation.set(-cuesta, rumbo, -p.peralte);
 
     this.ciclista.mover(dt, {
       metros, cadencia: giros, vatios, dePie: this.#levantarse.mirar(dt, vatios, giros, ftp), giro: Math.min(1, p.curvatura * 21),
@@ -267,11 +268,11 @@ export class Vista {
     this.velodromo.mover(dt, grupo.position, Math.min(1, vatios / 400));
     this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
-    this.#colocarCamara(dt, sitio, p, carril);
+    this.#colocarCamara(dt, sitio, p, carril, cuesta);
     this.peloton?.mover(dt, rivales, this.ojo, this.camara === PRIMERA_PERSONA);
   }
 
-  #colocarCamara(dt, sitio, p, carril) {
+  #colocarCamara(dt, sitio, p, carril, cuesta) {
     const c = this.ciclista.grupo.position;
     let ojo;
     let mira;
@@ -292,7 +293,7 @@ export class Vista {
       const lejos = enMadera(sitio + 9, carril);
       const frente = [c.x + Math.sin(p.rumbo) * 9, c.y, c.z + Math.cos(p.rumbo) * 9];
       mira = frente.map((v, i) => T.MathUtils.lerp(v, lejos[i], 0.45));
-      mira[1] = ojo[1] - 2.4;
+      mira[1] = ojo[1] - 2.4 + Math.tan(cuesta) * 9;
     } else if (this.camara === 1) {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];

@@ -6,6 +6,8 @@ import { Pajara } from './pajara.js';
 import { Parada } from './parada.js';
 import { Sorpresas } from './sorpresas.js';
 
+const UNA_FRASE = 9; // segundos que hacen falta antes de un cruce para decir algo
+const UN_RATO = 26; // y para lo que hace él solo: comer, o que le mire la ambulancia
 const QUEJAS = [2, 14]; // segundos desde que le da la pájara hasta cada frase
 
 /** Pone cada frase para quien la dice o la oye: «sol{u|a}». */
@@ -46,15 +48,16 @@ export class Bromas {
   /**
    * @param datos {{ estado, corte, rodado, metros, velocidad, vatios, cadencia, pedaleado, ftp, muneco, recorrido, ocupado, acompanado }}
    *   y del esfuerzo, si se saben: conEntreno, fuerte, objetivo y cambia; y resultado, el del último puerto, tal como lo da el fantasma.
+   *   margen: segundos hasta un cruce, y 0 si se está en él: ahí no empieza nada (tranquilo.js);
    *   estado: el del cronómetro; acompanado: si lleva a alguien cerca; corte: si hay a la vista un aviso de que algo se ha perdido
    */
   avanzar(dt, datos) {
-    const { estado, corte, metros } = datos;
+    const { estado, corte, metros, margen = Infinity } = datos;
     const enMarcha = estado === 'en marcha' && !corte;
     const { parada, sorpresas, excesos, pajara, largo } = this;
     this.#muneco = datos.muneco;
     pajara.avanzar(dt, { ...datos, enMarcha });
-    this.#quejarse(dt);
+    if (margen > UNA_FRASE) this.#quejarse(dt);
     parada.avanzar(dt, { ...datos, coronado: Boolean(sorpresas.coronado && metros - sorpresas.coronado.metros < 300) });
     if (parada.escena) sorpresas.apearse();
     const { resultado = null } = datos;
@@ -66,7 +69,7 @@ export class Bromas {
     if (enMarcha) {
       excesos.avanzar(dt, { ...datos, liado: mareado || Object.keys(sorpresas.hay).length > 0 });
       sorpresas.avanzar(dt, { ...datos, mareado, liado: excesos.activo || Boolean(datos.acompanado) });
-      const libre = !mareado && !excesos.activo && !Object.keys(sorpresas.hay).length && !datos.fuerte && !datos.cambia;
+      const libre = !mareado && !excesos.activo && !Object.keys(sorpresas.hay).length && !datos.fuerte && !datos.cambia && margen > UN_RATO;
       const toca = largo.avanzar({ pedaleado: datos.pedaleado ?? 0, muneco: datos.muneco, libre });
       if (toca === 'ambulancia') sorpresas.auxilio();
       else if (toca) sorpresas.comer(toca);

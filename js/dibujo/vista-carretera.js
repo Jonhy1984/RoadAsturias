@@ -1,5 +1,6 @@
 // La ventana a la carretera: pinta el paisaje y al ciclista, y lleva las cámaras.
 import * as T from '../terceros/three.module.min.js';
+import { Motas, Velocidad } from './velocidad.js';
 import { VECINOS } from '../bromas/frases.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
@@ -16,6 +17,7 @@ import { crearMuneco } from './munecos.js';
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
 const BORDE = 54; // píxeles del borde al pico de su viñeta
+const DETRAS = { lejos: 4.95, alto: 2.05 }; // metros de la cámara de detrás, estando parado
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
 // por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
@@ -66,6 +68,8 @@ function tirar(grupo) {
 export class VistaCarretera {
   camara = 0;
   #levantarse = new Levantarse();
+  #velocidad = new Velocidad();
+  #motas = new Motas();
   #mira = new T.Vector3();
   #colocada = false;
   #antes = null; // { rodado, p }: por dónde iba en la imagen de antes
@@ -309,7 +313,7 @@ export class VistaCarretera {
     this.sol.shadow.normalBias = 0.03;
     this.reflejos = crearReflejos(this.pintor);
     this.ojo = new T.PerspectiveCamera(50, 1, 0.25, 65000);
-    this.escena.add(this.sol, this.sol.target);
+    this.escena.add(this.sol, this.sol.target, this.#motas.malla);
     this.#ponerCalidad(0);
   }
 
@@ -347,9 +351,17 @@ export class VistaCarretera {
     this.#abrirOjo();
   }
 
-  #abrirOjo() {
+  /** El campo de visión parado, en grados. */
+  get #campo() {
     const vertical = this.ojo.aspect < 1;
-    this.ojo.fov = this.#desdeDentro ? (vertical ? 84 : 74) : vertical ? 66 : 52;
+    if (this.#desdeDentro) return vertical ? 86 : 78;
+    return this.camara === 0 ? (vertical ? 68 : 56) : vertical ? 66 : 52;
+  }
+
+  #abrirOjo() {
+    // De lado, de frente y desde el dron no se abre: ahí lo que se mira es a él
+    const abre = this.#desdeDentro || (this.camara === 0 && !this.parada?.cuanto);
+    this.ojo.fov = abre ? this.#velocidad.campo(this.#campo, this.#desdeDentro) : this.#campo;
     this.ojo.updateProjectionMatrix();
   }
 
@@ -389,7 +401,12 @@ export class VistaCarretera {
     const c = new T.Vector3(p.x, p.y, p.z);
     this.sol.position.set(c.x + 34, c.y + 52, c.z + 26);
     this.sol.target.position.copy(c);
+    if (this.#colocada) this.#velocidad.mover(dt, velocidad);
+    else this.#velocidad.saltar(velocidad);
+    this.#abrirOjo();
     this.#colocar(dt, rodado, p, c);
+    this.paisaje.girarCarteles(this.recorrido, rodado);
+    this.#motas.mover(dt, p, velocidad, this.#velocidad.cuanto, this.ojo.position);
     this.paisaje.mover(dt, c, this.ojo.position, CALIDADES[this.calidad].alcance);
   }
 
@@ -401,7 +418,8 @@ export class VistaCarretera {
     let ojo;
     let mira;
     if (this.camara === 0) {
-      ojo = [c.x - dx * 5.4, c.y + 2.2 - cuesta * 5.4, c.z - dz * 5.4];
+      const [lejos, alto] = this.#velocidad.detras(DETRAS.lejos, DETRAS.alto, this.#campo);
+      ojo = [c.x - dx * lejos, c.y + alto - cuesta * lejos, c.z - dz * lejos];
       mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
     } else if (this.camara === 1) {
       // Con algo grande por la izquierda se mira desde la derecha

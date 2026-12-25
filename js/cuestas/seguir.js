@@ -11,7 +11,7 @@ export class Seguir {
   /**
    * datos: { rodillo (el aparato), enMarcha, pendiente (la de la carretera, en %), vatios, cadencia }. 
    * parte: cuánta cuesta se quiere notar, de 0 a 1. La velocidad cuenta siempre con la entera.
-   * Con cambio virtual, también { caja, peso, velocidadRodillo }.
+   * Con cambio virtual, también { caja, peso, velocidadRodillo, bici }, la bici de velocidad.js con la que se rueda.
    */
   paso(ahora, { rodillo, enMarcha, caja, parte = 1, ...lectura }) {
     const prisa = Boolean(caja?.recien(ahora));

@@ -1,6 +1,6 @@
 // Los puertos que se han subido enteros en una salida, y cómo sacar de ella el fantasma. Sin pantalla ni almacén.
 //
-// Subida: { puerto, lado, largo, pie, cima, tiempo }. Va en la ficha de la salida, en «subidas».
+// Subida: { puerto, lado, largo, pie, cima, tiempo, cuentas }. Va en la ficha de la salida, en «subidas».
 //   puerto es el nombre y lado, por qué vertiente: dónde queda el pie visto desde la cima, en metros [al este, al sur].
 //   largo son los metros de la subida. pie y cima, los metros rodados de la salida al pasar por cada uno, y tiempo,
 //   lo que costó, en milisegundos de cronómetro (sin pausas).
@@ -8,15 +8,16 @@ import { enFila, mismoNombre } from './modelo.js';
 
 const SUAVE = 3; // segundos a cada lado con los que se alisa: cada punto se apuntó en cualquier momento de su segundo
 
-/** Metros que puede moverse el pie visto desde la cima y seguir siendo la misma subida. */
-const HOLGURA = 1000;
-// Aquí la cima estaba mal puesta y se movió 268 metros. Lo cronometrado hasta la vieja no vale ni de marca ni de fantasma:
-// se descarta al leerlo, venga de este ordenador o de la copia de Drive, y la salida guardada no se toca
-const HOLGURAS = { 'Alto de la Madera': 100 };
+/**
+ * Con qué cuentas de velocidad se hizo una subida: va en «cuentas». Al cambiar las de velocidad.js o mover una cima, se sube el número,
+ * y lo cronometrado de antes deja de valer de marca y de fantasma: se descarta al leerlo, venga de este ordenador o de Drive.
+ * La salida guardada no se toca.
+ */
+export const CUENTAS = 2;
 
 /** Si es el mismo puerto por el mismo lado, aunque salga en dos carreteras distintas y no empiece en el mismo metro. */
 export const mismaSubida = (a, b) => a.puerto === b.puerto
-  && Math.hypot(a.lado[0] - b.lado[0], a.lado[1] - b.lado[1]) < (HOLGURAS[a.puerto] ?? HOLGURA) && Math.abs(a.largo - b.largo) < 0.2 * Math.max(a.largo, b.largo);
+  && Math.hypot(a.lado[0] - b.lado[0], a.lado[1] - b.lado[1]) < 1000 && Math.abs(a.largo - b.largo) < 0.2 * Math.max(a.largo, b.largo);
 
 /**
  * La subida contra la que se corre: { ficha, subida }, o null si no hay ninguna.
@@ -26,7 +27,7 @@ export const mismaSubida = (a, b) => a.puerto === b.puerto
 export function elegirSubida(fichas, puerto, { persona = null, simulada = false, cual = 'mejor' }) {
   const suyas = fichas
     .filter((f) => f.estado === 'terminada' && f.simulada === simulada && mismoNombre(f.persona, persona))
-    .flatMap((ficha) => (ficha.subidas ?? []).filter((s) => mismaSubida(s, puerto)).map((subida) => ({ ficha, subida })));
+    .flatMap((ficha) => (ficha.subidas ?? []).filter((s) => s.cuentas === CUENTAS && mismaSubida(s, puerto)).map((subida) => ({ ficha, subida })));
   const mejor = cual === 'ultima'
     ? (a, b) => b.ficha.inicio - a.ficha.inicio || b.subida.pie - a.subida.pie
     // Si el pie no está en el mismo metro, a igualdad de ritmo: si no, ganaría la que empieza más arriba

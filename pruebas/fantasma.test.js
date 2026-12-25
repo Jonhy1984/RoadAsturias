@@ -11,7 +11,7 @@ import { Fantasma } from '../js/ruta/fantasma.js';
 import { Libre } from '../js/ruta/libre.js';
 import { Grabadora } from '../js/salidas/grabadora.js';
 import { leerSalida } from '../js/salidas/modelo.js';
-import { elegirSubida, mismaSubida } from '../js/salidas/subidas.js';
+import { CUENTAS, elegirSubida, mismaSubida } from '../js/salidas/subidas.js';
 import { Sesion } from '../js/sesion.js';
 
 const carpeta = new URL('../carreteras/', import.meta.url);
@@ -145,25 +145,21 @@ test('la primera vez solo se cronometra, y la segunda se corre contra ella', asy
   assert.equal(cima < pie, true);
 });
 
-test('lo cronometrado en La Madera con la cima vieja no vale ni de marca ni de fantasma, y la salida guardada no se toca', async () => {
+test('lo cronometrado con las cuentas de velocidad de antes no vale ni de marca ni de fantasma, y la salida guardada no se toca', async () => {
   const almacen = almacenDePrueba();
   const p = puerto('gijon-la-pola', 'Alto de la Madera');
   const desde = new Recorrido(via('gijon-la-pola')).alPasar(p.pie) - 100;
   const datos = { ruta: 'gijon-la-pola', desde, hasta: desde + p.largo + 160 };
   const { ficha: { id } } = await rodar(almacen, { ...datos, vatios: 260 });
   const { ficha } = almacen.salidas.get(id);
-  // Como la guardaba la 0.41: la cima, 372 metros más allá
-  const vieja = { ...ficha.subidas[0], lado: [-1090, -5117], largo: 6796, cima: ficha.subidas[0].cima + 372, tiempo: ficha.subidas[0].tiempo + 40000 };
-  const otra = { puerto: 'Alto de Gargantada', lado: [10, 2000], largo: 5000, pie: 1, cima: 5001, tiempo: 9e5 };
-  ficha.subidas = [vieja, otra];
+  assert.equal(ficha.subidas[0].cuentas, CUENTAS);
+  // Como la guardaba la 0.41
+  const { cuentas, ...vieja } = ficha.subidas[0];
+  ficha.subidas = [vieja];
   const { fantasma } = await rodar(almacen, { ...datos, vatios: 200, mirar: (c) => assert.equal(c, null) });
   assert.equal(fantasma.resultado.diferencia, null);
   assert.equal(fantasma.resultado.marca, false);
-  assert.deepEqual(ficha.subidas, [vieja, otra]);
-  assert.ok(elegirSubida([ficha], otra, { persona: 'Ana' }), 'los tiempos de otros puertos siguen');
-  // Y por El Berrón, lo mismo
-  const suyo = puerto('gijon-la-pola', 'Alto de la Madera', true);
-  assert.equal(mismaSubida({ puerto: suyo.nombre, lado: [-853, 1853], largo: 2560 }, { puerto: suyo.nombre, lado: suyo.lado, largo: suyo.largo }), false);
+  assert.deepEqual(ficha.subidas, [vieja]);
   // La siguiente ya corre contra la nueva
   let veces = 0;
   await rodar(almacen, { ...datos, vatios: 200, mirar: (c) => { if (c) veces += 1; } });
@@ -223,7 +219,7 @@ test('una subida dejada a medias no se apunta', async () => {
 
 test('cada uno corre contra lo suyo: su nombre, lo de verdad con lo de verdad, y la mejor o la última', () => {
   const puertoX = { puerto: 'X', lado: [0, 900], largo: 5000 };
-  const ficha = (id, inicio, tiempo, mas = {}) => ({ id, inicio, estado: 'terminada', simulada: false, persona: 'Ana', subidas: [{ ...puertoX, pie: 0, cima: 5000, tiempo }], ...mas });
+  const ficha = (id, inicio, tiempo, mas = {}) => ({ id, inicio, estado: 'terminada', simulada: false, persona: 'Ana', subidas: [{ ...puertoX, pie: 0, cima: 5000, tiempo, cuentas: CUENTAS }], ...mas });
   const fichas = [
     ficha('buena', 1, 1000), ficha('ultima', 3, 1500), ficha('de otro', 4, 500, { persona: 'Luis' }), ficha('de mentira', 5, 400, { simulada: true }),
     ficha('a medias', 6, 300, { estado: 'abierta' }), { ...ficha('de antes', 7, 1), subidas: undefined },
@@ -241,6 +237,8 @@ test('las subidas van en la copia y en Drive, las de antes siguen valiendo y una
   const trozos = [{ n: 0, tramo: 0, fuente: 'pedales', puntos: [[0, 200, 85, 140, 0, 5, 10], [1, 200, 85, 140, 5, 5, 11]] }];
   const ficha = { version: 1, id: 'a', inicio: 1e12, duracion: 2000, cortes: 0 };
   const subida = { puerto: 'X', lado: [3, -900], largo: 5000, pie: 0.5, cima: 5002.1, tiempo: 900000 };
+  const nueva = { ...subida, cuentas: CUENTAS };
+  assert.deepEqual(leerSalida({ ficha: { ...ficha, subidas: [nueva] }, trozos }).ficha.subidas, [nueva]);
   assert.deepEqual(leerSalida(JSON.parse(JSON.stringify({ ficha: { ...ficha, subidas: [subida] }, trozos }))).ficha.subidas, [subida]);
   assert.equal('subidas' in leerSalida({ ficha, trozos }).ficha, false);
   const mala = leerSalida({ ficha: { ...ficha, subidas: [{ ...subida, cima: -1 }, null, 'x', { ...subida, lado: [1] }] }, trozos });

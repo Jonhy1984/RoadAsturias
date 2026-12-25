@@ -44,13 +44,14 @@ export function leerDientes(texto, cual) {
 
 /**
  * La cuesta que hay que pedirle al rodillo, en %.
- * @param datos {{ pendiente: number, desarrollo: number, fisico: number, cadencia: number, peso: number }}
- * pendiente, la de la carretera; desarrollo, el de la marcha; fisico, plato entre piñón de los que mueven la cadena
+ * @param datos {{ pendiente: number, desarrollo: number, fisico: number, cadencia: number, peso: number, bici?: object }}
+ * pendiente, la de la carretera; desarrollo, el de la marcha; fisico, plato entre piñón de los que mueven la cadena;
+ * bici, la de velocidad.js con la que se hacen las cuentas de la velocidad: así lo que pesa la marcha cuadra con lo que se corre
  */
-export function cuestaParaMarcha({ pendiente, desarrollo, fisico, cadencia, peso }) {
+export function cuestaParaMarcha({ pendiente, desarrollo, fisico, cadencia, peso, bici = BICI }) {
   const porSegundo = (Math.max(cadencia, CADENCIA_MINIMA) / 60) * PERIMETRO;
   // La misma fuerza en el pedal, pasada de la rueda de mentira a la del rodillo
-  const fuerza = (resistencia(porSegundo * desarrollo, peso, pendiente) * desarrollo) / fisico;
+  const fuerza = (resistencia(porSegundo * desarrollo, peso, pendiente, bici) * desarrollo) / fisico;
   // El aire y el roce de su propia rueda ya los pone él
   const queda = fuerza - resistencia(porSegundo * fisico, peso, 0);
   const seno = Math.min(0.9, Math.max(-0.9, queda / ((peso + BICI.peso) * GRAVEDAD)));

@@ -14,6 +14,7 @@ import { ir, pantalla } from './pantallas.js';
 import { guardarManda, leerFantasma, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
+import { BICI, EN_CARRETERA } from './fisica/velocidad.js';
 import { Ruta } from './ruta/ruta.js';
 import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
@@ -300,7 +301,7 @@ function actualizar() {
   vigilarMando(ahora);
   sesion.avanzar(ahora);
   const medidas = medidasSalida(ahora);
-  const marchas = { caja: cambio.caja, peso: rodada.pesoUsado, velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora) };
+  const marchas = { caja: cambio.caja, peso: rodada.pesoUsado, velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora), bici: ruta.elegida ? EN_CARRETERA : BICI };
   marcha.actualizar(ahora, {
     ...marchas,
     rodillo: aparatos.rodillo,

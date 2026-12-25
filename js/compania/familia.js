@@ -5,6 +5,7 @@ import { EL, ELLA } from './frases/familia.js';
 
 const LLAMA = 62; // metros a los que te ve venir
 const OTRA_VEZ = 250; // y los que tienes que alejarte para que vuelva a llamarte
+const CALLAN = 9; // segundos antes de un cruce
 const CONTESTA = 0.6; // las veces que ella también dice algo
 
 export class VozDeCasa {
@@ -23,8 +24,8 @@ export class VozDeCasa {
     this.#azar = azar;
   }
 
-  /** @param casa la del paisaje: { distancia, hacen, datos, hablando }, o undefined si no la hay */
-  avanzar(dt, casa, muneco) {
+  /** @param casa la del paisaje: { distancia, hacen, datos, hablando }, o undefined si no la hay. margen: segundos hasta un cruce, donde callan */
+  avanzar(dt, casa, muneco, margen = Infinity) {
     if (casa !== this.#antes) {
       this.#antes = casa;
       this.#ya = false;
@@ -34,6 +35,7 @@ export class VozDeCasa {
     this.#habla -= dt;
     if (this.#habla <= 0) casa.hablando = null;
     if (casa.distancia > OTRA_VEZ) this.#ya = false;
+    if (margen < CALLAN) { this.#falta = 0; return; }
     if (!this.#ya && casa.distancia < LLAMA) {
       this.#ya = true;
       const que = this.#azar() < 0.2 ? 'siempre' : casa.hacen.el;

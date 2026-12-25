@@ -72,3 +72,23 @@ export function enMadera(s, u) {
   const { peralte } = punto(s);
   return junto(s, u * Math.cos(peralte), u * Math.sin(peralte));
 }
+
+const RUEDAS = [-0.43, 0.6]; // dónde pisan las de atrás y las de delante, a lo largo de la bici
+const POR_ENCIMA = 0.005; // la madera se dibuja en tablones rectos: así no asoman por la goma
+
+/**
+ * Cómo queda una bici con las dos ruedas pisando la madera: { sitio, rumbo, cuesta }, en metros y radianes.
+ * Por arriba, al entrar en la curva la madera sube bastante, y al salir baja: la bici va cuesta arriba y cuesta abajo aunque siga su carril.
+ */
+export function apoyada(s, u) {
+  const [a, b] = [enMadera(s - 0.5, u), enMadera(s + 0.5, u)];
+  const estira = Math.hypot(...b.map((v, i) => v - a[i])); // por fuera se anda más que por la línea negra
+  const [atras, delante] = RUEDAS.map((z) => enMadera(s + z / estira, u));
+  const [dx, dy, dz] = delante.map((v, i) => v - atras[i]);
+  const parte = -RUEDAS[0] / (RUEDAS[1] - RUEDAS[0]);
+  return {
+    sitio: [atras[0] + dx * parte, atras[1] + dy * parte + POR_ENCIMA, atras[2] + dz * parte],
+    rumbo: Math.atan2(dx, dz),
+    cuesta: Math.atan2(dy, Math.hypot(dx, dz)),
+  };
+}

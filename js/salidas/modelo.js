@@ -145,7 +145,7 @@ function leerSubidas(lista) {
   return (Array.isArray(lista) ? lista : [])
     .filter((s) => typeof s?.puerto === 'string' && s.puerto && Array.isArray(s.lado) && s.lado.length === 2 && s.lado.every((n) => Math.abs(n) < 1e6)
       && numero(s.pie, 1e7) && numero(s.cima, 1e7) && s.cima > s.pie && numero(s.largo, 1e6) && s.largo > 0 && numero(s.tiempo, 7 * 24 * 3600e3) && s.tiempo > 0)
-    .map(({ puerto, lado, largo, pie, cima, tiempo }) => ({ puerto: puerto.slice(0, 120), lado, largo, pie, cima, tiempo }));
+    .map(({ puerto, lado, largo, pie, cima, tiempo, cuentas }) => ({ puerto: puerto.slice(0, 120), lado, largo, pie, cima, tiempo, ...(numero(cuentas, 1000) && { cuentas }) }));
 }
 
 /** Devuelve { ficha, trozos } limpios a partir de una salida venida de fuera, o falla explicando por qué. */
