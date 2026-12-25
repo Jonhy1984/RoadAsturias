@@ -8,12 +8,18 @@ import { crearCasa } from '../casa/casa.js';
 import { LA_CASA, casaDe } from '../casa/datos.js';
 import { LUGARES } from '../parajes/modelos.js';
 import { parajesDe } from '../parajes/sitios.js';
+import { piesDe } from '../pies.js';
+import { cartelDePuerto, crearCronometrador } from '../salida-puerto.js';
+import { biciDorada } from '../vecinos/bici-dorada.js';
+import { facherito } from '../vecinos/facherito.js';
+import { vecinosDe } from '../vecinos/sitios.js';
 import { cartelMarron } from './formas.js';
 import { MONUMENTOS } from './monumentos.js';
 import { cartelesDe, despejado, miradas, monumentosDe, visitasDe } from './sitios.js';
 import { VISITAS, platillo } from './visitas.js';
 
-const VE_CARTEL = 170;
+const [VE_CARTEL, VE_SALIDA] = [170, 220];
+const VECINOS = { facherito, biciDorada };
 const DE_LEJOS = 14000; // lo que se ve lo que corona un monte
 const vistas = []; // las visitas que ya salieron, para ir cambiando al pasar de una carretera a otra
 
@@ -78,14 +84,16 @@ export function crearLugar(via, casas, azar = Math.random, delCampo = []) {
   via.explanar([]);
   const parajes = parajesDe(via);
   const delMonte = parajes.filter((m) => m.suelto);
-  const fijos = [...monumentos, ...parajes.filter((m) => !m.suelto), ...(casa ? [casa] : []), ...delCampo];
+  const fijos = [...monumentos, ...parajes.filter((m) => !m.suelto), ...(casa ? [casa] : []), ...vecinosDe(via), ...delCampo];
   const visitas = visitasDe(via, casas, fijos, azar, vistas);
   vistas.push(...visitas.map((v) => v.que));
   const todos = [...fijos, ...visitas];
   via.explanar(todos).forEach((y, i) => { todos[i].y = y; });
   for (const m of delMonte) m.y = via.suelo(m.x, m.z);
   const carteles = cartelesDe(via, monumentos);
-  for (const { x, z } of [...carteles, ...todos.flatMap((m) => [...despejado(m), ...miradas(via, casas, m)])]) via.pisado.anadir(x, z);
+  const pies = piesDe(via, casas);
+  const delPie = pies.flatMap((p) => [...p.carteles, ...(p.crono ? [p.crono] : [])]);
+  for (const { x, z } of [...carteles, ...delPie, ...todos.flatMap((m) => [...despejado(m), ...miradas(via, casas, m)])]) via.pisado.anadir(x, z);
 
   function* montar() {
     const barniz = pintura(0.4);
@@ -100,14 +108,26 @@ export function crearLugar(via, casas, azar = Math.random, delCampo = []) {
       trozos.push({ g, radio, mover, centro: g.position });
     };
     let familia; // la casa, para saber qué hacen y ponerles voz
+    let marcha; // y la del Facherito, para saber a qué distancia suena la suya
     for (const m of [...todos, ...delMonte]) {
-      const { cosas, mover, casa: suya } = yield* (m === casa ? crearCasa(LA_CASA, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que] ?? LUGARES[m.que] ?? DEL_CAMPO[m.que])(barniz, m, via));
+      const { cosas, mover, casa: suya, sitio } = yield* (m === casa ? crearCasa(LA_CASA, barniz, azar) : (MONUMENTOS[m.que] ?? VISITAS[m.que] ?? LUGARES[m.que] ?? VECINOS[m.que] ?? DEL_CAMPO[m.que])(barniz, m, via));
       familia ??= suya;
+      marcha ??= sitio;
       poner(cosas, { ...m, y: m.y + 0.03 }, m.suelto ? DE_LEJOS : Math.min(1500, Math.max(450, m.alto * 42)), mover);
       yield;
     }
     for (const c of carteles) {
       poner([cartelMarron(...c.cartel)], c, VE_CARTEL);
+      yield;
+    }
+    for (const { carteles: suyos, crono } of pies) {
+      for (const c of suyos) {
+        poner([cartelDePuerto(via, c.puerto)], c, VE_SALIDA);
+        yield;
+      }
+      if (!crono) continue;
+      const { cosas, mover } = crearCronometrador(barniz);
+      poner(cosas, crono, VE_SALIDA, mover);
       yield;
     }
     const bandada = crearBandada(barniz);
@@ -134,7 +154,7 @@ export function crearLugar(via, casas, azar = Math.random, delCampo = []) {
         suyo(dt, local);
       }
     }
-    return [{ grupo, mover, centro: new T.Vector3(), lejos: Infinity, lugar: { todos, llamar: bandada.llamar, familia } }];
+    return [{ grupo, mover, centro: new T.Vector3(), lejos: Infinity, lugar: { todos, llamar: bandada.llamar, familia, marcha } }];
   }
   return { montar };
 }

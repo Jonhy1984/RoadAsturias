@@ -5,11 +5,13 @@ import { Sirena } from './bromas/sirena.js';
 import { VozDeCasa } from './compania/familia.js';
 import { Compania } from './compania/compania.js';
 import { Gallo } from './compania/gallo.js';
+import { Marcha, seOye } from './compania/marcha.js';
 import { Memoria } from './compania/memoria.js';
+import { SaludoDelAndarin } from './compania/vecinos.js';
 import { Esfuerzo } from './esfuerzo.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
-import { leerFtp, munecoActual, perfilActual } from './perfiles/almacen.js';
+import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
 import { Vineta } from './ruta/vineta.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,12 +23,21 @@ const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.num
 const memoria = new Memoria({ almacen: globalThis.localStorage });
 const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
 let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
+/** El otro perfil de este ordenador, o null si no lo hay o no se sabe quién rueda. */
+function enCasa() {
+  const yo = perfilActual();
+  const otro = yo && perfiles().find((p) => p.nombre !== yo.nombre);
+  return otro ? { nombre: otro.nombre, muneco: munecoDe(otro.nombre) } : null;
+}
 /** También la usa pruebas/compania.mjs. */
-export const compania = new Compania({ memoria, gallo, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.quien.nombre, frase); } });
+export const compania = new Compania({ memoria, gallo, enCasa, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.nombre ?? uno.quien.nombre, frase); } });
+const enBroma = (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; };
 /** Y esta, pruebas/bromas.mjs. */
-export const bromas = new Bromas({ memoria, decir: (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; } });
-const vozDeCasa = new VozDeCasa({ memoria, decir: (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; } });
+export const bromas = new Bromas({ memoria, decir: enBroma });
+const vozDeCasa = new VozDeCasa({ memoria, decir: enBroma });
+const andarin = new SaludoDelAndarin({ memoria, decir: enBroma });
 const sirena = new Sirena();
+const marcha = new Marcha();
 const ESPERA = 4; // segundos que se deja acabar a quien esté hablando
 /** Cómo vas de esfuerzo. */
 export const esfuerzo = new Esfuerzo();
@@ -106,7 +117,7 @@ function acompanar(dt, rodado, enMarcha, conFantasma) {
   }
   const { quien: habla } = vineta;
   if (habla?.broma) vineta.mover(dt, dondeHabla(habla));
-  else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) : null);
+  else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) ?? vista.porDondeQueda(habla) : null);
 }
 
 /** Dónde está quien habla en una broma. Si se queda atrás, su frase se queda en el borde hasta que dé tiempo a leerla. */
@@ -160,7 +171,11 @@ function imagen(ahora) {
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
   vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
   bromear(dt, rodado, datos);
-  if (datos.estado === 'en marcha') vozDeCasa.avanzar(dt, vista.familia, vista.muneco);
+  if (datos.estado === 'en marcha') {
+    vozDeCasa.avanzar(dt, vista.familia, vista.muneco);
+    andarin.avanzar(vista.andarin, vista.muneco);
+  }
+  marcha.poner(sirena.callada || datos.estado !== 'en marcha' ? 0 : seOye(vista.hastaLaMarcha));
   vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas });
   acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25));
   vista.pintar();
@@ -223,6 +238,7 @@ function salir() {
   abierta = false;
   compania.vaciar();
   olvidarBromas();
+  marcha.poner(0);
   vineta.callar();
   rodada.rebufo = 1;
   document.body.classList.remove('velodromo', 'en-ruta');

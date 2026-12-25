@@ -6,6 +6,7 @@ import { subidas } from '../cimas.js';
 import { cabe, monumentosDe, punto, senales, suelto } from '../lugar/sitios.js';
 import { parajesDe } from '../parajes/sitios.js';
 import { puertosDe } from '../puertos.js';
+import { vecinosDe } from '../vecinos/sitios.js';
 
 const [PRAU, BOSQUE, PUEBLO, MATORRAL, CULTIVO] = [0, 1, 2, 3, 4];
 const ABIERTO = [PRAU, MATORRAL, CULTIVO];
@@ -247,7 +248,7 @@ export function* repartirCampo(via, casas, rebanos = []) {
   const donde = { via, casas, calle: yield* callejero(via.ficha.otras) };
   via.explanar([]);
   const casa = casaDe(via);
-  const puestos = [...monumentosDe(via), ...parajesDe(via).filter((m) => !m.suelto), ...(casa ? [casa] : []), ...rebanos];
+  const puestos = [...monumentosDe(via), ...parajesDe(via).filter((m) => !m.suelto), ...(casa ? [casa] : []), ...vecinosDe(via), ...rebanos];
   yield;
   const fijos = yield* grandes(donde, azar, puestos);
   puestos.push(...fijos);

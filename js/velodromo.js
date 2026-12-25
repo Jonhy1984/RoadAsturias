@@ -65,13 +65,16 @@ function traerRivales() {
 }
 
 /** Lo que impide tomar la salida, o null. Si el cronómetro está parado, lo pone en marcha. */
-function pegaDeCarrera() {
+async function pegaDeCarrera() {
   const { conEntreno, estado } = medidas();
   if (conEntreno) return 'Tienes un entreno puesto y manda él en el rodillo. Quítalo abajo, en el botón «Entreno», y vuelve.';
   if (estado === 'pausada') return 'La sesión está en pausa. Dale antes a Seguir.';
   if (estado === 'parada') {
     if ($('empezar').disabled) return $('impedimento').textContent || 'No llegan vatios. Conecta los aparatos en Conexiones.';
     $('empezar').click();
+    // Con el cambio virtual antes hay que pedirle el mando al rodillo, y tarda un poco
+    while (medidas().estado === 'parada' && medidas().tomando) await new Promise((listo) => setTimeout(listo, 50));
+    if (medidas().estado === 'parada') return 'El rodillo no me deja mandar. Prueba otra vez.';
   }
   return null;
 }

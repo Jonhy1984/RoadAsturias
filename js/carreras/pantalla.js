@@ -42,7 +42,7 @@ export class Carreras {
   #rodada;
   #opciones;
 
-  /** @param opciones {{ rodada, traerRivales: () => Promise, pega: () => string | null, ftp: () => number | undefined, registrar }} */
+  /** @param opciones {{ rodada, traerRivales: () => Promise, pega: () => Promise<string | null>, ftp: () => number | undefined, registrar }} */
   constructor({ rodada, ...opciones }) {
     this.#rodada = rodada;
     this.#opciones = opciones;
@@ -89,8 +89,10 @@ export class Carreras {
     this.#poner(null);
   }
 
-  #salir() {
-    const pega = this.#opciones.pega();
+  async #salir() {
+    $('carrera-salir').disabled = true;
+    const pega = await this.#opciones.pega();
+    $('carrera-salir').disabled = false;
     escribir('carrera-pega', pega ?? '');
     if (pega) return;
     const nivel = elegido('carrera-nivel');

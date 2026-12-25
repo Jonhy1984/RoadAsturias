@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { Compania, rebufoDe } from '../js/compania/compania.js';
 import { AHORA, DICHOS, ESCAPADO, FAMOSOS, FRASES, PELOTON, REGALOS, RESPUESTAS } from '../js/compania/frases.js';
 import { GALLO, HAZANAS, PIEZAS, REMATES } from '../js/compania/frases/gallo.js';
+import { CITA } from '../js/compania/frases/cita.js';
 import { Gallo } from '../js/compania/gallo.js';
 import { Memoria } from '../js/compania/memoria.js';
 import { PERSONAJES } from '../js/compania/personajes.js';
@@ -34,7 +35,7 @@ function rodar({ segundos, velocidad = 8, recorrido = recta(), enMarcha = () => 
 test('cada ciclista tiene ficha, frases de sobra y sin repetir, y caben en la viñeta', () => {
   assert.equal(new Set(PERSONAJES.map((p) => p.nombre)).size, PERSONAJES.length);
   // Los del tándem solo hablan entre ellos. Los que vienen de visita llevan lo suyo aparte
-  assert.deepEqual(Object.keys(FRASES).sort(), PERSONAJES.filter((p) => !['tandem', 'vecino', 'famoso'].includes(p.papel)).map((p) => p.nombre).sort());
+  assert.deepEqual(Object.keys(FRASES).sort(), PERSONAJES.filter((p) => !['tandem', 'vecino', 'famoso', 'casa'].includes(p.papel)).map((p) => p.nombre).sort());
   const todas = [
     ...Object.values(FRASES).flatMap(({ siempre, cuesta }) => [...siempre, ...cuesta]), ...Object.values(DICHOS).flat(), ...ESCAPADO, ...Object.values(PELOTON).flat(),
     ...Object.values(RESPUESTAS).flat(2).map(([, frase]) => frase), ...['fuerte', 'suave', 'recupera'].flatMap((tono) => Object.values(AHORA[tono]).flat()), ...AHORA.yaViene, ...Object.values(REGALOS).flat(2),
@@ -347,4 +348,35 @@ test('en el móvil la viñeta se queda en un hueco limpio, de pie y tumbado', ()
     assert.ok(izquierda >= 0 && derecha <= ancho && abajo < alto * 0.45);
     for (const p of paneles) assert.ok(izquierda >= p.right || derecha <= p.left || hueco.y >= p.bottom || abajo <= p.top, JSON.stringify(p));
   }
+});
+
+test('la otra persona de la casa te espera en su sitio a la ida, una vez por pasada, con el nombre y el muñeco de su perfil', () => {
+  const frases = [...CITA.cortas, ...CITA.largas];
+  assert.equal(new Set(frases).size, frases.length);
+  for (const f of frases) assert.ok(f.length <= 62, f);
+  for (const f of CITA.cortas) assert.ok(f.length <= 34, f);
+  const via = { ficha: { cita: 2464 }, rotondas: [], enPuente: () => false };
+  const ida = { via, ...recta(20000) };
+  const conMetros = (s) => ({ ...ida, punto: (m) => ({ ...recta().punto(m), s: s(m) }) });
+  const pasar = (recorrido, otro, desde, hasta) => {
+    const azar = dado();
+    const vistos = [];
+    const compania = new Compania({ memoria: new Memoria({ azar }), azar, enCasa: () => otro, decir: (uno, frase) => vistos.push({ uno, frase, rodado, delante: uno.delante }) });
+    let rodado = desde;
+    for (; rodado < hasta; rodado += 0.4) compania.avanzar(0.05, { rodado, velocidad: 8, enMarcha: true, recorrido });
+    return vistos.filter(({ uno }) => uno.papel === 'casa');
+  };
+  const adelante = conMetros((m) => m);
+  for (const muneco of [1, 2]) {
+    const vistos = pasar(adelante, { nombre: 'Ana', muneco }, 0, 5000);
+    assert.equal(vistos.length, 1);
+    const [{ uno, frase, rodado, delante }] = vistos;
+    assert.equal(uno.nombre, 'Ana');
+    assert.equal(uno.quien.muneco, muneco);
+    assert.ok(frases.includes(frase));
+    assert.ok(Math.abs(rodado + delante - 2464) < 1, `${rodado + delante}`);
+  }
+  // Sin otro perfil, y a la vuelta, no hay nadie
+  assert.equal(pasar(adelante, null, 0, 5000).length, 0);
+  assert.equal(pasar(conMetros((m) => 9000 - m), { nombre: 'Ana', muneco: 2 }, 3000, 9000).length, 0);
 });

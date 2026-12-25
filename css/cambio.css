@@ -1,0 +1,40 @@
+/* El cambio virtual y la dureza: la fila de Conexiones, la ficha de las marchas y la marcha en los números. */
+#caja-dureza { display: flex; flex: 1 1 420px; align-items: center; justify-content: flex-end; gap: 14px; font-size: max(17px, calc(26 * var(--u))); font-weight: 700; }
+#dureza { flex: 0 1 340px; min-width: 120px; height: 44px; accent-color: var(--tinta); }
+#dureza-cuanta { min-width: 3.4em; font-variant-numeric: tabular-nums; }
+#dureza-ejemplo { flex: 1 0 100%; margin: 0; font-size: max(16px, calc(21 * var(--u))); text-align: right; }
+
+#dialogo-cambio { width: min(720px, 94vw); font-size: 1.1rem; }
+#ficha-cambio { display: grid; justify-items: start; gap: 14px; }
+#ficha-cambio p { margin: 0; }
+#ficha-cambio p:empty { display: none; }
+#ficha-cambio .manda { flex-wrap: wrap; justify-content: flex-start; }
+#ficha-cambio .manda span { font-size: 1.1rem; }
+#cambio-propio:not([hidden]) { display: grid; gap: 10px; width: 100%; }
+#cambio-propio label { display: grid; gap: 4px; font-weight: 700; }
+#ficha-cambio input[type=text] { min-height: 44px; padding: 6px 10px; font: inherit; color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
+#ficha-cambio input:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
+#cambio-cadena { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+#cambio-cadena strong { flex: 1 0 100%; }
+#cambio-cadena input { width: 4em; margin-left: 6px; text-align: center; }
+#cambio-resumen, #cambio-pega { font-weight: 700; }
+#cambio-pega { color: #a8201a; }
+
+#marcha .cambiar { display: flex; align-items: center; justify-content: center; gap: clamp(6px, .8vw, 16px); }
+#marcha button { flex: none; width: 48px; min-height: 48px; padding: 0; font-size: 1.6rem; font-weight: 700; line-height: 1; border-radius: 14px; }
+#marcha output { min-width: 1.15em; }
+#marcha.sin-efecto :is(output, button) { opacity: .4; }
+body:not(.velodromo) .numeros:has(#marcha:not([hidden])) { grid-template-columns: 1.25fr 1fr 1fr 1.25fr; }
+body:not(.velodromo) .numeros:has(#marcha:not([hidden])) .numero output { font-size: min(10.5vw, 100cqh - 112 * var(--u)); }
+.velodromo #marcha button { width: 34px; min-height: 34px; font-size: 1.2rem; border-width: 3px; border-radius: 10px; }
+@media (max-width: 760px), (max-height: 500px) {
+  /* En el móvil solo se mira: las marchas se cambian en el ordenador que manda en el rodillo */
+  .velodromo #marcha button { display: none; }
+}
+@media (max-width: 760px) {
+  body:not(.velodromo) .numeros:has(#marcha:not([hidden])) { grid-template-columns: 1fr 1fr; }
+  body:not(.velodromo) #marcha { grid-column: 1 / -1; }
+  #caja-dureza { flex-wrap: wrap; justify-content: flex-start; }
+  #dureza { flex: 1 1 160px; }
+  #dureza-ejemplo { text-align: left; }
+}

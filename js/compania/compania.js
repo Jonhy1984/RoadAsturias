@@ -3,6 +3,7 @@
 import { loQueDura } from '../ruta/vineta.js';
 import { AHORA, DICHOS, ESCAPADO, FRASES, PELOTON, REGALOS, RESPUESTAS } from './frases.js';
 import { Gallo } from './gallo.js';
+import { Cita } from './cita.js';
 import { PERSONAJES } from './personajes.js';
 import { DE_VISITA, Visitas } from './visitas.js';
 
@@ -88,19 +89,22 @@ export class Compania {
   #cuesta = 0;
   #regalo = HAMBRE; // a los cuántos segundos pedaleados toca
   #visitas; // Gallo y los famosos
+  #cita; // quien te espera en la cuneta
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
 
   /**
    * @param memoria una Memoria, para no repetirse
    * @param decir(uno, frase) alguien habla
+   * @param enCasa() con quién vive quien rueda: { nombre, muneco }, o null
    * @param gallo el vecino, con lo que recuerda de ti. Sin él, uno que acaba de llegar
    */
-  constructor({ memoria, decir, azar = Math.random, gallo = new Gallo({ memoria, azar }) }) {
+  constructor({ memoria, decir, azar = Math.random, enCasa = () => null, gallo = new Gallo({ memoria, azar }) }) {
     this.#memoria = memoria;
     this.#decir = decir;
     this.#azar = azar;
     this.#espera = this.#entre(PRIMERO);
     this.#visitas = new Visitas({ memoria, azar, decir, gallo });
+    this.#cita = new Cita({ memoria, enCasa });
   }
 
   get rebufo() { return rebufoDe(this.gente); }
@@ -114,6 +118,7 @@ export class Compania {
     this.gente = [];
     this.#juntos = null;
     this.#charla = [];
+    this.#cita.olvidar();
     this.#espera = this.#entre(PRIMERO);
   }
 
@@ -133,7 +138,12 @@ export class Compania {
     const cuesta = recorrido.punto(rodado).pendiente;
     this.#cuesta = cuesta;
     if (enMarcha && velocidad > 1.2) this.#visitas.rodar(dt);
-    if (enMarcha && velocidad > 1.2 && !cerrado) this.#llamar(dt, rodado, recorrido);
+    const { sale, reserva } = this.#cita.mirar(rodado, recorrido);
+    if (sale) {
+      this.#poner(sale.quien, sale.delante, CUNETA, { nombre: sale.nombre, velocidad: 0 });
+      this.#espera = this.#entre(DESCANSO); // cuenta como un encuentro más
+    }
+    if (enMarcha && velocidad > 1.2 && !cerrado && !reserva) this.#llamar(dt, rodado, recorrido);
     if (enMarcha) this.#avisar();
     this.#moverGrupeta(dt, enMarcha, cuesta);
     this.#seguirCharla(dt);
@@ -285,7 +295,7 @@ export class Compania {
   #meta(uno, tuya) {
     const { papel, delante } = uno;
     const v = this.#ritmo;
-    if (papel === 'parado') return 0;
+    if (papel === 'parado' || papel === 'casa') return 0;
     if (papel === 'frente') return this.#deFrente(this.#cuesta);
     if (papel === 'globero') return Math.max(0.9, v * (0.55 + 0.2 * suave(60, 15, delante)));
     if (papel === 'tandem') {
@@ -316,7 +326,7 @@ export class Compania {
   }
 
   #carril({ papel, delante, puesto, corre }, conFantasma) {
-    if (papel === 'parado') return CUNETA;
+    if (papel === 'parado' || papel === 'casa') return CUNETA;
     if (papel === 'frente') return EL_OTRO_CARRIL;
     if (papel === 'globero' || papel === 'tandem') return ARCEN;
     // El pelotón no se cierra hasta haber pasado entero
@@ -348,7 +358,7 @@ export class Compania {
       return;
     }
     // Al parado se le ve de lejos: habla con tiempo para leerle antes de pasar
-    if (papel === 'parado') { if (delante > entre(velocidad * 5, 8, 45)) return; }
+    if (papel === 'parado' || papel === 'casa') { if (delante > entre(velocidad * 5, 8, 45)) return; }
     else if (papel === 'globero' ? delante > 9 || delante < 2 : delante < 0.8) return;
     uno.hablo = true;
     this.#decir(uno, uno.escapado ? this.#memoria.sacar('escapado', ESCAPADO) : this.#frase(uno, cuesta));
@@ -362,6 +372,7 @@ export class Compania {
 
   #frase({ quien, papel }, cuesta) {
     const tono = this.#tono;
+    if (papel === 'casa') return this.#cita.frase(tono === 'fuerte');
     if (tono && (this.#esfuerzo.aTope || this.#azar() < A_TONO[tono])) {
       const quienes = papel === 'pro' ? 'pros' : papel === 'parado' && tono === 'fuerte' ? 'parados' : 'casa';
       return this.#memoria.sacar(`ahora, ${tono}, ${quienes}`, AHORA[tono][quienes]);
@@ -448,7 +459,7 @@ export class Compania {
       // En las curvas cerradas y en las rotondas se cierran, para no comerse el bordillo
       const [x, y, z] = recorrido.junto(m, uno.lado * entre(1 - (Math.abs(p.curvatura) - 0.03) * 12, 0.5, 1));
       uno.reloj += dt;
-      const deja = p.pendiente < -4 || uno.papel === 'parado';
+      const deja = p.pendiente < -4 || uno.papel === 'parado' || uno.papel === 'casa';
       const fuerte = ['pro', 'peloton', 'regala', 'famoso'].includes(uno.papel) || Boolean(uno.pique);
       const vatios = deja ? 0 : fuerte ? 320 : 190;
       Object.assign(uno, {

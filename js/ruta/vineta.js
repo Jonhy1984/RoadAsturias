@@ -13,7 +13,7 @@ export const loQueDura = (frase) => MINIMO + frase.length * POR_LETRA;
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /**
- * Dónde ponerla para no pisar los paneles: encima de la cabeza, corrida a un lado si hace falta o, si no cabe, a la izquierda.
+ * Dónde ponerla para no pisar los paneles: encima de la cabeza, corrida a un lado si hace falta; si no cabe, a la izquierda, y si tampoco, donde quepa.
  * @param cabeza { x, y }; tapados, los paneles { left, top, right, bottom }
  * @returns {{ x, y, pico, deLado }} su esquina y a cuántos píxeles de ella sale el pico
  */
@@ -29,6 +29,15 @@ export function ponerVineta(cabeza, [ancho, alto], tapados, [pantalla, altura]) 
   }
   const lado = { x: cabeza.x - ancho - 2 * PICO, y: limitar(cabeza.y - alto * 0.4, MARGEN, altura - alto - MARGEN) };
   if (lado.x >= MARGEN && libre(lado.x, lado.y)) return { ...lado, pico: 0, deLado: true };
+  // Quien habla está detrás de un panel: el hueco limpio más cercano, y el pico hacia allí
+  let [hueco, lejos] = [null, Infinity];
+  for (let b = MARGEN; b <= altura - alto - MARGEN; b += 16) {
+    for (let a = MARGEN; a <= pantalla - ancho - MARGEN; a += 16) {
+      const falta = Math.hypot(a + ancho / 2 - cabeza.x, b + alto / 2 - cabeza.y);
+      if (falta < lejos && libre(a, b)) [hueco, lejos] = [{ x: a, y: b }, falta];
+    }
+  }
+  if (hueco) return { ...hueco, pico: limitar(cabeza.x - hueco.x, ESQUINA, ancho - ESQUINA), deLado: hueco.x + ancho <= cabeza.x };
   // No hay sitio limpio: que por lo menos se lea entera
   return { x: centro, y: Math.max(MARGEN, y), pico: limitar(cabeza.x - centro, ESQUINA, ancho - ESQUINA), deLado: false };
 }

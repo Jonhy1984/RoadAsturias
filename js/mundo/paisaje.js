@@ -16,6 +16,7 @@ import { crearLugar } from './lugar/lugar.js';
 import { crearPaisanaje } from './paisanaje.js';
 import { crearSella } from './parajes/sella.js';
 import { crearRio } from './rio.js';
+import { crearAndarin } from './vecinos/andarin.js';
 import { Recorrido, apartar } from './recorrido.js';
 import { Turno } from './turno.js';
 import { Zonas } from './zonas.js';
@@ -792,6 +793,8 @@ function crearCartel(nombre) {
   return grupo;
 }
 
+const DE_CARA = Math.PI / 4; // lo que se giran las flechas hacia quien viene por la rotonda: puestas a lo largo de la salida, se llega a ellas de canto
+
 function* crearCarteles(via) {
   const grupo = new T.Group();
   const todos = [...via.ficha.carteles.map((c) => [...c, 1]), ...(via.ficha.cartelesVuelta ?? []).map((c) => [...c, -1])];
@@ -823,7 +826,7 @@ function* crearCarteles(via) {
     yield;
     const flecha = crearFlecha(nombre);
     flecha.position.set(x, Math.max(via.rotondas[cual].y - 0.8, via.suelo(x, z)), z);
-    flecha.rotation.y = Math.atan2(-Math.sin(angulo), Math.cos(angulo));
+    flecha.rotation.y = Math.atan2(-Math.sin(angulo), Math.cos(angulo)) - DE_CARA;
     flecha.userData.flecha = true;
     grupo.add(flecha);
   }
@@ -1101,6 +1104,7 @@ function* armar(via, casco, fiestas) {
   rebanos.push(...yield* parte(crearAdornos(via), 0.26));
   rebanos.push(...yield* parte(crearAficion(via, casas), 0.26));
   rebanos.push(...yield* parte(lugar.montar(), 0.26));
+  rebanos.push(...yield* parte(sinRomper(crearAndarin(via, casas), []), 0.26));
   for (const [i, { crear }] of fiestas.entries()) rebanos.push(...yield* parte(sinRomper(crear(via, casas, repartos[i]), []), 0.26));
   if (nava) rebanos.push(crearEscanciador(nava, via.punto(nava.s[0]).rumbo));
   yield 0.27;
@@ -1174,5 +1178,6 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turn
       flecha.updateMatrixWorld(true);
     }
   }
-  return { grupo, mover, rebanos, barnizar, zonas, abrirPaso, familia: rebanos.find((r) => r.lugar)?.lugar.familia };
+  const { familia, marcha } = rebanos.find((r) => r.lugar)?.lugar ?? {};
+  return { grupo, mover, rebanos, barnizar, zonas, abrirPaso, familia, marcha, andarin: rebanos.find((r) => r.andarin)?.andarin };
 }

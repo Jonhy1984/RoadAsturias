@@ -14,6 +14,8 @@ import { crearMuneco } from './munecos.js';
 
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
+const BORDE = 54; // píxeles del borde al pico de su viñeta
+const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
 // por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
 const CALIDADES = [
@@ -118,12 +120,16 @@ export class VistaCarretera {
     const dentro = this.#desdeDentro;
     // Desde sus ojos no se ve a sí mismo: la viñeta sale abajo, en el medio
     if (quien === 'yo' && dentro) return { x: this.pintor.domElement.clientWidth / 2, y: this.pintor.domElement.clientHeight * 0.62 };
-    const sitio = quien === 'yo' ? this.ciclista.cabeza.localToWorld(new T.Vector3(0, 0.24, 0)) : quien === 'vecino' ? this.parada.cabezaDelVecino : ['el', 'ella'].includes(quien) ? this.paisaje.familia?.cabezaDe(quien) : this.rodando.cabezaDe(quien);
+    const sitio = quien === 'yo' ? this.ciclista.cabeza.localToWorld(new T.Vector3(0, 0.24, 0)) : quien === 'vecino' ? this.parada.cabezaDelVecino : ['el', 'ella'].includes(quien) ? this.paisaje.familia?.cabezaDe(quien) : quien === 'andarin' ? this.andarin?.cabeza : this.rodando.cabezaDe(quien);
     return sitio && this.enPantalla(sitio, 0);
   }
 
   /** La casa de la familia, si pasa por delante. */
   get familia() { return this.paisaje?.familia; }
+  /** Quien pasea por La Madera, si se pasa por ella. */
+  get andarin() { return this.paisaje?.andarin; }
+  /** Metros hasta los altavoces del Facherito. */
+  get hastaLaMarcha() { return this.paisaje?.marcha?.distancia ?? Infinity; }
 
   /** Coloca a los otros ciclistas. Va después de mover(), que es quien coloca la cámara. */
   moverCompania(dt, marcha) { this.compania?.mover(dt, marcha, this.ojo); }
@@ -133,6 +139,18 @@ export class VistaCarretera {
     const p = new T.Vector3(x, y + alto, z).project(this.ojo);
     if (p.z > 1 || Math.abs(p.x) > 1.02 || Math.abs(p.y) > 1.02) return null;
     return { x: ((p.x + 1) / 2) * this.pintor.domElement.clientWidth, y: ((1 - p.y) / 2) * this.pintor.domElement.clientHeight };
+  }
+
+  /**
+   * Desde sus ojos no se ve a quien va justo al lado: el borde de la pantalla por el que queda, para que se lea lo que dice.
+   * Null si se mira desde otra cámara o si ya se ha ido lejos.
+   */
+  porDondeQueda({ x, y, z }) {
+    if (!this.#desdeDentro) return null;
+    const p = new T.Vector3(x, y, z).applyMatrix4(this.ojo.matrixWorldInverse);
+    if (p.length() > AL_LADO) return null;
+    const { clientWidth, clientHeight } = this.pintor.domElement;
+    return { x: p.x < 0 ? BORDE : clientWidth - BORDE, y: clientHeight * 0.55 };
   }
 
   /** Cambia quién va en la bici, con la postura que llevara. */

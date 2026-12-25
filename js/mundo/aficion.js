@@ -1,8 +1,10 @@
-// La afición de los puertos: dónde se pone la gente y qué se pinta en el asfalto según se llega arriba.
+// La afición de los puertos: dónde se pone la gente y qué se pinta en el asfalto, en el pie y según se llega arriba.
 import * as T from '../terceros/three.module.min.js';
 import { anchoDe, crearGentio } from './aficionados.js';
 import { categoria, subidas } from './cimas.js';
+import { piesDe, sirve } from './pies.js';
 import { SUELTAS, crearBrocha, largoDe } from './pintadas.js';
+import { vecinosDe } from './vecinos/sitios.js';
 
 /** Azar siempre igual: cada puerto tiene siempre a los mismos. */
 function dado(semilla) {
@@ -32,13 +34,6 @@ const REPARTO = Object.entries({
 }).flatMap(([tipo, cuantos]) => Array(cuantos).fill(tipo));
 const BORDE = 4.5; // metros del eje a la primera fila: nadie pisa la calzada
 const SE_VE = { gente: 260, pintadas: 190 };
-
-/** Si en ese metro de la carretera se puede pintar o poner a alguien: ni rotondas, ni puentes, ni túneles. */
-function sirve(via, s, margen) {
-  if (s < 30 || s > via.largo - 30 || via.enPuente(s, margen)) return false;
-  if (via.saltoEn !== null && Math.abs(s - via.saltoEn) < 80 + margen) return false;
-  return via.rotondas.every(({ s: [entra, sale] }) => s < entra - 14 - margen || s > sale + 14 + margen);
-}
 
 /** Todo lo que lleva una carretera, solo con números: { gente: [corro…], pintadas: [[cuál, metro, sentido]…] por puerto }. */
 export function repartirAficion(via, casas) {
@@ -93,6 +88,10 @@ export function repartirAficion(via, casas) {
     }
     if (suyas.length) pintadas.push(suyas);
   }
+  // Y en el pie, la línea de salida
+  for (const { s, sentido } of piesDe(via, casas)) pintadas.push([['linea', s, sentido], ['salida', s + sentido * 4, sentido]].filter(([cual, m]) => sirve(via, m, largoDe(cual))));
+  // Y junto a la bici dorada, la suya, para cada sentido
+  for (const { que, s } of vecinosDe(via)) if (que === 'biciDorada') pintadas.push([1, -1].map((sentido) => ['nacer', s - sentido * 30, sentido]));
   return { corros, pintadas };
 }
 

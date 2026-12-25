@@ -2,6 +2,7 @@
 import { suave } from './carretera.js';
 
 const REPECHO = 60; // metros que hay que volver a bajar para que un alto cuente como otro
+const CERCA = 800; // metros que puede haber del punto más alto a donde se corona
 const SUBIDA = 12000; // el desnivel se mira en los últimos 12 km: lo de antes es el camino hasta el puerto
 
 /** Los altos y los valles de un trozo de perfil, por orden: [{ i, alto }]. */
@@ -37,6 +38,8 @@ export function subidas(via, minimo = 140) {
   const hasta = Math.round(SUBIDA / via.paso);
   const kilometro = Math.round(1000 / via.paso);
   // Donde la carretera salta de un sitio a otro empieza otro perfil
+  // Si la ficha dice dónde se corona de verdad, ahí
+  const corona = (s) => via.ficha.altos?.find(([, q]) => Math.abs(q - s) < CERCA)?.[1] ?? s;
   const cortes = [-1, ...[...via.saltos].sort((a, b) => a - b), y.length - 1];
   for (let k = 1; k < cortes.length; k += 1) {
     const puntos = vaivenes(y, cortes[k - 1] + 1, cortes[k]);
@@ -51,7 +54,7 @@ export function subidas(via, minimo = 140) {
         const sube = y[i] - pie;
         const remate = y[i] - antes(Math.min(largo, kilometro));
         // Una cuesta corta que acaba en llano no es un puerto
-        if (sube >= minimo && (sube >= 200 || remate >= 25)) lista.push({ s: i * via.paso, sentido, sube, remate });
+        if (sube >= minimo && (sube >= 200 || remate >= 25)) lista.push({ s: corona(i * via.paso), sentido, sube, remate });
       }
     });
   }

@@ -32,8 +32,9 @@ const TEXTOS = {
   oxigeno: ['OXÍGENO', '2 € EL LITRO'],
   baxar: ['LUEGO HAY', 'QUE BAXAR'],
   curva: ['TRAS LA CURVA', 'HAY OTRA'],
+  nacer: ['AQUÍ SE VUELVE', 'A NACER'],
 };
-const [COLUMNAS, FILAS] = [4, 8];
+const [COLUMNAS, FILAS] = [4, 9];
 const [ANCHO, ALTO] = [512, 256]; // lo que ocupa cada pintada en la lámina
 
 // ---------- Los dibujos ----------
@@ -111,6 +112,15 @@ Object.assign(DIBUJOS, {
   },
 });
 
+Object.assign(DIBUJOS, {
+  salida(l, azar) { escribir(l, 'SALIDA', ALTO / 2 + 7, 150, azar); },
+  /** La línea de salida: a cuadros, entre dos rayas. */
+  linea(l) {
+    for (const y of [8, ALTO - 34]) l.fillRect(0, y, ANCHO, 26);
+    for (let i = 0; i < 24; i += 1) l.fillRect((i % 12) * 43, i < 12 ? 44 : 128, 43, i % 2 === (i < 12 ? 0 : 1) ? 84 : 0);
+  },
+});
+
 const NOMBRES = [...Object.keys(TEXTOS), ...Object.keys(DIBUJOS)];
 /** Las que valen en cualquier sitio, en el orden en que se van gastando. */
 export const SUELTAS = ['mando', 'caracol', 'despacio', 'hom', 'culin', 'cucho', 'globero', 'vaca', 'pies', 'fabes', 'pinon', 'sufre', 'corazon', 'mama', 'respira', 'bici', 'llores', 'vatios', 'gochu', 'calavera', 'foto', 'oxigeno', 'baxar', 'curva'];
@@ -127,7 +137,7 @@ function pintarLamina(azar) {
       l.rect(6, 6, ANCHO - 12, ALTO - 12);
       l.clip();
       Object.assign(l, { fillStyle: '#fff', strokeStyle: '#fff', lineCap: 'round', lineJoin: 'round', textAlign: 'left', textBaseline: 'middle' });
-      if (DIBUJOS[nombre]) DIBUJOS[nombre](l);
+      if (DIBUJOS[nombre]) DIBUJOS[nombre](l, azar);
       else TEXTOS[nombre].forEach((renglon, i, { length }) => escribir(l, renglon, (ALTO / length) * (i + 0.5) + 7, length > 1 ? 106 : 140, azar));
       // La brocha seca deja calvas
       l.fillStyle = '#000';
@@ -161,6 +171,8 @@ function escribir(l, texto, y, cuerpo, azar) {
 
 const COLORES = ['#fffdf6', '#fffdf6', '#ffe14d', '#fffdf6', '#8fd3ff'].map((c) => new T.Color(c));
 
+const DE_BLANCO = ['linea', 'salida', 'nacer'];
+
 export function crearBrocha(azar) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, alphaMap: pintarLamina(azar), transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 });
   /**
@@ -176,7 +188,7 @@ export function crearBrocha(azar) {
       const medio = MEDIO_ANCHO - 0.55;
       const filas = cortes.map((t) => [-medio, medio].map((l) => { const [x, y, z] = via.junto(s + sentido * largo * t, l * sentido, 0.015); return [x - centro.x, y - centro.y, z - centro.z]; }));
       const g = tira(filas, { uvs: cortes.map((t) => [0, 1].map((u) => [(col + u) / COLUMNAS, 1 - (fila + 1 - t) / FILAS])) });
-      const { r, g: v, b } = COLORES[(k + n) % COLORES.length];
+      const { r, g: v, b } = COLORES[DE_BLANCO.includes(nombre) ? 0 : (k + n) % COLORES.length];
       g.setAttribute('color', new T.Float32BufferAttribute(filas.flatMap(() => [r, v, b, r, v, b]), 3));
       return g;
     });
@@ -187,5 +199,6 @@ export function crearBrocha(azar) {
   };
 }
 
+const LARGOS = { linea: 2.2, salida: 7 };
 /** Metros de carretera que ocupa: estirada, para que se lea desde la bici. */
-export const largoDe = (nombre) => (TEXTOS[nombre]?.length === 1 ? 7 : 11);
+export const largoDe = (nombre) => LARGOS[nombre] ?? (TEXTOS[nombre]?.length === 1 ? 7 : 11);
