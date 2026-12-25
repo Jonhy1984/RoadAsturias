@@ -17,7 +17,8 @@ import { crearMuneco } from './munecos.js';
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
 const BORDE = 54; // píxeles del borde al pico de su viñeta
-const DETRAS = { lejos: 4.95, alto: 2.05 }; // metros de la cámara de detrás, estando parado
+const DETRAS = { lejos: 5, alto: 1.75, mira: 1.3 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: casi al frente
+const SE_VUELVE = { tope: 0.6, borde: 0.2, tarda: 0.7 }; // radianes que gira la vista hacia quien habla, lo que lo mete del borde, y segundos
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
 // por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
@@ -75,6 +76,8 @@ export class VistaCarretera {
   #antes = null; // { rodado, p }: por dónde iba en la imagen de antes
   #lado = -4.6;
   #inclinacion = 0;
+  #atiende = null;
+  #vuelta = 0; // radianes que lleva vuelta la vista, a la izquierda positivos
   #tiempos = [];
   #fallos = CALIDADES.map(() => 0);
   #buenas = 0;
@@ -354,8 +357,8 @@ export class VistaCarretera {
   /** El campo de visión parado, en grados. */
   get #campo() {
     const vertical = this.ojo.aspect < 1;
-    if (this.#desdeDentro) return vertical ? 86 : 78;
-    return this.camara === 0 ? (vertical ? 68 : 56) : vertical ? 66 : 52;
+    if (this.#desdeDentro) return vertical ? 86 : 80;
+    return this.camara === 0 ? (vertical ? 70 : 60) : vertical ? 66 : 52;
   }
 
   #abrirOjo() {
@@ -420,7 +423,7 @@ export class VistaCarretera {
     if (this.camara === 0) {
       const [lejos, alto] = this.#velocidad.detras(DETRAS.lejos, DETRAS.alto, this.#campo);
       ojo = [c.x - dx * lejos, c.y + alto - cuesta * lejos, c.z - dz * lejos];
-      mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
+      mira = [c.x + dx * 4, c.y + DETRAS.mira + cuesta * 4, c.z + dz * 4];
     } else if (this.camara === 1) {
       // Con algo grande por la izquierda se mira desde la derecha
       const lado = this.rodando?.porLaIzquierda ? 4.6 : -4.6;
@@ -450,7 +453,24 @@ export class VistaCarretera {
     this.#colocada = true;
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
     if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.2);
+    this.#volverse(dt, p);
     this.#mirarParada(c);
+  }
+
+  /** Desde el manillar, a quién se mira cuando habla: { x, z }, o null. */
+  atender(quien) { this.#atiende = quien; }
+
+  /** Quien se pone al lado para hablar no cabe en la pantalla: se vuelve la cabeza hacia él lo justo para verlo, sin dejar de ver la carretera. */
+  #volverse(dt, p) {
+    let meta = 0;
+    if (this.#desdeDentro && this.#atiende) {
+      const [dx, dz] = [this.#atiende.x - this.ojo.position.x, this.#atiende.z - this.ojo.position.z];
+      const angulo = Math.atan2(dx * Math.cos(p.rumbo) - dz * Math.sin(p.rumbo), dx * Math.sin(p.rumbo) + dz * Math.cos(p.rumbo));
+      const cabe = Math.atan(Math.tan((this.ojo.fov * Math.PI) / 360) * this.ojo.aspect) - SE_VUELVE.borde;
+      if (Math.hypot(dx, dz) < AL_LADO) meta = Math.sign(angulo) * T.MathUtils.clamp(Math.abs(angulo) - cabe, 0, SE_VUELVE.tope);
+    }
+    this.#vuelta += (meta - this.#vuelta) * (1 - Math.exp(-dt / SE_VUELVE.tarda));
+    if (this.#desdeDentro) this.ojo.rotateOnWorldAxis(ARRIBA, this.#vuelta);
   }
 
   #moverBromas(dt, bromas, datos) {

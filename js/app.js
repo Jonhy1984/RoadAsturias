@@ -311,7 +311,8 @@ function actualizar() {
     cadencia: medidas.cadencia,
     vatiosRodillo: aparatos.rodillo.valor('vatios', ahora),
   });
-  rodada.avanzar(ahora, { vatios: medidas.vatios, estado: sesion.estado, ...camino() });
+  // En la pista y en las carreras, como siempre
+  rodada.avanzar(ahora, { vatios: ruta.elegida ? aparatos[manda].empuje(ahora) : medidas.vatios, estado: sesion.estado, ...camino() });
   const lectura = {
     rodillo: aparatos.rodillo,
     enMarcha: sesion.estado === 'en marcha',

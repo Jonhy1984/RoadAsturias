@@ -117,6 +117,7 @@ function acompanar(dt, rodado, enMarcha, conFantasma, margen) {
     deBroma = null;
   }
   const { quien: habla } = vineta;
+  vista.atender(presentes.includes(habla) ? habla : null);
   if (habla?.broma) vineta.mover(dt, dondeHabla(habla));
   else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) ?? vista.porDondeQueda(habla) : null);
 }

@@ -1,4 +1,4 @@
-// Al dejar de pedalear por la carretera: en llano se para pronto, cuesta abajo se sigue, y pedaleando no se nota. Y los tiempos, parecidos a los de la calle.
+// Rodar por la carretera: los tiempos, parecidos a los de la calle, y al dejar de pedalear manda lo mismo, sin frenos de más.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,36 +17,18 @@ function rodar(segundos, datos, { velocidad = 0, hasta = () => false } = {}) {
 }
 const parado = (r) => r.velocidad < 0.1;
 
-test('en llano, sin pedalear, se para en unos segundos', () => {
-  for (const [kmh, menos] of [[10, 12], [20, 20], [30, 30]]) {
-    const { t } = rodar(300, () => ({ vatios: 0 }), { velocidad: kmh / 3.6, hasta: parado });
-    assert.ok(t > 5 && t < menos, `desde ${kmh}: ${t.toFixed(0)} s`);
+test('al dejar de pedalear solo frenan el aire y el roce, los mismos que pedaleando', () => {
+  for (const [kmh, pendiente] of [[10, 0], [20, 0], [30, 0], [20, -1], [20, -3], [20, 2]]) {
+    const { r } = rodar(25, () => ({ vatios: 0, pendiente }), { velocidad: kmh / 3.6 });
+    let v = kmh / 3.6;
+    for (let i = 0; i < 250; i += 1) v = avanzar({ velocidad: v, segundos: 0.1, vatios: 0, peso: 75, pendiente, bici: EN_CARRETERA }).velocidad;
+    assert.ok(Math.abs(r.velocidad - v) < 0.03, `${kmh} km/h al ${pendiente} %: ${r.velocidad} y ${v}`);
   }
 });
 
-test('cuesta abajo se sigue rodando sin ese frenado', () => {
-  for (const pendiente of [-1, -3, -7]) {
-    const { r } = rodar(60, () => ({ vatios: 0, pendiente }), { velocidad: 20 / 3.6 });
-    let v = 20 / 3.6;
-    for (let i = 0; i < 600; i += 1) v = avanzar({ velocidad: v, segundos: 0.1, vatios: 0, peso: 75, pendiente, bici: EN_CARRETERA }).velocidad;
-    assert.ok(Math.abs(r.velocidad - v) < 0.02 && r.velocidad > 4, `${pendiente} %: ${r.velocidad}`);
-  }
-});
-
-test('pedaleando, la velocidad y los metros no notan ese frenado, aunque se cuele un cero', () => {
-  const vatios = (t) => (t % 20 < 1 ? 0 : 16 + 150 * (1 + Math.sin(t / 9)));
-  const pendiente = (t) => 6 * Math.sin(t / 40);
-  const { r } = rodar(600, (t) => ({ vatios: vatios(t), pendiente: pendiente(t) }));
-  let [v, m, t, antes] = [0, 0, 0, 0];
-  while (t < 600) {
-    t += 0.1;
-    const paso = avanzar({ velocidad: v, segundos: (t * 1000 - antes) / 1000, vatios: vatios(t), peso: 75, pendiente: pendiente(t), bici: EN_CARRETERA });
-    antes = t * 1000;
-    v = paso.velocidad;
-    m += paso.metros;
-  }
-  assert.equal(r.velocidad, v);
-  assert.equal(r.metros, m);
+test('en llano, soltando los pedales a 20 por hora, se para en alrededor de un minuto', () => {
+  const { t, r } = rodar(300, () => ({ vatios: 0 }), { velocidad: 20 / 3.6, hasta: parado });
+  assert.ok(t > 50 && t < 80, `${t.toFixed(0)} s y ${r.metros.toFixed(0)} m`);
 });
 
 test('en la pista y en las carreras no cambia nada', () => {

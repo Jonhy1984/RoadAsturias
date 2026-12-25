@@ -1,11 +1,10 @@
 // La salida: a qué velocidad se va, cuántos metros van y en qué punto de la pista.
-import { avanzar, BICI, EN_CARRETERA, frenoSinPedalear, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
+import { avanzar, BICI, EN_CARRETERA, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 
 /** Tope por salto, igual que el del cronómetro, para no sumar el rato que el PC estuvo dormido. */
 const SALTO_MAXIMO = 5;
 
 const PEDALEA = 15; // vatios a partir de los que se está pedaleando
-const SUELTA = [1.5, 3]; // segundos sin pedalear a los que empieza a frenar de más y a los que ya frena del todo: un cero suelto no cuenta
 
 export class Rodada {
   velocidad = 0; // m/s
@@ -19,7 +18,6 @@ export class Rodada {
   rebufo = 1;
   #estadoAnterior = 'parada';
   #ultimo;
-  #sinPedalear = 0; // segundos
 
   constructor(ahora, peso = null) {
     this.#ultimo = ahora;
@@ -56,12 +54,8 @@ export class Rodada {
     if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
     const suya = enRuta && !this.carrera ? EN_CARRETERA : BICI;
     const bici = { ...suya, aire: suya.aire * (this.carrera?.rebufo ?? this.rebufo) };
-    this.#sinPedalear = vatios > PEDALEA ? 0 : this.#sinPedalear + segundos;
-    // Solo por la carretera: la pista y las carreras van con las cuentas de siempre
-    const suelta = enRuta && !this.carrera ? Math.min(1, Math.max(0, (this.#sinPedalear - SUELTA[0]) / (SUELTA[1] - SUELTA[0]))) : 0;
-    const freno = suelta && suelta * frenoSinPedalear(this.velocidad, pendiente);
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
-    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', freno, bici });
+    const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
     this.velocidad = paso.velocidad;
     this.sitio += paso.metros;
     if (estado === 'en marcha') this.metros += paso.metros;
