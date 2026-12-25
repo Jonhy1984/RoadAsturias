@@ -36,7 +36,7 @@ export class Cruce {
     const boton = document.createElement('button');
     boton.type = 'button';
     const flecha = document.createElement('i');
-    flecha.style.rotate = `${opcion.giro}rad`;
+    flecha.style.rotate = `${opcion.flecha}rad`;
     flecha.setAttribute('aria-hidden', 'true');
     const nombre = document.createElement('strong');
     nombre.textContent = opcion.nombre;

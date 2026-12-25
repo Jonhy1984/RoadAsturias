@@ -2,7 +2,7 @@
 // En el móvil no: ahí quien pasa se sale enseguida de la pantalla y no daba tiempo a leer. Se queda quieta arriba hasta que acaba.
 const MARGEN = 14; // píxeles que se dejan hasta el borde
 const HUECO = 6; // y hasta los paneles
-const PICO = 26; // lo que mide el pico
+const PICO = 20; // lo que mide el pico
 const ESQUINA = 40; // lo más cerca de una esquina que puede salir el pico
 const MIRAR = 0.5; // cada cuánto se mira, en el móvil, si ha cambiado el hueco
 const [MINIMO, POR_LETRA] = [3.2, 0.065]; // segundos que dura, y los que se suman por cada letra que haya que leer

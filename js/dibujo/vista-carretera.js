@@ -1,5 +1,6 @@
 // La ventana a la carretera: pinta el paisaje y al ciclista, y lleva las cámaras.
 import * as T from '../terceros/three.module.min.js';
+import { Motas, Velocidad } from './velocidad.js';
 import { VECINOS } from '../bromas/frases.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
@@ -16,6 +17,8 @@ import { crearMuneco } from './munecos.js';
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
 const BORDE = 54; // píxeles del borde al pico de su viñeta
+const DETRAS = { lejos: 5, alto: 1.75, mira: 1.3 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: casi al frente
+const SE_VUELVE = { tope: 0.6, borde: 0.2, tarda: 0.7 }; // radianes que gira la vista hacia quien habla, lo que lo mete del borde, y segundos
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
 // por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
@@ -66,11 +69,15 @@ function tirar(grupo) {
 export class VistaCarretera {
   camara = 0;
   #levantarse = new Levantarse();
+  #velocidad = new Velocidad();
+  #motas = new Motas();
   #mira = new T.Vector3();
   #colocada = false;
   #antes = null; // { rodado, p }: por dónde iba en la imagen de antes
   #lado = -4.6;
   #inclinacion = 0;
+  #atiende = null;
+  #vuelta = 0; // radianes que lleva vuelta la vista, a la izquierda positivos
   #tiempos = [];
   #fallos = CALIDADES.map(() => 0);
   #buenas = 0;
@@ -309,7 +316,7 @@ export class VistaCarretera {
     this.sol.shadow.normalBias = 0.03;
     this.reflejos = crearReflejos(this.pintor);
     this.ojo = new T.PerspectiveCamera(50, 1, 0.25, 65000);
-    this.escena.add(this.sol, this.sol.target);
+    this.escena.add(this.sol, this.sol.target, this.#motas.malla);
     this.#ponerCalidad(0);
   }
 
@@ -347,9 +354,17 @@ export class VistaCarretera {
     this.#abrirOjo();
   }
 
-  #abrirOjo() {
+  /** El campo de visión parado, en grados. */
+  get #campo() {
     const vertical = this.ojo.aspect < 1;
-    this.ojo.fov = this.#desdeDentro ? (vertical ? 84 : 74) : vertical ? 66 : 52;
+    if (this.#desdeDentro) return vertical ? 86 : 80;
+    return this.camara === 0 ? (vertical ? 70 : 60) : vertical ? 66 : 52;
+  }
+
+  #abrirOjo() {
+    // De lado, de frente y desde el dron no se abre: ahí lo que se mira es a él
+    const abre = this.#desdeDentro || (this.camara === 0 && !this.parada?.cuanto);
+    this.ojo.fov = abre ? this.#velocidad.campo(this.#campo, this.#desdeDentro) : this.#campo;
     this.ojo.updateProjectionMatrix();
   }
 
@@ -389,7 +404,12 @@ export class VistaCarretera {
     const c = new T.Vector3(p.x, p.y, p.z);
     this.sol.position.set(c.x + 34, c.y + 52, c.z + 26);
     this.sol.target.position.copy(c);
+    if (this.#colocada) this.#velocidad.mover(dt, velocidad);
+    else this.#velocidad.saltar(velocidad);
+    this.#abrirOjo();
     this.#colocar(dt, rodado, p, c);
+    this.paisaje.girarCarteles(this.recorrido, rodado);
+    this.#motas.mover(dt, p, velocidad, this.#velocidad.cuanto, this.ojo.position);
     this.paisaje.mover(dt, c, this.ojo.position, CALIDADES[this.calidad].alcance);
   }
 
@@ -401,8 +421,9 @@ export class VistaCarretera {
     let ojo;
     let mira;
     if (this.camara === 0) {
-      ojo = [c.x - dx * 5.4, c.y + 2.2 - cuesta * 5.4, c.z - dz * 5.4];
-      mira = [c.x + dx * 4, c.y + 0.95 + cuesta * 4, c.z + dz * 4];
+      const [lejos, alto] = this.#velocidad.detras(DETRAS.lejos, DETRAS.alto, this.#campo);
+      ojo = [c.x - dx * lejos, c.y + alto - cuesta * lejos, c.z - dz * lejos];
+      mira = [c.x + dx * 4, c.y + DETRAS.mira + cuesta * 4, c.z + dz * 4];
     } else if (this.camara === 1) {
       // Con algo grande por la izquierda se mira desde la derecha
       const lado = this.rodando?.porLaIzquierda ? 4.6 : -4.6;
@@ -432,7 +453,24 @@ export class VistaCarretera {
     this.#colocada = true;
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);
     if (this.camara === 0) this.ojo.rotateZ(this.#inclinacion * 0.2);
+    this.#volverse(dt, p);
     this.#mirarParada(c);
+  }
+
+  /** Desde el manillar, a quién se mira cuando habla: { x, z }, o null. */
+  atender(quien) { this.#atiende = quien; }
+
+  /** Quien se pone al lado para hablar no cabe en la pantalla: se vuelve la cabeza hacia él lo justo para verlo, sin dejar de ver la carretera. */
+  #volverse(dt, p) {
+    let meta = 0;
+    if (this.#desdeDentro && this.#atiende) {
+      const [dx, dz] = [this.#atiende.x - this.ojo.position.x, this.#atiende.z - this.ojo.position.z];
+      const angulo = Math.atan2(dx * Math.cos(p.rumbo) - dz * Math.sin(p.rumbo), dx * Math.sin(p.rumbo) + dz * Math.cos(p.rumbo));
+      const cabe = Math.atan(Math.tan((this.ojo.fov * Math.PI) / 360) * this.ojo.aspect) - SE_VUELVE.borde;
+      if (Math.hypot(dx, dz) < AL_LADO) meta = Math.sign(angulo) * T.MathUtils.clamp(Math.abs(angulo) - cabe, 0, SE_VUELVE.tope);
+    }
+    this.#vuelta += (meta - this.#vuelta) * (1 - Math.exp(-dt / SE_VUELVE.tarda));
+    if (this.#desdeDentro) this.ojo.rotateOnWorldAxis(ARRIBA, this.#vuelta);
   }
 
   #moverBromas(dt, bromas, datos) {

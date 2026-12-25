@@ -1,5 +1,5 @@
 // La salida: a qué velocidad se va, cuántos metros van y en qué punto de la pista.
-import { avanzar, BICI, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
+import { avanzar, BICI, EN_CARRETERA, PESO_DE_EJEMPLO } from './fisica/velocidad.js';
 
 /** Tope por salto, igual que el del cronómetro, para no sumar el rato que el PC estuvo dormido. */
 const SALTO_MAXIMO = 5;
@@ -52,7 +52,8 @@ export class Rodada {
     if (enRuta && estado === 'parada') { this.velocidad = 0; return; }
     // Una carrera en pausa se congela entera: al volver se sigue a la misma velocidad que los rivales
     if (this.carrera && (this.carrera.quieta || estado === 'pausada')) return;
-    const bici = { ...BICI, aire: BICI.aire * (this.carrera?.rebufo ?? this.rebufo) };
+    const suya = enRuta && !this.carrera ? EN_CARRETERA : BICI;
+    const bici = { ...suya, aire: suya.aire * (this.carrera?.rebufo ?? this.rebufo) };
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
     const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
     this.velocidad = paso.velocidad;

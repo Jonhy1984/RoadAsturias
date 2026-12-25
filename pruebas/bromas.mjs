@@ -79,12 +79,12 @@ try {
   await foto(p, 'parado');
   paso('Parado un rato, deja la bici y habla sin tapar Parar');
   // Desde sus ojos, fuera de la bici se le ve entero; y si se salta a otro sitio, vuelve a no verse
-  const seVe = () => p.evaluate(async () => { const v = (await import('./js/en-ruta.js')).vistaDePrueba(); let ve = null; v.ciclista.cabeza.traverse(({ material }) => { ve ??= material?.colorWrite; }); return [ve, v.ojo.fov]; });
+  const seVe = () => p.evaluate(async () => { const v = (await import('./js/en-ruta.js')).vistaDePrueba(); let ve = null; v.ciclista.cabeza.traverse(({ material }) => { ve ??= material?.colorWrite; }); return [ve, Math.round(v.ojo.fov)]; });
   const camara = (cual) => p.evaluate(async (c) => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(c); }, cual);
   await camara(3);
   assert.deepEqual(await seVe(), [true, 52]);
   await p.evaluate(async () => { const { bromas, vistaDePrueba } = await import('./js/en-ruta.js'); bromas.vaciar(); vistaDePrueba().saltar(); });
-  assert.deepEqual(await seVe(), [false, 74]);
+  assert.deepEqual(await seVe(), [false, 80]);
   await camara(0);
   await p.evaluate(() => { window.falso.cadencia = 85; });
   await enBroma(p, 'b.parada.escena === null && v.parada.cuanto === 0');

@@ -11,6 +11,11 @@ const FRENADA = 2.2;
 export const PESO_DE_EJEMPLO = 75;
 export const BICI = { peso: 8, aire: 0.3, roce: 0.004, transmision: 0.975 };
 export const DENSIDAD_AIRE = 1.2;
+/**
+ * Por las carreteras de Asturias: asfalto de verdad, curvas y algo de aire, y en el peso, además de la bici, bidones, ropa y zapatillas.
+ * Ajustado a una salida real por La Madera, así que es orientativo. Al rodillo se le sigue mandando lo de BICI, como siempre.
+ */
+export const EN_CARRETERA = { ...BICI, peso: 10, aire: 0.34, roce: 0.006 };
 
 export function resistencia(velocidad, peso, pendiente = 0, bici = BICI) {
   const normal = (peso + bici.peso) * GRAVEDAD;

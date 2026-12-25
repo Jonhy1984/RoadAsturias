@@ -7,9 +7,10 @@
 //   «pasa» son los sitios que hay por el camino, en orden. El ángulo dice por qué lado sale de la rotonda, o null si ahí no hay rotonda. sDe y sA son los metros de esa ficha en cada punta: si sDe es mayor, en esa ficha el camino se recorre hacia atrás.
 //   «puntas» es el dibujo de los primeros 3,5 km por cada punta, para el minimapa: x, z, x, z… en metros desde el centro de la rotonda.
 import { COGER } from './recorrido.js';
+import { rumbosDe } from './rumbos.js';
 
 /** De un ángulo cualquiera, el giro. Volver casi por donde se vino es siempre por la izquierda, que es como se hace en una rotonda. */
-const giroDe = (a) => { const giro = Math.atan2(Math.sin(a), Math.cos(a)); return giro > 2.8 ? giro - Math.PI * 2 : giro; };
+export const giroDe = (a) => { const giro = Math.atan2(Math.sin(a), Math.cos(a)); return giro > 2.8 ? giro - Math.PI * 2 : giro; };
 
 /** Los tramos entre rotondas de una carretera: [{ nombre, s, rotonda }, { nombre, s, rotonda }]. */
 export function tramosDe(via) {
@@ -78,8 +79,8 @@ export class Red {
   /**
    * Por dónde se puede salir de un sitio, de izquierda a derecha según se llega.
    * @param llega la opción por la que se viene, si se viene de alguna
-   * Cada opción: { camino, vuelve (si se recorre de «a» a «de»), nombre, destino, pasa, metros, sube, giro, atras }.
-   * El giro es 0 de frente, más hacia la derecha y menos hacia la izquierda.
+   * Cada opción: { camino, vuelve (si se recorre de «a» a «de»), nombre, destino, pasa, metros, sube, giro, atras, flecha }.
+   * El giro es 0 de frente, más hacia la derecha y menos hacia la izquierda. La flecha es lo que se enseña, de 45 en 45 grados.
    */
   opciones(sitio, llega = null) {
     const entrada = llega && llega.camino.angulos[llega.vuelve ? 0 : 1];
@@ -105,7 +106,10 @@ export class Red {
       const seConfunde = (n) => lista.some((otra) => otra !== o && sinArticulo(otra.nombre) === sinArticulo(n));
       if (!o.atras && seConfunde(o.nombre)) o.nombre = suyos[i].find((n) => !seConfunde(n)) ?? o.nombre;
     });
-    return lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
+    lista.sort((a, b) => a.atras - b.atras || a.giro - b.giro);
+    const flechas = rumbosDe(lista.filter((o) => !o.atras).map((o) => o.giro));
+    lista.forEach((o, i) => { o.flecha = flechas[i] ?? -Math.PI; });
+    return lista;
   }
 
   /**

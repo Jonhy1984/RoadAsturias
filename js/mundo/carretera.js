@@ -2,7 +2,9 @@
 // Metros, con x al este, z al sur e y la altura. «s» son los metros desde la salida y «lado», hacia la derecha del ciclista.
 
 import { Cauce, cruces } from './cauce.js';
+import { detrasDe } from './detras.js';
 import { aguaDeSalida } from './salidas.js';
+import { vaciarSolares } from './solares.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 export const suave = (a, b, x) => {
@@ -96,6 +98,7 @@ export class Carretera {
     const juntos = (i, j) => pieza(i) === pieza(j);
     this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
+    vaciarSolares(this.datos.casas, ficha.porMetro, this.rotondas);
     this.lagos = (ficha.lagos ?? []).map((l) => {
       const [xs, zs] = [0, 1].map((k) => l.orilla.map((p) => p[k]));
       return { ...l, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
@@ -133,15 +136,25 @@ export class Carretera {
         masY.push(ty);
       }
     }
+    // Y también por detrás de donde se sale, que la carretera viene de algún sitio
+    this.detras = detrasDe(ficha, this.paso, (a, b) => this.monte(a, b));
+    if (this.detras) {
+      const { n } = this.detras;
+      masX.push(...this.detras.x.slice(0, n));
+      masZ.push(...this.detras.z.slice(0, n));
+      masY.push(...this.detras.y.slice(0, n));
+    }
     this.alturas = [...y, ...masY];
     this.linea = new Rejilla([...x, ...masX], [...z, ...masZ]);
     // Los cuadros de 30 metros que quedan a menos de 210 de la carretera: hasta ahí se plantan árboles
     this.corredor = new Set();
-    for (let i = 0; i < n; i += 8) {
-      for (let a = Math.floor((x[i] - 210) / 30); a <= (x[i] + 210) / 30; a += 1) {
-        for (let b = Math.floor((z[i] - 210) / 30); b <= (z[i] + 210) / 30; b += 1) this.corredor.add(a * 100003 + b);
+    const alrededor = (px, pz) => {
+      for (let a = Math.floor((px - 210) / 30); a <= (px + 210) / 30; a += 1) {
+        for (let b = Math.floor((pz - 210) / 30); b <= (pz + 210) / 30; b += 1) this.corredor.add(a * 100003 + b);
       }
-    }
+    };
+    for (let i = 0; i < n; i += 8) alrededor(x[i], z[i]);
+    for (let i = 0; i < this.detras?.n; i += 8) alrededor(this.detras.x[i], this.detras.z[i]);
     this.autovias = ficha.autovia.map((a) => {
       const cruce = this.punto(a.s);
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
@@ -185,7 +198,11 @@ export class Carretera {
 
   enPuente(s, margen = 0) { return [...this.puentes, ...this.puentesRio].some(([a, b]) => s > a - margen && s < b + margen); }
 
+  /** En qué metro empieza lo que se dibuja: negativo si por detrás de la salida hay más carretera. */
+  get desde() { return this.detras ? -this.detras.largo : 0; }
+
   punto(s) {
+    if (s < 0 && this.detras) return this.detras.punto(s);
     const { x, y, z } = this.ficha;
     const t = limitar(s / this.paso, 0, x.length - 1.0001);
     const i = Math.floor(t);

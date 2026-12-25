@@ -16,9 +16,9 @@ export class SaludoDelAndarin {
   }
 
   /** @param andarin el del paisaje: { distancia, cuentas: { sitio } }, o undefined si no lo hay */
-  avanzar(andarin, muneco) {
+  avanzar(andarin, muneco, margen = Infinity) {
     const sitio = andarin?.cuentas.sitio;
-    if (!sitio || sitio === this.#saludado || andarin.distancia > SALUDA) return;
+    if (!sitio || sitio === this.#saludado || andarin.distancia > SALUDA || margen < 9) return;
     this.#saludado = sitio;
     this.#decir('andarin', 'Paisano', paraQuien(this.#memoria.sacar('andarín', ANDARIN), muneco));
   }

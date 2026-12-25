@@ -39,7 +39,7 @@ export class Caja {
   recien(ahora) { return ahora - this.#hora < RECIEN; }
 
   /** La cuesta para el rodillo, en %. Se llama seguido mientras se rueda. */
-  cuesta(ahora, { pendiente, cadencia, peso, velocidadRodillo }) {
+  cuesta(ahora, { pendiente, cadencia, peso, velocidadRodillo, bici }) {
     const segundos = this.#ultimo === null ? 0 : Math.min(ahora - this.#ultimo, 1000) / 1000;
     this.#ultimo = ahora;
     if (cadencia !== undefined) this.#cadencia += (cadencia - this.#cadencia) * (1 - Math.exp(-segundos / SUAVIZADO));
@@ -47,7 +47,7 @@ export class Caja {
       this.#medido.suma += desarrolloMedido(velocidadRodillo, cadencia);
       this.#medido.veces += 1;
     }
-    return cuestaParaMarcha({ pendiente, desarrollo: this.marcha.desarrollo, fisico: this.#fisico, cadencia: this.#cadencia, peso });
+    return cuestaParaMarcha({ pendiente, desarrollo: this.marcha.desarrollo, fisico: this.#fisico, cadencia: this.#cadencia, peso, bici });
   }
 
   /** Para el informe. Si lo puesto y lo medido no se parecen, el plato o el piñón de los ajustes están mal. */

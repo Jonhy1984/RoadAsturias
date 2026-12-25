@@ -1,6 +1,6 @@
 // Los que se te ponen al lado un rato y te hablan: Gallo, el vecino pesado, que además te pica, y los famosos, de tarde en tarde.
 // Solo cuentas: cuándo vienen, qué dicen y a qué velocidad van. compania.js los mueve con los demás.
-import { avanzar, BICI, PESO_DE_EJEMPLO, resistencia } from '../fisica/velocidad.js';
+import { avanzar, EN_CARRETERA as bici, PESO_DE_EJEMPLO, resistencia } from '../fisica/velocidad.js';
 import { loQueDura } from '../ruta/vineta.js';
 import { FAMOSOS } from './frases/famosos.js';
 import { PERSONAJES } from './personajes.js';
@@ -11,6 +11,8 @@ export const DE_VISITA = ['vecino', 'famoso'];
 // Segundos rodando hasta que viene, y los que pasan hasta la siguiente
 const CUANDO = { vecino: { primera: [240, 540], otra: [2100, 3300] }, famoso: { primera: [840, 2400], otra: [2700, 4800] } };
 const A_TU_LADO = 1; // metros que te lleva mientras habla
+const TARDA = { vecino: 260, famoso: 90 }; // segundos, desde que asoma por detrás hasta que se va: si llega antes un cruce, no viene
+const DESPUES = [40, 110]; // y lo intenta otra vez este rato rodado después
 const TE_ESPERA = 20; // segundos parado hasta que se cansa
 const PUERTO = 5; // % desde el que un famoso te anima
 const LARGA = 3600; // y también a partir de una hora pedaleando
@@ -19,7 +21,7 @@ const RESPIRO = [1.4, 3]; // entre una cosa y otra
 const PIQUE = { segundos: 40, aprieta: 1.12, cada: 0.6, sitio: 250, minimo: 60, cuestaAbajo: -2 };
 const NI_CASO = 1.012; // si no vas ni este poco más rápido que antes, es que no quisiste
 
-const trabajo = (velocidad, pendiente) => (resistencia(velocidad, PESO_DE_EJEMPLO, pendiente) * velocidad) / BICI.transmision;
+const trabajo = (velocidad, pendiente) => (resistencia(velocidad, PESO_DE_EJEMPLO, pendiente, bici) * velocidad) / bici.transmision;
 
 export class Visitas {
   #memoria;
@@ -45,10 +47,11 @@ export class Visitas {
   /** Pasa el rato rodando. */
   rodar(dt) { for (const papel of DE_VISITA) this.#reloj[papel] -= dt; }
 
-  /** Quién viene ahora, o null. En las series solo se acercan los famosos, a animar. */
-  toca(esfuerzo) {
+  /** Quién viene ahora, o null. En las series solo se acercan los famosos, a animar. @param margen segundos hasta el próximo cruce */
+  toca(esfuerzo, margen = Infinity) {
     const papel = this.#reloj.famoso <= 0 ? 'famoso' : this.#reloj.vecino <= 0 && !this.#noEsPlan(esfuerzo) ? 'vecino' : null;
     if (!papel) return null;
+    if (TARDA[papel] > margen) { this.#reloj[papel] = this.#entre(DESPUES); return null; }
     this.#reloj[papel] = this.#entre(CUANDO[papel].otra);
     const nombre = papel === 'vecino' ? 'Gallo' : this.#memoria.sacar('famosos', Object.keys(FAMOSOS));
     return PERSONAJES.find((p) => p.nombre === nombre);
@@ -60,14 +63,15 @@ export class Visitas {
   // ---------- Lo que hace ----------
 
   /**
-   * @param datos {{ rodado, velocidad, ritmo, enMarcha, callado, recorrido, conFantasma, esfuerzo, pedaleado }} ritmo: tu velocidad de los
-   * últimos segundos; callado: que ahora habla otro
+   * @param datos {{ rodado, velocidad, ritmo, enMarcha, callado, enCruce, recorrido, conFantasma, esfuerzo, pedaleado }} ritmo: tu velocidad de los
+   * últimos segundos; callado: que ahora habla otro; enCruce: que hay que elegir por dónde se va, así que se marcha
    */
   avanzar(dt, uno, datos) {
     const { velocidad, enMarcha, callado, esfuerzo } = datos;
     const parado = !enMarcha || velocidad < 1.2;
     uno.gesto = entre((uno.gesto ?? 0) + (uno.hablando > 0 && !uno.pique ? dt : -dt) * 2.5, 0, 1);
     if (uno.seVa) { uno.hablando -= dt; return; }
+    if (datos.enCruce) { uno.pique = null; this.#irse(uno); return; }
     if (!uno.junto) {
       if (Math.abs(uno.delante - A_TU_LADO) > 0.6) return;
       uno.junto = true;
@@ -163,8 +167,8 @@ export class Visitas {
     p.tus += velocidad * dt;
     const { tus } = p;
     const sus = tus + uno.delante - p.ventaja;
-    p.velocidad = avanzar({ velocidad: p.velocidad, segundos: dt, vatios: p.vatios * PIQUE.aprieta, peso: PESO_DE_EJEMPLO, pendiente: recorrido.punto(rodado + uno.delante).pendiente }).velocidad;
-    const igual = avanzar({ velocidad: p.igual.velocidad, segundos: dt, vatios: p.vatios, peso: PESO_DE_EJEMPLO, pendiente: recorrido.punto(rodado).pendiente });
+    p.velocidad = avanzar({ velocidad: p.velocidad, segundos: dt, vatios: p.vatios * PIQUE.aprieta, peso: PESO_DE_EJEMPLO, pendiente: recorrido.punto(rodado + uno.delante).pendiente, bici }).velocidad;
+    const igual = avanzar({ velocidad: p.igual.velocidad, segundos: dt, vatios: p.vatios, peso: PESO_DE_EJEMPLO, pendiente: recorrido.punto(rodado).pendiente, bici });
     p.igual = { velocidad: igual.velocidad, metros: p.igual.metros + igual.metros };
     if (!p.mitad && Math.max(tus, sus) > p.metros * 0.5) {
       p.mitad = true;

@@ -6,6 +6,7 @@ import { Ritmo } from './ritmo.js';
 export const SILENCIO_MAXIMO = 5000;
 /** Un dato más viejo que esto deja paso al de la otra fuente. */
 const DATO_FRESCO = 3000;
+const SE_CALLA = 2000; // sin un solo paquete en este rato, ya no se pedalea
 
 export class Aparato {
   estado = 'desconectado'; // desconectado, conectando, conectado o reconectando
@@ -105,6 +106,14 @@ export class Aparato {
 
   recibiendo(ahora = performance.now()) {
     return this.estado === 'conectado' && ahora - this.ultimoDato <= SILENCIO_MAXIMO;
+  }
+
+  /**
+   * Los vatios que empujan la bici en este momento. Hay pedales que, al parar las piernas, se callan en vez de mandar un cero,
+   * y el último dato se quedaba empujando unos segundos más.
+   */
+  empuje(ahora = performance.now()) {
+    return ahora - this.ultimoDato > SE_CALLA ? 0 : this.valor('vatios', ahora);
   }
 
   /** Último valor de 'vatios', 'cadencia', 'pulso' o 'contacto', o undefined si no hay. */

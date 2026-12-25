@@ -60,8 +60,8 @@ try {
   await saltar(6000);
   await p.waitForSelector('#ruta.subida');
   assert.equal(await p.textContent('#ruta-hacia'), 'Alto de la Madera');
-  assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,8$/);
-  assert.match(await p.textContent('#ruta-queda'), /^quedan 5,[34] km, \+\d\d\d m$/);
+  assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,4$/);
+  assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
   assert.equal(await p.locator('#ruta-rampas path').count(), await p.locator('#ruta-porcentajes span').count());
   await p.waitForTimeout(1500);
   await foto('subida');

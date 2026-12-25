@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { enTexto, hacerRed, leer } from '../herramientas/red.mjs';
+import { enTexto, hacerRed, leer, panelesDe } from '../herramientas/red.mjs';
 import { Camino } from '../js/mundo/camino.js';
 import { apartar } from '../js/mundo/recorrido.js';
 import { Red, fichaDe } from '../js/mundo/red.js';
+import { rumbosDe } from '../js/mundo/rumbos.js';
 import { seguido } from '../js/ruta/cruce.js';
 
 const texto = readFileSync(new URL('../carreteras/red/red.json', import.meta.url), 'utf8');
@@ -52,6 +53,46 @@ test('en cada rotonda, cada carretera sale por su lado: no hay dos flechas hacia
     for (const [i, [uno, a]] of salen.entries()) {
       for (const [otro, b] of salen.slice(i + 1)) assert.ok(Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))) > 0.45, `${sitio}: ${uno} y ${otro}`);
     }
+  }
+});
+
+const GRADOS = 180 / Math.PI;
+const grados = (flecha) => Math.round(flecha * GRADOS);
+
+test('las flechas van de 45 en 45 grados, sin dos iguales y en el orden de las salidas, se entre por donde se entre', () => {
+  for (const sitio of red.sitios) {
+    for (const viene of red.opciones(sitio)) {
+      const salidas = red.opciones(sitio, { ...viene, vuelve: !viene.vuelve }).filter((o) => !o.atras).sort((a, b) => a.giro - b.giro);
+      const flechas = salidas.map((o) => o.flecha * GRADOS);
+      const donde = `${sitio}: ${salidas.map((o, i) => `${o.nombre} ${flechas[i]}`)}`;
+      flechas.forEach((f, i) => {
+        assert.ok(Math.abs(f / 45 - Math.round(f / 45)) < 1e-9 && Math.abs(f) < 136, donde);
+        assert.ok(i === 0 || f > flechas[i - 1] + 44, donde);
+      });
+    }
+  }
+});
+
+test('en El Molinón, viniendo del Muro: El Infanzón de frente, La Madera a la derecha y Avilés hacia atrás a la derecha', () => {
+  const [viene] = red.opciones(red.sitios.find((s) => s.startsWith('Escalera 1')));
+  const flechas = Object.fromEntries(red.opciones('El Molinón', viene).map((o) => [o.nombre, grados(o.flecha)]));
+  assert.deepEqual(flechas, { 'El Infanzón': 0, 'La Madera': 90, Avilés: 135, 'Dar la vuelta': -180 });
+});
+
+test('el reparto de flechas se arrima al ángulo de verdad y separa las que casi coinciden', () => {
+  const de = (...giros) => rumbosDe(giros.map((g) => g / GRADOS)).map(grados);
+  assert.deepEqual(de(-88, 3, 95), [-90, 0, 90]);
+  assert.deepEqual(de(80, 95), [45, 90]);
+  assert.deepEqual(de(178), [135]);
+  assert.deepEqual(de(), []);
+});
+
+test('los paneles de la carretera llevan las mismas flechas que el cuadro (si falla: npm run red)', () => {
+  const archivos = new Set(red.sitios.flatMap((sitio) => red.opciones(sitio).map((o) => fichaDe(o)[0])));
+  assert.ok(archivos.size > 15);
+  for (const archivo of archivos) {
+    const via = traer(archivo);
+    assert.deepEqual(via.ficha.paneles, panelesDe(via, red), archivo);
   }
 });
 

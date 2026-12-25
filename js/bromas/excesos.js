@@ -14,6 +14,7 @@ const LENTO = { cuesta: 4, velocidad: 7 * KMH, bajon: 0.6, tope: 12 * KMH, rato:
 const RAPIDO = { velocidad: [52, 64, 76].map((v) => v * KMH), rato: [4, 24, 48], afloja: 42 * KMH };
 const DESCANSO = 420; // segundos entre un lío y otro
 const DURA = { caracol: 24, telarana: 26, andarina: 22, carretilla: 20, buitres: 30, sofa: 26, mosca: 7, radar: 12 }; // segundos
+const HASTA_EL_CRUCE = [50, 14]; // segundos: lo que tiene que faltar para que empiece un lío, y para que siga
 const PERSECUCION = 45; // segundos que aguantan, como mucho, desde que sale el último
 export const LLEGA_RADAR = 60; // metros por delante a los que se planta el radar fijo
 export const ADIOS = 5; // segundos que tardan en marcharse
@@ -50,7 +51,7 @@ export class Excesos {
   }
 
   avanzar(dt, datos) {
-    const { velocidad, recorrido, rodado, liado, conEntreno = false } = datos;
+    const { velocidad, recorrido, rodado, liado, conEntreno = false, margen = Infinity } = datos;
     const { pendiente } = recorrido.punto(rodado);
     const rato = this.#rato;
     const media = this.#media ?? velocidad;
@@ -61,7 +62,7 @@ export class Excesos {
     rato.despacio = lento ? rato.despacio + dt : 0;
     rato.deprisa = pendiente < -1.5 && velocidad > RAPIDO.velocidad[0] ? rato.deprisa + dt : 0;
     this.#descanso = Math.max(0, this.#descanso - dt);
-    if (!this.#lio && !this.#descanso && !liado) {
+    if (!this.#lio && !this.#descanso && !liado && margen > HASTA_EL_CRUCE[0]) {
       const clase = rato.despacio > LENTO.rato[0] ? 'despacio' : rato.deprisa > RAPIDO.rato[0] ? 'deprisa' : null;
       if (clase) this.empezar(clase, datos);
     }
@@ -94,23 +95,25 @@ export class Excesos {
 
   #seguir(dt, datos) {
     const lio = this.#lio;
-    const { velocidad } = datos;
+    const { velocidad, margen = Infinity } = datos;
     const deprisa = lio.clase === 'deprisa';
     const rato = this.#rato[lio.clase];
     lio.rato += dt;
     const sigue = deprisa ? velocidad > RAPIDO.afloja : rato > 0;
     lio.calma = sigue ? 0 : lio.calma + dt;
     const toca = lio.nivel + 1;
+    // Llega un cruce: se marchan, y sin despedirse si ya no da tiempo a leerlo
+    const [nuevo, seAcaba] = HASTA_EL_CRUCE;
     // De uno a otro, por lo menos el rato de ver el primero
-    if (toca < 3 && lio.rato - lio.ultimo > 12 && (rato > (deprisa ? RAPIDO : LENTO).rato[toca] || (deprisa && velocidad > RAPIDO.velocidad[toca]))) this.#subir(datos);
+    if (margen > nuevo && toca < 3 && lio.rato - lio.ultimo > 12 && (rato > (deprisa ? RAPIDO : LENTO).rato[toca] || (deprisa && velocidad > RAPIDO.velocidad[toca]))) this.#subir(datos);
     const harto = lio.rato - lio.ultimo > PERSECUCION;
-    if (lio.calma < 4 && !harto) return;
+    if (lio.calma < 4 && !harto && margen > seAcaba) return;
     this.#lio = null;
     this.#descanso = DESCANSO;
     const persiguen = Object.entries(this.hay).filter(([cosa]) => !(cosa in DURA));
     persiguen.forEach(([cosa, h], i) => {
       h.seVa = 0;
-      if (i === persiguen.length - 1) this.#decir(cosa, NOMBRES[cosa], this.#memoria.sacar(harto ? 'bromas: multado' : 'bromas: perdonado', harto ? MULTADO : PERDONADO));
+      if (i === persiguen.length - 1 && margen > seAcaba / 2) this.#decir(cosa, NOMBRES[cosa], this.#memoria.sacar(harto ? 'bromas: multado' : 'bromas: perdonado', harto ? MULTADO : PERDONADO));
     });
   }
 

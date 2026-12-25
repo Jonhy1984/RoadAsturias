@@ -41,6 +41,10 @@ const EL_TANDEM = { hueco: 5.5, entre: 0.85 }; // a cuánto va de ti mientras di
 // Los que vienen de frente, por su derecha: metros a los que quedan de ti, los que se llevan entre ellos y desde dónde saludan
 const EL_OTRO_CARRIL = -3.8;
 const [EN_FILA, SALUDAN] = [3.2, [34, 3]];
+// Segundos que necesita cada uno, desde que sale hasta que acaba de hablar, sin contar los que hay que ir a alcanzar
+const TARDA = { pro: 45, gallo: 55, fuga: 60, grupeta: 90, regala: 60, parado: 12, globero: 15, tandem: 45, frente: 5 };
+const SE_DESPIDEN = 25; // segundos antes de un cruce a los que se va la grupeta
+const DESPUES = [20, 70]; // el que no ha cabido antes de un cruce sale este rato después, y no nada más pasarlo
 const PERSIGUEN = 45; // metros que le saca el escapado al pelotón
 const DEL_PELOTON = 6;
 const [FILA, AL_LADO] = [2.4, 0.85]; // el pelotón pasa de dos en dos
@@ -124,9 +128,9 @@ export class Compania {
   }
 
   /**
-   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo, pedaleado }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora y que callen los que hablan a tu lado; esfuerzo: un Esfuerzo; pedaleado: segundos de pedaleo de esta salida
+   * @param datos {{ rodado, velocidad, enMarcha, recorrido, conFantasma, cerrado, esfuerzo, pedaleado, margen }} rodado: tu metro del recorrido; conFantasma: si va a tu lado; cerrado: que no salga nadie más por ahora y que callen los que hablan a tu lado; esfuerzo: un Esfuerzo; pedaleado: segundos de pedaleo de esta salida; margen: segundos hasta un cruce, y 0 si se está en él: ahí no sale ni habla nadie (tranquilo.js)
    */
-  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null, pedaleado = 0 }) {
+  avanzar(dt, { rodado, velocidad, enMarcha, recorrido, conFantasma = false, cerrado = false, esfuerzo = null, pedaleado = 0, margen = Infinity }) {
     this.#esfuerzo = esfuerzo;
     if (pedaleado < this.#pedaleado) { // otra salida
       this.#regalo = HAMBRE;
@@ -138,15 +142,18 @@ export class Compania {
     if (this.#ritmo === null) return;
     const cuesta = recorrido.punto(rodado).pendiente;
     this.#cuesta = cuesta;
-    if (enMarcha && velocidad > 1.2) this.#visitas.rodar(dt);
+    // En un cruce se paran los relojes: así lo que tocaba espera, y luego no viene todo junto
+    const enCruce = margen <= 0;
+    if (enCruce) this.#callar();
+    if (enMarcha && velocidad > 1.2 && !enCruce) this.#visitas.rodar(dt);
     const { sale, reserva } = this.#cita.mirar(rodado, recorrido);
     if (sale) {
       this.#poner(sale.quien, sale.delante, CUNETA, { nombre: sale.nombre, velocidad: 0 });
       this.#espera = this.#entre(DESCANSO); // cuenta como un encuentro más
     }
-    if (enMarcha && velocidad > 1.2 && !cerrado && !reserva) this.#llamar(dt, rodado, recorrido);
-    if (enMarcha) this.#avisar();
-    this.#moverGrupeta(dt, enMarcha, cuesta);
+    if (enMarcha && velocidad > 1.2 && !cerrado && !reserva && !enCruce) this.#llamar(dt, rodado, recorrido, margen);
+    if (enMarcha && !enCruce) this.#avisar();
+    this.#moverGrupeta(dt, enMarcha, cuesta, margen);
     this.#seguirCharla(dt);
     for (const uno of this.gente) {
       const meta = this.#meta(uno, velocidad);
@@ -155,27 +162,29 @@ export class Compania {
       uno.delante += (uno.papel === 'frente' ? -uno.metros : uno.metros) - velocidad * dt;
       const lado = this.#carril(uno, conFantasma);
       uno.lado += entre(lado - uno.lado, -dt * 0.9, dt * 0.9);
-      if (DE_VISITA.includes(uno.papel)) this.#visitas.avanzar(dt, uno, { rodado, velocidad, ritmo: this.#ritmo, enMarcha, callado: cerrado, recorrido, conFantasma, esfuerzo, pedaleado });
-      else if (uno.papel === 'regala') this.#regalar(uno);
-      else this.#quizaHable(uno, cuesta, velocidad);
+      if (DE_VISITA.includes(uno.papel)) this.#visitas.avanzar(dt, uno, { rodado, velocidad, ritmo: this.#ritmo, enMarcha, callado: cerrado, enCruce, recorrido, conFantasma, esfuerzo, pedaleado });
+      else if (uno.papel === 'regala') this.#regalar(uno, enCruce);
+      else if (!enCruce) this.#quizaHable(uno, cuesta, velocidad);
     }
     this.gente = this.gente.filter((uno) => this.#sigue(uno, rodado, recorrido));
   }
 
   // ---------- Quién sale ----------
 
-  #llamar(dt, rodado, recorrido) {
+  #llamar(dt, rodado, recorrido, margen) {
     // De uno en uno. Con la grupeta sí puede pasar alguien a toda mecha
     if (this.gente.some((u) => u.papel !== 'grupeta')) return;
     if (!this.gente.length && !this.#esfuerzo?.yaViene && rodado > DETRAS + 5 && rodado < recorrido.largo - 300) {
-      const visita = this.#visitas.toca(this.#esfuerzo);
+      const visita = this.#visitas.toca(this.#esfuerzo, margen);
       if (visita) { this.#poner(visita, -DETRAS, 0); return; }
     }
     this.#espera -= dt * this.#prisa;
     if (this.#espera > 0 || this.#esfuerzo?.yaViene) return;
-    this.#espera = this.#entre(DESCANSO);
-    if (this.#tocaRegalo && rodado > DETRAS + 5) { this.#sacarRegalo(); return; }
-    const turnos = Object.entries(TURNOS).filter(([papel]) => (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
+    const cabe = (papel) => this.#loQueTarda(papel, rodado, recorrido) < margen;
+    if (this.#tocaRegalo && rodado > DETRAS + 5 && cabe('regala')) { this.#espera = this.#entre(DESCANSO); this.#sacarRegalo(); return; }
+    const turnos = Object.entries(TURNOS).filter(([papel]) => cabe(papel) && (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
+    this.#espera = this.#entre(turnos.length ? DESCANSO : DESPUES);
+    if (!turnos.length) return;
     let bola = this.#azar() * turnos.reduce((n, [, t]) => n + t, 0);
     const [papel] = turnos.find(([, t]) => (bola -= t) <= 0) ?? turnos[0];
     const porDetras = POR_DETRAS.includes(papel);
@@ -192,6 +201,14 @@ export class Compania {
       if (!vaDerecho(recorrido, rodado, donde + 12)) { this.#espera = 2; return; }
       this.#sacarDeFrente(donde);
     } else this.#poner(this.#sacar(papel), donde, papel === 'globero' ? ARCEN : 0);
+  }
+
+  /** Segundos desde que sale hasta que te deja en paz. A los que van por delante, además, hay que alcanzarlos. */
+  #loQueTarda(papel, rodado, recorrido) {
+    if (POR_DETRAS.includes(papel) || papel === 'regala') return TARDA[papel];
+    const v = this.#ritmo;
+    const seAcerca = { parado: v, frente: v + 2.4, grupeta: Math.max(1.1, v * 0.4) }[papel] ?? v * 0.35;
+    return TARDA[papel] + this.#tapado(rodado, recorrido) / seAcerca;
   }
 
   /** Uno de ese papel que lleve tiempo sin salir. */
@@ -239,9 +256,10 @@ export class Compania {
   }
 
   /** Se pone a tu lado, te lo ofrece, te lo da y se va. */
-  #regalar(uno) {
+  #regalar(uno, enCruce) {
+    if (enCruce) { uno.da = null; uno.seVa = true; }
     if (uno.seVa || !uno.junto) {
-      if (!uno.junto && Math.abs(uno.delante - A_TU_LADO) < 0.6) {
+      if (!uno.seVa && !uno.junto && Math.abs(uno.delante - A_TU_LADO) < 0.6) {
         uno.junto = uno.hablo = true;
         const lista = REGALOS[uno.da];
         const primera = this.#memoria.sacar(`regalo, ${uno.da}`, lista.map(([ofrece]) => ofrece));
@@ -424,16 +442,19 @@ export class Compania {
     }
   }
 
-  #moverGrupeta(dt, enMarcha, cuesta) {
+  #moverGrupeta(dt, enMarcha, cuesta, margen) {
     const pena = this.gente.filter((u) => u.papel === 'grupeta');
     if (!pena.length) { this.#juntos = null; return; }
     const j = this.#juntos;
     if (!j.llegan) j.llegan = pena[0].delante < FORMACION[0][0] + 2;
-    if (!j.llegan || !enMarcha || j.seVan) return;
+    if (!enMarcha || j.seVan) return;
+    // Llega un cruce: te dejan solo para que elijas, alcanzados o no
+    if (margen < SE_DESPIDEN) { j.queda = 0; j.llegan = true; }
+    if (!j.llegan) return;
     j.queda -= dt;
     j.charla -= dt * this.#prisa;
     // Si está pasando otro, callan: que hable quien pasa
-    if (j.charla <= 0 && !this.#charla.length && pena.length === this.gente.length) {
+    if (j.charla <= 0 && j.queda > 0 && !this.#charla.length && pena.length === this.gente.length) {
       j.charla = this.#entre(CHARLA);
       if (!this.#esfuerzo?.fuerte && this.#azar() < A_DOS) this.#conversar(pena, pena[0].quien.grupo);
       else {

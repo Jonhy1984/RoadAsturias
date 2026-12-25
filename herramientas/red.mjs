@@ -1,8 +1,10 @@
-// Escribe carreteras/red/red.json, la red que deja elegir en las rotondas, a partir de todas las fichas de carreteras/.
+// Escribe carreteras/red/red.json, la red que deja elegir en las rotondas, a partir de todas las fichas de carreteras/,
+// y pone en las señales de antes de cada rotonda las mismas flechas que salen en el cuadro de elegir.
 // Hay que pasarlo cada vez que se añade o se cambia una carretera. Uso: npm run red
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { Carretera } from '../js/mundo/carretera.js';
-import { tramosDe } from '../js/mundo/red.js';
+import { Red, giroDe, tramosDe } from '../js/mundo/red.js';
+import { rumbosDe } from '../js/mundo/rumbos.js';
 import { girar, giroDelSalto, seSalta } from '../js/mundo/salto.js';
 import { desnivel } from '../js/salidas/modelo.js';
 
@@ -103,8 +105,44 @@ export function hacerRed() {
 /** Una línea por camino, para que en GitHub se vea qué cambia. */
 export const enTexto = ({ caminos }) => `{"caminos":[\n${caminos.map((c) => JSON.stringify(c)).join(',\n')}\n]}\n`;
 
+/** Los paneles de una carretera con las flechas del cuadro de elegir, y en su mismo orden. */
+export function panelesDe({ ficha, rotondas }, red) {
+  return (ficha.paneles ?? []).map(([x, z, rumbo, destinos]) => {
+    const lejos = (r) => Math.hypot(r.x - x, r.z - z);
+    const rotonda = rotondas.reduce((a, b) => (lejos(b) < lejos(a) ? b : a));
+    const suyo = Math.atan2(z - rotonda.z, x - rotonda.x);
+    const separa = (o, angulo) => Math.abs(derecho(o.camino.angulos[o.vuelve ? 1 : 0] - angulo));
+    const haciaAlli = (opciones, angulo) => opciones.reduce((a, b) => (separa(b, angulo) < separa(a, angulo) ? b : a));
+    // Se llega por la carretera que tiene el panel al lado
+    const viene = haciaAlli(red.opciones(rotonda.nombre), suyo);
+    const abiertas = red.opciones(rotonda.nombre, { ...viene, vuelve: !viene.vuelve }).filter((o) => !o.atras);
+    const salidas = [...abiertas];
+    const nuevos = destinos.map(([nombre]) => {
+      // La misma salida se puede llamar de otra manera en otra carretera: se busca por dónde está su flecha
+      const [, , angulo] = ficha.flechas.find((f) => f[0] === nombre && rotondas[f[1]] === rotonda);
+      let salida = haciaAlli(abiertas, angulo);
+      if (separa(salida, angulo) > 0.25) {
+        // Una salida cerrada, como la de Oviedo en Granda: no está en el cuadro, pero sí en la señal
+        salida = { giro: giroDe(angulo - viene.camino.angulos[viene.vuelve ? 1 : 0] - Math.PI) };
+        salidas.push(salida);
+      }
+      return [nombre, salida];
+    });
+    salidas.sort((a, b) => a.giro - b.giro);
+    const flechas = rumbosDe(salidas.map((o) => o.giro));
+    const puestos = nuevos.map(([nombre, salida]) => [nombre, redondo(flechas[salidas.indexOf(salida)], 4)]);
+    return [x, z, rumbo, puestos.sort((a, b) => a[1] - b[1])];
+  });
+}
+
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   const red = hacerRed();
   writeFileSync(new URL('red/red.json', carpeta), enTexto(red));
   console.log(`${red.caminos.length} caminos entre ${new Set(red.caminos.flatMap((c) => [c.de, c.a])).size} sitios`);
+  for (const archivo of readdirSync(carpeta).filter((f) => f.endsWith('.json'))) {
+    // Se cambia solo ese trozo del archivo, para que en GitHub se vea qué cambia
+    const texto = readFileSync(new URL(archivo, carpeta), 'utf8');
+    const via = leer(archivo.slice(0, -5));
+    writeFileSync(new URL(archivo, carpeta), texto.replace(/"paneles":\[.*?\]\]\]\]/, `"paneles":${JSON.stringify(panelesDe(via, new Red(red)))}`));
+  }
 }

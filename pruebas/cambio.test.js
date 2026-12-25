@@ -5,7 +5,7 @@ import { Caja } from '../js/cambio/caja.js';
 import { ZWIFT, cuestaParaMarcha, leerDientes, marchasDe } from '../js/cambio/marchas.js';
 import { LIMITE } from '../js/cuestas/dureza.js';
 import { Seguir } from '../js/cuestas/seguir.js';
-import { resistencia } from '../js/fisica/velocidad.js';
+import { avanzar, BICI, EN_CARRETERA, resistencia } from '../js/fisica/velocidad.js';
 
 const COG = { tipo: 'zwift', plato: 50, pinon: 14 };
 const fisico = 50 / 14;
@@ -136,4 +136,15 @@ test('El informe compara el plato puesto con lo que mide el rodillo', () => {
   const caja = new Caja(COG);
   rodar(10, () => ({ velocidadRodillo: (85 / 60) * 2.1 * fisico * 3.6 }), caja);
   assert.match(caja.resumen(), /3,57 en los ajustes, 3,57 según el rodillo/);
+});
+
+test('por la carretera, a la velocidad de la marcha se llega con los vatios que se le piden al pedal', () => {
+  const [cadencia, desarrollo, fisico] = [85, 2.6, 34 / 14];
+  const cuesta = cuestaParaMarcha({ pendiente: 3, desarrollo, fisico, cadencia, peso: 75, bici: EN_CARRETERA });
+  // Lo que pide el rodillo en la rueda, a la velocidad a la que gira, son los vatios que en el juego dan la de la marcha
+  const rueda = (cadencia / 60) * 2.1;
+  const vatios = resistencia(rueda * fisico, 75, cuesta) * rueda * fisico;
+  let velocidad = 5;
+  for (let i = 0; i < 600; i += 1) ({ velocidad } = avanzar({ velocidad, segundos: 0.5, vatios: vatios / BICI.transmision, peso: 75, pendiente: 3, bici: EN_CARRETERA }));
+  assert.ok(Math.abs(velocidad - rueda * desarrollo) < 0.05, `${velocidad} y ${rueda * desarrollo}`);
 });

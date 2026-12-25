@@ -17,7 +17,8 @@ import { crearPaisanaje } from './paisanaje.js';
 import { crearSella } from './parajes/sella.js';
 import { crearRio } from './rio.js';
 import { crearAndarin } from './vecinos/andarin.js';
-import { Recorrido, apartar } from './recorrido.js';
+import { LEE, anchoDeFlecha, metroJunto, ponerFlecha, proximaRotonda, rumboEnCarretera, rumboEnCruce } from './de-cara.js';
+import { Recorrido } from './recorrido.js';
 import { Turno } from './turno.js';
 import { Zonas } from './zonas.js';
 
@@ -268,13 +269,53 @@ function* terrenoLejano(via, material) {
 
 // ---------- La calzada ----------
 
+const RAYAS = 3; // rayas del medio que caben en un dibujo del asfalto, una cada 12 metros
+
+/** Manchas, parches y grietas selladas: lo que se ve pasar cerca de la rueda, y dice lo deprisa que se va. */
+function gastar(l, w, h, azar) {
+  const metro = w / (2 * MEDIO_ANCHO);
+  for (let i = 0; i < 420; i += 1) {
+    l.fillStyle = azar() < 0.6 ? 'rgba(30,36,52,.12)' : 'rgba(255,255,255,.10)';
+    l.beginPath();
+    l.ellipse(azar() * w, azar() * h, (0.06 + azar() * 0.22) * metro, (0.06 + azar() * 0.3) * metro, azar() * 3, 0, 7);
+    l.fill();
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const [x, y, a, b] = [(0.08 + azar() * 0.7) * w, (i + azar() * 0.7) * (h / 5), (0.6 + azar() * 0.9) * metro, (0.9 + azar() * 1.6) * metro];
+    l.fillStyle = 'rgba(36,42,58,.20)';
+    l.fillRect(x, y, a, b);
+    l.strokeStyle = 'rgba(30,34,46,.26)';
+    l.lineWidth = 0.05 * metro;
+    l.strokeRect(x, y, a, b);
+  }
+  // Las grietas, tapadas con betún: casi todas atraviesan
+  l.strokeStyle = 'rgba(34,38,50,.55)';
+  l.lineCap = 'round';
+  for (let i = 0; i < 16; i += 1) {
+    let [x, y] = [azar() * w * 0.8, (i + azar()) * (h / 16)];
+    const alLargo = azar() < 0.25;
+    l.lineWidth = (0.035 + azar() * 0.03) * metro;
+    l.beginPath();
+    l.moveTo(x, y);
+    for (let k = 3 + azar() * 6; k > 0; k -= 1) {
+      x += (alLargo ? azar() - 0.5 : 0.25 + azar() * 0.35) * metro * 0.8;
+      y += (alLargo ? 0.4 + azar() * 0.4 : azar() - 0.5) * metro * 0.6;
+      l.lineTo(x, y);
+    }
+    l.stroke();
+  }
+}
+
 function texturaAsfalto(raya) {
-  const t = lamina(512, 1024, (l, w, h) => {
+  // La de las rayas lleva tres seguidas, para que las grietas y los parches tarden en repetirse
+  const veces = raya ? RAYAS : 1;
+  const t = lamina(512, 1024 * veces, (l, w, h) => {
     l.fillStyle = '#7d8290';
     l.fillRect(0, 0, w, h);
     const azar = dado(raya ? 9 : 10);
-    for (let i = 0; i < 9000; i += 1) {
-      l.fillStyle = azar() < 0.5 ? 'rgba(255,255,255,.10)' : 'rgba(20,28,48,.12)';
+    if (raya) gastar(l, w, h, azar);
+    for (let i = 0; i < 9000 * veces; i += 1) {
+      l.fillStyle = azar() < 0.5 ? 'rgba(255,255,255,.13)' : 'rgba(20,28,48,.16)';
       l.fillRect(azar() * w, azar() * h, 2, 2 + azar() * 3);
     }
     // Rodadas, un pelo más claras
@@ -286,7 +327,29 @@ function texturaAsfalto(raya) {
     l.fillStyle = '#fbf8ee';
     l.fillRect(0.045 * w, 0, 0.018 * w, h);
     l.fillRect(0.937 * w, 0, 0.018 * w, h);
-    l.fillRect(0.491 * w, 0, 0.018 * w, 0.36 * h);
+    for (let i = 0; i < veces; i += 1) l.fillRect(0.491 * w, (i * h) / veces, 0.018 * w, (0.36 * h) / veces);
+  });
+  t.wrapS = T.RepeatWrapping;
+  t.wrapT = T.RepeatWrapping;
+  t.anisotropy = 16;
+  return t;
+}
+
+const GRAVA = 6; // metros que mide el dibujo del arcén
+
+/** El arcén, visto de cerca: chinas y matas aplastadas. En grises, que el color lo pone cada franja. */
+function texturaArcen() {
+  const t = lamina(512, 512, (l, w, h) => {
+    l.fillStyle = '#e9e9e9';
+    l.fillRect(0, 0, w, h);
+    const azar = dado(23);
+    for (let i = 0; i < 3200; i += 1) {
+      const r = 1.2 + azar() ** 3 * 4.5;
+      l.fillStyle = azar() < 0.55 ? `rgba(60,60,60,${0.16 + azar() * 0.2})` : `rgba(255,255,255,${0.35 + azar() * 0.4})`;
+      l.beginPath();
+      l.ellipse(azar() * w, azar() * h, r, r * (0.5 + azar() * 0.5), azar() * 3, 0, 7);
+      l.fill();
+    }
   });
   t.wrapS = T.RepeatWrapping;
   t.wrapT = T.RepeatWrapping;
@@ -334,6 +397,7 @@ function* crearCalzada(via) {
   const asfalto = new T.MeshLambertMaterial({ map: texturaAsfalto(true) });
   const liso = new T.MeshLambertMaterial({ map: texturaAsfalto(false) });
   const cuneta = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const arcen = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide, map: texturaArcen() });
   const poner = (g, m, sombra = true) => {
     const o = new T.Mesh(g, m);
     o.receiveShadow = sombra;
@@ -355,6 +419,7 @@ function* crearCalzada(via) {
   const corte = tramos.findIndex(([a, b]) => via.saltoEn > a && via.saltoEn < b);
   if (via.saltoEn && corte >= 0) tramos.splice(corte, 1, [tramos[corte][0], via.saltoEn - 0.01], [via.saltoEn, tramos[corte][1]]);
   const { muro } = via.ficha;
+  if (via.detras) tramos.unshift([via.desde, 0]);
   const urbano = (s) => muro && s < muro.s[1];
   for (const [desde, hasta] of tramos) {
     for (let a = desde, b; a < hasta - 0.5; a = b) {
@@ -362,13 +427,14 @@ function* crearCalzada(via) {
       b = Math.min(hasta, a + 240, urbano(a) ? muro.s[1] : Infinity);
       const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
       const borde = MEDIO_ANCHO + 0.1;
-      poner(tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l) => via.junto(s, l))), { uvs: cortes.map((s) => [[0, s / 12], [1, s / 12]]) }), asfalto);
+      poner(tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l) => via.junto(s, l))), { uvs: cortes.map((s) => [[0, s / (12 * RAYAS)], [1, s / (12 * RAYAS)]]) }), asfalto);
       for (const lado of urbano(b - 1) ? [] : [-1, 1]) {
         // Borde de gravilla y hierba que baja hasta meterse en el prau
         const fila = (s) => [[MEDIO_ANCHO - 0.05, -0.01], [borde + 0.5, -0.05], [borde + 1.4, -0.14], [via.enPuente(s) ? borde + 1.4 : 8.6, via.enPuente(s) ? -0.2 : -0.75]].map(([l, y]) => via.junto(s, l * lado, y));
         const orden = (f) => (lado > 0 ? f : f.reverse());
         const tonos = orden(['#b7ad95', '#a9a583', '#86ba45', '#79b03e']);
-        poner(tira(cortes.map((s) => orden(fila(s))), { colores: tonos }), cuneta);
+        const uvs = cortes.map((s) => orden([0, 0.55, 1.45, 5].map((l) => [l / GRAVA, s / GRAVA])));
+        poner(tira(cortes.map((s) => orden(fila(s))), { colores: tonos, uvs }), arcen);
       }
     }
   }
@@ -632,14 +698,34 @@ function formasDeHierba() {
   g.setAttribute('normal', new T.Float32BufferAttribute(hojas.flatMap(() => [0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
   g.setAttribute('color', new T.Float32BufferAttribute(hojas.flatMap(() => [0.62, 0.68, 0.55, 0.62, 0.68, 0.55, 1.15, 1.15, 1]), 3));
   const flor = juntar([[new T.IcosahedronGeometry(0.06, 0), '#ffffff', en(0, 0.34, 0)], [new T.CylinderGeometry(0.008, 0.008, 0.34, 3, 1, true), '#7da04a', en(0, 0.17, 0)]]);
-  return { mata: g, flor, material: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }) };
+  // El hito del arcén: blanco, con su franja negra y el reflectante
+  const hito = juntar([
+    [new T.BoxGeometry(0.13, 1, 0.09), '#fbfaf4', en(0, 0.3, 0)], [new T.BoxGeometry(0.135, 0.2, 0.095), '#23262e', en(0, 0.64, 0)],
+    [new T.BoxGeometry(0.05, 0.12, 0.105), '#ffc21a', en(0, 0.64, 0)],
+  ]);
+  return { mata: g, flor, hito, material: new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }) };
 }
 
 const PETALOS = ['#ffd23f', '#ffd23f', '#fffdf6', '#f08fb0'].map(color);
+const SIN_HIERBA = 2.6; // metros del centro del carril en los que no puede quedar ninguna mata
 const CUNETA = 96; // metros de cuneta que se siembran de una vez
 
+/** Los hitos de los dos arcenes, como los de verdad: cada 50 metros, y más seguidos en las curvas. Donde sale otra carretera o hay algo puesto, no. */
+export function hitosEntre(via, casas, desde, hasta) {
+  const sitios = [];
+  for (let s = Math.ceil(Math.max(0, desde) / 25) * 25; s < hasta; s += 25) {
+    const { curvatura, rumbo } = via.punto(s);
+    if (s % 50 && Math.abs(curvatura) < 0.004) continue;
+    for (const lado of [-4.6, 4.6]) {
+      const [x, y, z] = via.junto(s, lado);
+      if (!via.enPuente(s, 6) && via.libre(x, z, 24) > 4.5 && via.distanciaAutovia(x, z) > 8 && !casas.tocan(x, z, 0.6)) sitios.push({ s, x, y, z, rumbo });
+    }
+  }
+  return sitios;
+}
+
 /** Siembra las cunetas a partir de esos metros de la carretera. */
-function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
+function* crearHierbas(via, casas, { mata, flor, hito, material }, desdes) {
   const hechas = [];
   const sitio = new T.Matrix4();
   for (const desde of desdes) {
@@ -647,7 +733,7 @@ function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
     const [matas, flores] = [[], []];
     for (let n = 0; n < 950; n += 1) {
       if (n % 120 === 0) yield;
-      const s = desde + azar() * CUNETA;
+      const s = Math.max(via.desde, desde + azar() * CUNETA);
       const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
       const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
       const d = via.libre(x, z, 24);
@@ -657,7 +743,17 @@ function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
       sitio.copy(en(x, alto, z, { gy: azar() * 6, sx: 0.7 + azar() * 0.6, sy: 0.55 + azar() * 0.7, sz: 0.7 + azar() * 0.6 }));
       (azar() < 0.86 ? matas : flores).push(sitio.clone());
     }
-    for (const [forma, lista, tonos] of [[mata, matas, PRAOS], [flor, flores, PETALOS]]) {
+    // Pegadas al asfalto, más bajas y seguidas: son las que más se ven pasar
+    for (let n = 0; n < 200; n += 1) {
+      if (n % 100 === 0) yield;
+      const s = Math.max(via.desde, desde + ((n >> 1) + azar()) * (CUNETA / 100));
+      const lado = (4.35 + 0.8 * azar()) * (n % 2 ? 1 : -1);
+      const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
+      if (via.enPuente(s, 4) || via.libre(x, z, 24) < 4.25 || casas.tocan(x, z, 0.3)) continue;
+      matas.push(en(x, y - 0.1, z, { gy: azar() * 6, sx: 0.8 + azar() * 0.7, sy: 0.35 + azar() * 0.45, sz: 0.8 + azar() * 0.7 }).clone());
+    }
+    const hitos = hitosEntre(via, casas, desde, Math.min(desde + CUNETA, via.largo)).map(({ x, y, z, rumbo }) => en(x, y - 0.2, z, { gy: rumbo }).clone());
+    for (const [forma, lista, tonos] of [[mata, matas, PRAOS], [flor, flores, PETALOS], [hito, hitos, [color('#ffffff')]]]) {
       if (!lista.length) continue;
       const m = new T.InstancedMesh(forma, material, lista.length);
       lista.forEach((q, k) => {
@@ -666,11 +762,29 @@ function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
       });
       m.computeBoundingSphere();
       m.receiveShadow = true;
-      m.userData.hasta = 95;
+      m.userData.hasta = forma === hito ? 220 : 95;
+      m.userData.matas = true;
       hechas.push(m);
     }
   }
   return hechas;
+}
+
+/** Quita las matas de esa tanda que hayan quedado donde ahora hay asfalto. */
+function segar(tanda, puntos) {
+  const { center, radius } = tanda.boundingSphere;
+  const cerca = puntos.filter((p) => Math.hypot(p.x - center.x, p.z - center.z) < radius + 3);
+  if (!cerca.length) return;
+  const [sitio, nada] = [new T.Matrix4(), new T.Matrix4().makeScale(0, 0, 0)];
+  let quitadas = 0;
+  for (let k = 0; k < tanda.count; k += 1) {
+    tanda.getMatrixAt(k, sitio);
+    const [x, z] = [sitio.elements[12], sitio.elements[14]];
+    if (cerca.every((p) => Math.hypot(p.x - x, p.z - z) > SIN_HIERBA)) continue;
+    tanda.setMatrixAt(k, nada);
+    quitadas += 1;
+  }
+  if (quitadas) tanda.instanceMatrix.needsUpdate = true;
 }
 
 // ---------- Casas ----------
@@ -698,7 +812,8 @@ function levantar(casa, i, via) {
   const marco = suerte(i, 3) < 0.5 ? '#3d5f7d' : '#4a6b5a';
   const hueco = new T.PlaneGeometry(1, 1.35);
   for (const [cara, ancha, fuera] of [[0, ancho, l], [Math.PI, ancho, l], [Math.PI / 2, largo, a], [-Math.PI / 2, largo, a]]) {
-    const cuantas = Math.min(9, Math.floor((ancha - 1) / 2.9));
+    // En los bloques altos, de punta a punta; en las casas largas y bajas basta con unas cuantas
+    const cuantas = Math.min(alto > 9 ? 24 : 9, Math.floor((ancha - 1) / 2.9));
     for (let p = 0; p < plantas; p += 1) {
       for (let k = 0; k < cuantas; k += 1) {
         const dx = (k - (cuantas - 1) / 2) * 2.9;
@@ -793,7 +908,8 @@ function crearCartel(nombre) {
   return grupo;
 }
 
-const DE_CARA = Math.PI / 4; // lo que se giran las flechas hacia quien viene por la rotonda: puestas a lo largo de la salida, se llega a ellas de canto
+/** Pone algo mirando a quien llega con ese rumbo. */
+const deCara = (rumbo) => rumbo + Math.PI;
 
 function* crearCarteles(via) {
   const grupo = new T.Group();
@@ -804,8 +920,7 @@ function* crearCarteles(via) {
     const p = via.punto(s);
     const [x, , z] = via.junto(s, 6.2 * lado);
     cartel.position.set(x, Math.max(p.y - 0.5, via.suelo(x, z)), z);
-    // De cara a quien llega, un poco girado hacia la calzada
-    cartel.rotation.y = p.rumbo + (lado > 0 ? Math.PI : 0) + 0.12;
+    cartel.rotation.y = deCara(rumboEnCarretera(via, s, { x, z }, p.rumbo + (lado > 0 ? 0 : Math.PI), LEE.pueblo));
     grupo.add(cartel);
   }
   // Una salida que aún no lleva a ningún sitio: valla y cartel
@@ -821,13 +936,14 @@ function* crearCarteles(via) {
     corte.rotation.y = Math.atan2(-Math.cos(angulo), -Math.sin(angulo));
     grupo.add(corte);
   }
-  // En las rotondas, una flecha junto a cada salida que se sabe adónde va, en la hierba y apuntando hacia la carretera
-  for (const [nombre, cual, angulo, x, z] of via.ficha.flechas ?? []) {
+  // En las rotondas, una flecha junto a cada salida que se sabe adónde va, en la hierba. Al acercarse, girarCarteles las pone de cara
+  for (const datos of via.ficha.flechas ?? []) {
+    const [nombre, cual, angulo, x, z] = datos;
     yield;
     const flecha = crearFlecha(nombre);
     flecha.position.set(x, Math.max(via.rotondas[cual].y - 0.8, via.suelo(x, z)), z);
-    flecha.rotation.y = Math.atan2(-Math.sin(angulo), Math.cos(angulo)) - DE_CARA;
-    flecha.userData.flecha = true;
+    flecha.rotation.y = -angulo;
+    flecha.userData.flecha = datos;
     grupo.add(flecha);
   }
   // Y un poco antes de entrar, un panel con los destinos, de cara a quien llega
@@ -835,21 +951,27 @@ function* crearCarteles(via) {
     yield;
     const panel = crearPanel(destinos);
     panel.position.set(x, via.suelo(x, z), z);
-    panel.rotation.y = rumbo + Math.PI;
+    panel.rotation.y = deCara(rumboEnCarretera(via, metroJunto(via, { x, z }), { x, z }, rumbo, LEE.panel));
     grupo.add(panel);
   }
-  // En un cruce sin rotonda, una flecha por cada carretera, de cara a quien llega
-  for (const [nombre, x, z, angulo, izquierda] of via.ficha.desvios ?? []) {
-    const flecha = crearFlecha(nombre, izquierda);
-    flecha.position.set(x, via.suelo(x, z), z);
-    const giro = izquierda ? angulo + Math.PI : angulo;
-    flecha.rotation.y = Math.atan2(-Math.sin(giro), Math.cos(giro));
-    grupo.add(flecha);
+  // En un cruce sin rotonda, una flecha por cada carretera, una encima de otra y de cara a quien llega
+  const desvios = via.ficha.desvios ?? [];
+  if (desvios.length) {
+    const giro = deCara(rumboEnCruce(via, desvios));
+    for (const [i, [nombre, x, z, , izquierda]] of desvios.entries()) {
+      const flecha = crearFlecha(nombre, izquierda);
+      flecha.position.set(x, via.suelo(x, z) - i * 0.62, z);
+      flecha.rotation.y = giro;
+      grupo.add(flecha);
+    }
   }
   return grupo;
 }
 
-/** Panel de antes de una rotonda. Cada destino es [nombre, giro]: 0 es de frente; más, hacia la derecha, y menos, hacia la izquierda. */
+/** Las señales se leen igual aunque les dé el sol por detrás. */
+const reflectante = (dibujo) => ({ emissive: '#ffffff', emissiveMap: dibujo, emissiveIntensity: 0.3 });
+
+/** Panel de antes de una rotonda. Cada destino es [nombre, flecha], con la misma flecha que en el cuadro de elegir: las pone herramientas/red.mjs. */
 function crearPanel(destinos) {
   const grupo = new T.Group();
   const FILA = 0.56;
@@ -863,12 +985,11 @@ function crearPanel(destinos) {
     l.fillStyle = '#15181d';
     l.textBaseline = 'middle';
     l.font = `800 72px ${LETRA}`;
-    destinos.forEach(([nombre, giro], i) => {
+    destinos.forEach(([nombre, flecha], i) => {
       const y = (0.12 + FILA * (i + 0.5)) * 200;
       l.save();
       l.translate(76, y);
-      // De lado para atrás la flecha se abre menos: si no, parece que manda dar la vuelta
-      l.rotate(Math.sign(giro) * Math.min(Math.abs(giro), Math.PI / 2 + (Math.abs(giro) - Math.PI / 2) * 0.4));
+      l.rotate(flecha);
       l.beginPath();
       [[0, -42], [32, -4], [11, -4], [11, 40], [-11, 40], [-11, -4], [-32, -4]].forEach(([a, b], k) => l[k ? 'lineTo' : 'moveTo'](a, b));
       l.closePath();
@@ -878,7 +999,7 @@ function crearPanel(destinos) {
     });
   });
   const altura = 1.1 + alto / 2;
-  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo }));
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, ...reflectante(dibujo) }));
   chapa.position.set(0, altura, 0.05);
   const postes = new T.Mesh(juntar([-1, 1].map((k) => caja(0.1, 2 + alto, 0.07, '#9aa3ac', en(k * ancho * 0.36, alto / 2, 0))).concat([caja(ancho, alto, 0.05, '#aab2ba', en(0, altura, 0.01))])), new T.MeshLambertMaterial({ vertexColors: true }));
   postes.castShadow = true;
@@ -889,7 +1010,7 @@ function crearPanel(destinos) {
 /** Flecha de dirección, blanca y apuntando a la derecha o a la izquierda. */
 function crearFlecha(nombre, izquierda = false) {
   const grupo = new T.Group();
-  const [ancho, alto] = [nombre.length * 0.2 + 1, 0.56];
+  const [ancho, alto] = [anchoDeFlecha(nombre), 0.56];
   const dibujo = lamina(Math.round(ancho * 300), Math.round(alto * 300), (l, w, h) => {
     const silueta = (m) => {
       l.beginPath();
@@ -907,7 +1028,7 @@ function crearFlecha(nombre, izquierda = false) {
     l.font = `800 98px ${LETRA}`;
     l.fillText(nombre, (w + (izquierda ? 1 : -1) * h * 0.35) / 2, h / 2 + 5, w - h);
   });
-  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5 }));
+  const chapa = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map: dibujo, transparent: true, alphaTest: 0.5, ...reflectante(dibujo) }));
   chapa.position.set(0, 2.2, 0.06);
   // Por detrás, chapa gris: así no se lee el nombre del revés
   const k = izquierda ? -1 : 1;
@@ -1006,7 +1127,7 @@ function repartir(via, casas) {
     if (!zonas.has(clave)) zonas.set(clave, { a, b, x: (a + 0.5) * LADO, z: (b + 0.5) * LADO, terreno: false, calles: [], casas: [], cunetas: [] });
     return zonas.get(clave);
   };
-  const { x, z } = via.ficha;
+  const [x, z] = ['x', 'z'].map((eje) => [...via.ficha[eje], ...via.detras?.[eje] ?? []]);
   for (let i = 0; i < x.length; i += 6) {
     for (let a = Math.floor((x[i] - CORREDOR) / LADO); a <= Math.floor((x[i] + CORREDOR) / LADO); a += 1) {
       for (let b = Math.floor((z[i] - CORREDOR) / LADO); b <= Math.floor((z[i] + CORREDOR) / LADO); b += 1) zona(a * LADO, b * LADO).terreno = true;
@@ -1014,7 +1135,7 @@ function repartir(via, casas) {
   }
   for (const calle of via.ficha.otras) zona(calle[1], calle[2]).calles.push(calle);
   for (const casa of casas.lista) zona(casa.x, casa.z).casas.push(casa);
-  for (let desde = 0; desde < via.largo - 10; desde += CUNETA) {
+  for (let desde = Math.floor(via.desde / CUNETA) * CUNETA; desde < via.largo - 10; desde += CUNETA) {
     const p = via.punto(desde + CUNETA / 2);
     zona(p.x, p.z).cunetas.push(desde);
   }
@@ -1090,7 +1211,7 @@ function* armar(via, casco, fiestas) {
     },
     alPoner: ({ a, b, terreno }, puesta) => { if (terreno) fondo.tapar(a, b, puesta); },
     // Lo que se comparte entre zonas no se tira
-    compartido: new Set([...Object.values(arboles), hierbas.mata, hierbas.flor]),
+    compartido: new Set([...Object.values(arboles), hierbas.mata, hierbas.flor, hierbas.hito]),
   });
   yield 0.26;
   const cielo = crearCielo();
@@ -1130,7 +1251,7 @@ function* armar(via, casco, fiestas) {
   grupo.updateMatrixWorld(true);
   grupo.traverse((o) => { o.matrixAutoUpdate = rebanos.some((r) => r.grupo === o) || o === cielo || o.matrixAutoUpdate; });
   grupo.add(zonas.grupo);
-  return { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles };
+  return { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles, casas };
 }
 
 /**
@@ -1140,7 +1261,7 @@ function* armar(via, casco, fiestas) {
 export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turno = new Turno() } = {}) {
   const fiestas = await traerFiestas();
   const gorro = fiestas.find((f) => f.toca.has('gorros'))?.gorro;
-  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles } = await turno.hacer(armar(via, gorro ?? casco, fiestas), avisar);
+  const { calzada, asfaltar, zonas, rebanos, estatuas, gijon, grupo, cielo, carteles, casas } = await turno.hacer(armar(via, gorro ?? casco, fiestas), avisar);
   await zonas.preparar(salida, (parte) => avisar(0.3 + 0.7 * parte), turno);
 
   const conTope = [];
@@ -1165,19 +1286,39 @@ export async function crearPaisaje(via, { casco, salida, avisar = () => {}, turn
   const barnizar = (reflejos) => [...rebanos.map((r) => r.grupo), ...estatuas].forEach((o) => o.traverse(({ material }) => {
     if (material?.isMeshStandardMaterial) Object.assign(material, { envMap: reflejos, envMapIntensity: 0.42 });
   }));
-  /** Asfalta otra manera de pasar por una rotonda, y aparta hacia el arcén las flechas que estorben. */
+  const flechas = carteles.children.filter((o) => o.userData.flecha);
+  const abiertos = [];
+  let mirado = { recorrido: null, largo: 0, rodado: -Infinity, clave: '' };
+  /** Pone de cara las flechas de la rotonda que viene, según por dónde se llega y por dónde se sigue. Se gira de lejos, donde no se nota. */
+  function girarCarteles(recorrido, rodado) {
+    if (recorrido === mirado.recorrido && recorrido.largo === mirado.largo && Math.abs(rodado - mirado.rodado) < 40) return;
+    const viene = proximaRotonda(recorrido, rodado);
+    const clave = viene ? [viene.rotonda.x, viene.rotonda.z, Math.round(viene.entra.x), Math.round(viene.entra.z), viene.pasa.length, abiertos.length].join() : '';
+    const igual = clave === mirado.clave;
+    mirado = { recorrido, largo: recorrido.largo, rodado, clave };
+    if (igual || !viene) return;
+    const { rotonda, entra, pasa } = viene;
+    const cerca = abiertos.filter((p) => Math.hypot(p.x - rotonda.x, p.z - rotonda.z) < rotonda.radio + 40);
+    for (const flecha of flechas) {
+      const datos = flecha.userData.flecha;
+      if (via.rotondas[datos[1]] !== rotonda) continue;
+      const { x, z, rumbo } = ponerFlecha(datos, rotonda, entra, pasa, via, casas, cerca);
+      flecha.position.set(x, Math.max(rotonda.y - 0.8, via.suelo(x, z)), z);
+      flecha.rotation.y = deCara(rumbo);
+      flecha.updateMatrix();
+      flecha.updateMatrixWorld(true);
+    }
+  }
+  /** Asfalta otra manera de pasar por una rotonda, y quita la hierba que ya hubiera nacido ahí. */
   function abrirPaso(puntos) {
     asfaltar(puntos);
     const nueva = calzada.children.at(-1);
     nueva.updateMatrixWorld(true);
     conTope.push(nueva);
-    for (const flecha of carteles.children.filter((o) => o.userData.flecha)) {
-      const sitio = apartar(flecha.position, puntos);
-      if (!sitio) continue;
-      flecha.position.set(sitio.x, Math.max(flecha.position.y, via.suelo(sitio.x, sitio.z)), sitio.z);
-      flecha.updateMatrixWorld(true);
-    }
+    abiertos.push(...puntos);
+    for (const { x, z } of puntos) via.pisado.anadir(x, z);
+    for (const o of zonas.piezas) if (o.userData.matas) segar(o, puntos);
   }
   const { familia, marcha } = rebanos.find((r) => r.lugar)?.lugar ?? {};
-  return { grupo, mover, rebanos, barnizar, zonas, abrirPaso, familia, marcha, andarin: rebanos.find((r) => r.andarin)?.andarin };
+  return { grupo, mover, rebanos, barnizar, zonas, abrirPaso, girarCarteles, familia, marcha, andarin: rebanos.find((r) => r.andarin)?.andarin };
 }

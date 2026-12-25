@@ -45,13 +45,15 @@ export class Parada {
   #sacar(baraja, lista) { return this.#memoria.sacar(`bromas: ${baraja}`, lista); }
 
   /**
-   * @param datos {{ estado, velocidad, vatios, cadencia, corte, muneco, coronado }} estado: el del cronómetro; corte: si hay un aviso de que se ha perdido algo;
+   * @param datos {{ estado, velocidad, vatios, cadencia, corte, muneco, coronado, margen }} estado: el del cronómetro; corte: si hay un aviso de que se ha perdido algo;
    *   coronado: si acaba de pasar por lo alto de un puerto
    */
-  avanzar(dt, { estado, velocidad, vatios = 0, cadencia = 0, corte = false, muneco = 1, coronado = false }) {
+  avanzar(dt, { estado, velocidad, vatios = 0, cadencia = 0, corte = false, muneco = 1, coronado = false, margen = Infinity }) {
     const pedalea = cadencia > PEDALEA.cadencia || vatios > PEDALEA.vatios;
     // Con un corte no hay bromas: lo que importa es el aviso
     if (estado === 'parada' || corte || pedalea || velocidad > QUIETO) { this.dejar(); return; }
+    // En un cruce lo que se está haciendo es elegir
+    if (margen <= 0 && !this.escena) { this.#parado = 0; return; }
     this.#parado += dt;
     const [cual] = ESCENAS.findLast(([, desde]) => this.#parado >= desde) ?? [];
     if (!cual) return;

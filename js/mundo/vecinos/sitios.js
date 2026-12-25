@@ -4,8 +4,8 @@ import { REFERENCIAS } from '../lugar/sitios.js';
 
 /** Como los monumentos: «x» y «z», en metros desde El Molinón; el giro, hacia dónde mira; «cerca», del eje de la carretera a su frente. */
 export const VECINOS = [
-  { que: 'facherito', x: -4664.5, z: 7583.2, giro: 1.656, cerca: 13, ancho: 14, fondo: 11, alto: 14 },
-  { que: 'biciDorada', x: -3724.1, z: 11830.1, giro: 0.312, cerca: 6.8, ancho: 7, fondo: 4.4, alto: 8 },
+  { que: 'facherito', x: -4663.9, z: 7504, giro: 0.953, cerca: 13, ancho: 14, fondo: 11, alto: 14 },
+  { que: 'biciDorada', x: -3724.2, z: 11849.1, giro: -2.827, cerca: 6.8, ancho: 7, fondo: 4.4, alto: 8 },
 ];
 
 /** Los que caen junto a esa carretera, con las medidas de su ficha. */

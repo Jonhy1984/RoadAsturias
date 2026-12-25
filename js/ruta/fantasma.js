@@ -2,7 +2,7 @@
 // anterior del mismo puerto y el mismo lado, dice dónde iría aquel día en este momento. Sin pantalla.
 import { puertoEn } from '../mundo/puertos.js';
 import * as almacenDeChrome from '../salidas/almacen.js';
-import { elegirSubida, Estela } from '../salidas/subidas.js';
+import { CUENTAS, elegirSubida, Estela } from '../salidas/subidas.js';
 
 const PASARSE = 60; // metros que se pueden llevar subidos y que cuente como empezar en el pie: los datos llegan a saltos
 const PERDERSE = 300; // metros fuera del puerto para darlo por dejado. Dentro de una rotonda no se sabe por dónde se va
@@ -101,7 +101,7 @@ export class Fantasma {
     const { puerto, lado, largo } = curso.puerto;
     const tiempo = Math.round(curso.tiempo - curso.tiempoPie - (velocidad > 0.5 ? ((curso.metros - cima) / velocidad) * 1000 : 0));
     const redondo = (m) => Math.round(m * 10) / 10;
-    this.subidas = [...this.subidas, { puerto, lado, largo: Math.round(largo), pie: redondo(curso.pie), cima: redondo(cima), tiempo }];
+    this.subidas = [...this.subidas, { puerto, lado, largo: Math.round(largo), pie: redondo(curso.pie), cima: redondo(cima), tiempo, cuentas: CUENTAS }];
     const desde = this.#salidaComun(curso);
     // Cada uno, de la salida común a su propia cima
     const diferencia = desde && (curso.estela.tiempoEn(curso.rival.subida.pie) + curso.rival.subida.tiempo - desde.suyo) - (curso.tiempoPie + tiempo - desde.mio);

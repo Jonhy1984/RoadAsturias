@@ -8,6 +8,9 @@ const PRIMERA = [150, 330]; // segundos rodando hasta la primera
 const DESCANSO = [480, 840]; // y entre una y otra
 const DELANTE = 170; // metros a los que se pone lo que espera en la orilla
 const HUECO = 70; // metros entre cartel y cartel
+const DURA = 36; // segundos de la más larga de las que van contigo
+const DE_LEJOS = 700; // metros que hacen falta para las de la orilla, desde que se ponen hasta que se dejan atrás
+const DESPUES = [30, 90]; // lo que no cabe antes de un cruce sale este rato después
 const EN_SERIO = 1.8; // apretando de verdad, se espacian más
 /** Las largas, para cuando se va tranquilo, y las que valen siempre, que pasan en un momento. */
 const LARGAS = ['nube', 'guela', 'trasgu', 'piragua'];
@@ -99,10 +102,10 @@ export class Sorpresas {
 
   /**
    * @param datos {{ rodado, metros, velocidad, recorrido, mareado, ocupado }} rodado: el metro del recorrido; metros: los de la salida;
-   *   mareado: si va con una pájara; liado: si ya le está pasando otra cosa; fuerte: si va apretando de verdad; cambia: si el entreno está a punto de cambiar de bloque; ocupado(m): si en ese metro hay ya alguien parado
+   *   mareado: si va con una pájara; liado: si ya le está pasando otra cosa; fuerte: si va apretando de verdad; cambia: si el entreno está a punto de cambiar de bloque; margen: segundos hasta un cruce; ocupado(m): si en ese metro hay ya alguien parado
    */
   avanzar(dt, datos) {
-    const { velocidad, recorrido, rodado } = datos;
+    const { velocidad, recorrido, rodado, margen = Infinity } = datos;
     const { via } = recorrido;
     if (via !== this.#via) {
       this.#via = via;
@@ -116,7 +119,8 @@ export class Sorpresas {
       h.lleva += dt;
       this[`_${nombre}`](h, datos);
     }
-    if (velocidad < 1.5) return;
+    // En un cruce se paran los relojes, para que luego no venga todo junto
+    if (velocidad < 1.5 || margen <= 0) return;
     this.#seguirCola(dt, datos);
     this.#espera -= datos.fuerte ? dt / EN_SERIO : dt;
     if (this.#espera > 0 || datos.cambia || Object.keys(this.hay).length || datos.mareado || datos.liado || this.#cola.length) return;
@@ -124,9 +128,11 @@ export class Sorpresas {
   }
 
   #sacar(datos) {
-    const { recorrido, rodado, fuerte = false, ocupado = () => false } = datos;
+    const { recorrido, rodado, velocidad, fuerte = false, ocupado = () => false, margen = Infinity } = datos;
     const aqui = comarca(recorrido.via, recorrido.punto(rodado + DELANTE).s);
-    const pueden = [...(fuerte ? [] : LARGAS), ...CORTAS].filter((c) => !DE_ALLI[c] || DE_ALLI[c] === aqui);
+    const pueden = [...(fuerte ? [] : LARGAS), ...CORTAS]
+      .filter((c) => (!DE_ALLI[c] || DE_ALLI[c] === aqui) && margen > (EN_LA_ORILLA.includes(c) ? DE_LEJOS / velocidad : DURA));
+    if (!pueden.length) { this.#espera = this.#entre(DESPUES); return; }
     // Lo de la comarca, con preferencia: solo se ve allí
     const suya = pueden.find((c) => DE_ALLI[c]);
     const cual = suya && this.#azar() < 0.35 ? suya : this.#frase('cuál', pueden);
@@ -269,9 +275,9 @@ export class Sorpresas {
   /** Saca algo del bolsillo. */
   comer(que) { this.#cola.push([0, 'bocadillo', { que }]); }
 
-  #seguirCola(dt, { cambia, liado, mareado }) {
+  #seguirCola(dt, { cambia, liado, mareado, margen = Infinity }) {
     for (const una of this.#cola) una[0] -= dt;
-    if (!(this.#cola[0]?.[0] <= 0) || cambia || liado || mareado || Object.keys(this.hay).length) return;
+    if (!(this.#cola[0]?.[0] <= 0) || margen < DURA || cambia || liado || mareado || Object.keys(this.hay).length) return;
     const [, cual, mas] = this.#cola.shift();
     this.hay[cual] = { lleva: 0, dicho: 0, ...mas };
   }
@@ -300,7 +306,7 @@ export class Sorpresas {
   }
 
   /** Al pasar por lo alto de un puerto después de subirlo. */
-  #mirarAlto({ metros, mareado }, { s, vuelve }) {
+  #mirarAlto({ metros, mareado, margen = Infinity }, { s, vuelve }) {
     const antes = this.#antes;
     this.#antes = s;
     const sentido = vuelve ? -1 : 1;
@@ -311,6 +317,6 @@ export class Sorpresas {
     if (!alto || metros < 1500) return;
     this.coronado = { s: alto.s, metros, categoria: categoria(alto) };
     // Con la comida en la mano no se levantan los brazos
-    if (!mareado && !this.hay.bocadillo) this.hay.cima = { lleva: 0, dicho: 0 };
+    if (!mareado && !this.hay.bocadillo && margen > CELEBRA) this.hay.cima = { lleva: 0, dicho: 0 };
   }
 }
