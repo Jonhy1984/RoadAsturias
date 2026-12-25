@@ -17,7 +17,7 @@ import { crearMuneco } from './munecos.js';
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
 const BORDE = 54; // píxeles del borde al pico de su viñeta
-const DETRAS = { lejos: 5, alto: 1.75, mira: 1.3 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: casi al frente
+const DETRAS = { lejos: 4.2, alto: 1.75, mira: 1.3 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: casi al frente
 const SE_VUELVE = { tope: 0.6, borde: 0.2, tarda: 0.7 }; // radianes que gira la vista hacia quien habla, lo que lo mete del borde, y segundos
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
 // De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
@@ -375,6 +375,8 @@ export class VistaCarretera {
     this.#abrirOjo();
     return CAMARAS[cual];
   }
+
+  get desdeElManillar() { return this.camara === OJOS; }
 
   get #desdeDentro() { return this.camara === OJOS && !this.parada?.cuanto; }
 

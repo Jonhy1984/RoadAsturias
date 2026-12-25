@@ -76,7 +76,7 @@ const sinPisar = async (p, donde) => assert.deepEqual(await p.evaluate(() => {
   const estaba = [cruce.hidden, cruce.innerHTML];
   cruce.hidden = false;
   document.getElementById('cruce-opciones').innerHTML = '<button><i></i><strong>La Madera</strong><small>a 12 km</small></button>'.repeat(6);
-  const cajas = '#ruta, #cruce, #minimapa, #fantasma, .esquina button, .mandos button, #simulado, .intensidad, .numeros, #tiempo, .recorrido';
+  const cajas = '#ruta, #etapa, #cruce, #minimapa, #fantasma, .esquina button, .mandos button, #simulado, .intensidad, .numeros, #tiempo, .recorrido';
   const ver = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
   const pisados = [...document.querySelectorAll('#marchas-lado button')].flatMap((boton) => {
     const a = boton.getBoundingClientRect();
@@ -112,7 +112,8 @@ const pruebas = [
     await texto(p, 'cambio-pega', 'Falta el plato');
     await foto(p, 'ficha');
     await p.click('#cerrar-cambio');
-    assert.equal(await p.isChecked('[name=cambio][value=normal]'), true);
+    // El navegador avisa de que el cuadro se ha cerrado un instante después
+    await p.waitForFunction(() => document.querySelector('[name=cambio][value=normal]').checked, null, { timeout: 5000 });
     await ponerVirtual(p, { propio: ['52, 36', '11-34'] });
     await texto(p, 'cambio-resumen', 'uno a uno');
     await p.fill('#cambio-pinones', '11, 13, 15, 17, 19, 21, 24, 28');
