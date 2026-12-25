@@ -543,6 +543,7 @@ accion('empezar', async (ahora) => {
   }
   final.cerrar();
   sesion.empezar(ahora);
+  mantenerPantalla();
   anotar('Sesión empezada');
   actualizar();
 });
@@ -618,6 +619,7 @@ setInterval(() => {
   if (ahora - ultimoMinuto >= 60000) {
     ultimoMinuto = ahora;
     apuntarMinuto(ahora);
+    mantenerPantalla(); // por si el móvil la soltó por su cuenta, como al andar justo de batería
   }
   for (const aparato of Object.values(aparatos)) aparato.vigilar();
   actualizar();

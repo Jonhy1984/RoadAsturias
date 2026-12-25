@@ -4,6 +4,7 @@ import { VECINOS } from '../bromas/frases.js';
 import { Levantarse } from '../fisica/levantarse.js';
 import { crearPaisaje } from '../mundo/paisaje.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { giroDelSalto, seSalta, vistoDesde } from '../mundo/salto.js';
 import { entreImagenes } from '../mundo/turno.js';
 import { Acompanantes, cargarAcompanantes } from './acompanantes.js';
 import { ParadaDibujada } from './bromas/parada.js';
@@ -28,6 +29,7 @@ const CALIDADES = [
 ];
 const SOBRADO = 8; // tandas buenas seguidas antes de probar a subir, unos 16 segundos
 const NIEBLA = '#cfe4ea';
+const ARRIBA = new T.Vector3(0, 1, 0);
 const APARTE = 1; // capa en la que se pinta lo que se está preparando, sin que se vea
 
 /** Lo que se refleja en el barniz: cielo claro arriba y prau abajo. */
@@ -66,6 +68,7 @@ export class VistaCarretera {
   #levantarse = new Levantarse();
   #mira = new T.Vector3();
   #colocada = false;
+  #antes = null; // { rodado, p }: por dónde iba en la imagen de antes
   #lado = -4.6;
   #inclinacion = 0;
   #tiempos = [];
@@ -391,7 +394,8 @@ export class VistaCarretera {
   }
 
   #colocar(dt, rodado, p, c) {
-    const { via, recorrido } = this;
+    const { via } = this;
+    const recorrido = vistoDesde(this.recorrido, rodado);
     const [dx, dz] = [Math.sin(p.rumbo), Math.cos(p.rumbo)];
     const cuesta = p.pendiente / 100;
     let ojo;
@@ -421,6 +425,9 @@ export class VistaCarretera {
     if (this.ojo.position.y < suelo) this.ojo.position.y = suelo;
     const meta = new T.Vector3(...mira).sub(c);
     if (!this.#colocada) this.#mira.copy(meta);
+    // A mitad de un túnel atajo se pasa al otro, que mira hacia otro lado: se sigue mirando igual de recto
+    else if (seSalta(this.#antes.p, p, rodado - this.#antes.rodado)) this.#mira.applyAxisAngle(ARRIBA, giroDelSalto(this.#antes.p, p));
+    this.#antes = { rodado, p };
     this.#mira.lerp(meta, 1 - Math.exp(-dt * 12));
     this.#colocada = true;
     this.ojo.lookAt(this.#mira.x + c.x, this.#mira.y + c.y, this.#mira.z + c.z);

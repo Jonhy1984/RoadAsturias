@@ -3,6 +3,7 @@
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { Carretera } from '../js/mundo/carretera.js';
 import { tramosDe } from '../js/mundo/red.js';
+import { girar, giroDelSalto, seSalta } from '../js/mundo/salto.js';
 import { desnivel } from '../js/salidas/modelo.js';
 
 const carpeta = new URL('../carreteras/', import.meta.url);
@@ -45,17 +46,17 @@ function aligerar(puntos, margen) {
 function punta(via, { s, rotonda }, hasta) {
   if (!rotonda) return null;
   const va = Math.sign(hasta - s);
-  const puntos = [];
-  let [cx, cz] = [rotonda.x, rotonda.z];
-  let antes = null;
-  for (let m = 0; m <= Math.min(PUNTA, Math.abs(hasta - s)); m += 5) {
+  const primero = via.punto(s);
+  const puntos = [[primero.x - rotonda.x, primero.z - rotonda.z]];
+  let [antes, giro] = [primero, 0];
+  for (let m = 5; m <= Math.min(PUNTA, Math.abs(hasta - s)); m += 5) {
     const p = via.punto(s + va * m);
-    // En un túnel la carretera salta a otro sitio: se cose, como si siguiera recta
-    if (antes && Math.hypot(p.x - antes.x, p.z - antes.z) > 20) {
-      cx += p.x - antes.x - va * Math.sin(antes.rumbo) * 5;
-      cz += p.z - antes.z - va * Math.cos(antes.rumbo) * 5;
-    }
-    puntos.push([p.x - cx, p.z - cz]);
+    // En un túnel la carretera salta a otro sitio y mira hacia otro lado: se cose recta, y lo de detrás sale girado
+    const salta = seSalta(antes, p, 5);
+    const [dx, dz] = girar(salta ? [va * Math.sin(antes.rumbo) * 5, va * Math.cos(antes.rumbo) * 5] : [p.x - antes.x, p.z - antes.z], giro);
+    const [x, z] = puntos.at(-1);
+    puntos.push([x + dx, z + dz]);
+    if (salta) giro -= giroDelSalto(antes, p);
     antes = p;
   }
   return aligerar(puntos, 2).flat().map((n) => Math.round(n));
