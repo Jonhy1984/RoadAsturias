@@ -18,7 +18,7 @@ function dados(semilla) {
   };
 }
 
-/** Corre a vatios fijos, con la rodada de verdad. */
+/** Corre a vatios fijos, o a los que diga fuerza(carrera), con la rodada de verdad. */
 function correr({ rivales = 7, nivel, fuerza, semilla = 1, dt = 0.1, mirar = () => {} }) {
   const carrera = new Eliminacion({ quienes: RIVALES.slice(0, rivales).map((_, i) => i), nivel, ftp: FTP, peso: 75, azar: dados(semilla) });
   const rodada = new Rodada(0, 75);
@@ -28,7 +28,7 @@ function correr({ rivales = 7, nivel, fuerza, semilla = 1, dt = 0.1, mirar = () 
   rodada.colocar(carrera.tu.sitio);
   while (!carrera.tu.fuera && !carrera.acabada && ahora < 3e6) {
     ahora += dt * 1000;
-    rodada.avanzar(ahora, { vatios: FTP * fuerza, estado: 'en marcha' });
+    rodada.avanzar(ahora, { vatios: FTP * (typeof fuerza === 'function' ? fuerza(carrera) : fuerza), estado: 'en marcha' });
     carrera.avanzar(dt, rodada);
     rodada.carrera.rebufo = carrera.rebufo;
     mirar(carrera);
@@ -70,6 +70,29 @@ test('más fuerza, mejor puesto; más nivel, peor puesto', () => {
   const [facil, medio, duro] = Object.keys(NIVELES).map((nivel) => media(nivel, 0.9));
   assert.ok(facil <= medio && medio < duro, `${facil} ${medio} ${duro}`);
   assert.equal(facil, 1);
+});
+
+test('de globero, a vatios fijos no se gana: hay que esprintar cada dos vueltas, y cada vez más', () => {
+  const semillas = [1, 2, 3, 4, 5, 6];
+  /** Rueda a una fuerza y aprieta antes de cada meta, más según van cayendo. */
+  const aTirones = (rueda, [primero, ultimo]) => (c) => {
+    const falta = c.meta - c.tu.sitio;
+    return falta > 0 && falta < 160 ? primero + (ultimo - primero) * (1 - c.vivos.length / c.total) : rueda;
+  };
+  const puestos = (rivales, fuerza) => semillas.map((semilla) => correr({ rivales, nivel: 'globero', fuerza, semilla }).puesto);
+  for (const rivales of [7, 23]) {
+    const total = rivales + 1;
+    const [paseando, fijo, tirando] = [puestos(rivales, 0.62), puestos(rivales, 0.8), puestos(rivales, aTirones(0.65, [1.2, 1.5]))];
+    assert.ok(paseando.every((p) => p >= total / 2), `paseando con ${rivales}: ${paseando}`);
+    assert.ok(fijo.every((p) => p > 1), `fijo con ${rivales}: ${fijo}`);
+    assert.ok(tirando.every((p) => p <= 3) && tirando.includes(1), `a tirones con ${rivales}: ${tirando}`);
+  }
+});
+
+test('de globero, cuantos menos quedan, más vatios hacen falta para seguir', () => {
+  const medio = (fuerza) => [1, 2, 3, 4].reduce((suma, semilla) => suma + correr({ rivales: 23, nivel: 'globero', fuerza, semilla }).puesto, 0) / 4;
+  const [poco, algo, bastante] = [0.62, 0.71, 0.8].map(medio);
+  assert.ok(poco > algo + 1 && algo > bastante + 1 && bastante > 3, `${poco} ${algo} ${bastante}`);
 });
 
 test('con 23 rivales nadie atraviesa a nadie más que un momento', () => {
