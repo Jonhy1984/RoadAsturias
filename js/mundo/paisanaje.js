@@ -1,7 +1,7 @@
 // Los del prau: el paisano que echa sidra y, en su archivo, las vacas. Son juguetes de madera barnizada, como el ciclista.
 // Ejes de cada uno: +z hacia delante, +y arriba y +x a su izquierda.
 import * as T from '../terceros/three.module.min.js';
-import { bola, curvo, ensamblar, palo, pintura, tono, V } from '../dibujo/juguete.js';
+import { bola, curvo, ensamblar, palo, pintura, tono, unaVez, V } from '../dibujo/juguete.js';
 import { en } from '../dibujo/piezas.js';
 import { esfera, limitar, mezclar, redondeo, suave, superficie, torneado } from '../dibujo/torno.js';
 import { crearRebano } from './vacas.js';
@@ -99,6 +99,16 @@ const CICLO = 15; // segundos entre culete y culete
 const DE_PIE = ARRIBA.clone();
 const ECHANDO = V(0.9, -0.42, 0.12).normalize();
 
+/** Lo que no cambia de un paisano a otro. */
+const piezas = unaVez(() => ({
+  cuerpo: formaPaisano(),
+  testa: formaTesta(),
+  // La camisa va remangada: manga en el brazo y piel desde el codo
+  brazo: ensamblar([palo([0, 0, 0], [0, BRAZO, 0], 0.078, 0.066, CAMISA, [0.2, 0.05]), bola(0.066, PIEL, en(0, BRAZO, 0))]),
+  antebrazo: ensamblar([palo([0, 0, 0], [0, ANTEBRAZO, 0], 0.058, 0.045, PIEL), bola(0.058, PIEL, en(0, ANTEBRAZO, 0))]),
+  botella: botella().translate(0, -0.12, 0),
+}));
+
 class Paisano {
   grupo = new T.Group();
   #segundos = 0;
@@ -110,17 +120,15 @@ class Paisano {
       padre.add(m);
       return m;
     };
-    malla(formaPaisano());
-    this.testa = malla(formaTesta());
+    const { cuerpo, testa, brazo, antebrazo, botella: suya } = piezas();
+    malla(cuerpo);
+    this.testa = malla(testa);
     this.testa.position.set(0, 1.47, 0.01);
     this.testa.rotation.order = 'YXZ';
-    // La camisa va remangada: manga en el brazo y piel desde el codo
-    const brazo = ensamblar([palo([0, 0, 0], [0, BRAZO, 0], 0.078, 0.066, CAMISA, [0.2, 0.05]), bola(0.066, PIEL, en(0, BRAZO, 0))]);
-    const antebrazo = ensamblar([palo([0, 0, 0], [0, ANTEBRAZO, 0], 0.058, 0.045, PIEL), bola(0.058, PIEL, en(0, ANTEBRAZO, 0))]);
     this.brazos = Object.fromEntries(['diestro', 'zurdo'].map((n) => [n, [malla(brazo), malla(antebrazo)]]));
     const vidrio = new T.MeshStandardMaterial({ color: VIDRIO, roughness: 0.12 });
     this.botella = new T.Group();
-    malla(botella().translate(0, -0.12, 0), vidrio, this.botella);
+    malla(suya, vidrio, this.botella);
     this.vaso = new T.Group();
     const cristal = new T.MeshStandardMaterial({ color: '#dff3f6', roughness: 0.08, transparent: true, opacity: 0.45, side: T.DoubleSide, depthWrite: false });
     malla(new T.CylinderGeometry(0.066, 0.05, 0.17, 20, 1, true).translate(0, 0.03, 0), cristal, this.vaso);

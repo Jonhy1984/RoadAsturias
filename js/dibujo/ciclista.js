@@ -16,9 +16,9 @@ const BIELA = 0.17;
 const SEPARACION_PIES = 0.125;
 const TOBILLO = V(0, 0.134, -0.13); // desde el eje del pedal
 const MUNECA = V(0.208, 1.082, 0.57); // con la mano sobre la maneta
-const LARGO = { tronco: 0.43, muslo: 0.44, pierna: 0.42, brazo: 0.3, antebrazo: 0.305 };
-const INGLE = V(0.091, -0.009, 0.008); // desde la cadera
-const HOMBRO = V(0.196, 0.361, 0.004); // desde la cadera, a lo largo de la espalda
+export const LARGO = { tronco: 0.43, muslo: 0.44, pierna: 0.42, brazo: 0.3, antebrazo: 0.305 };
+export const INGLE = V(0.091, -0.009, 0.008); // desde la cadera
+export const HOMBRO = V(0.196, 0.361, 0.004); // desde la cadera, a lo largo de la espalda
 const CABEZA = { sitio: V(0, LARGO.tronco + 0.169, -0.06), tamano: 1.6 };
 
 const POSTURAS = {
@@ -175,7 +175,7 @@ const direccion = (u, v) => {
 };
 
 /** La cara va pintada: barba, pelo, boca y las correas del casco. */
-function pintarCara(conBarba) {
+function pintarCara(conBarba, { pelo = COLORES.pelo, correas = negro } = {}) {
   const semilla = (semillas += 1);
   // Las correas bajan de delante y de detrás de la oreja, se juntan y pasan bajo la barbilla
   const correa = [];
@@ -184,7 +184,7 @@ function pintarCara(conBarba) {
     correa.push([mezclar(1.3, 1.28, t), mezclar(0.02, -0.028, t)], [mezclar(1.86, 1.28, t), mezclar(0.01, -0.028, t)]);
   }
   for (let i = 0; i <= 40; i++) correa.push([1.28 * (1 - (i / 40) ** 1.6), mezclar(-0.028, -0.115, Math.sin((i / 40) * Math.PI / 2))]);
-  const { barba, pelo, mejilla, boca } = COLORES;
+  const { barba, mejilla, boca } = COLORES;
   const c = tono('#000');
   return pintar(768, 512, (u, v) => {
     const [x, y, z] = cara(...direccion(u, v));
@@ -205,7 +205,7 @@ function pintarCara(conBarba) {
     if (z > 0) c.lerp(boca, (1 - suave(0.0024, 0.0038, Math.abs(y - sonrisa))) * (1 - suave(0.0235, 0.0255, Math.abs(x))));
     let cerca = 1;
     if (angulo < 2 && y < 0.03) for (const [a, alto] of correa) cerca = Math.min(cerca, Math.hypot((angulo - a) * radio, y - alto));
-    return c.lerp(negro, 1 - suave(0.0036, 0.0048, cerca));
+    return c.lerp(correas, 1 - suave(0.0036, 0.0048, cerca));
   });
 }
 
@@ -241,7 +241,7 @@ const eje = V(0, 0, 0);
 const codo = V(0, 0, 0);
 
 /** Dónde se dobla una articulación entre «a» y «b» con huesos de esas medidas, tirando hacia «guia». */
-function doblar(a, b, largoA, largoB, guia) {
+export function doblar(a, b, largoA, largoB, guia) {
   eje.subVectors(b, a);
   const distancia = limitar(eje.length(), Math.abs(largoA - largoB) + 1e-3, largoA + largoB - 1e-3);
   eje.normalize();
@@ -252,7 +252,7 @@ function doblar(a, b, largoA, largoB, guia) {
 }
 
 /** Lleva un hueso a «sitio», con la pieza apuntando hacia «hasta» y sin retorcerse. */
-function apuntar(hueso, sitio, hasta) {
+export function apuntar(hueso, sitio, hasta) {
   const y = V(0, 0, 0).subVectors(hasta, sitio).normalize();
   const x = LADO.clone().addScaledVector(y, -LADO.dot(y)).normalize();
   hueso.position.copy(sitio);
@@ -287,24 +287,28 @@ export class Ciclista {
 
   /**
    * @param modelo lo que devuelve cargarModelo()
-   * @param rival {{ maillot, mallas }} para un ciclista sin pintar: lo que se tiñe lleva apuntado su tinte en userData
+   * @param traje para que no sea el del maillot negro. maillot: su tela, y en «mangas», las del hombro y el brazo. bici: su pintura, como la pide crearCuadro(), y en
+   *   «llantas» las letras de las ruedas. Un rival lleva además «mallas», con el casco ligero. El resto puede llevar
+   *   «casco», su dibujo; «cara», los colores del pelo y las correas; y «coleta», los del pelo y la goma.
+   *   Lo que se tiñe lleva apuntado su tinte en userData
    */
-  constructor(modelo, rival = null) {
-    this.rival = rival;
+  constructor(modelo, traje = null) {
+    this.traje = traje;
     this.bici = new T.Group();
     const tintaBici = contorno(0.009, '#0a1018');
-    this.trasera = crearRueda(tintaBici, true);
+    this.trasera = crearRueda(tintaBici, true, traje?.bici?.llantas);
     this.trasera.position.set(...EJE_TRASERO);
-    this.delantera = crearRueda(tintaBici, false);
+    this.delantera = crearRueda(tintaBici, false, traje?.bici?.llantas);
     this.delantera.position.set(...EJE_DELANTERO);
     this.bielas = crearBielas(tintaBici);
     this.bielas.position.set(...PEDALIER);
-    const cuadro = crearCuadro(tintaBici, rival && '#ffffff');
+    const cuadro = traje ? crearCuadro(tintaBici, traje.bici ?? { tubos: '#ffffff' }) : crearCuadro(tintaBici);
     cuadro.userData.tinte = 'bici';
     this.bici.add(cuadro, this.trasera, this.delantera, this.bielas);
     this.bici.traverse((o) => { if (o.isMesh && o.material.isMeshToonMaterial) o.castShadow = true; });
 
     this.cuerpo = new T.Group();
+    this.cuerpo.rotation.order = 'YXZ';
     const hueso = () => {
       const h = new T.Group();
       h.rotation.order = 'YXZ';
@@ -323,10 +327,10 @@ export class Ciclista {
         return Math.abs(v - 0.6) < 0.022 || Math.abs(v - 0.72) < 0.022 ? negro : blanco;
       }) }),
     };
-    if (rival) {
+    if (traje) {
       // La manga llega hasta el codo, para poder teñirla entera
-      pinturas.hombro = barniz({});
-      pinturas.brazo = barniz({});
+      pinturas.hombro = traje.mangas?.hombro ?? barniz({});
+      pinturas.brazo = traje.mangas?.brazo ?? barniz({});
     }
     this.#mangas = [pinturas.hombro, pinturas.brazo];
     this.lados = [1, -1].map((lado) => {
@@ -334,7 +338,7 @@ export class Ciclista {
       crearLado(huesos, lado, pinturas);
       return { lado, ...huesos };
     });
-    if (rival) this.cuerpo.traverse((o) => { if (this.#mangas.includes(o.material)) o.userData.tinte = 'maillot'; });
+    if (traje) this.cuerpo.traverse((o) => { if (this.#mangas.includes(o.material)) o.userData.tinte = 'maillot'; });
     this.#crearTronco(hueso, modelo);
     this.#crearCabeza(hueso, modelo);
     this.grupo.add(this.bici, this.cuerpo);
@@ -349,29 +353,57 @@ export class Ciclista {
       const cintura = redondeo(v, 0.16, 0.3) * (1 - 0.1 * Math.exp(-(((v - 0.16) / 0.14) ** 2)));
       return [0.165 * cintura * mezclar(0.96, 1.04, v), 0.135 * cintura];
     }, { vueltas: 48, anillos: 40 });
-    pieza(this.tronco, forma, this.rival?.maillot ?? barniz({ map: maillot(logo) }));
+    pieza(this.tronco, forma, this.traje?.maillot ?? barniz({ map: maillot(logo) }));
     const cuello = torneado(0, 0.13, () => 0.06, { vueltas: 24, anillos: 6 }).rotateX(-0.27);
     pieza(this.tronco, cuello, franjas([[0.4, negro], [1, haya]]), V(0, 0.4, 0));
   }
 
   #crearCabeza(hueso, { mallas, dibujo }) {
+    const { traje } = this;
     this.cabeza = hueso();
     this.cabeza.scale.setScalar(CABEZA.tamano);
-    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara(!this.rival) }));
+    pieza(this.cabeza, superficie((u, v) => cara(...direccion(u, v)), 64, 48), barniz({ map: pintarCara(!traje, traje?.cara) }));
     pieza(this.cabeza, esfera(0.015), franjas([[1, haya]]), V(0, -0.024, 0.099));
     for (const lado of [1, -1]) pieza(this.cabeza, esfera(0.011, 0.021, 0.015), franjas([[1, haya]]), V(0.098 * lado, -0.016, -0.004));
-    const { casco, lente: cristal, plastico } = this.rival?.mallas ?? mallas;
-    if (this.rival) {
+    const { casco, lente: cristal, plastico } = traje?.mallas ?? mallas;
+    if (traje?.mallas) {
       const suyo = pieza(this.cabeza, casco, barniz({ vertexColors: true, roughness: 0.45, side: T.DoubleSide }), V(0, 0.004, 0));
       suyo.scale.set(1.09, 1.01, 1.03);
       suyo.userData.tinte = 'casco';
-    } else this.cabeza.add(crearCasco({ mallas, dibujo }));
+    } else this.cabeza.add(crearCasco({ mallas, dibujo: traje?.casco ?? dibujo }));
+    if (traje?.coleta) this.#crearColeta(traje.coleta);
     const lente = pieza(this.cabeza, cristal, barniz({ vertexColors: true, roughness: 0.12, side: T.DoubleSide }));
     const montura = pieza(this.cabeza, plastico, barniz({ vertexColors: true, roughness: 0.4, side: T.DoubleSide }));
     for (const m of [lente, montura]) {
       m.scale.set(1.24, 1.24, 1.02);
       m.position.set(0, 0.022, 0.005);
     }
+  }
+
+  /** Sale por debajo del casco: la goma y dos trozos de pelo, para que se doble al moverse. */
+  #crearColeta({ pelo, goma }) {
+    const pintura = franjas([[1, pelo]]);
+    const raiz = new T.Group();
+    raiz.position.set(0, -0.052, -0.098);
+    const punta = new T.Group();
+    punta.position.y = 0.062;
+    pieza(raiz, esfera(0.021, 0.016, 0.021), franjas([[1, goma]]));
+    pieza(raiz, torneado(0.004, 0.085, (v) => redondeo(v, 0.3, 0.35) * mezclar(0.025, 0.037, v)), pintura);
+    pieza(punta, torneado(-0.018, 0.105, (v) => redondeo(v, 0.3, 0.12) * mezclar(0.038, 0.009, v ** 1.5)), pintura);
+    raiz.add(punta);
+    this.cabeza.add(raiz);
+    this.coleta = { raiz, punta, vuelo: 0 };
+  }
+
+  /** Cuelga hacia atrás, el aire la levanta y se balancea al ritmo de las piernas. */
+  #moverColeta(dt, metros, vaiven, golpe) {
+    const { raiz, punta } = this.coleta;
+    const aire = dt > 0 ? limitar(metros / dt / 14, 0, 1) : 0;
+    this.coleta.vuelo = mezclar(aire, this.coleta.vuelo, Math.exp(-dt / 0.6));
+    const { vuelo } = this.coleta;
+    // Con 0 apuntaría hacia arriba y con π, hacia abajo
+    raiz.rotation.set(-mezclar(2.3, 1.85, vuelo) + golpe * 0.07, 0, vaiven * 0.3);
+    punta.rotation.set(-mezclar(0.4, 0.3, vuelo) - golpe * 0.1, 0, vaiven * 0.35);
   }
 
   /** Para mirar desde sus ojos: de los codos para atrás no se pinta nada, pero sigue dando sombra. */
@@ -392,9 +424,11 @@ export class Ciclista {
     });
   }
 
-  /** @param datos {{ metros, cadencia, vatios, dePie, giro }} giro: hacia dónde va la curva, de −1 a 1 */
-  mover(dt, { metros = 0, cadencia = 0, vatios = 0, dePie = false, giro = 0 }) {
+  /** @param datos {{ metros, cadencia, vatios, dePie, giro, mareo }} giro: hacia dónde va la curva, de −1 a 1; mareo: lo mal que va, de 0 a 1 */
+  mover(dt, { metros = 0, cadencia = 0, vatios = 0, dePie = false, giro = 0, mareo = 0 }) {
     const e = this.estado;
+    // Por si se había bajado de la bici
+    for (const parte of [this.bici, this.cuerpo]) { parte.position.set(0, 0, 0); parte.rotation.set(0, 0, 0); }
     e.reloj += dt;
     const acercar = (ahora, meta, segundos) => mezclar(meta, ahora, Math.exp(-dt / segundos));
     e.cadencia = acercar(e.cadencia, cadencia, 0.35);
@@ -430,7 +464,7 @@ export class Ciclista {
     cadera.x += -empujaDerecha * dando * 0.028 * alzado;
     cadera.y += golpe * 0.018 * alzado + Math.sin(alzado * Math.PI) * 0.02;
     const inclinacion = mezclar(POSTURAS.sentado.inclinacion, POSTURAS.dePie.inclinacion, alzado)
-      + 0.1 * limitar(esfuerzo - 0.45, 0, 0.8) * (1 - alzado) + golpe * 0.02 * alzado + respira * 0.006;
+      + 0.1 * limitar(esfuerzo - 0.45, 0, 0.8) * (1 - alzado) + golpe * 0.02 * alzado + respira * 0.006 + 0.14 * mareo;
     const ladeo = empujaDerecha * dando * mezclar(0.012 + 0.02 * esfuerzo, 0.05, alzado);
 
     this.pelvis.position.copy(cadera);
@@ -441,30 +475,90 @@ export class Ciclista {
     this.tronco.updateMatrix();
     // La cabeza va por su cuenta: mira al frente, o a la salida de la curva
     this.cabeza.position.copy(CABEZA.sitio).applyMatrix4(this.tronco.matrix);
-    this.cabeza.rotation.set(0.07 + golpe * (0.012 + 0.02 * alzado), giro * 0.28, giro * 0.14);
+    // y con una pájara se le va para los lados
+    this.cabeza.rotation.set(
+      0.07 + golpe * (0.012 + 0.02 * alzado) + mareo * (0.3 + 0.12 * Math.sin(e.reloj * 1.9)),
+      giro * 0.28 + mareo * 0.3 * Math.sin(e.reloj * 1.3), giro * 0.14 + mareo * 0.34 * Math.sin(e.reloj * 1.7),
+    );
 
+    if (this.coleta) this.#moverColeta(dt, metros, Math.sin(fase - 0.7) * dando * mezclar(0.45, 1, alzado), golpe);
     for (const l of this.lados) this.#moverLado(l, fase, dando, alzado, esfuerzo);
   }
 
-  #moverLado({ lado, muslo, pierna, pie, brazo, antebrazo, mano }, fase, dando, alzado, esfuerzo) {
+  /**
+   * Lo saca de la bici y lo pone en otra postura. Va siempre después de mover(), que es quien lo deja montado.
+   * Todo en metros desde donde pisa la bici, menos lo del cuerpo, que va desde donde pisa él.
+   * @param postura {{ sitio: [x, y, z], mira, cadera: [x, y, z], inclinacion, ladeo, cabeza: [x, y, z], pies, manos }} mira: hacia dónde, girando a la izquierda;
+   *   pies: sus dos tobillos, y manos, sus dos muñecas, el izquierdo primero: [x, y, z]
+   *   tumbado: 0, derecho, o 1, boca arriba con los pies en su sitio
+   * @param cuanto de 0, montado, a 1, en la postura
+   */
+  posar({ sitio, mira, cadera, inclinacion = 0, ladeo = 0, cabeza = [0, 0, 0], pies, manos, tumbado = 0 }, cuanto) {
+    const ir = (punto, meta) => punto.lerp(V(...meta), cuanto);
+    const girar = (hueso, ...meta) => { for (const [i, eje] of ['x', 'y', 'z'].entries()) hueso.rotation[eje] = mezclar(hueso.rotation[eje], meta[i], cuanto); };
+    this.cuerpo.position.set(...sitio).multiplyScalar(cuanto);
+    this.cuerpo.rotation.set((-tumbado * cuanto * Math.PI) / 2, mira * cuanto, 0);
+    ir(this.pelvis.position, cadera);
+    girar(this.pelvis, inclinacion * 0.5, 0, ladeo);
+    this.tronco.position.copy(this.pelvis.position);
+    girar(this.tronco, inclinacion, 0, -ladeo * 0.5);
+    this.pelvis.updateMatrix();
+    this.tronco.updateMatrix();
+    this.cabeza.position.copy(CABEZA.sitio).applyMatrix4(this.tronco.matrix);
+    girar(this.cabeza, ...cabeza);
+    const [plano, recto] = [new T.Quaternion(), V(0, 0, 1)];
+    this.lados.forEach((l, i) => {
+      ir(l.pie.position, pies[i]);
+      l.pie.quaternion.slerp(plano.setFromAxisAngle(V(0, 1, 0), 0.2 * l.lado), cuanto);
+      ir(l.mano.position, manos[i]);
+      this.#doblarLado(l, V(0.06 * l.lado, mezclar(0.25, 0, cuanto), 1), V(mezclar(0.42, 0.75, cuanto) * l.lado, -0.9, mezclar(-0.25, -0.5, cuanto)));
+      // La mano sigue la línea del antebrazo
+      const brazo = V(0, 0, 0).subVectors(l.mano.position, l.antebrazo.position).normalize();
+      l.mano.quaternion.slerp(plano.setFromUnitVectors(recto, brazo), cuanto);
+    });
+  }
+
+  /**
+   * Suelta una mano del manillar y la lleva a otro sitio, desde donde pisa la bici. Va después de mover().
+   * @param cual 0 la izquierda, 1 la derecha
+   */
+  soltarMano(cual, sitio, cuanto) {
+    const huesos = this.lados[cual];
+    const { lado, mano, antebrazo } = huesos;
+    mano.position.lerp(V(...sitio), cuanto);
+    this.#doblarBrazo(huesos, V(mezclar(0.42, 0.9, cuanto) * lado, mezclar(-0.9, -0.5, cuanto), -0.25));
+    const brazo = V(0, 0, 0).subVectors(mano.position, antebrazo.position).normalize();
+    mano.quaternion.slerp(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), brazo), cuanto);
+  }
+
+  /** Con el pie y la mano ya en su sitio, dobla la rodilla y el codo hacia esas guías. */
+  #doblarLado(huesos, haciaRodilla, haciaCodo) {
+    const { lado, muslo, pierna, pie } = huesos;
+    const ingle = V(INGLE.x * lado, INGLE.y, INGLE.z).applyMatrix4(this.pelvis.matrix);
+    const rodilla = doblar(ingle, pie.position, LARGO.muslo, LARGO.pierna, haciaRodilla);
+    apuntar(muslo, ingle, rodilla);
+    apuntar(pierna, rodilla, pie.position);
+    this.#doblarBrazo(huesos, haciaCodo);
+  }
+
+  #doblarBrazo({ lado, brazo, antebrazo, mano }, haciaCodo) {
+    const hombro = V(HOMBRO.x * lado, HOMBRO.y, HOMBRO.z).applyMatrix4(this.tronco.matrix);
+    const flexion = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, haciaCodo);
+    apuntar(brazo, hombro, flexion);
+    apuntar(antebrazo, flexion, mano.position);
+  }
+
+  #moverLado(huesos, fase, dando, alzado, esfuerzo) {
+    const { lado, pie, mano } = huesos;
     const f = lado < 0 ? fase : fase + Math.PI;
-    const aSuLado = (v) => V(v.x * lado, v.y, v.z);
     // Tobillo: el talón baja al empujar y sube al recoger
     const punta = mezclar(0.2, 0.2 - 0.26 * Math.sin(f - 0.35), dando) + 0.12 * alzado;
     pie.quaternion.setFromAxisAngle(LADO, punta);
     pie.position.copy(TOBILLO).applyQuaternion(pie.quaternion)
       .add(V(SEPARACION_PIES * lado, PEDALIER[1] + Math.cos(f) * BIELA, Math.sin(f) * BIELA)).applyMatrix4(this.bici.matrix);
     pie.quaternion.premultiply(this.bici.quaternion);
-    const ingle = aSuLado(INGLE).applyMatrix4(this.pelvis.matrix);
-    const rodilla = doblar(ingle, pie.position, LARGO.muslo, LARGO.pierna, V(0.06 * lado, 0.25, 1));
-    apuntar(muslo, ingle, rodilla);
-    apuntar(pierna, rodilla, pie.position);
-
-    mano.position.copy(aSuLado(MUNECA)).applyMatrix4(this.bici.matrix);
+    mano.position.set(MUNECA.x * lado, MUNECA.y, MUNECA.z).applyMatrix4(this.bici.matrix);
     mano.quaternion.copy(this.bici.quaternion);
-    const hombro = aSuLado(HOMBRO).applyMatrix4(this.tronco.matrix);
-    const flexion = doblar(hombro, mano.position, LARGO.brazo, LARGO.antebrazo, V((0.42 + 0.4 * alzado) * lado, -0.9, -0.25 - 0.1 * esfuerzo));
-    apuntar(brazo, hombro, flexion);
-    apuntar(antebrazo, flexion, mano.position);
+    this.#doblarLado(huesos, V(0.06 * lado, 0.25, 1), V((0.42 + 0.4 * alzado) * lado, -0.9, -0.25 - 0.1 * esfuerzo));
   }
 }

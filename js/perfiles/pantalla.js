@@ -1,4 +1,5 @@
 // Elegir quién rueda: las tarjetas de la portada, el botón de arriba y la ventana con los datos de cada uno.
+import { moverCambio, quitarCambio } from '../cambio/ajuste.js';
 import { moverCuenta, quitarCuenta } from '../intervals/cuenta.js';
 import { FichaIntervals } from '../intervals/ficha.js';
 import { moverEnlace, quitarEnlace } from '../nube/enlaces.js';
@@ -163,6 +164,7 @@ export class Quien {
         cambiarPerfil(anterior, datos);
         moverCuenta(anterior, datos.nombre);
         moverEnlace(anterior, datos.nombre);
+        moverCambio(anterior, datos.nombre);
       } else crearPerfil(datos);
     } catch (error) {
       $('ficha-aviso').textContent = `No se ha guardado: ${error.message}`;
@@ -186,6 +188,7 @@ export class Quien {
       quitarPerfil(nombre);
       quitarCuenta(nombre);
       quitarEnlace(nombre);
+      quitarCambio(nombre);
     } catch (error) {
       $('ficha-aviso').textContent = error.message;
       return;

@@ -1,7 +1,7 @@
 // Quién rueda: el FTP de cada persona y qué manda en sus vatios. Vive en este Chrome y no sale de él.
 //
 // Perfil: { nombre, ftp: número o null, manda: 'pedales' | 'rodillo', peso?: kilos o null, estatura?: centímetros o null,
-// muneco?: 1 o 2 }. El nombre es también la llave: es lo que llevan apuntado las salidas (el campo persona).
+// muneco?: 1 o 2, fantasma?: 'mejor' | 'ultima' | 'no' }. El nombre es también la llave: es lo que llevan apuntado las salidas (el campo persona).
 import { LIMITES, dentro } from '../entrenos/modelo.js';
 import { limpiarNombre, mismoNombre } from '../salidas/modelo.js';
 
@@ -12,6 +12,7 @@ const ELEGIDO = 'roadasturias.perfil';
 const FTP = 'roadasturias.ftp';
 const MANDA = 'roadasturias.manda';
 const PESO = 'roadasturias.peso'; // solo si no hay perfiles
+const FANTASMA = 'roadasturias.fantasma'; // solo si no hay perfiles
 
 const ftpBueno = (ftp) => (dentro(ftp, LIMITES.fichaFtp) ? ftp : null);
 const pesoBueno = (peso) => (peso >= 30 && peso <= 200 ? peso : null);
@@ -99,6 +100,9 @@ export function munecoDe(nombre) {
   return [1, 2].includes(lista[sitio]?.muneco) ? lista[sitio].muneco : sitio > 0 ? 2 : 1;
 }
 
+/** El muñeco de quien rueda. */
+export const munecoActual = () => munecoDe(perfilActual()?.nombre);
+
 /** El FTP y quién mandaba antes de que hubiera perfiles. */
 export function deAntes() {
   return { ftp: ftpBueno(Number(localStorage.getItem(FTP))), manda: localStorage.getItem(MANDA) };
@@ -140,4 +144,17 @@ export function guardarPeso(peso) {
     if (actual) cambiarPerfil(actual.nombre, { peso: bueno });
   } else if (bueno === null) localStorage.removeItem(PESO);
   else localStorage.setItem(PESO, bueno);
+}
+
+/** Contra quién se corre en los puertos: la mejor subida, la última o nadie. */
+export function leerFantasma() {
+  const cual = perfiles().length ? perfilActual()?.fantasma : localStorage.getItem(FANTASMA);
+  return ['ultima', 'no'].includes(cual) ? cual : 'mejor';
+}
+
+export function guardarFantasma(cual) {
+  if (perfiles().length) {
+    const actual = perfilActual();
+    if (actual) cambiarPerfil(actual.nombre, { fantasma: cual });
+  } else localStorage.setItem(FANTASMA, cual);
 }

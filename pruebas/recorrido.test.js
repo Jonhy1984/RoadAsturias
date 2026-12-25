@@ -68,7 +68,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-aviles', 1, ['El Molinón']],
   ['vuelta-pravia', 2, ['El Molinón', 'Avilés']],
   ['vuelta-la-colladiella', 2, ['El Molinón', 'El Berrón']],
-  ['vuelta-la-cobertoria', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo', 'Pola de Lena', 'Cruce del Gamoniteiru']],
+  ['vuelta-la-cobertoria', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo', 'Pola de Lena']],
   ['vuelta-la-cubilla', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Figaredo', 'Pola de Lena']],
   ['vuelta-la-llama', 1, ['El Molinón']],
   ['vuelta-la-encrucijada', 1, ['El Molinón']],
@@ -76,7 +76,7 @@ for (const [ficha, tuneles, dosVeces] of [
   ['vuelta-el-escamplero', 2, ['El Molinón', 'El Berrón']],
   ['bucle-cangas', 0, ['Cangas de Onís']],
   ['vuelta-santo-emiliano', 2, ['El Molinón', 'El Berrón', 'Langreo']],
-  ['vuelta-el-gamoniteiru', 2, ['El Molinón', 'El Berrón', 'Cruce del Gamoniteiru']],
+  ['vuelta-el-gamoniteiru', 2, ['El Molinón', 'El Berrón', 'La Cobertoria']],
   ['vuelta-el-angliru', 2, ['El Molinón', 'El Berrón', 'Langreo', 'Riosa']],
 ]) {
   // El Angliru llega de verdad al 23,5 %; en las demás, nada pasa del 16
@@ -109,8 +109,9 @@ for (const [ficha, tuneles, dosVeces] of [
         const p = redonda.punto(m);
         const d = Math.hypot(p.x - r.x, p.z - r.z);
         assert.ok(d > r.radio - r.dentro + 1, `por encima de la isleta en ${m}`);
-        if (d > r.radio + 2.5) continue;
-        assert.ok((r.x - p.x) * Math.cos(p.rumbo) - (r.z - p.z) * Math.sin(p.rumbo) > 0, `al revés en ${m}`);
+        // Si la salida está al lado de la entrada se ataja, sin llegar a pegarse a la isleta
+        if (d > r.radio + 14) continue;
+        if (d < r.radio + 2.5) assert.ok((r.x - p.x) * Math.cos(p.rumbo) - (r.z - p.z) * Math.sin(p.rumbo) > 0, `al revés en ${m}`);
         if (!pasadas.length || m - pasadas.at(-1) > 100) pasadas.push(m);
         else pasadas[pasadas.length - 1] = m;
       }
@@ -172,7 +173,7 @@ test('cada flecha de rotonda está en la hierba y al lado de una carretera', () 
     }
     // Y antes de cada rotonda con flechas hay un panel, también fuera del asfalto
     const { paneles, flechas, rotondas } = via.ficha;
-    const conFlechas = new Recorrido(via).giros.filter((g) => rotondas.some((r, i) => flechas.some((f) => f[1] === i) && g.some((p) => Math.hypot(p.x - r.x, p.z - r.z) < r.radio + 3)));
+    const conFlechas = new Recorrido(via).giros.filter((g) => rotondas.some((r, i) => flechas.some((f) => f[1] === i) && g.some((p) => Math.hypot(p.x - r.x, p.z - r.z) < r.radio + 14)));
     // En las de ida y vuelta, además, uno a la ida en cada rotonda por la que se pasa de largo
     const deIda = via.ficha.vuelta ? 0 : rotondas.filter((r, i) => r.s[1] < via.largo - 1 && flechas.some((f) => f[1] === i)).length;
     assert.equal(paneles.length, conFlechas.length + deIda, `${archivo}: paneles`);

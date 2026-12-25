@@ -1,18 +1,152 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
 import { anotar, medidas, rodada, ruta } from './app.js';
+import { Bromas } from './bromas/bromas.js';
+import { Sirena } from './bromas/sirena.js';
+import { VozDeCasa } from './compania/familia.js';
+import { Compania } from './compania/compania.js';
+import { Gallo } from './compania/gallo.js';
+import { Marcha, seOye } from './compania/marcha.js';
+import { Memoria } from './compania/memoria.js';
+import { SaludoDelAndarin } from './compania/vecinos.js';
+import { Esfuerzo } from './esfuerzo.js';
+import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
-import { leerFtp } from './perfiles/almacen.js';
+import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
+import { hastaElCruce, margenHasta } from './ruta/tranquilo.js';
+import { Vineta } from './ruta/vineta.js';
 
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
+const mapa = new Minimapa($('minimapa'));
+const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
+const memoria = new Memoria({ almacen: globalThis.localStorage });
+const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
+let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
+/** El otro perfil de este ordenador, o null si no lo hay o no se sabe quién rueda. */
+function enCasa() {
+  const yo = perfilActual();
+  const otro = yo && perfiles().find((p) => p.nombre !== yo.nombre);
+  return otro ? { nombre: otro.nombre, muneco: munecoDe(otro.nombre) } : null;
+}
+/** También la usa pruebas/compania.mjs. */
+export const compania = new Compania({ memoria, gallo, enCasa, decir: (uno, frase) => { if (!deBroma && !vineta.quien?.broma) vineta.decir(uno, uno.nombre ?? uno.quien.nombre, frase); } });
+const enBroma = (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; };
+/** Y esta, pruebas/bromas.mjs. */
+export const bromas = new Bromas({ memoria, decir: enBroma });
+const vozDeCasa = new VozDeCasa({ memoria, decir: enBroma });
+const andarin = new SaludoDelAndarin({ memoria, decir: enBroma });
+const sirena = new Sirena();
+const marcha = new Marcha();
+const ESPERA = 4; // segundos que se deja acabar a quien esté hablando
+/** Cómo vas de esfuerzo. */
+export const esfuerzo = new Esfuerzo();
+const SOBRE_LA_CABEZA = 1.95; // metros del suelo al pico de la viñeta
 let vista = null;
 let abierta = false;
 let ultimaImagen = 0;
 let metrosPintados = 0;
 let sitioPintado = 0;
 let ftp;
+let corrida = null; // rodando libre, lo que está movida la carretera que se ve respecto a la de la salida
+
+/** La carretera que toca dibujar en ese metro y el recorrido visto desde ella. */
+function aqui(m) {
+  const { via, recorrido, libre } = ruta.elegida;
+  if (!libre) return { via, recorrido };
+  const pieza = recorrido.pieza(m);
+  return { via: pieza.via, recorrido: recorrido.desde(pieza), corrida: pieza.corrida };
+}
+
+/** Funde lo que se veía con lo que viene, para que el cambio de carretera no sea un corte. */
+function fundir() {
+  const [lienzo, foto] = [$('carretera'), $('carretera-foto')];
+  Object.assign(foto, { width: lienzo.width, height: lienzo.height, hidden: false });
+  vista.pintar();
+  foto.getContext('2d').drawImage(lienzo, 0, 0);
+  foto.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700 }).finished.finally(() => { foto.hidden = true; });
+}
+
+/** Rodando libre: monta con tiempo la carretera que viene y cambia a ella en la rotonda. Devuelve si hay algo que pintar. «ms» es lo que tardó la última imagen. */
+function seguirCamino(m, ms) {
+  const { libre, recorrido: camino } = ruta.elegida;
+  const pieza = camino.pieza(m);
+  if (pieza.via !== vista.via) {
+    vista.encargar(pieza.via, camino.punto(m));
+    if (vista.pegaDelEncargo) {
+      anotar(`Carretera: ${vista.pegaDelEncargo.message}`);
+      salir();
+      escribir('ruta-pega', 'La carretera que viene no se deja dibujar. Sigues rodando igual, con los números.');
+      return false;
+    }
+    const parte = vista.montada(pieza.via);
+    vista.dedicar(60); // ya se ha llegado y no está: a toda prisa
+    $('carretera-espera').hidden = parte === 1;
+    escribir('carretera-espera', `Montando la carretera… ${Math.round(parte * 100)} %`);
+    if (parte < 1) return false;
+    fundir();
+    vista.pasar(camino.desde(pieza));
+    corrida = pieza.corrida;
+  } else if (pieza.corrida !== corrida) {
+    vista.recorrido = camino.desde(pieza);
+    corrida = pieza.corrida;
+  }
+  const otra = camino.piezas.find((p) => p.inicio > m && p.via !== vista.via);
+  const luego = otra ? { via: otra.via, sitio: camino.punto(otra.inicio) } : libre.siguiente;
+  if (luego) vista.encargar(luego.via, luego.sitio);
+  else if (!libre.oferta.aLaVista) vista.soltarEncargo();
+  // En un ordenador lento cada imagen ya tarda lo suyo, y un poco más no se nota
+  vista.dedicar(Math.min(40, Math.max(4, ms / 5)));
+  for (const { giro, via } of camino.piezas) if (giro && via === vista.via) vista.abrirPaso(giro);
+  return true;
+}
+
+/** Los otros ciclistas, con lo que dicen y el aire que quitan. Va después de colocar la cámara. */
+function acompanar(dt, rodado, enMarcha, conFantasma, margen) {
+  const { recorrido } = vista;
+  const { libre, recorrido: camino } = ruta.elegida;
+  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma, esfuerzo, pedaleado: rodada.pedaleado, cerrado: bromas.activas, margen });
+  rodada.rebufo = compania.rebufo;
+  // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
+  const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);
+  vista.moverCompania(dt, presentes);
+  // La frase de una broma espera un poco a que acabe quien esté hablando
+  if (deBroma && ((deBroma.espera -= dt) <= 0 || !vineta.quien || vineta.quien.broma)) {
+    vineta.decir(deBroma.quien, deBroma.nombre, deBroma.frase);
+    deBroma = null;
+  }
+  const { quien: habla } = vineta;
+  vista.atender(presentes.includes(habla) ? habla : null);
+  if (habla?.broma) vineta.mover(dt, dondeHabla(habla));
+  else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) ?? vista.porDondeQueda(habla) : null);
+}
+
+/** Dónde está quien habla en una broma. Si se queda atrás, su frase se queda en el borde hasta que dé tiempo a leerla. */
+function dondeHabla(quien) {
+  const { x, y } = vista.cabezaDe(quien.broma) ?? quien.antes ?? { x: innerWidth * 0.75, y: innerHeight * 0.55 };
+  quien.antes = { x: Math.min(innerWidth - 60, Math.max(60, x)), y: Math.min(innerHeight - 40, Math.max(160, y)) };
+  return quien.antes;
+}
+
+/** Lo que le pasa al muñeco: solo se ve. Ni la velocidad ni el rodillo se enteran. */
+function bromear(dt, rodado, datos, margen) {
+  bromas.avanzar(dt, {
+    margen,
+    estado: datos.estado, corte: !$('aviso').hidden && $('aviso').dataset.tipo === 'corte',
+    rodado, metros: rodada.metros, velocidad: rodada.velocidad, vatios: datos.vatios ?? 0, cadencia: datos.cadencia ?? 0, pedaleado: rodada.pedaleado, ftp, muneco: vista.muneco, recorrido: vista.recorrido,
+    ocupado: (m) => compania.gente.some((u) => u.papel === 'parado' && Math.abs(rodado + u.delante - m) < 40),
+    acompanado: compania.gente.some((u) => Math.abs(u.delante) < 60),
+    conEntreno: esfuerzo.conEntreno, objetivo: esfuerzo.objetivo, cambia: esfuerzo.cambia, fuerte: esfuerzo.fuerte, resultado: ruta.fantasma.resultado,
+  });
+  sirena.poner(bromas.excesos.sirena);
+}
+
+function olvidarBromas() {
+  bromas.vaciar();
+  sirena.poner(0);
+  deBroma = null;
+}
 
 function imagen(ahora) {
   if (!abierta) return;
@@ -24,15 +158,35 @@ function imagen(ahora) {
   const metros = Math.max(0, rodada.metros - metrosPintados);
   metrosPintados = rodada.metros;
   const rodado = ruta.sitio(rodada.metros);
+  if (ruta.elegida.libre && !seguirCamino(rodado, ms)) return;
   // Al empezar se sale de donde se haya elegido, y al dar la vuelta entera, otra vez del principio
-  if (Math.abs(rodado - sitioPintado) > 100) vista.saltar();
+  if (Math.abs(rodado - sitioPintado) > 100) {
+    vista.saltar();
+    compania.vaciar();
+    olvidarBromas();
+  }
   sitioPintado = rodado;
   const { vatios = 0, cadencia = 0 } = datos;
-  vista.mover(Math.min(ms / 1000, 0.1), { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp });
+  const dt = Math.min(ms / 1000, 0.1);
+  if (datos.estado === 'en marcha') esfuerzo.actualizar(dt, { vatios, ftp, plan: datos.plan });
+  const carrera = ruta.fantasma.carrera(performance.now(), rodada.metros);
+  // Lejos no se ve, y detrás solo si está cerca
+  const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
+  vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
+  const margen = margenHasta(hastaElCruce(vista.recorrido, rodado, ruta.elegida.libre), rodada.velocidad);
+  bromear(dt, rodado, datos, margen);
+  if (datos.estado === 'en marcha') {
+    vozDeCasa.avanzar(dt, vista.familia, vista.muneco, margen);
+    andarin.avanzar(vista.andarin, vista.muneco, margen);
+  }
+  marcha.poner(sirena.callada || datos.estado !== 'en marcha' ? 0 : seOye(vista.hastaLaMarcha));
+  vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas });
+  acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25), margen);
   vista.pintar();
   vista.vigilarFluidez(ms);
   // El mundo se monta en el rato que sobra entre imagen e imagen
   vista.montar(rodado, ms < 20 ? 4 : 2);
+  mapa.pintar(ms, ruta.elegida, ruta.red, rodado);
   escribir('velocidad', conComa(rodada.velocidad * 3.6, 0));
   escribir('distancia', conComa(rodada.metros / 1000, 2));
 }
@@ -40,8 +194,8 @@ function imagen(ahora) {
 const montando = (parte) => { $('ir-carretera').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; };
 
 async function entrar() {
-  const { via, recorrido } = ruta.elegida;
   const inicio = () => ruta.sitio(rodada.metros);
+  const { via, recorrido, corrida: suya } = aqui(inicio());
   // Mientras se monta no se cambia nada
   for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = true;
   montando(0);
@@ -49,9 +203,18 @@ async function entrar() {
     if (!vista) {
       // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
       const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
-      vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio() });
+      vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio(), muneco: munecoActual() });
     } else if (vista.via !== via) await vista.ponerCarretera(via, montando, { recorrido, inicio: inicio() });
-    else if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
+    else {
+      vista.recorrido = recorrido;
+      if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
+    }
+    await vista.ponerMuneco(munecoActual());
+    vista.prepararFantasma();
+    // Sin ellos se rueda igual
+    await vista.traerCompania().catch((error) => anotar(`Otros ciclistas: ${error.message}`));
+    await vista.traerBromas().catch((error) => anotar(`Bromas: ${error.message}`));
+    corrida = suya;
   } catch (error) {
     anotar(`Carretera: ${error.name}: ${error.message}`);
     escribir('ruta-pega', 'La carretera no se deja dibujar en este ordenador. Puedes rodarla igual desde aquí, con los números. El motivo está en Detalles técnicos.');
@@ -68,6 +231,8 @@ async function entrar() {
   $('carretera').hidden = false;
   vista.medir(innerWidth, innerHeight);
   vista.saltar();
+  compania.vaciar();
+  olvidarBromas();
   metrosPintados = rodada.metros;
   ultimaImagen = performance.now();
   requestAnimationFrame(imagen);
@@ -75,13 +240,26 @@ async function entrar() {
 
 function salir() {
   abierta = false;
+  compania.vaciar();
+  olvidarBromas();
+  marcha.poner(0);
+  vineta.callar();
+  rodada.rebufo = 1;
   document.body.classList.remove('velodromo', 'en-ruta');
   $('carretera').hidden = true;
+  $('carretera-espera').hidden = true;
+  vista.soltarEncargo();
   anotar(`Carretera cerrada: ${vista.resumen}`);
 }
 
 $('ir-carretera').addEventListener('click', entrar);
 $('salir-carretera').addEventListener('click', salir);
 alIr(() => { if (abierta) salir(); });
-$('camara-carretera').addEventListener('click', () => { $('camara-carretera').textContent = `Cámara: ${vista.cambiarCamara()}`; });
+$('camara-carretera').addEventListener('click', () => { $('camara-carretera').lastElementChild.textContent = `Cámara: ${vista.cambiarCamara()}`; });
+const pintarSonido = () => $('sonido').setAttribute('aria-pressed', !sirena.callada);
+$('sonido').addEventListener('click', () => { sirena.callar(!sirena.callada); pintarSonido(); });
+pintarSonido();
 addEventListener('resize', () => { if (abierta) vista.medir(innerWidth, innerHeight); });
+
+/** Para pruebas/bromas.mjs. */
+export const vistaDePrueba = () => vista;

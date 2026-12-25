@@ -4,13 +4,16 @@
 // «m» son los metros rodados desde la salida; «s», los metros de la carretera, que a la vuelta van para atrás.
 
 export const CARRIL = 1.9;
-const COGER = 22; // metros antes de la rotonda en los que se empieza a trazar
+export const COGER = 22; // metros antes de la rotonda en los que se empieza a trazar
+// Radianes de la entrada a la salida. Más cerca que lo primero no es otra carretera, es la misma, y se da la vuelta;
+// más cerca que lo segundo, pegarse a la isleta sería una horquilla, y se ataja con una curva abierta
+const [LA_MISMA, AL_LADO] = [0.2, 0.6];
 const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
-/** Curva suave entre dos sitios con rumbo. */
-function enlace(a, b) {
-  const tiron = Math.hypot(b.x - a.x, b.z - a.z) * 0.36;
+/** Curva suave entre dos sitios con rumbo. Cuanto más se gira, más «tira» hace falta para que salga redonda. */
+function enlace(a, b, tira = 0.36) {
+  const tiron = Math.hypot(b.x - a.x, b.z - a.z) * tira;
   const p = [a, { x: a.x + Math.sin(a.rumbo) * tiron, z: a.z + Math.cos(a.rumbo) * tiron }, { x: b.x - Math.sin(b.rumbo) * tiron, z: b.z - Math.cos(b.rumbo) * tiron }, b];
   return Array.from({ length: 25 }, (_, i) => {
     const t = i / 24;
@@ -19,22 +22,31 @@ function enlace(a, b) {
   });
 }
 
+/** Dónde va el ciclista en el metro «s» de la carretera, por su derecha: hacia delante o, con «vuelve», hacia atrás. */
+export function enCarril(via, s, vuelve = false) {
+  const [x, y, z] = via.junto(s, vuelve ? -CARRIL : CARRIL);
+  const p = via.punto(s);
+  return vuelve ? { x, y, z, rumbo: p.rumbo + Math.PI, curvatura: -p.curvatura, pendiente: -p.pendiente } : { ...p, x, y, z };
+}
+
 /** Una vuelta por una rotonda, siempre dejando la isleta a la izquierda. */
-class Vuelta {
+export class Vuelta {
   constructor(rotonda, entra, sale, s) {
     this.s = s;
+    this.rotonda = rotonda;
     const { x, z, y, radio } = rotonda;
     const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
     const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
     const entre = (llega - deja + Math.PI * 4) % (Math.PI * 2);
-    // Si la salida es la primera a la derecha, se coge directa, sin dar la vuelta entera
-    const abrir = entre > 0.5 ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
+    const alLado = entre > LA_MISMA && entre < AL_LADO;
+    const abrir = entre > LA_MISMA ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
     const desde = llega - abrir;
     let hasta = deja + abrir;
     while (hasta > desde - 0.05) hasta -= Math.PI * 2;
     const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
     const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
-    const puntos = [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
+    const gira = Math.abs(derecho(sale.rumbo - entra.rumbo));
+    const puntos = alLado ? enlace(entra, sale, (2 / 3) * Math.tan(gira / 4) / Math.sin(gira / 2)) : [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
     const metros = [0];
     for (let i = 1; i < puntos.length; i += 1) metros.push(metros[i - 1] + Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].z - puntos[i - 1].z));
     this.largo = metros.at(-1);
@@ -67,6 +79,23 @@ class Vuelta {
     const [a, b] = [this.puntos[i], this.puntos[i + 1]];
     return Object.fromEntries(Object.keys(a).map((c) => [c, a[c] + (b[c] - a[c]) * (t - i)]));
   }
+}
+
+const ARCEN = 2.5; // metros del centro del carril a la señal
+
+/** Si algo clavado en «sitio» estorba en una vuelta a la rotonda, dónde ponerlo: a su derecha, en el arcén. Si no, null. */
+export function apartar(sitio, puntos) {
+  const lejos = (p, q) => Math.hypot(p.x - q.x, p.z - q.z);
+  let nuevo = null;
+  // Al apartarlo de una curva cerrada puede quedar cerca de otro punto: se repite hasta que quede libre
+  for (let i = 0; i < 12; i += 1) {
+    const donde = nuevo ?? sitio;
+    const cerca = puntos.reduce((a, b) => (lejos(b, donde) < lejos(a, donde) ? b : a));
+    if (lejos(cerca, donde) >= (nuevo ? ARCEN - 0.1 : 2.1)) break;
+    const fuera = ARCEN + i * 0.3;
+    nuevo = { x: cerca.x - Math.cos(cerca.rumbo) * fuera, z: cerca.z + Math.sin(cerca.rumbo) * fuera };
+  }
+  return nuevo;
 }
 
 export class Recorrido {
@@ -151,16 +180,20 @@ export class Recorrido {
 
   #poner(tramo) { this.#tramos.push({ ...tramo, inicio: this.largo }); }
 
-  #ida(s) {
-    const [x, y, z] = this.via.junto(s, CARRIL);
-    return { ...this.via.punto(s), x, y, z };
+  /** Las rotondas según se pasan: { rotonda, inicio, largo }. A la ida puede no haber vuelta: es la propia carretera la que las rodea. */
+  get cruces() {
+    return this.#tramos.flatMap(({ tipo, giro, desde, inicio, largo }) => {
+      if (giro) return [{ rotonda: giro.rotonda, inicio, largo }];
+      if (tipo !== 'ida') return [];
+      return this.via.rotondas.map((rotonda) => ({ rotonda, a: rotonda.s[0] - COGER, b: rotonda.s[1] + COGER }))
+        .filter(({ a, b }) => a >= desde && b <= desde + largo).sort((p, q) => p.a - q.a)
+        .map(({ rotonda, a, b }) => ({ rotonda, inicio: inicio + a - desde, largo: b - a }));
+    });
   }
 
-  #regreso(s) {
-    const [x, y, z] = this.via.junto(s, -CARRIL);
-    const p = this.via.punto(s);
-    return { x, y, z, rumbo: p.rumbo + Math.PI, curvatura: -p.curvatura, pendiente: -p.pendiente };
-  }
+  #ida(s) { return enCarril(this.via, s); }
+
+  #regreso(s) { return enCarril(this.via, s, true); }
 
   /** Dónde va el ciclista: sitio, rumbo, curva, pendiente, metro de la carretera y si ya vuelve. */
   punto(m) {

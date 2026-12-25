@@ -5,6 +5,7 @@ import { deSerie, propios } from './almacen.js';
 import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
 import { barras, claseZona, miniatura } from './grafico.js';
 import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
+import { Seguir } from '../cuestas/seguir.js';
 import { formatoTiempo } from '../sesion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,6 +25,7 @@ export class Marcha {
   #orden = { vatios: null, hora: -Infinity }; // vatios es LIBRE cuando se le ha pedido que haga de llano
   #tramo = null; // el que se está midiendo: { t, suma, segundos }
   #ultimo = 0;
+  #llano = null; // en un tramo libre con cambio virtual, quien hace que las marchas pesen
   #apunte; // el aviso pendiente de apuntar la intensidad
 
   constructor({ registrar, alCambiar }) {
@@ -113,12 +115,19 @@ export class Marcha {
 
   // ---------- Durante ----------
 
-  /** datos: { rodillo (el aparato), enMarcha, conPedales, vatios, cadencia, vatiosRodillo } */
+  /** datos: { rodillo (el aparato), enMarcha, conPedales, vatios, cadencia, vatiosRodillo }. Con cambio virtual, también { caja, peso, velocidadRodillo } */
   actualizar(ahora, { rodillo, conPedales, vatiosRodillo, ...datos }) {
     if (!this.erg) return;
     const vatios = this.erg.paso(ahora, { ...datos, rodillo: vatiosRodillo, corregir: conPedales });
     this.#medir(ahora, datos);
     if (!rodillo.mandando) { this.#orden.vatios = null; return; }
+    if (this.erg.libre && datos.caja) {
+      this.#llano ??= new Seguir();
+      this.#llano.paso(ahora, { ...datos, rodillo, pendiente: 0 });
+      this.#orden = { vatios: LIBRE, hora: ahora };
+      return;
+    }
+    this.#llano = null;
     if (this.erg.libre) {
       if (this.#orden.vatios !== LIBRE) rodillo.pedirPendiente(0);
       this.#orden = { vatios: LIBRE, hora: ahora };
@@ -130,6 +139,14 @@ export class Marcha {
     if (!cambio || (espera < ENTRE_ORDENES && cambio > -TIRON) || (Math.abs(cambio) < 2 && espera < 5000)) return;
     this.#orden = { vatios, hora: ahora };
     rodillo.pedirVatios(vatios);
+  }
+
+  /** Lo que pide ahora el entreno: { vatios, queda: segundos del tramo, luego: vatios del siguiente }. Sin vatios si el tramo es libre o aún no se pedalea. */
+  get plan() {
+    const { erg } = this;
+    if (!erg || erg.estado === 'terminado') return null;
+    const { siguiente } = erg;
+    return { vatios: erg.estado === 'esperando' || erg.libre ? null : erg.objetivo, queda: erg.queda / 1000, luego: siguiente && !siguiente.libre ? erg.ajustar(siguiente.desde) : null };
   }
 
   acabar() {

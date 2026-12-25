@@ -4,15 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RoadAsturias</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="imagenes/icono/icono-48.png" sizes="48x48">
+<link rel="icon" href="imagenes/icono/icono-192.png" sizes="192x192">
+<meta name="theme-color" content="#8fd8f5">
 <link rel="stylesheet" href="css/estilo.css">
 <link rel="stylesheet" href="css/velodromo.css">
 <link rel="stylesheet" href="css/carreras.css">
 <link rel="stylesheet" href="css/en-ruta.css">
 <link rel="stylesheet" href="css/menu.css">
+<link rel="stylesheet" href="css/cambio.css">
 </head>
 <body data-pantalla="portada">
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
+<canvas id="carretera-foto" aria-hidden="true" hidden></canvas>
+<p id="carretera-espera" role="status" hidden></p>
+<div id="vineta" aria-hidden="true" hidden><b></b><p></p></div>
 <section id="portada" aria-labelledby="logo">
   <h1 id="logo" class="logo">Road<br>Asturias</h1>
   <div class="perfiles">
@@ -23,7 +31,10 @@
       <button id="sin-perfil" type="button" hidden>Entrar sin perfil</button>
     </div>
   </div>
-  <span id="version">Versión 0.27</span>
+  <div class="pie">
+    <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
+    <span id="version">Versión 0.42</span>
+  </div>
 </section>
 
 <main>
@@ -33,6 +44,7 @@
     <button id="quien" class="chip" type="button"><img id="quien-foto" alt="" hidden> <span id="quien-nombre"></span> <small id="quien-cambiar">Cambiar</small></button>
     <button id="nube" class="chip" type="button" aria-haspopup="dialog" hidden><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38h21a9 9 0 0 0 1-18 13 13 0 0 0-25-1 10 10 0 0 0 3 19z"/></svg> <span id="nube-texto"></span></button>
     <button id="mis-datos" class="chip" type="button" aria-haspopup="dialog"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 14h22M38 14h4M6 34h4M20 34h22"/><circle cx="33" cy="14" r="5"/><circle cx="15" cy="34" r="5"/></svg> Mis datos</button>
+    <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
   </header>
 
   <nav id="menu" data-en="menu" aria-label="Menú">
@@ -70,9 +82,9 @@
 
   <p id="simulado" class="cinta" data-en="conexiones indoor ruta velodromo" hidden>
     <strong>Simulador<span>: estos datos son de mentira.</span></strong>
-    <button id="cortar" type="button">Provocar un corte</button>
+    <button id="cortar" type="button"><span class="sobra">Provocar un </span>corte</button>
     <button id="piernas" type="button">Dejar de pedalear</button>
-    <button id="salir-simulado" type="button">Salir del simulador</button>
+    <button id="salir-simulado" type="button">Salir<span class="sobra"> del simulador</span></button>
   </p>
 
   <div class="caja numeros" data-en="indoor ruta velodromo">
@@ -100,6 +112,15 @@
     <div class="numero solo-ruta">
       <h2>Cuesta, %</h2>
       <output id="ruta-cuesta">0,0</output>
+    </div>
+    <div id="marcha" class="numero" role="group" aria-label="Cambio virtual" hidden>
+      <h2>Marcha</h2>
+      <div class="cambiar">
+        <button id="marcha-menos" type="button" aria-label="Marcha más blanda">−</button>
+        <output id="marcha-cual"></output>
+        <button id="marcha-mas" type="button" aria-label="Marcha más dura">+</button>
+      </div>
+      <p id="marcha-desarrollo" class="origen"></p>
     </div>
   </div>
 
@@ -143,23 +164,35 @@
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
+  <section id="cruce" class="caja" data-en="ruta" aria-labelledby="cruce-titulo" hidden>
+    <h2 id="cruce-titulo"></h2>
+    <div id="cruce-opciones" role="group" aria-labelledby="cruce-titulo"></div>
+  </section>
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b> · <span id="ruta-datos"></span> · altura <span id="ruta-altura"></span> m</span>
+      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><span class="sobra" id="ruta-a-que-altura"> · altura <span id="ruta-altura"></span> m</span></span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
     </div>
     <div class="botones">
       <button id="ir-carretera" class="principal" type="button">Ver la carretera</button>
       <label id="ruta-antes">Salir desde <select id="ruta-desde"></select></label>
+      <label id="fantasma-cual">En los puertos, contra <select>
+        <option value="mejor">mi mejor subida</option><option value="ultima">mi última subida</option><option value="no">nadie</option>
+      </select></label>
     </div>
     <div id="ruta-ahora" hidden>
       <div><small>Cuesta</small><output id="ruta-pendiente"></output> %</div>
       <div><small>Velocidad</small><output id="ruta-velocidad"></output> km/h</div>
     </div>
     <p id="ruta-pista" role="status"></p>
-    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/></svg><div id="ruta-hecho"></div></div>
+    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
+  </section>
+  <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
+    <p id="fantasma-puerto"></p>
+    <p id="fantasma-va"></p>
+    <p id="fantasma-cuando"></p>
   </section>
   <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
@@ -195,6 +228,16 @@
         <label><input type="radio" name="manda" value="rodillo"><span>Rodillo</span></label>
       </fieldset>
     <button id="simular" type="button">Probar sin rodillo</button>
+  </div>
+  <div class="caja barra" data-en="conexiones">
+    <fieldset class="manda">
+      <legend>Cambio</legend>
+      <label><input type="radio" name="cambio" value="normal" checked><span>Normal</span></label>
+      <label><input type="radio" name="cambio" value="virtual"><span>Virtual</span></label>
+    </fieldset>
+    <button id="ajustar-marchas" type="button" aria-haspopup="dialog" hidden>Ajustar las marchas</button>
+    <label id="caja-dureza">Dureza del rodillo <input id="dureza" type="range" min="0" max="100" step="5" value="100" aria-describedby="dureza-ejemplo"> <output id="dureza-cuanta" for="dureza"></output></label>
+    <p id="dureza-ejemplo"></p>
   </div>
 
   <section class="caja crono" aria-label="Cronómetro">
@@ -265,11 +308,20 @@
     <button id="ambiente" type="button">Luz: de día</button>
     <button id="camara" type="button">Cámara: detrás</button>
     <button id="entreno-pista" type="button"></button>
+    <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
     <button id="salir-velodromo" type="button">‹ Menú</button>
   </div>
   <div class="solo-ruta esquina">
-    <button id="camara-carretera" type="button">Cámara: detrás</button>
-    <button id="salir-carretera" type="button">Volver a los datos</button>
+    <button id="camara-carretera" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 14h9l4-6h12l4 6h9v26H5z"/><circle cx="24" cy="26" r="8"/></svg><span class="sobra">Cámara: detrás</span></button>
+    <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
+    <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
+    <button id="salir-carretera" type="button"><span class="sobra">Volver a los </span>datos</button>
+    <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
+  </div>
+  <!-- En el móvil, a los lados: en la tira de datos no hay sitio para el dedo -->
+  <div id="marchas-lado" role="group" aria-label="Cambiar de marcha" hidden>
+    <button type="button" data-pasos="-1" aria-label="Marcha más blanda">−</button>
+    <button type="button" data-pasos="1" aria-label="Marcha más dura">+</button>
   </div>
   <p id="sin-vatios" class="en-pista">No llegan vatios. <button class="a-conexiones" type="button">Ir a Conexiones</button></p>
 
@@ -343,7 +395,7 @@
       <fieldset id="ficha-munecos">
         <legend>Tu muñeco</legend>
         <label><input type="radio" name="ficha-muneco" value="1"><img src="imagenes/muneco-1-busto.webp" alt="Barba y maillot negro"></label>
-        <label><input type="radio" name="ficha-muneco" value="2"><img src="imagenes/muneco-2-busto.webp" alt="Sin barba y maillot coral"></label>
+        <label><input type="radio" name="ficha-muneco" value="2"><img src="imagenes/muneco-2-busto.webp" alt="Sin barba, con coleta y maillot rosa y morado"></label>
       </fieldset>
     </div>
     <div id="ficha-campos">
@@ -388,6 +440,35 @@
   </form>
 </dialog>
 
+<dialog id="dialogo-cambio" aria-labelledby="cambio-titulo">
+  <div class="cabecera">
+    <h2 id="cambio-titulo">Cambio virtual</h2>
+    <button id="cerrar-cambio" type="button">Cerrar</button>
+  </div>
+  <form id="ficha-cambio" novalidate>
+    <p>La cadena no se mueve: es el rodillo quien se pone más duro o más blando. Se guarda solo en este ordenador.</p>
+    <fieldset class="manda">
+      <legend>Marchas</legend>
+      <label><input type="radio" name="cambio-tipo" value="zwift" checked><span>24, como Zwift</span></label>
+      <label><input type="radio" name="cambio-tipo" value="propio"><span>Mi desarrollo</span></label>
+    </fieldset>
+    <div id="cambio-propio">
+      <label>Platos <input id="cambio-platos" type="text" inputmode="decimal" autocomplete="off" maxlength="30"></label>
+      <label>Piñones, todos <input id="cambio-pinones" type="text" inputmode="decimal" autocomplete="off" maxlength="80"></label>
+    </div>
+    <p id="cambio-resumen" role="status"></p>
+    <div id="cambio-cadena">
+      <strong>Por dónde va la cadena de verdad</strong>
+      <label>Plato <input id="cambio-plato" type="text" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="--"></label>
+      <label>Piñón <input id="cambio-pinon" type="text" inputmode="numeric" autocomplete="off" maxlength="3"></label>
+      <small>Dientes. El Zwift Cog es de 14.</small>
+    </div>
+    <p>Rodando se cambia con las flechas del teclado: arriba, más dura; abajo, más blanda. También con + y −.</p>
+    <p id="cambio-pega" role="alert"></p>
+    <button id="cambio-guardar" class="principal" type="submit">Guardar</button>
+  </form>
+</dialog>
+
 <dialog id="dialogo-nube" aria-labelledby="nube-titulo">
   <h2 id="nube-titulo"></h2>
   <p id="nube-explica">Tu perfil, los entrenos y tus salidas se guardan en una carpeta escondida de tu Google Drive, para tenerlos en cualquier ordenador. El programa no ve nada más de tu Drive. <a href="privacidad.html" target="_blank" rel="noopener">Qué se guarda</a></p>
@@ -399,5 +480,6 @@
 <script type="module" src="js/velodromo.js"></script>
 <script type="module" src="js/en-ruta.js"></script>
 <script type="module" src="js/menu.js"></script>
+<script type="module" src="js/pantalla-completa.js"></script>
 </body>
 </html>

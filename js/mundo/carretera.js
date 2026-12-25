@@ -1,6 +1,11 @@
 // Una carretera de verdad: por dónde va, cuánto sube y cómo es el terreno de alrededor. Solo números.
 // Metros, con x al este, z al sur e y la altura. «s» son los metros desde la salida y «lado», hacia la derecha del ciclista.
 
+import { Cauce, cruces } from './cauce.js';
+import { detrasDe } from './detras.js';
+import { aguaDeSalida } from './salidas.js';
+import { vaciarSolares } from './solares.js';
+
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 export const suave = (a, b, x) => {
   const t = limitar((x - a) / (b - a), 0, 1);
@@ -14,16 +19,20 @@ export const CUADRO = 8;
 const HUECO = 0.38; // lo que queda la hierba por debajo del asfalto, para que no asome
 
 /** Busca deprisa los puntos de una línea que quedan cerca. */
-class Rejilla {
+export class Rejilla {
   #celdas = new Map();
   constructor(xs, zs, celda = 40) {
     Object.assign(this, { xs, zs, celda });
-    for (let i = 0; i < xs.length; i += 1) {
-      const clave = this.#clave(Math.floor(xs[i] / celda), Math.floor(zs[i] / celda));
-      if (!this.#celdas.has(clave)) this.#celdas.set(clave, []);
-      this.#celdas.get(clave).push(i);
-    }
+    for (let i = 0; i < xs.length; i += 1) this.#apuntar(i);
   }
+
+  #apuntar(i) {
+    const clave = this.#clave(Math.floor(this.xs[i] / this.celda), Math.floor(this.zs[i] / this.celda));
+    if (!this.#celdas.has(clave)) this.#celdas.set(clave, []);
+    this.#celdas.get(clave).push(i);
+  }
+
+  anadir(x, z) { this.#apuntar(this.xs.push(x) - 1, this.zs.push(z)); }
 
   #clave(a, b) { return a * 100003 + b; }
 
@@ -71,6 +80,7 @@ export async function cargarCarretera(nombre, carpeta = 'carreteras/') {
 
 export class Carretera {
   #suelos = new Map();
+  #explanadas = [];
 
   constructor(ficha, bruto) {
     this.ficha = ficha;
@@ -88,6 +98,7 @@ export class Carretera {
     const juntos = (i, j) => pieza(i) === pieza(j);
     this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
+    vaciarSolares(this.datos.casas, ficha.porMetro, this.rotondas);
     this.lagos = (ficha.lagos ?? []).map((l) => {
       const [xs, zs] = [0, 1].map((k) => l.orilla.map((p) => p[k]));
       return { ...l, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
@@ -125,19 +136,33 @@ export class Carretera {
         masY.push(ty);
       }
     }
+    // Y también por detrás de donde se sale, que la carretera viene de algún sitio
+    this.detras = detrasDe(ficha, this.paso, (a, b) => this.monte(a, b));
+    if (this.detras) {
+      const { n } = this.detras;
+      masX.push(...this.detras.x.slice(0, n));
+      masZ.push(...this.detras.z.slice(0, n));
+      masY.push(...this.detras.y.slice(0, n));
+    }
     this.alturas = [...y, ...masY];
     this.linea = new Rejilla([...x, ...masX], [...z, ...masZ]);
     // Los cuadros de 30 metros que quedan a menos de 210 de la carretera: hasta ahí se plantan árboles
     this.corredor = new Set();
-    for (let i = 0; i < n; i += 8) {
-      for (let a = Math.floor((x[i] - 210) / 30); a <= (x[i] + 210) / 30; a += 1) {
-        for (let b = Math.floor((z[i] - 210) / 30); b <= (z[i] + 210) / 30; b += 1) this.corredor.add(a * 100003 + b);
+    const alrededor = (px, pz) => {
+      for (let a = Math.floor((px - 210) / 30); a <= (px + 210) / 30; a += 1) {
+        for (let b = Math.floor((pz - 210) / 30); b <= (pz + 210) / 30; b += 1) this.corredor.add(a * 100003 + b);
       }
-    }
+    };
+    for (let i = 0; i < n; i += 8) alrededor(x[i], z[i]);
+    for (let i = 0; i < this.detras?.n; i += 8) alrededor(this.detras.x[i], this.detras.z[i]);
     this.autovias = ficha.autovia.map((a) => {
       const cruce = this.punto(a.s);
       return { ...a, cruce, linea: new Rejilla(a.x, a.z) };
     });
+    this.lagos.push(...aguaDeSalida(this));
+    this.rios = (ficha.rios ?? []).map((r) => new Cauce(r));
+    /** Los puentes sobre un río: [desde, hasta, río]. */
+    this.puentesRio = cruces(this.rios, ficha, this.paso);
     // Donde la carretera salta por encima de la autovía hay puente
     this.puentes = [];
     for (const { s } of this.autovias.filter((a) => !a.sobre).sort((a, b) => a.s - b.s)) {
@@ -171,9 +196,13 @@ export class Carretera {
     return lista;
   }
 
-  enPuente(s, margen = 0) { return this.puentes.some(([a, b]) => s > a - margen && s < b + margen); }
+  enPuente(s, margen = 0) { return [...this.puentes, ...this.puentesRio].some(([a, b]) => s > a - margen && s < b + margen); }
+
+  /** En qué metro empieza lo que se dibuja: negativo si por detrás de la salida hay más carretera. */
+  get desde() { return this.detras ? -this.detras.largo : 0; }
 
   punto(s) {
+    if (s < 0 && this.detras) return this.detras.punto(s);
     const { x, y, z } = this.ficha;
     const t = limitar(s / this.paso, 0, x.length - 1.0001);
     const i = Math.floor(t);
@@ -218,6 +247,23 @@ export class Carretera {
   /** Apunta otros sitios pisados, como aceras o entradas a las rotondas, para que no nazca nada encima. */
   pavimentar(puntos) { this.pisado = new Rejilla(puntos.map((p) => p.x), puntos.map((p) => p.z)); }
 
+  /**
+   * Deja llano el prau donde van cosas grandes: [{ x, z, giro, ancho, fondo }], con el fondo a lo largo de donde miran.
+   * Devuelve a qué altura queda cada una. Junto a la calzada no toca nada. Lo que hubiera allanado de antes se olvida.
+   */
+  explanar(sitios) {
+    this.#explanadas = [];
+    this.#suelos.clear();
+    const llanas = sitios.map(({ x, z, giro, ancho, fondo, baja = 0 }) => {
+      const [c, s] = [Math.cos(giro), Math.sin(giro)];
+      const altos = [-0.5, 0, 0.5].flatMap((a) => [-0.5, 0, 0.5].map((b) => this.suelo(x + a * ancho * c + b * fondo * s, z - a * ancho * s + b * fondo * c)));
+      return { x, z, c, s, a: ancho / 2 + 6, b: fondo / 2 + 6, y: altos.reduce((n, alto) => n + alto) / altos.length - baja };
+    });
+    this.#explanadas = llanas;
+    this.#suelos.clear();
+    return llanas.map(({ y }) => y);
+  }
+
   /** Metros hasta la calzada, o Infinity si queda a más de «radio». */
   distancia(x, z, radio = 90) {
     let { d } = this.linea.mirar(x, z, radio, this.alturas);
@@ -232,8 +278,13 @@ export class Carretera {
     return this.orilla(x, z) === null && !(this.lagoCerca(x, z)?.d < 3) ? d : 0;
   }
 
-  /** El lago más cercano y los metros que faltan hasta su orilla, negativos dentro del agua. Null si queda lejos. */
+  /** El agua más cercana, río o lago, y los metros que faltan hasta su orilla, negativos dentro. Null si queda lejos. */
   lagoCerca(x, z) {
+    const lago = this.#lago(x, z);
+    return this.rios.reduce((cerca, rio) => { const suyo = rio.mirar(x, z); return suyo && !(cerca?.d <= suyo.d) ? suyo : cerca; }, lago);
+  }
+
+  #lago(x, z) {
     const lago = this.lagos.find(({ x0, x1, z0, z1 }) => x > x0 - 40 && x < x1 + 40 && z > z0 - 40 && z < z1 + 40);
     if (!lago) return null;
     let [dentro, d] = [false, Infinity];
@@ -243,7 +294,7 @@ export class Carretera {
       const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
       d = Math.min(d, Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z));
     });
-    return { y: lago.y, d: dentro ? -d : d };
+    return { y: lago.y, d: dentro ? -d : d, corta: lago.corta };
   }
 
   /** Altura de la arena o del fondo del mar, o null si es tierra firme. */
@@ -295,7 +346,14 @@ export class Carretera {
     if (calle.d < 40) alto = Math.min(alto, calle.y - HUECO + Math.max(0, calle.d - 12) * 0.6);
     // La orilla de los lagos baja en rampa hasta el agua, sin comerse el borde de la carretera
     const lago = this.lagoCerca(x, z);
-    if (lago && lago.d < 25 && calle.d > 8) alto = Math.min(alto, Math.max(lago.y + Math.max(-15, lago.d) * 0.3, calle.d < 40 ? calle.y - HUECO - (calle.d - 8) * 0.8 : -Infinity));
+    if (lago?.rio) {
+      // Por debajo de un puente el río pasa entero; la vega no queda nunca más baja que el agua
+      const bajoPuente = calle.d < 40 && this.puentesRio.some(([a, b]) => calle.i * this.paso > a + 6 && calle.i * this.paso < b - 6);
+      const orilla = lago.y + (lago.d < 0 ? Math.max(-2.4, lago.d * 0.3) : 0.35 + lago.d * 0.12);
+      if (bajoPuente) return orilla;
+      if (lago.d > 0) alto = Math.max(alto, Math.min(orilla, calle.d < 40 ? calle.y - HUECO : Infinity));
+      if (lago.d < 14 && calle.d > 6) alto = Math.min(alto, Math.max(orilla, calle.d < 40 ? calle.y - HUECO - (calle.d - 6) * 0.9 : -Infinity));
+    } else if (lago && lago.d < 25 && calle.d > 8) alto = Math.min(alto, Math.max(lago.y + Math.max(-15, lago.d) * 0.3, calle.d < 40 ? calle.y - HUECO - (calle.d - 8) * 0.8 : -Infinity));
     return alto;
   }
 
@@ -306,7 +364,13 @@ export class Carretera {
     if (alto === undefined) {
       // En las rutas largas, lo que quedó atrás se olvida y se vuelve a calcular si hace falta
       if (this.#suelos.size > 500000) this.#suelos.clear();
-      alto = this.orilla(i * CUADRO, j * CUADRO) ?? this.#allanar(i * CUADRO, j * CUADRO);
+      const [x, z] = [i * CUADRO, j * CUADRO];
+      alto = this.orilla(x, z) ?? this.#allanar(x, z);
+      for (const e of this.#explanadas) {
+        const [dx, dz] = [x - e.x, z - e.z];
+        const fuera = Math.max(Math.abs(dx * e.c - dz * e.s) - e.a, Math.abs(dx * e.s + dz * e.c) - e.b);
+        if (fuera < 14) alto = mezclar(alto, e.y, (1 - suave(0, 14, fuera)) * suave(9, 13, this.linea.mirar(x, z, 20, this.alturas).d));
+      }
       this.#suelos.set(clave, alto);
     }
     return alto;

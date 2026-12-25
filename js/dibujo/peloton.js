@@ -4,7 +4,7 @@ import * as T from '../terceros/three.module.min.js';
 import { RIVALES } from '../carreras/rivales.js';
 import { iluminar } from '../mundo/ambiente.js';
 import { crearAroRueda } from '../mundo/neon.js';
-import { enMadera, punto } from '../mundo/pista.js';
+import { apoyada, punto } from '../mundo/pista.js';
 import { Ciclista, leerMallas } from './ciclista.js';
 import { LETRA, tebeo, TINTA } from './piezas.js';
 import { aligerar, estampado, lienzo } from './torno.js';
@@ -90,7 +90,7 @@ export class Peloton {
       if (!pieza.isMesh) return;
       const material = copias.get(pieza.material) ?? pieza.material;
       let forma = pieza.geometry.userData.rejilla ? aligerar(pieza.geometry) : pieza.geometry;
-      if (material === this.molde.rival.maillot) {
+      if (material === this.molde.traje.maillot) {
         forma = forma.clone();
         forma.setAttribute('cuadro', cuadros);
       }
@@ -137,11 +137,12 @@ export class Peloton {
       }
       const corredor = this.corredores[i];
       const p = punto(m.sitio);
-      grupo.position.set(...enMadera(m.sitio, m.carril));
+      const { sitio, rumbo, cuesta } = apoyada(m.sitio, m.carril);
+      grupo.position.set(...sitio);
       const justa = Math.atan((m.velocidad ** 2 * p.curvatura) / 9.81);
       const meta = Math.max(justa, p.peralte * 0.55 * Math.min(1, p.curvatura * 21));
       corredor.inclinacion += (meta - corredor.inclinacion) * Math.min(1, dt * 4);
-      grupo.rotation.set(0, p.rumbo, -corredor.inclinacion);
+      grupo.rotation.set(-cuesta, rumbo, -corredor.inclinacion);
       molde.estado = corredor.estado;
       molde.mover(dt, { ...m, giro: Math.min(1, p.curvatura * 21) });
       this.#bola.center.copy(grupo.position).y += 0.8;
@@ -149,7 +150,7 @@ export class Peloton {
       const estorba = !desdeLaBici && relativo.length() < (Math.abs(relativo.x) < 0.45 ? TAPA : PEGADO);
       const visible = !estorba && this.#campo.intersectsSphere(this.#bola);
       llana.position.copy(grupo.position).y += 0.03;
-      llana.rotation.set(0, p.rumbo, -p.peralte);
+      llana.rotation.set(-cuesta, rumbo, -p.peralte);
       llana.updateMatrix();
       if (visible) grupo.updateMatrixWorld(true);
       for (const [pieza, muchas] of this.#piezas) muchas.setMatrixAt(i, visible ? pieza.matrixWorld : NADA);

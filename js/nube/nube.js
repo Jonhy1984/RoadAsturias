@@ -5,6 +5,7 @@
 // Primero se escribe en Drive, luego aquí y al final se apunta cómo ha quedado: si se corta a medias, basta repetir.
 import { leerEntreno } from '../entrenos/modelo.js';
 import { ponerTodos, propios } from '../entrenos/almacen.js';
+import { moverCambio } from '../cambio/ajuste.js';
 import { moverCuenta } from '../intervals/cuenta.js';
 import { cambiarPerfil, crearPerfil, leerPerfiles, perfiles } from '../perfiles/almacen.js';
 import * as almacen from '../salidas/almacen.js';
@@ -65,6 +66,7 @@ async function renombrar(de, a) {
   cambiarPerfil(de, { nombre: a });
   moverCuenta(de, a);
   moverEnlace(de, a);
+  moverCambio(de, a);
 }
 
 /**

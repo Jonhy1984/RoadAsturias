@@ -3,15 +3,18 @@ import { PEDALES, PULSO, RODILLO } from './conexion/aparatos.js';
 import { AparatoBluetooth } from './conexion/bluetooth.js';
 import { A_TIRONES, CON_HUECOS, FLUIDO } from './conexion/ritmo.js';
 import { AparatoSimulado } from './conexion/simulado.js';
+import { Cambio } from './cambio/cambio.js';
 import { Cuestas } from './cuestas/cuestas.js';
+import { Seguir } from './cuestas/seguir.js';
 import { Calendario } from './intervals/calendario.js';
 import { Marcha } from './entrenos/marcha.js';
 import { SUELTO } from './entrenos/erg.js';
 import { PantallaNube } from './nube/pantalla.js';
 import { ir, pantalla } from './pantallas.js';
-import { guardarManda, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
+import { guardarManda, leerFantasma, leerFtp, leerManda, leerPeso } from './perfiles/almacen.js';
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
+import { BICI, EN_CARRETERA } from './fisica/velocidad.js';
 import { Ruta } from './ruta/ruta.js';
 import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
@@ -35,6 +38,9 @@ const marcha = new Marcha({ registrar: anotar, alCambiar: actualizar });
 const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 /** La carretera por la que se va, si se ha elegido una. */
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
+/** El cambio, normal o virtual, y cuánto se notan las cuestas. */
+const cambio = new Cambio({ registrar: anotar, alCambiar: actualizar });
+let llano = null; // con cambio virtual, sin entreno ni cuestas también hay que mandar: si no, las marchas no pesarían
 const quien = new Quien({ alCambiar: cambiarPersona });
 const calendario = new Calendario({ elegir: elegirDelCalendario, conectar: () => quien.abrirDatos(), registrar: anotar });
 const nube = new PantallaNube({ registrar: anotar, persona: () => quien.perfil?.nombre ?? null, alTraer: (nombre) => quien.poner(nombre) });
@@ -103,6 +109,7 @@ function ponerManda(clave) {
 /** Pone el FTP y los vatios de quien se haya elegido. El nombre no va al informe, que se copia y se pega fuera. */
 function cambiarPersona() {
   persona = quien.perfil?.nombre;
+  cambio.poner(persona);
   if (persona && leerManda() !== manda) ponerManda(leerManda());
   marcha.refrescar();
 }
@@ -203,8 +210,8 @@ async function tomarMando() {
   }
 }
 
-/** ¿Se está mandando en el rodillo? Con un entreno, con las cuestas de prueba o con las de una carretera. */
-function mandamos() { return Boolean(marcha.erg || cuestas.dureza || ruta.mandando); }
+/** ¿Se está mandando en el rodillo? Con un entreno, con las cuestas de prueba, con las de una carretera o con el cambio virtual. */
+function mandamos() { return Boolean(marcha.erg || cuestas.dureza || ruta.mandando || llano); }
 
 /** Con un entreno o unas cuestas a medias, si el rodillo deja de obedecer se pausa, y al reconectar se le pide el mando otra vez. */
 function vigilarMando(ahora) {
@@ -227,6 +234,8 @@ function acabarMando() {
   if (marcha.erg) marcha.acabar();
   cuestas.acabar();
   ruta.acabar(rodada.metros);
+  llano = null;
+  if (cambio.caja) anotar(cambio.caja.resumen());
   return aparatos.rodillo.soltarMando(SUELTO);
 }
 
@@ -292,7 +301,9 @@ function actualizar() {
   vigilarMando(ahora);
   sesion.avanzar(ahora);
   const medidas = medidasSalida(ahora);
+  const marchas = { caja: cambio.caja, peso: rodada.pesoUsado, velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora), bici: ruta.elegida ? EN_CARRETERA : BICI };
   marcha.actualizar(ahora, {
+    ...marchas,
     rodillo: aparatos.rodillo,
     enMarcha: sesion.estado === 'en marcha',
     conPedales: manda === 'pedales',
@@ -300,18 +311,22 @@ function actualizar() {
     cadencia: medidas.cadencia,
     vatiosRodillo: aparatos.rodillo.valor('vatios', ahora),
   });
-  rodada.avanzar(ahora, { vatios: medidas.vatios, estado: sesion.estado, ...camino() });
+  // En la pista y en las carreras, como siempre
+  rodada.avanzar(ahora, { vatios: ruta.elegida ? aparatos[manda].empuje(ahora) : medidas.vatios, estado: sesion.estado, ...camino() });
   const lectura = {
     rodillo: aparatos.rodillo,
     enMarcha: sesion.estado === 'en marcha',
     metros: rodada.metros,
     velocidad: rodada.velocidad,
+    tiempo: sesion.milisegundos,
     vatios: medidas.vatios,
     cadencia: medidas.cadencia,
-    velocidadRodillo: aparatos.rodillo.valor('velocidad', ahora),
+    parte: cambio.parte,
+    ...marchas,
   };
   cuestas.actualizar(ahora, lectura);
   ruta.actualizar(ahora, lectura);
+  llano?.paso(ahora, { ...lectura, pendiente: 0 });
   grabadora.seguir(ahora, sesion, { ...medidas, metros: rodada.metros, velocidad: rodada.velocidad });
   pintar(ahora);
 }
@@ -390,18 +405,20 @@ function pintar(ahora) {
   document.body.classList.toggle('rodando', sesion.estado !== 'parada');
   document.body.classList.toggle('con-entreno', Boolean(marcha.entreno) || enRuta || cuestas.elegida);
   quien.pintar({ parada: libre });
+  cambio.pintar({ libre, sinEfecto: Boolean(marcha.erg && !marcha.erg.libre) });
   nube.pintar({ parada: libre });
   if (libre) calendario.mirar(persona);
   const conRodillo = aparatos.rodillo.recibiendo(ahora);
   const listo = aparatos[manda].recibiendo(ahora) && !tomando;
   const impedimento = sesion.estado !== 'parada' ? null
     : quien.falta ? 'Antes de empezar, dime en la portada quién va a rodar.' : marcha.impedimento({ rodillo: conRodillo })
-      ?? ((cuestas.elegida || ruta.elegida) && !conRodillo ? 'Para notar las cuestas tiene que estar conectado el rodillo.' : null);
+      ?? ((cuestas.elegida || ruta.elegida) && !conRodillo ? 'Para notar las cuestas tiene que estar conectado el rodillo.' : null)
+      ?? (cambio.caja && !conRodillo ? 'Con el cambio virtual tiene que estar conectado el rodillo.' : null);
   $('empezar').disabled = !listo || impedimento !== null;
   $('empezar').textContent = tomando ? 'Avisando al rodillo…' : persona ? `Empezar como ${persona}` : 'Empezar';
   $('seguir').disabled = !listo || (mandamos() && !conRodillo);
   $('impedimento').textContent = impedimento ?? (sesion.estado === 'parada' && !listo && !tomando && !document.body.classList.contains('velodromo') ? 'No llegan vatios. Conecta los aparatos y podrás empezar.' : '');
-  $('falta-conectar').hidden = tomando || (listo && (conRodillo || !(marcha.entreno || cuestas.elegida || enRuta)));
+  $('falta-conectar').hidden = tomando || (listo && (conRodillo || !(marcha.entreno || cuestas.elegida || enRuta || cambio.caja)));
 
   const caja = $('aviso');
   const texto = aviso?.texto ?? '';
@@ -433,8 +450,10 @@ export function medidas(ahora = performance.now()) {
     vatios: aparatos[manda].valor('vatios', ahora),
     cadencia: aparatos[mandaEnCadencia(ahora)].valor('cadencia', ahora),
     estado: sesion.estado,
+    tomando,
     ...camino(),
     conEntreno: Boolean(marcha.entreno),
+    plan: marcha.plan,
   };
 }
 
@@ -515,16 +534,18 @@ function accion(id, hacer) {
   });
 }
 accion('empezar', async (ahora) => {
-  if (marcha.entreno || cuestas.elegida || ruta.elegida) {
+  if (marcha.entreno || cuestas.elegida || ruta.elegida || cambio.caja) {
     if (!await tomarMando()) return;
     ahora = performance.now();
     if (!aparatos[manda].recibiendo(ahora)) { aparatos.rodillo.soltarMando(SUELTO); return; }
     if (marcha.entreno) marcha.empezar(ahora);
     else if (cuestas.elegida) cuestas.empezar(ahora);
-    if (ruta.elegida) ruta.empezar(ahora, { conEntreno: Boolean(marcha.entreno) });
+    else if (!ruta.elegida) llano = new Seguir();
+    if (ruta.elegida) ruta.empezar(ahora, { conEntreno: Boolean(marcha.entreno), quien: { persona: persona ?? null, simulada: simulando, cual: leerFantasma() } });
   }
   final.cerrar();
   sesion.empezar(ahora);
+  mantenerPantalla();
   anotar('Sesión empezada');
   actualizar();
 });
@@ -587,7 +608,7 @@ addEventListener('pagehide', () => grabadora.guardarYa());
 addEventListener('beforeunload', (evento) => { if (mandamos() && !simulando) evento.preventDefault(); });
 addEventListener('pagehide', () => { 
   if (marcha.erg) aparatos.rodillo.pedirVatios(SUELTO);
-  if (cuestas.dureza || ruta.mandando) aparatos.rodillo.pedirPendiente(0);
+  if (cuestas.dureza || ruta.mandando || llano) aparatos.rodillo.pedirPendiente(0);
 });
 
 let ultimoRepaso = performance.now();
@@ -600,6 +621,7 @@ setInterval(() => {
   if (ahora - ultimoMinuto >= 60000) {
     ultimoMinuto = ahora;
     apuntarMinuto(ahora);
+    mantenerPantalla(); // por si el móvil la soltó por su cuenta, como al andar justo de batería
   }
   for (const aparato of Object.values(aparatos)) aparato.vigilar();
   actualizar();

@@ -3,9 +3,10 @@ import * as T from '../terceros/three.module.min.js';
 import { AMBIENTES, crearReflejos, iluminar, pintarCielo } from '../mundo/ambiente.js';
 import { crearAroRueda } from '../mundo/neon.js';
 import { crearVelodromo } from '../mundo/velodromo.js';
-import { enMadera, junto, punto } from '../mundo/pista.js';
+import { apoyada, enMadera, junto, punto } from '../mundo/pista.js';
 import { Levantarse } from '../fisica/levantarse.js';
-import { Ciclista, crearCasco } from './ciclista.js';
+import { crearCasco } from './ciclista.js';
+import { crearMuneco } from './munecos.js';
 import { TINTA } from './piezas.js';
 import { Revelado } from './revelado.js';
 
@@ -41,16 +42,18 @@ export class Vista {
   #topeDePantalla = false;
   #inclinacion = 0;
   #altoOjos = 0;
+  #munecos = new Map();
 
   /**
    * Monta la pista por partes, sin congelar la página.
    * @param modelo el ciclista, de cargarModelo()
    * @param ambiente 'dia' o 'noche'
    * @param avisar se llama con un texto cuando hay algo que apuntar en el informe
+   * @param muneco 1 o 2
    */
-  static async crear(lienzo, modelo, ambiente = 'dia', avisar = () => {}) {
+  static async crear(lienzo, modelo, ambiente = 'dia', avisar = () => {}, muneco = 1) {
     const vista = new Vista(lienzo, avisar);
-    await vista.#montar(modelo, ambiente);
+    await vista.#montar(modelo, ambiente, muneco);
     return vista;
   }
 
@@ -91,18 +94,50 @@ export class Vista {
     await this.#esperarTarjeta();
   }
 
-  async #montar(modelo, ambiente) {
-    const { pintor } = this;
-    this.velodromo = await crearVelodromo(() => crearCasco(modelo), respiro);
-    await respiro();
-    this.ciclista = new Ciclista(modelo);
-    this.ciclista.grupo.rotation.order = 'YXZ';
-    this.ciclista.grupo.traverse(({ material }) => { if (material) iluminar(material, this.velodromo.luz, true); });
-    this.aros = [this.ciclista.trasera, this.ciclista.delantera].map((rueda) => {
+  /** Cambia quién va en la bici, con la postura que llevara. Hace falta antes de enseñar la pista. */
+  async ponerMuneco(cual) {
+    if (cual === this.muneco) return;
+    if (!this.#munecos.has(cual)) this.#munecos.set(cual, await this.#prepararMuneco(cual));
+    const nuevo = this.#munecos.get(cual);
+    if (this.ciclista) {
+      nuevo.estado = this.ciclista.estado;
+      this.escena.remove(this.ciclista.grupo);
+    }
+    Object.assign(this, { ciclista: nuevo, muneco: cual });
+    this.pintor.domElement.dataset.muneco = cual;
+    this.escena.add(nuevo.grupo);
+    if (!this.ambiente) return; // todavía se está montando la pista
+    this.#ambientarMuneco();
+    nuevo.verDesdeDentro(this.camara === PRIMERA_PERSONA);
+    this.pintor.setRenderTarget(this.revelado.papel);
+    await this.pintor.compileAsync(this.escena, this.ojo);
+    this.pintor.setRenderTarget(null);
+    await this.#esperarTarjeta();
+  }
+
+  async #prepararMuneco(cual) {
+    const muneco = crearMuneco(this.modelo, cual);
+    muneco.grupo.rotation.order = 'YXZ';
+    muneco.grupo.traverse(({ material }) => { if (material) iluminar(material, this.velodromo.luz, true); });
+    muneco.aros = [muneco.trasera, muneco.delantera].map((rueda) => {
       const aro = crearAroRueda(0.306);
       rueda.add(aro);
       return aro;
     });
+    return muneco;
+  }
+
+  #ambientarMuneco() {
+    this.ciclista.barnizar(this.cielos[this.ambiente].reflejos, AMBIENTES[this.ambiente].brillo);
+    for (const aro of this.ciclista.aros) aro.visible = this.ambiente === 'noche';
+  }
+
+  async #montar(modelo, ambiente, muneco) {
+    const { pintor } = this;
+    this.modelo = modelo;
+    this.velodromo = await crearVelodromo(() => crearCasco(modelo), respiro);
+    await respiro();
+    await this.ponerMuneco(muneco);
     await respiro();
     // La sombra de los PC modestos: una mancha debajo de la bici
     this.mancha = new T.Mesh(
@@ -110,7 +145,7 @@ export class Vista {
       new T.MeshBasicMaterial({ color: TINTA, transparent: true, opacity: 0.3, depthWrite: false }),
     );
     this.mancha.rotation.order = 'YXZ';
-    this.escena.add(this.mancha, this.velodromo.grupo, this.ciclista.grupo);
+    this.escena.add(this.mancha, this.velodromo.grupo);
     // Lo quieto no se recalcula en cada imagen
     this.velodromo.grupo.updateMatrixWorld(true);
     this.velodromo.preparar(pintor);
@@ -165,9 +200,8 @@ export class Vista {
     this.escena.background = this.cielos[nombre].cielo;
     this.revelado.poner(revelado);
     this.velodromo.ponerAmbiente(nombre, this.cielos[nombre].reflejos);
-    this.ciclista.barnizar(this.cielos[nombre].reflejos, brillo);
+    this.#ambientarMuneco();
     this.peloton?.ponerAmbiente(nombre, this.cielos[nombre].reflejos, brillo);
-    for (const aro of this.aros) aro.visible = nombre === 'noche';
   }
 
   #ponerCalidad(n) {
@@ -217,15 +251,16 @@ export class Vista {
     // Si no llega cadencia, se le pone una de paseo para que no ruede tieso
     const giros = cadencia ?? (vatios > 20 ? 85 : 0);
     const { grupo } = this.ciclista;
-    grupo.position.set(...enMadera(sitio, carril));
+    const { sitio: pisa, rumbo, cuesta } = apoyada(sitio, carril);
+    grupo.position.set(...pisa);
     // La inclinación que pide la curva a esa velocidad, sin despegarse mucho del peralte
     const justa = Math.atan((velocidad ** 2 * p.curvatura) / 9.81);
     const meta = Math.max(justa, p.peralte * 0.55 * Math.min(1, p.curvatura * 21));
     this.#inclinacion += (meta - this.#inclinacion) * Math.min(1, dt * 4);
-    grupo.rotation.set(0, p.rumbo, -this.#inclinacion);
+    grupo.rotation.set(-cuesta, rumbo, -this.#inclinacion);
 
     this.mancha.position.copy(grupo.position).y += 0.03;
-    this.mancha.rotation.set(0, p.rumbo, -p.peralte);
+    this.mancha.rotation.set(-cuesta, rumbo, -p.peralte);
 
     this.ciclista.mover(dt, {
       metros, cadencia: giros, vatios, dePie: this.#levantarse.mirar(dt, vatios, giros, ftp), giro: Math.min(1, p.curvatura * 21),
@@ -233,11 +268,11 @@ export class Vista {
     this.velodromo.mover(dt, grupo.position, Math.min(1, vatios / 400));
     this.sol.position.copy(grupo.position).addScaledVector(AMBIENTES[this.ambiente].sol.desde, 12);
     this.sol.target.position.copy(grupo.position);
-    this.#colocarCamara(dt, sitio, p, carril);
+    this.#colocarCamara(dt, sitio, p, carril, cuesta);
     this.peloton?.mover(dt, rivales, this.ojo, this.camara === PRIMERA_PERSONA);
   }
 
-  #colocarCamara(dt, sitio, p, carril) {
+  #colocarCamara(dt, sitio, p, carril, cuesta) {
     const c = this.ciclista.grupo.position;
     let ojo;
     let mira;
@@ -258,7 +293,7 @@ export class Vista {
       const lejos = enMadera(sitio + 9, carril);
       const frente = [c.x + Math.sin(p.rumbo) * 9, c.y, c.z + Math.cos(p.rumbo) * 9];
       mira = frente.map((v, i) => T.MathUtils.lerp(v, lejos[i], 0.45));
-      mira[1] = ojo[1] - 2.4;
+      mira[1] = ojo[1] - 2.4 + Math.tan(cuesta) * 9;
     } else if (this.camara === 1) {
       ojo = junto(sitio + 0.9, -4.6, 1.15);
       mira = [c.x + Math.sin(p.rumbo) * 0.1, c.y + 0.85, c.z + Math.cos(p.rumbo) * 0.1];

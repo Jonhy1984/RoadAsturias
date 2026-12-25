@@ -1,7 +1,9 @@
 // Gijón a nuestra manera: el Muro de San Lorenzo con sus escaleras, San Pedro, El Molinón y el túnel atajo a Roces.
 import * as T from '../terceros/three.module.min.js';
 import { caja, en, juntar, lamina, LETRA } from '../dibujo/piezas.js';
+import { crearCampoValdes, pisadoEnPlaza } from './campo-valdes.js';
 import { MEDIO_ANCHO } from './carretera.js';
+import { pieDeLaPuerta, pisadoEnMolinon, vestirMolinon } from './molinon.js';
 import { tira } from './paisaje.js';
 
 const BLANCO = '#fffdf6';
@@ -21,6 +23,7 @@ export function pisadoEnGijon(via) {
   for (const { x, z, rumbo, hasta } of via.tuneles) for (const lado of [-6, 0, 6]) recta(x, z, rumbo, -hasta - 40, hasta + 4, lado);
   for (const [x, z, angulo] of cortes) recta(x, z, Math.atan2(Math.cos(angulo), Math.sin(angulo)), -32, 4, 0);
   if (!muro) return puntos;
+  puntos.push(...pisadoEnPlaza(via), ...pisadoEnMolinon(via));
   for (const s of cada(0, muro.s[1] + 8, 4)) for (const lado of [-14, -8, 6]) puntos.push(punto(via.junto(s, lado)));
   for (const [sitio, ancho, largo] of [[iglesia, 40, 60], [estadio, estadio.ancho + 24, estadio.largo + 24]]) {
     for (const a of cada(-largo / 2, largo / 2, 8)) {
@@ -70,6 +73,38 @@ function chapa(numero) {
   return new T.MeshLambertMaterial({ map: dibujo, side: T.DoubleSide });
 }
 
+/** La misma pieza en muchos sitios [x, y, z, giro], de sesenta en sesenta para no dibujar las que quedan lejos. */
+function enFila(forma, material, sitios, hasta) {
+  const piezas = [];
+  for (let k = 0; k < sitios.length; k += 60) {
+    const parte = sitios.slice(k, k + 60);
+    const m = new T.InstancedMesh(forma, material, parte.length);
+    parte.forEach(([x, y, z, gy], i) => m.setMatrixAt(i, en(x, y, z, { gy })));
+    m.computeBoundingSphere();
+    m.castShadow = true;
+    m.userData.hasta = hasta;
+    piezas.push(m);
+  }
+  return piezas;
+}
+
+/** El muro de piedra que cae a la arena, con su barandilla blanca. El mar queda a la izquierda: junto(m, lado, alto) y rumbo(m) dicen por dónde va. */
+function crearPretil(liso, junto, rumbo, desde, hasta) {
+  const grupo = new T.Group();
+  const cortes = [...cada(desde, hasta - 0.5, 4), hasta];
+  const poner = (perfil, colores) => {
+    const m = new T.Mesh(tira(cortes.map((s) => perfil.map(([l, y]) => junto(s, l, y))), { colores }), liso);
+    m.receiveShadow = true;
+    grupo.add(m);
+  };
+  poner([[-0.5, -7.5], [-0.12, 0.3], [0.25, 0.3], [0.25, 0.1]], ['#b8a988', PIEDRA, '#efe6d2', '#efe6d2']);
+  for (const alto of [0.62, 0.9, 1.18]) poner([[-0.03, alto + 0.05], [-0.03, alto - 0.05]], [BLANCO, BLANCO]);
+  poner([[-0.1, 1.24], [0.04, 1.24]], [BLANCO, BLANCO]);
+  const poste = juntar([caja(0.1, 1, 0.1, BLANCO, en(0, 0.5, 0)), [new T.SphereGeometry(0.09, 8, 6), BLANCO, en(0, 1.06, 0)]]);
+  grupo.add(...enFila(poste, liso, cada(desde, hasta, 2.5).map((s) => [...junto(s, -0.03, 0.25), rumbo(s)]), 260));
+  return grupo;
+}
+
 function crearMuro(via) {
   const { s: [desde, hasta], ancho, escaleras } = via.ficha.muro;
   const grupo = new T.Group();
@@ -83,42 +118,28 @@ function crearMuro(via) {
     grupo.add(m);
     return m;
   };
-  const franja = (perfil, opciones) => tira(cortes.map((s) => perfil.map(([l, y]) => via.junto(s, l, y))), opciones);
-  const suelo = (a, b) => ({ uvs: cortes.map((s) => [[a / 4, s / 4], [b / 4, s / 4]]) });
-  const [bordillo, pretil] = [MEDIO_ANCHO + 0.05, ancho];
+  const franja = (perfil, opciones, por = cortes) => tira(por.map((s) => perfil.map(([l, y]) => via.junto(s, l, y))), opciones);
+  const suelo = (a, b, por = cortes) => ({ uvs: por.map((s) => [[a / 4, s / 4], [b / 4, s / 4]]) });
+  const [bordillo, borde] = [MEDIO_ANCHO + 0.05, ancho];
+  // La acera y los bordillos vienen de más atrás que la salida
+  const enteros = [...cada(via.desde, desde - 1, 4), ...cortes];
   // Paseo del lado del mar, acera del lado de las casas y los bordillos
-  poner(franja([[-pretil, 0.14], [-bordillo, 0.14]], suelo(-pretil, -bordillo)), losas);
-  poner(franja([[bordillo, 0.14], [bordillo + 4.6, 0.14]], suelo(bordillo, bordillo + 4.6)), losas);
-  for (const k of [-1, 1]) poner(franja([[k * bordillo, 0.14], [k * (bordillo - 0.02), -0.05]], { colores: ['#cfc8b8', '#a9a294'] }), liso);
+  poner(franja([[-borde, 0.14], [-bordillo, 0.14]], suelo(-borde, -bordillo)), losas);
+  poner(franja([[bordillo, 0.14], [bordillo + 4.6, 0.14]], suelo(bordillo, bordillo + 4.6, enteros), enteros), losas);
+  for (const k of [-1, 1]) poner(franja([[k * bordillo, 0.14], [k * (bordillo - 0.02), -0.05]], { colores: ['#cfc8b8', '#a9a294'] }, enteros), liso);
   poner(franja([[bordillo + 4.6, 0.14], [bordillo + 5.4, -0.9]], { colores: ['#cfc8b8', '#93bf62'] }), liso);
-  // El muro de piedra que cae a la arena
-  poner(franja([[-pretil - 0.5, -7.5], [-pretil - 0.12, 0.3], [-pretil + 0.25, 0.3], [-pretil + 0.25, 0.1]], { colores: ['#b8a988', PIEDRA, '#efe6d2', '#efe6d2'] }), liso);
-  // La barandilla blanca
-  for (const alto of [0.62, 0.9, 1.18]) poner(franja([[-pretil - 0.03, alto + 0.05], [-pretil - 0.03, alto - 0.05]], { colores: [BLANCO, BLANCO] }), liso);
-  poner(franja([[-pretil - 0.1, 1.24], [-pretil + 0.04, 1.24]], { colores: [BLANCO, BLANCO] }), liso);
-  const enFila = (forma, sitios, lado, alto, hastaMetros) => {
-    for (let k = 0; k < sitios.length; k += 60) {
-      const parte = sitios.slice(k, k + 60);
-      const m = new T.InstancedMesh(forma, liso, parte.length);
-      parte.forEach((s, i) => {
-        const [x, y, z] = via.junto(s, lado, alto);
-        m.setMatrixAt(i, en(x, y, z, { gy: via.punto(s).rumbo }));
-      });
-      m.computeBoundingSphere();
-      m.castShadow = true;
-      m.userData.hasta = hastaMetros;
-      grupo.add(m);
-    }
-  };
-  enFila(juntar([caja(0.1, 1, 0.1, BLANCO, en(0, 0.5, 0)), [new T.SphereGeometry(0.09, 8, 6), BLANCO, en(0, 1.06, 0)]]), cada(desde, hasta, 2.5), -pretil - 0.03, 0.25, 260);
+  const pretil = (...linea) => crearPretil(liso, ...linea);
+  grupo.add(pretil((s, lado, alto) => via.junto(s, lado - borde, alto), (s) => via.punto(s).rumbo, desde, hasta));
   // Farolas y bancos mirando al mar
   const farola = juntar([
     [new T.CylinderGeometry(0.06, 0.1, 5, 8), BLANCO, en(0, 2.5, 0)], [new T.CylinderGeometry(0.17, 0.2, 0.5, 10), BLANCO, en(0, 0.25, 0)],
     caja(1.5, 0.07, 0.07, BLANCO, en(0, 4.9, 0)), ...[-1, 1].map((k) => [new T.SphereGeometry(0.21, 12, 9), '#fff2c4', en(k * 0.75, 4.72, 0)]),
   ]);
-  enFila(farola, cada(desde + 12, hasta, 32), -bordillo - 1.3, 0.14, 700);
+  const enElPaseo = (forma, sitios, lado, hastaMetros) => grupo.add(...enFila(forma, liso, sitios.map((s) => [...via.junto(s, lado, 0.14), via.punto(s).rumbo]), hastaMetros));
+  enElPaseo(farola, cada(desde + 12, hasta, 32), -bordillo - 1.3, 700);
   const banco = juntar([caja(0.5, 0.07, 1.9, '#b98247', en(0, 0.48, 0)), caja(0.07, 0.45, 1.9, '#b98247', en(-0.27, 0.78, 0)), ...[-1, 1].map((k) => caja(0.42, 0.46, 0.08, '#4a4d55', en(0, 0.23, k * 0.75)))]);
-  enFila(banco, cada(desde + 24, hasta, 16), -pretil + 4.2, 0.14, 300);
+  enElPaseo(banco, cada(desde + 24, hasta, 16), -borde + 4.2, 300);
+  grupo.add(crearCampoValdes(via, { losas, liso, farola, banco, pretil }));
   // Las escaleras que bajan a la playa, con su número
   const peldanos = juntar([
     ...Array.from({ length: 16 }, (_, i) => caja(3, 0.4, 0.5, i % 2 ? PIEDRA : '#e6dabd', en(1.6, -0.1 - i * 0.36, i * 0.48))),
@@ -126,12 +147,12 @@ function crearMuro(via) {
     caja(3.3, 0.35, 3, PIEDRA, en(1.6, -0.05, -1.6)),
   ]);
   for (const [numero, s] of escaleras) {
-    const [x, y, z] = via.junto(s, -pretil);
+    const [x, y, z] = via.junto(s, -borde);
     const { rumbo } = via.punto(s);
     const tramo = poner(peldanos, liso, true);
     tramo.position.set(x, y, z);
     tramo.rotation.y = rumbo;
-    const [px, py, pz] = via.junto(s - 3, -pretil + 0.9, 0.14);
+    const [px, py, pz] = via.junto(s - 3, -borde + 0.9, 0.14);
     const poste = poner(juntar([caja(0.09, 2.3, 0.09, BLANCO, en(0, 1.15, 0))]), liso, true);
     const letrero = poner(new T.PlaneGeometry(1.35, 0.75), chapa(String(numero)));
     poste.position.set(px, py, pz);
@@ -168,7 +189,7 @@ function crearIglesia(via) {
   return m;
 }
 
-/** El Molinón: grada redondeada, fachada rojiblanca y campo verde. Sin escudos ni publicidad. */
+/** El Molinón: grada redondeada, fachada rojiblanca y campo verde. El escudo es inventado: el de verdad es una marca. */
 function crearEstadio(via) {
   const { x, z, giro, largo, ancho } = via.ficha.estadio;
   const vuelta = Array.from({ length: 73 }, (_, i) => (i / 72) * Math.PI * 2);
@@ -190,7 +211,8 @@ function crearEstadio(via) {
     m.receiveShadow = true;
     grupo.add(m);
   };
-  const fachada = tira(aro([[0, -1], [0, 6], [0, 6.01], [-1.5, 17]]), { colores: ['#d9d5cb', '#d9d5cb', '#d3222a', '#d3222a'] });
+  // Baja bien por debajo del suelo, que está en cuesta
+  const fachada = tira(aro([[0, -6], [0, 6], [0, 6.01], [-1.5, 17]]), { colores: ['#d9d5cb', '#d9d5cb', '#d3222a', '#d3222a'] });
   poner(fachada);
   // Franjas rojas y blancas por fuera, cada una en su chapa
   for (const [resto, tinte] of [[0, '#d3222a'], [1, BLANCO]]) {
@@ -213,7 +235,9 @@ function crearEstadio(via) {
     franja.position.set(0, 0.6, -b + ((k + 0.5) * b) / 4);
     grupo.add(franja);
   }
-  grupo.position.set(x, via.suelo(x, z) + 0.2, z);
+  const alto = via.suelo(x, z) + 0.2;
+  grupo.add(vestirMolinon(contorno, pieDeLaPuerta(via) - alto));
+  grupo.position.set(x, alto, z);
   grupo.rotation.y = giro;
   return grupo;
 }

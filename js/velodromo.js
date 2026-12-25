@@ -3,7 +3,7 @@ import { anotar, medidas, rodada } from './app.js';
 import { Carreras } from './carreras/pantalla.js';
 import { VUELTA } from './mundo/pista.js';
 import { alIr, ir, pantalla } from './pantallas.js';
-import { leerFtp, leerPeso } from './perfiles/almacen.js';
+import { leerFtp, leerPeso, munecoActual } from './perfiles/almacen.js';
 
 const $ = (id) => document.getElementById(id);
 const AMBIENTE = 'roadasturias.ambiente';
@@ -65,13 +65,16 @@ function traerRivales() {
 }
 
 /** Lo que impide tomar la salida, o null. Si el cronómetro está parado, lo pone en marcha. */
-function pegaDeCarrera() {
+async function pegaDeCarrera() {
   const { conEntreno, estado } = medidas();
   if (conEntreno) return 'Tienes un entreno puesto y manda él en el rodillo. Quítalo abajo, en el botón «Entreno», y vuelve.';
   if (estado === 'pausada') return 'La sesión está en pausa. Dale antes a Seguir.';
   if (estado === 'parada') {
     if ($('empezar').disabled) return $('impedimento').textContent || 'No llegan vatios. Conecta los aparatos en Conexiones.';
     $('empezar').click();
+    // Con el cambio virtual antes hay que pedirle el mando al rodillo, y tarda un poco
+    while (medidas().estado === 'parada' && medidas().tomando) await new Promise((listo) => setTimeout(listo, 50));
+    if (medidas().estado === 'parada') return 'El rodillo no me deja mandar. Prueba otra vez.';
   }
   return null;
 }
@@ -81,14 +84,18 @@ const carreras = new Carreras({ rodada, traerRivales, pega: pegaDeCarrera, ftp: 
 let montando = false;
 async function entrar() {
   if (montando) return;
-  if (!vista) {
+  const muneco = munecoActual();
+  if (vista?.muneco !== muneco) {
     montando = true;
     escribir('velodromo-estado', 'Montando la pista…');
     try {
-      // El 3D se carga solo si se usa: así lo demás sigue igual de ligero
-      const [{ Vista }, { cargarModelo }] = await Promise.all([import('./dibujo/vista.js'), import('./dibujo/ciclista.js')]);
-      vista = await Vista.crear($('mundo'), await cargarModelo(), ambiente, anotar);
-      anotar(`Velódromo abierto, tarjeta gráfica: ${vista.tarjeta}`);
+      if (vista) await vista.ponerMuneco(muneco);
+      else {
+        // El 3D se carga solo si se usa: así lo demás sigue igual de ligero
+        const [{ Vista }, { cargarModelo }] = await Promise.all([import('./dibujo/vista.js'), import('./dibujo/ciclista.js')]);
+        vista = await Vista.crear($('mundo'), await cargarModelo(), ambiente, anotar, muneco);
+        anotar(`Velódromo abierto, tarjeta gráfica: ${vista.tarjeta}`);
+      }
     } catch (error) {
       anotar(`Velódromo: ${error.name}: ${error.message}`);
       escribir('velodromo-estado', 'No arranca. El motivo, en Conexiones, Detalles técnicos');
