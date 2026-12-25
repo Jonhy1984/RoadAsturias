@@ -35,6 +35,7 @@ export class Cambio {
     });
     $('marcha-menos').addEventListener('click', () => this.#mover(-1));
     $('marcha-mas').addEventListener('click', () => this.#mover(1));
+    for (const boton of $('marchas-lado').children) boton.addEventListener('click', () => this.#mover(Number(boton.dataset.pasos)));
     for (const opcion of document.querySelectorAll('[name=cambio]')) opcion.addEventListener('change', () => this.#elegir(opcion.value === 'virtual'));
     $('ajustar-marchas').addEventListener('click', () => this.#abrir());
     $('cerrar-cambio').addEventListener('click', () => $('dialogo-cambio').close());
@@ -157,11 +158,13 @@ export class Cambio {
     $('ajustar-marchas').hidden = !caja;
     $('ajustar-marchas').disabled = !libre;
     $('marcha').hidden = !caja;
+    $('marchas-lado').hidden = !caja || sinEfecto;
     if (!caja) return;
     $('marcha').classList.toggle('sin-efecto', sinEfecto);
     escribir('marcha-cual', String(caja.cual + 1));
     escribir('marcha-desarrollo', sinEfecto ? 'manda el entreno' : `de ${caja.marchas.length} · ${caja.marcha.nombre}`);
-    $('marcha-menos').disabled = caja.cual === 0;
-    $('marcha-mas').disabled = caja.cual === caja.marchas.length - 1;
+    const [menos, mas] = $('marchas-lado').children;
+    $('marcha-menos').disabled = menos.disabled = caja.cual === 0;
+    $('marcha-mas').disabled = mas.disabled = caja.cual === caja.marchas.length - 1;
   }
 }

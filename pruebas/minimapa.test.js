@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { leer } from '../herramientas/red.mjs';
-import { Recorrido } from '../js/mundo/recorrido.js';
+import { COGER, Recorrido, Vuelta, enCarril } from '../js/mundo/recorrido.js';
 import { Red, SALIDAS } from '../js/mundo/red.js';
 import { girar, giroDelSalto, seSalta, vistoDesde } from '../js/mundo/salto.js';
 import { RUTAS } from '../js/mundo/rutas.js';
@@ -130,4 +130,38 @@ test('los túneles atajo son rectos en el plano y desde la bici, a la ida y a la
     }
   }
   assert.ok(tuneles >= 30, `${tuneles}`);
+});
+
+test('en las rotondas se coge la salida que toca, sin dar vueltas de más: ni en las rutas ni rodando libre', () => {
+  const TAU = Math.PI * 2;
+  /** Lo que se gira alrededor de la isleta, en radianes, y lo que hay de la entrada a la salida. */
+  const mirar = (vuelta) => {
+    const { rotonda: r, puntos } = vuelta;
+    const angulos = puntos.map((p) => Math.atan2(p.z - r.z, p.x - r.x));
+    const girado = angulos.slice(1).reduce((n, a, i) => n - Math.atan2(Math.sin(a - angulos[i]), Math.cos(a - angulos[i])), 0);
+    const hay = (angulos[0] - angulos.at(-1) + TAU) % TAU;
+    return [girado, hay < 0.1 ? hay + TAU : hay]; // si se sale por donde se entró, la vuelta entera
+  };
+  for (const { archivo } of RUTAS) {
+    const recorrido = new Recorrido(traer(archivo));
+    for (const { rotonda, inicio, largo } of recorrido.cruces) {
+      const puntos = Array.from({ length: Math.ceil(largo) + 1 }, (_, i) => recorrido.punto(Math.min(inicio + i, inicio + largo - 0.01)));
+      const [girado, hay] = mirar({ rotonda, puntos });
+      assert.ok(Math.abs(girado - hay) < 0.1, `${archivo}, ${rotonda.nombre}: gira ${girado.toFixed(1)} y hay ${hay.toFixed(1)}`);
+    }
+  }
+  // Todas las entradas y salidas de cada rotonda, que rodando libre se pueden juntar de cualquier manera
+  let vistas = 0;
+  for (const { archivo } of RUTAS) {
+    const via = traer(archivo);
+    for (const r of via.rotondas) {
+      const bocas = [[r.s[0] - COGER, false], [r.s[1] + COGER, true]].filter(([s]) => s > 12 && s < via.largo - 12);
+      for (const [entra, vuelveAlEntrar] of bocas) for (const [sale, vuelveAlSalir] of bocas) {
+        const [girado, hay] = mirar(new Vuelta(r, enCarril(via, entra, vuelveAlEntrar), enCarril(via, sale, !vuelveAlSalir), entra));
+        vistas += 1;
+        assert.ok(Math.abs(girado - hay) < 0.1, `${archivo}, ${r.nombre}: gira ${girado.toFixed(1)} y hay ${hay.toFixed(1)}`);
+      }
+    }
+  }
+  assert.ok(vistas > 100);
 });

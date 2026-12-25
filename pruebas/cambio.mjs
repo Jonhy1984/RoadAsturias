@@ -69,6 +69,36 @@ const ponerVirtual = async (p, ficha = {}) => {
   await p.fill('#cambio-plato', '50');
 };
 
+/** Los botones de los lados no tapan nada de lo que se ve ni se salen. */
+const sinPisar = async (p, donde) => assert.deepEqual(await p.evaluate(() => {
+  // Con una rotonda de seis salidas, que es lo que más ocupa
+  const cruce = document.getElementById('cruce');
+  const estaba = [cruce.hidden, cruce.innerHTML];
+  cruce.hidden = false;
+  document.getElementById('cruce-opciones').innerHTML = '<button><i></i><strong>La Madera</strong><small>a 12 km</small></button>'.repeat(6);
+  const cajas = '#ruta, #cruce, #minimapa, #fantasma, .esquina button, .mandos button, #simulado, .intensidad, .numeros, #tiempo, .recorrido';
+  const ver = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
+  const pisados = [...document.querySelectorAll('#marchas-lado button')].flatMap((boton) => {
+    const a = boton.getBoundingClientRect();
+    if (a.width < 48 || a.left < 0 || a.right > innerWidth || a.bottom > innerHeight) return ['fuera de su sitio'];
+    return [...document.querySelectorAll(cajas)].filter((e) => {
+      const b = e.getBoundingClientRect();
+      return ver(e) && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    }).map((e) => `${boton.textContent} pisa ${e.id || e.textContent}`);
+  });
+  [cruce.hidden, cruce.innerHTML] = estaba;
+  return pisados;
+}), [], donde);
+/** También con las barras del navegador, que quitan alto. */
+const sinPisarNunca = async (p, donde) => {
+  const { width, height } = p.viewportSize();
+  for (const alto of [height, height - (width < height ? 150 : 82)]) {
+    await p.setViewportSize({ width, height: alto });
+    await sinPisar(p, `${donde}, ${alto} de alto`);
+  }
+  await p.setViewportSize({ width, height });
+};
+
 const pruebas = [
   async () => {
     const p = await abrir();
@@ -203,7 +233,7 @@ const pruebas = [
   },
   async () => {
     for (const [nombre, viewport] of [['pc', { width: 1920, height: 950 }], ['movil', { width: 412, height: 892 }], ['tumbado', { width: 843, height: 412 }]]) {
-      const p = await abrir({ falsos: false, viewport });
+      const p = await abrir({ falsos: false, viewport, hasTouch: nombre !== 'pc' });
       await irA(p, 'conexiones');
       await p.click('#simular');
       await ponerVirtual(p);
@@ -220,9 +250,59 @@ const pruebas = [
       }));
       await foto(p, `carretera_${nombre}`);
       assert.equal(fuera, false, `en ${nombre} se pisan los números`);
+      const deLado = p.locator('#marchas-lado button');
+      assert.equal(await deLado.first().isVisible(), nombre !== 'pc', nombre);
+      if (nombre !== 'pc') {
+        await sinPisarNunca(p, `carretera, ${nombre}`);
+        const antes = Number(await p.textContent('#marcha-cual'));
+        await deLado.last().tap();
+        await deLado.last().tap();
+        await texto(p, 'marcha-cual', `^${antes + 2}$`);
+        await deLado.first().tap();
+        await texto(p, 'marcha-cual', `^${antes + 1}$`);
+      }
       await p.close();
     }
-    paso('La marcha cabe en la tira de datos, en el PC y en el móvil');
+    paso('La marcha cabe en la tira de datos, y en el móvil se cambia con el dedo, a los lados, sin pisar nada');
+  },
+  async () => {
+    for (const [nombre, viewport] of [['movil', { width: 412, height: 892 }], ['tumbado', { width: 843, height: 412 }]]) {
+      const p = await abrir({ viewport, hasTouch: true });
+      await conectar(p);
+      await ponerVirtual(p);
+      await p.click('#cambio-guardar');
+      await irA(p, 'velodromo');
+      await p.click('#empezar');
+      await texto(p, 'tiempo', '00:0[2-9]', 30000);
+      await sinPisarNunca(p, `velódromo, ${nombre}`);
+      await foto(p, `velodromo_${nombre}`);
+      await p.locator('#marchas-lado button').last().tap();
+      await texto(p, 'marcha-cual', '^13$');
+      await cuesta(p, -5, 16);
+      await parar(p);
+      await p.close();
+    }
+    paso('En el velódromo, también con el móvil');
+  },
+  async () => {
+    const p = await abrir();
+    await p.evaluate(() => {
+      globalThis.pedidas = [];
+      Object.defineProperty(navigator, 'wakeLock', { value: { request: async (que) => { const luz = { que, released: false }; pedidas.push(luz); return luz; } } });
+    });
+    await conectar(p);
+    assert.equal(await p.evaluate(() => pedidas.length), 1);
+    // El móvil la suelta por su cuenta, y al empezar se vuelve a pedir
+    await p.evaluate(() => { pedidas[0].released = true; });
+    await ponerVirtual(p);
+    await p.click('#cambio-guardar');
+    await irA(p, 'indoor');
+    await p.click('#empezar');
+    await texto(p, 'tiempo', '00:0[1-9]');
+    assert.deepEqual(await p.evaluate(() => pedidas.map((l) => l.que)), ['screen', 'screen']);
+    await parar(p);
+    paso('Con los aparatos conectados se pide que la pantalla no se apague, y otra vez si el móvil la suelta');
+    await p.close();
   },
 ];
 

@@ -5,12 +5,15 @@
 
 export const CARRIL = 1.9;
 export const COGER = 22; // metros antes de la rotonda en los que se empieza a trazar
+// Radianes de la entrada a la salida. Más cerca que lo primero no es otra carretera, es la misma, y se da la vuelta;
+// más cerca que lo segundo, pegarse a la isleta sería una horquilla, y se ataja con una curva abierta
+const [LA_MISMA, AL_LADO] = [0.2, 0.6];
 const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
-/** Curva suave entre dos sitios con rumbo. */
-function enlace(a, b) {
-  const tiron = Math.hypot(b.x - a.x, b.z - a.z) * 0.36;
+/** Curva suave entre dos sitios con rumbo. Cuanto más se gira, más «tira» hace falta para que salga redonda. */
+function enlace(a, b, tira = 0.36) {
+  const tiron = Math.hypot(b.x - a.x, b.z - a.z) * tira;
   const p = [a, { x: a.x + Math.sin(a.rumbo) * tiron, z: a.z + Math.cos(a.rumbo) * tiron }, { x: b.x - Math.sin(b.rumbo) * tiron, z: b.z - Math.cos(b.rumbo) * tiron }, b];
   return Array.from({ length: 25 }, (_, i) => {
     const t = i / 24;
@@ -35,14 +38,15 @@ export class Vuelta {
     const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
     const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
     const entre = (llega - deja + Math.PI * 4) % (Math.PI * 2);
-    // Si la salida es la primera a la derecha, se coge directa, sin dar la vuelta entera
-    const abrir = entre > 0.5 ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
+    const alLado = entre > LA_MISMA && entre < AL_LADO;
+    const abrir = entre > LA_MISMA ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
     const desde = llega - abrir;
     let hasta = deja + abrir;
     while (hasta > desde - 0.05) hasta -= Math.PI * 2;
     const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
     const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
-    const puntos = [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
+    const gira = Math.abs(derecho(sale.rumbo - entra.rumbo));
+    const puntos = alLado ? enlace(entra, sale, (2 / 3) * Math.tan(gira / 4) / Math.sin(gira / 2)) : [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
     const metros = [0];
     for (let i = 1; i < puntos.length; i += 1) metros.push(metros[i - 1] + Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].z - puntos[i - 1].z));
     this.largo = metros.at(-1);

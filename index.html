@@ -33,7 +33,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.40.1</span>
+    <span id="version">Versión 0.41</span>
   </div>
 </section>
 
@@ -317,6 +317,11 @@
     <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
     <button id="salir-carretera" type="button"><span class="sobra">Volver a los </span>datos</button>
     <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
+  </div>
+  <!-- En el móvil, a los lados: en la tira de datos no hay sitio para el dedo -->
+  <div id="marchas-lado" role="group" aria-label="Cambiar de marcha" hidden>
+    <button type="button" data-pasos="-1" aria-label="Marcha más blanda">−</button>
+    <button type="button" data-pasos="1" aria-label="Marcha más dura">+</button>
   </div>
   <p id="sin-vatios" class="en-pista">No llegan vatios. <button class="a-conexiones" type="button">Ir a Conexiones</button></p>
 

@@ -20,7 +20,7 @@ export const RUTAS = [
   { nombre: 'San Lorenzo', archivo: 'gijon-san-lorenzo', hasta: 'Lugones, Trubia, Caranga y Teverga', km: '199,0', como: 'ida y vuelta', alto: 'Punto más alto: 1.343 m' },
   { nombre: 'El Angliru', archivo: 'vuelta-el-angliru', hasta: 'Mieres, Riosa, el Cordal y la Mozqueta', km: '176,3', como: 'vuelta redonda', alto: 'Punto más alto: 1.570 m' },
   { nombre: 'Avilés', archivo: 'vuelta-aviles', hasta: 'La Campa, La Pola, Lugones y la Miranda', km: '113,5', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
-  { nombre: 'Pravia', archivo: 'vuelta-pravia', hasta: 'Avilés, Salinas, Pravia y Santullano', km: '103,9', como: 'vuelta por Avilés', alto: 'Punto más alto: 284 m' },
+  { nombre: 'Pravia', archivo: 'vuelta-pravia', hasta: 'Avilés, Salinas, Pravia y Santullano', km: '103,8', como: 'vuelta por Avilés', alto: 'Punto más alto: 284 m' },
   { nombre: 'Los Lagos', archivo: 'gijon-los-lagos', hasta: 'Nava, Arriondas, Cangas y Covadonga', km: '202,7', como: 'ida y vuelta', alto: 'Punto más alto: 1.124 m' },
   { nombre: 'Bucle de Cangas', archivo: 'bucle-cangas', hasta: 'Sale de Cangas de Onís: Moandi y la Llomena', km: '81,3', como: 'vuelta redonda', alto: 'Punto más alto: 995 m' },
 ];
