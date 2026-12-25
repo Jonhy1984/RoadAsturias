@@ -81,6 +81,10 @@ const PANCARTA = letrero(1.42, 0.36, 1.9, CON_PANCARTA);
 const VIVOS = ['#d8342b', '#ffc83d', '#1f5fa8', '#3f9b3c', '#e8742c', '#a44bb0', '#22a7a0', '#f3efe4', '#e86a9a', '#8cc63f'];
 const [CAMISA_BLANCA, SOBRIA] = [['#fffdf6'], ['#7a3f8f', '#a8324a', '#2f6f8f', '#4b7a3a', '#5b6472']];
 
+const ROJIBLANCA = ['#d8342b', '#fffdf6'];
+/** Camiseta de rayas de arriba abajo. */
+const aRayas = ({ x }) => (Math.floor(x / 0.08 + 0.5) % 2 ? BLANCO : ROJO);
+
 const DE_LOS_DOS = {
   /** Echa un culín con el brazo bien arriba, sin perder gota. */
   escanciador: {
@@ -122,6 +126,28 @@ const DE_LOS_DOS = {
       ...brazo(1, [0.36, 1.12, 0.14], [0.03, 1.12, 0.32], QUIETO, { mujer }), ...brazo(-1, [-0.38, 1.3, 0.14], [-0.03, 1.42, 0.32], QUIETO, { mujer }),
       ...asturiana([0, 1.15, 0.3, 0.1]),
     ],
+  },
+  /** De rojiblanco, con la bufanda bien estirada por encima de la cabeza. */
+  bufandero: {
+    bota: 0.16, ropa: ROJIBLANCA, ancho: 0.6,
+    partes: (mujer) => [
+      ...persona({ mujer, camisa: aRayas, tela: NADA, pelo: mujer ? PEINADOS.coleta() : [...PEINADOS.corto(), ...barba()] }),
+      ...dosBrazos([0.43, 1.52, 0.03], [0.44, 1.88, 0.1], null, { mujer }).map(([f, c, m, como]) => [f, c, m, { ...como, mueve: CON_CARTON }]),
+      ...Array.from({ length: 9 }, (_, i) => pieza(new T.BoxGeometry(0.125, 0.2, 0.025), i % 2 ? BLANCO : ROJO, en((i - 4) * 0.125, 1.95, 0.12), CON_CARTON)),
+    ],
+  },
+  /** Una bandera a rayas rojas y blancas, a dos manos. */
+  rojiblanco: {
+    bota: 0.07, ropa: ROJIBLANCA,
+    partes(mujer) {
+      const mueve = [0, 1.15, 0.34, 0.1];
+      return [
+        ...persona({ mujer, camisa: aRayas, tela: NADA, pelo: mujer ? PEINADOS.melena() : [...boina(), ...bigote(), ...nuca()] }),
+        ...brazo(1, [0.36, 1.12, 0.14], [0.03, 1.12, 0.32], QUIETO, { mujer }), ...brazo(-1, [-0.38, 1.3, 0.14], [-0.03, 1.42, 0.32], QUIETO, { mujer }),
+        vara([0, 0.86, 0.32], [0, 3.3, 0.32], 0.024, 0.02, MADERA, mueve), huevo(0, 3.32, 0.32, [0.04, 0.04, 0.04], AMARILLO, mueve, NADA, [7, 5]),
+        ...Array.from({ length: 5 }, (_, i) => cosido((u, v) => [0.02 + 0.28 * (i + u), mezclar(2.22, 3.24, v)], i % 2 ? BLANCO : ROJO, 0.003, { mueve, cortes: 3 })).flat(),
+      ];
+    },
   },
   /** Un banderín de color en cada mano. */
   banderines: {

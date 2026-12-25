@@ -355,6 +355,7 @@ function* crearCalzada(via) {
   const corte = tramos.findIndex(([a, b]) => via.saltoEn > a && via.saltoEn < b);
   if (via.saltoEn && corte >= 0) tramos.splice(corte, 1, [tramos[corte][0], via.saltoEn - 0.01], [via.saltoEn, tramos[corte][1]]);
   const { muro } = via.ficha;
+  if (via.detras) tramos.unshift([via.desde, 0]);
   const urbano = (s) => muro && s < muro.s[1];
   for (const [desde, hasta] of tramos) {
     for (let a = desde, b; a < hasta - 0.5; a = b) {
@@ -647,7 +648,7 @@ function* crearHierbas(via, casas, { mata, flor, material }, desdes) {
     const [matas, flores] = [[], []];
     for (let n = 0; n < 950; n += 1) {
       if (n % 120 === 0) yield;
-      const s = desde + azar() * CUNETA;
+      const s = Math.max(via.desde, desde + azar() * CUNETA);
       const lado = (5 + 13 * azar() ** 1.9) * (azar() < 0.5 ? -1 : 1);
       const [x, y, z] = via.junto(Math.min(s, via.largo), lado);
       const d = via.libre(x, z, 24);
@@ -698,7 +699,8 @@ function levantar(casa, i, via) {
   const marco = suerte(i, 3) < 0.5 ? '#3d5f7d' : '#4a6b5a';
   const hueco = new T.PlaneGeometry(1, 1.35);
   for (const [cara, ancha, fuera] of [[0, ancho, l], [Math.PI, ancho, l], [Math.PI / 2, largo, a], [-Math.PI / 2, largo, a]]) {
-    const cuantas = Math.min(9, Math.floor((ancha - 1) / 2.9));
+    // En los bloques altos, de punta a punta; en las casas largas y bajas basta con unas cuantas
+    const cuantas = Math.min(alto > 9 ? 24 : 9, Math.floor((ancha - 1) / 2.9));
     for (let p = 0; p < plantas; p += 1) {
       for (let k = 0; k < cuantas; k += 1) {
         const dx = (k - (cuantas - 1) / 2) * 2.9;
@@ -849,7 +851,7 @@ function* crearCarteles(via) {
   return grupo;
 }
 
-/** Panel de antes de una rotonda. Cada destino es [nombre, giro]: 0 es de frente; más, hacia la derecha, y menos, hacia la izquierda. */
+/** Panel de antes de una rotonda. Cada destino es [nombre, flecha], con la misma flecha que en el cuadro de elegir: las pone herramientas/red.mjs. */
 function crearPanel(destinos) {
   const grupo = new T.Group();
   const FILA = 0.56;
@@ -863,12 +865,11 @@ function crearPanel(destinos) {
     l.fillStyle = '#15181d';
     l.textBaseline = 'middle';
     l.font = `800 72px ${LETRA}`;
-    destinos.forEach(([nombre, giro], i) => {
+    destinos.forEach(([nombre, flecha], i) => {
       const y = (0.12 + FILA * (i + 0.5)) * 200;
       l.save();
       l.translate(76, y);
-      // De lado para atrás la flecha se abre menos: si no, parece que manda dar la vuelta
-      l.rotate(Math.sign(giro) * Math.min(Math.abs(giro), Math.PI / 2 + (Math.abs(giro) - Math.PI / 2) * 0.4));
+      l.rotate(flecha);
       l.beginPath();
       [[0, -42], [32, -4], [11, -4], [11, 40], [-11, 40], [-11, -4], [-32, -4]].forEach(([a, b], k) => l[k ? 'lineTo' : 'moveTo'](a, b));
       l.closePath();
@@ -1006,7 +1007,7 @@ function repartir(via, casas) {
     if (!zonas.has(clave)) zonas.set(clave, { a, b, x: (a + 0.5) * LADO, z: (b + 0.5) * LADO, terreno: false, calles: [], casas: [], cunetas: [] });
     return zonas.get(clave);
   };
-  const { x, z } = via.ficha;
+  const [x, z] = ['x', 'z'].map((eje) => [...via.ficha[eje], ...via.detras?.[eje] ?? []]);
   for (let i = 0; i < x.length; i += 6) {
     for (let a = Math.floor((x[i] - CORREDOR) / LADO); a <= Math.floor((x[i] + CORREDOR) / LADO); a += 1) {
       for (let b = Math.floor((z[i] - CORREDOR) / LADO); b <= Math.floor((z[i] + CORREDOR) / LADO); b += 1) zona(a * LADO, b * LADO).terreno = true;
@@ -1014,7 +1015,7 @@ function repartir(via, casas) {
   }
   for (const calle of via.ficha.otras) zona(calle[1], calle[2]).calles.push(calle);
   for (const casa of casas.lista) zona(casa.x, casa.z).casas.push(casa);
-  for (let desde = 0; desde < via.largo - 10; desde += CUNETA) {
+  for (let desde = Math.floor(via.desde / CUNETA) * CUNETA; desde < via.largo - 10; desde += CUNETA) {
     const p = via.punto(desde + CUNETA / 2);
     zona(p.x, p.z).cunetas.push(desde);
   }

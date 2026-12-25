@@ -1,7 +1,9 @@
 // La afición de los puertos: dónde se pone la gente y qué se pinta en el asfalto, en el pie y según se llega arriba.
+// La de la puerta de El Molinón la reparte molinon.js, pero se monta aquí con la demás.
 import * as T from '../terceros/three.module.min.js';
 import { anchoDe, crearGentio } from './aficionados.js';
 import { categoria, subidas } from './cimas.js';
+import { aficionDelMolinon } from './molinon.js';
 import { piesDe, sirve } from './pies.js';
 import { SUELTAS, crearBrocha, largoDe } from './pintadas.js';
 import { vecinosDe } from './vecinos/sitios.js';
@@ -99,6 +101,8 @@ const medio = (puntos) => puntos.reduce((c, p) => c.addScaledVector(p, 1 / punto
 
 export function* crearAficion(via, casas) {
   const { corros, pintadas } = repartirAficion(via, casas);
+  const molinon = aficionDelMolinon(via);
+  if (molinon.length) corros.push(molinon);
   if (!corros.length && !pintadas.length) return [];
   yield;
   const grupo = new T.Group();
