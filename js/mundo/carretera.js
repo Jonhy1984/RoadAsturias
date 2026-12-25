@@ -4,6 +4,7 @@
 import { Cauce, cruces } from './cauce.js';
 import { detrasDe } from './detras.js';
 import { aguaDeSalida } from './salidas.js';
+import { vaciarSolares } from './solares.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 export const suave = (a, b, x) => {
@@ -97,6 +98,7 @@ export class Carretera {
     const juntos = (i, j) => pieza(i) === pieza(j);
     this.saltoEn = salto === undefined ? null : (salto + 1) * this.paso;
     this.rotondas = ficha.rotondas ?? [];
+    vaciarSolares(this.datos.casas, ficha.porMetro, this.rotondas);
     this.lagos = (ficha.lagos ?? []).map((l) => {
       const [xs, zs] = [0, 1].map((k) => l.orilla.map((p) => p[k]));
       return { ...l, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };

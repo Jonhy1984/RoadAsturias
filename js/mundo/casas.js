@@ -7,6 +7,7 @@ export class Casas {
   /** @param porMetro en cuántas partes va cada metro del sitio: en las carreteras muy grandes, en una sola */
   constructor(datos, porMetro = 2) {
     for (let i = 0; i < datos.length; i += 6) {
+      if (!datos[i + 3]) continue; // quitada: solares.js
       const c = { x: datos[i] / porMetro, z: datos[i + 1] / porMetro, giro: datos[i + 2] / 1000, largo: datos[i + 3] / 10, ancho: datos[i + 4] / 10, alto: datos[i + 5] / 10, numero: i / 6 };
       this.lista.push(c);
       const clave = `${Math.floor(c.x / 50)},${Math.floor(c.z / 50)}`;

@@ -91,15 +91,15 @@ test('la casa del Facherito y la bici dorada salen donde tienen que salir y no p
   }
   const { via } = madera;
   const [casa, bici] = vecinosDe(via);
-  assert.ok(Math.abs(casa.s - 7700) < 12 && Math.abs(bici.s - 13674) < 12);
-  assert.ok(via.punto(casa.s - 20).curvatura > 0, 'la curva es a la izquierda');
+  assert.ok(Math.abs(casa.s - 7632) < 12 && Math.abs(bici.s - 13674) < 12);
+  assert.ok(via.punto(casa.s + 20).curvatura > 0, 'la curva es a la izquierda');
   assert.ok(salen.filter((q) => q === 'facherito').length > 10 && salen.filter((q) => q === 'biciDorada').length > 10, String(salen.length));
 });
 
 test('quien pasea por La Madera sale en cada pasada, en un sitio cada vez, y no pisa la calzada', () => {
   const { via, casas } = madera;
   const paseo = paseoDe(via);
-  assert.ok(paseo[0] > 7700 && paseo[1] < 11356);
+  assert.ok(paseo[0] > 7680 && paseo[1] < 11356);
   assert.equal(paseoDe(vias['bucle-cangas'].via), null);
   const suyas = orillas(via, casas, paseo);
   assert.ok(suyas.flatMap((t) => t.sitios).length * 5 > (paseo[1] - paseo[0]) * 0.8);
