@@ -40,6 +40,23 @@ test('el perfil no da un salto en los túneles atajo', () => {
   }
 });
 
+test('el alto de La Madera se corona en mitad de la primera curva a la izquierda de arriba, donde cambia el desnivel', () => {
+  const { via } = madera;
+  const [sube, baja] = [false, true].map((vuelve) => puertosDe(via).find((p) => p.nombre === 'Alto de la Madera' && p.vuelve === vuelve));
+  assert.equal(sube.cima, baja.cima);
+  assert.equal(sube.cima, 10984);
+  assert.ok(Math.abs(sube.largo - 6424) < 5);
+  assert.ok(via.punto(sube.cima).curvatura > 0.02, 'está en la curva');
+  assert.ok(via.punto(sube.cima - 60).pendiente > 2 && via.punto(sube.cima + 60).pendiente < -1.5);
+  assert.ok(Math.max(...via.ficha.y.slice(2600, 3000)) - via.punto(sube.cima).y < 0.5, 'es lo más alto');
+  // Y en el mismo sitio en todas las carreteras que pasan por allí
+  const sitio = (v) => { const m = v.rotondas.find((r) => r.nombre === 'El Molinón'); const p = v.punto(puertosDe(v).find((q) => q.nombre === 'Alto de la Madera').cima); return [p.x - m.x, p.z - m.z]; };
+  const [x, z] = sitio(via);
+  const suyas = Object.values(vias).filter(({ via: v }) => v.ficha.sitios.some(([n]) => n === 'Alto de la Madera'));
+  assert.ok(suyas.length > 14);
+  for (const { via: v } of suyas) { const [a, b] = sitio(v); assert.ok(Math.hypot(a - x, b - z) < 4); }
+});
+
 test('las rampas de un puerto van seguidas del pie a la cima, y el color depende de lo que pican', () => {
   for (const { via } of Object.values(vias)) {
     for (const puerto of puertosDe(via)) {
@@ -92,6 +109,8 @@ test('la casa del Facherito y la bici dorada salen donde tienen que salir y no p
   const { via } = madera;
   const [casa, bici] = vecinosDe(via);
   assert.ok(Math.abs(casa.s - 7632) < 12 && Math.abs(bici.s - 13674) < 12);
+  const [bx, , bz] = via.junto(bici.s, -9);
+  assert.ok(Math.hypot(bici.x - bx, bici.z - bz) < 2, 'la bici va a la izquierda, bajando hacia El Berrón');
   assert.ok(via.punto(casa.s + 20).curvatura > 0, 'la curva es a la izquierda');
   assert.ok(salen.filter((q) => q === 'facherito').length > 10 && salen.filter((q) => q === 'biciDorada').length > 10, String(salen.length));
 });
@@ -99,7 +118,7 @@ test('la casa del Facherito y la bici dorada salen donde tienen que salir y no p
 test('quien pasea por La Madera sale en cada pasada, en un sitio cada vez, y no pisa la calzada', () => {
   const { via, casas } = madera;
   const paseo = paseoDe(via);
-  assert.ok(paseo[0] > 7680 && paseo[1] < 11356);
+  assert.ok(paseo[0] > 7680 && paseo[1] < 10984);
   assert.equal(paseoDe(vias['bucle-cangas'].via), null);
   const suyas = orillas(via, casas, paseo);
   assert.ok(suyas.flatMap((t) => t.sitios).length * 5 > (paseo[1] - paseo[0]) * 0.8);

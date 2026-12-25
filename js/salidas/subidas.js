@@ -8,9 +8,15 @@ import { enFila, mismoNombre } from './modelo.js';
 
 const SUAVE = 3; // segundos a cada lado con los que se alisa: cada punto se apuntó en cualquier momento de su segundo
 
+/** Metros que puede moverse el pie visto desde la cima y seguir siendo la misma subida. */
+const HOLGURA = 1000;
+// Aquí la cima estaba mal puesta y se movió 268 metros. Lo cronometrado hasta la vieja no vale ni de marca ni de fantasma:
+// se descarta al leerlo, venga de este ordenador o de la copia de Drive, y la salida guardada no se toca
+const HOLGURAS = { 'Alto de la Madera': 100 };
+
 /** Si es el mismo puerto por el mismo lado, aunque salga en dos carreteras distintas y no empiece en el mismo metro. */
 export const mismaSubida = (a, b) => a.puerto === b.puerto
-  && Math.hypot(a.lado[0] - b.lado[0], a.lado[1] - b.lado[1]) < 1000 && Math.abs(a.largo - b.largo) < 0.2 * Math.max(a.largo, b.largo);
+  && Math.hypot(a.lado[0] - b.lado[0], a.lado[1] - b.lado[1]) < (HOLGURAS[a.puerto] ?? HOLGURA) && Math.abs(a.largo - b.largo) < 0.2 * Math.max(a.largo, b.largo);
 
 /**
  * La subida contra la que se corre: { ficha, subida }, o null si no hay ninguna.

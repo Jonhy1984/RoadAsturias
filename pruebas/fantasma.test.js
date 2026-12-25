@@ -145,6 +145,31 @@ test('la primera vez solo se cronometra, y la segunda se corre contra ella', asy
   assert.equal(cima < pie, true);
 });
 
+test('lo cronometrado en La Madera con la cima vieja no vale ni de marca ni de fantasma, y la salida guardada no se toca', async () => {
+  const almacen = almacenDePrueba();
+  const p = puerto('gijon-la-pola', 'Alto de la Madera');
+  const desde = new Recorrido(via('gijon-la-pola')).alPasar(p.pie) - 100;
+  const datos = { ruta: 'gijon-la-pola', desde, hasta: desde + p.largo + 160 };
+  const { ficha: { id } } = await rodar(almacen, { ...datos, vatios: 260 });
+  const { ficha } = almacen.salidas.get(id);
+  // Como la guardaba la 0.41: la cima, 372 metros más allá
+  const vieja = { ...ficha.subidas[0], lado: [-1090, -5117], largo: 6796, cima: ficha.subidas[0].cima + 372, tiempo: ficha.subidas[0].tiempo + 40000 };
+  const otra = { puerto: 'Alto de Gargantada', lado: [10, 2000], largo: 5000, pie: 1, cima: 5001, tiempo: 9e5 };
+  ficha.subidas = [vieja, otra];
+  const { fantasma } = await rodar(almacen, { ...datos, vatios: 200, mirar: (c) => assert.equal(c, null) });
+  assert.equal(fantasma.resultado.diferencia, null);
+  assert.equal(fantasma.resultado.marca, false);
+  assert.deepEqual(ficha.subidas, [vieja, otra]);
+  assert.ok(elegirSubida([ficha], otra, { persona: 'Ana' }), 'los tiempos de otros puertos siguen');
+  // Y por El Berrón, lo mismo
+  const suyo = puerto('gijon-la-pola', 'Alto de la Madera', true);
+  assert.equal(mismaSubida({ puerto: suyo.nombre, lado: [-853, 1853], largo: 2560 }, { puerto: suyo.nombre, lado: suyo.lado, largo: suyo.largo }), false);
+  // La siguiente ya corre contra la nueva
+  let veces = 0;
+  await rodar(almacen, { ...datos, vatios: 200, mirar: (c) => { if (c) veces += 1; } });
+  assert.ok(veces > 500);
+});
+
 test('en otra carretera que pasa por el mismo puerto sale el mismo fantasma', async () => {
   const almacen = almacenDePrueba();
   const [a, b] = [puerto('vuelta-la-faya', 'Alto de Gargantada'), puerto('vuelta-el-angliru', 'Alto de Gargantada')];
