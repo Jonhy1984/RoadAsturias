@@ -1,13 +1,12 @@
 // El cambio en la pantalla: elegir normal o virtual en Conexiones, ajustar las marchas y cambiarlas rodando.
-// Se cambia con las flechas de arriba (más dura) y abajo del teclado, con la K y la I de los Zwift Play con BikeControl,
-// con + y −, o con los botones. Las flechas de los lados son para las rotondas (js/ruta/cruce.js).
+// Rodando se cambia con las flechas de arriba (más dura) y abajo del teclado, con + y −, o con los botones.
+// Las flechas de los lados son para las rotondas (js/ruta/cruce.js) y los Zwift Play van en js/mandos.
 import { cambioDe, guardarCambio } from './ajuste.js';
 import { Caja } from './caja.js';
 import { COG, leerDientes, marchasDe } from './marchas.js';
 
 const $ = (id) => document.getElementById(id);
-// La K y la I son las que manda BikeControl con los Zwift Play: mando derecho e izquierdo. Con mayúsculas puestas, también.
-const PASOS = { ArrowUp: 1, '+': 1, k: 1, K: 1, ArrowDown: -1, '-': -1, i: -1, I: -1 };
+const PASOS = { ArrowUp: 1, '+': 1, ArrowDown: -1, '-': -1 };
 const DE_EJEMPLO = { platos: [36, 52], pinones: [11, 12, 13, 14, 15, 17, 19, 21, 24, 27, 30, 34] };
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 const marcado = (nombre) => document.querySelector(`[name=${nombre}]:checked`)?.value;
