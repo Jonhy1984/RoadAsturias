@@ -13,9 +13,10 @@
 //   interrumpida: se cortó sin darle a Parar (cuelgue, luz, pestaña cerrada) y se ha recuperado.
 // Trozos: { n, tramo, fuente: 'pedales' | 'rodillo', puntos }, de como mucho un minuto.
 //   El tramo sube de uno en uno con cada pausa, y la fuente es la que mandaba en los vatios.
-//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso, metros, velocidad, altura], con null donde no
+//   Cada punto es [segundo desde el inicio, vatios, cadencia, pulso, metros, velocidad, altura, latitud, longitud], con null donde no
 //   llegó dato. Los metros son los que van desde el inicio y la velocidad, en metros por segundo. Las salidas
 //   de antes de la 0.15 no llevan ninguno de los dos. La altura, en metros, solo va si se rodó por una carretera.
+//   Y desde la 0.44, también la latitud y la longitud, en grados: por dónde se iba en el mapa de verdad.
 
 export const VERSION = 1;
 export const PUNTOS_POR_TROZO = 60;
@@ -50,13 +51,13 @@ export function enFila(trozos) {
   let tramo;
   let quitar = 0; // segundos parados hasta aquí
   for (const trozo of trozos) {
-    for (const [segundo, vatios, cadencia, pulso, metros = null, velocidad = null, altura = null] of trozo.puntos) {
+    for (const [segundo, vatios, cadencia, pulso, metros = null, velocidad = null, altura = null, lat = null, lon = null] of trozo.puntos) {
       if (trozo.tramo !== tramo) {
         const anterior = fila.at(-1);
         quitar = anterior ? segundo - anterior.crono - 1 : segundo;
         tramo = trozo.tramo;
       }
-      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso, metros, velocidad, altura });
+      fila.push({ segundo, crono: segundo - quitar, tramo, fuente: trozo.fuente, vatios, cadencia, pulso, metros, velocidad, altura, lat, lon });
     }
   }
   return fila;
@@ -66,13 +67,18 @@ function media(valores) {
   return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) / valores.length) : null;
 }
 const UMBRAL = 2; // metros que hay que subir seguidos para que cuenten, y no sumar ondulaciones
+const ATAJO = 30; // metros de altura de un punto al siguiente que no se pueden pedalear: es un túnel atajo, que lleva a otro sitio
 
 /** Metros subidos en total, o null si no hay alturas. */
 export function desnivel(alturas) {
   if (!alturas.length) return null;
   let total = 0;
   let [bajo, alto] = [alturas[0], alturas[0]];
+  let antes = bajo;
   for (const y of alturas) {
+    // Lo que cambia la altura en el túnel ni se sube ni se baja
+    if (Math.abs(y - antes) > ATAJO) [bajo, alto] = [bajo + y - antes, alto + y - antes];
+    antes = y;
     if (y > alto) alto = y;
     else if (alto - y >= UMBRAL || y < bajo) {
       if (alto - bajo >= UMBRAL) total += alto - bajo;
@@ -124,7 +130,9 @@ function leerTrozo(trozo, n) {
     if (!decimal(metros, 1e7) || !decimal(velocidad, 60)) throw fallo;
     const altura = punto[6] ?? null;
     if (altura !== null && !(Math.abs(altura) < 9000)) throw fallo;
-    return [punto[0], ...datos, metros, velocidad, ...(altura === null ? [] : [altura])];
+    const sitio = altura === null ? [] : punto.slice(7, 9);
+    if (sitio.length && !(sitio.length === 2 && Math.abs(sitio[0]) <= 90 && Math.abs(sitio[1]) <= 180)) throw fallo;
+    return [punto[0], ...datos, metros, velocidad, ...(altura === null ? [] : [altura]), ...sitio];
   });
   return { n, tramo: trozo.tramo, fuente: trozo.fuente, puntos };
 }

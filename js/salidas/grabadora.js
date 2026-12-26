@@ -1,5 +1,6 @@
 // Va guardando la salida mientras se rueda. Mira el cronómetro y apunta un punto por segundo.
 import * as almacenDeChrome from './almacen.js';
+import { Medias } from './medias.js';
 import { PUNTOS_POR_TROZO, fichaNueva, resumir } from './modelo.js';
 
 /** Lo que se perdería, como mucho, si se cuelga el PC. */
@@ -7,6 +8,7 @@ const CADA = 5000;
 
 const redondo = (n) => (Number.isFinite(n) ? Math.round(n) : null);
 const centesimas = (n) => (Number.isFinite(n) ? Math.round(n * 100) / 100 : null);
+const grados = (n) => Math.round(n * 1e6) / 1e6; // a un palmo
 const esperar = (ms) => new Promise((listo) => { setTimeout(listo, ms); });
 
 function cogerCerrojo(nombre) {
@@ -16,6 +18,7 @@ function cogerCerrojo(nombre) {
 }
 
 class Grabacion {
+  medias = new Medias();
   #trozos = [];
   #sinGuardar = new Set();
   #tramo = -1;
@@ -36,7 +39,7 @@ class Grabacion {
 
   tramoNuevo() { this.#tramo += 1; }
 
-  apuntar(ahora, { vatios, cadencia, pulso, fuente, metros, velocidad, altura }) {
+  apuntar(ahora, { vatios, cadencia, pulso, fuente, metros, velocidad, altura, lat, lon }) {
     // El reloj del PC puede saltar al ponerse en hora: solo se usa para el inicio
     const { inicio } = this.ficha;
     const segundo = Math.floor((inicio % 1000 + ahora - this.empieza) / 1000);
@@ -47,7 +50,9 @@ class Grabacion {
       trozo = { n: this.#trozos.length, tramo: this.#tramo, fuente, puntos: [] };
       this.#trozos.push(trozo);
     }
-    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad), ...(altura === undefined ? [] : [centesimas(altura)])]);
+    const punto = [segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad), ...(altura === undefined ? [] : [centesimas(altura)]), ...(lat === undefined ? [] : [grados(lat), grados(lon)])];
+    trozo.puntos.push(punto);
+    this.medias.apuntar(punto);
     this.#sinGuardar.add(trozo);
   }
 
@@ -113,7 +118,7 @@ export class Grabadora {
 
   /**
    * Se llama a menudo, con el cronómetro y lo que se mide ahora mismo.
-   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, altura?, ruta?: string, subidas?: object[], fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
+   * @param medidas {{ vatios?, cadencia?, pulso?, metros?, velocidad?, altura?, lat?, lon?, ruta?: string, subidas?: object[], fuente: 'pedales' | 'rodillo', simulada: boolean, ftp: number | null, persona: string | null, entreno?: string | null, evento?: { id: number, atleta: string } | null }}
    */
   seguir(ahora, sesion, medidas) {
     const { estado } = sesion;
@@ -136,6 +141,9 @@ export class Grabadora {
       actual.guardar();
     }
   }
+
+  /** Cómo va la salida que se está haciendo, o null si no hay ninguna. */
+  get medias() { return this.#actual?.medias ?? null; }
 
   /** Para cuando se cierra o se esconde la página. */
   guardarYa() { this.#actual?.guardar(); }

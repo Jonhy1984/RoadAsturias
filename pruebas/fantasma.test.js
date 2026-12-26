@@ -170,9 +170,9 @@ test('en otra carretera que pasa por el mismo puerto sale el mismo fantasma', as
   const almacen = almacenDePrueba();
   const [a, b] = [puerto('vuelta-la-faya', 'Alto de Gargantada'), puerto('vuelta-el-angliru', 'Alto de Gargantada')];
   const metro = (ruta, s) => new Recorrido(via(ruta)).alPasar(s);
-  await rodar(almacen, { ruta: 'vuelta-la-faya', desde: metro('vuelta-la-faya', a.pie), hasta: metro('vuelta-la-faya', a.cima) + 100, vatios: 220 });
+  await rodar(almacen, { ruta: 'vuelta-la-faya', desde: metro('vuelta-la-faya', a.pie), hasta: metro('vuelta-la-faya', a.cima) + 60, vatios: 220 });
   let peor = 0;
-  const { fantasma } = await rodar(almacen, { ruta: 'vuelta-el-angliru', desde: metro('vuelta-el-angliru', b.pie - 300), hasta: metro('vuelta-el-angliru', b.cima) + 100, vatios: 220, mirar: (c) => { if (c) peor = Math.max(peor, Math.abs(c.diferencia)); } });
+  const { fantasma } = await rodar(almacen, { ruta: 'vuelta-el-angliru', desde: metro('vuelta-el-angliru', b.pie - 300), hasta: metro('vuelta-el-angliru', b.cima) + 60, vatios: 220, mirar: (c) => { if (c) peor = Math.max(peor, Math.abs(c.diferencia)); } });
   // Uno salió parado del pie y el otro llegaba lanzado
   assert.ok(fantasma.resultado.diferencia !== null && peor < 25000, `${peor}`);
 });

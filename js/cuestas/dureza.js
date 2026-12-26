@@ -6,7 +6,7 @@ export const LIMITE = { min: -10, max: 16 };
 
 const SUBIDA = 1; // puntos por segundo: una rampa del 8 % se nota entera a los 8 segundos
 const BAJADA = 2;
-const CAMBIO = 3; // recién cambiada la marcha virtual, en los dos sentidos: hay que notarla, pero sin golpe
+const CAMBIO = 5; // recién cambiada la marcha virtual, al endurecer: hay que notarla, pero sin golpe. Al ablandar va de una vez
 const PARADO = 3000;
 const PEDALEA = 1000;
 const SALTO_MAXIMO = 1000; // si el PC se atasca, que la dureza no pegue un salto al volver
@@ -45,8 +45,9 @@ export class Dureza {
       this.#mirarPiernas(ahora, vatios, cadencia);
       if (this.estado === 'normal') {
         const meta = acotar(pendiente, LIMITE.min, LIMITE.max);
-        const [baja, sube] = prisa && !this.#entrando ? [CAMBIO, CAMBIO] : [BAJADA, SUBIDA];
-        this.actual = acotar(meta, this.actual - baja * segundos, this.actual + sube * segundos);
+        const baja = prisa ? Infinity : BAJADA * segundos;
+        const sube = (prisa && !this.#entrando ? CAMBIO : SUBIDA) * segundos;
+        this.actual = acotar(meta, this.actual - baja, this.actual + sube);
         this.asentada = this.actual === meta;
         if (this.asentada) this.#entrando = false;
       }

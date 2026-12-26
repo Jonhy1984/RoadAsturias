@@ -4,6 +4,9 @@ import test from 'node:test';
 import { leer } from '../herramientas/red.mjs';
 import { Red, SALIDAS } from '../js/mundo/red.js';
 import { AVISO, CIERRE, Libre } from '../js/ruta/libre.js';
+import { Compania } from '../js/compania/compania.js';
+import { Memoria } from '../js/compania/memoria.js';
+import { hastaElCruce, margenHasta } from '../js/ruta/tranquilo.js';
 
 const red = new Red(JSON.parse(readFileSync(new URL('../carreteras/red/red.json', import.meta.url), 'utf8')));
 const vias = new Map();
@@ -130,4 +133,20 @@ test('al volver a la salida se empieza de cero', async () => {
   libre.volver();
   assert.equal(libre.camino.destino, 'La Villa');
   assert.equal(libre.camino.pieza(0).inicio, 0);
+});
+
+test('saliendo de Gijón hacia La Madera, quien espera en la cuneta sale y habla aunque se acabe de dejar un cruce', async () => {
+  for (const velocidad of [4, 9]) {
+    const { libre } = await salir('Gijón');
+    let habla = null;
+    let marcada = false;
+    const compania = new Compania({ memoria: new Memoria({}), enCasa: () => ({ nombre: 'Ana', muneco: 2 }), decir: (uno) => { if (uno.papel === 'casa') habla ??= uno.delante; } });
+    for (let m = 0; m < 2600; m += velocidad * 0.1) {
+      libre.avanzar(m);
+      if (!marcada && libre.oferta.aLaVista) { await marcar(libre, 'La Madera'); marcada = true; }
+      const recorrido = libre.camino.desde(libre.camino.pieza(m));
+      compania.avanzar(0.1, { rodado: m, velocidad, enMarcha: true, recorrido, margen: margenHasta(hastaElCruce(recorrido, m, libre), velocidad) });
+    }
+    assert.ok(habla > 5, `a ${velocidad} m/s: ${habla}`);
+  }
 });

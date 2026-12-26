@@ -27,7 +27,7 @@ function ponerBluetoothFalso() {
   const crear = (nombre, servicios) => {
     const aparato = new EventTarget();
     const canales = {};
-    Object.assign(aparato, { name: nombre, servicios, rechazar: 0, conexiones: 0, canales, mudo: false });
+    Object.assign(aparato, { name: nombre, servicios, rechazar: 0, conexiones: 0, canales, mudo: false, sordo: false });
     aparato.gatt = {
       connected: false,
       async connect() {
@@ -50,12 +50,13 @@ function ponerBluetoothFalso() {
     };
     aparato.caer = () => {
       if (!aparato.gatt.connected) return;
+      aparato.sordo = false; // solo se le pasa cortando de verdad
       aparato.gatt.connected = false;
       for (const c of Object.keys(canales)) delete canales[c];
       aparato.dispatchEvent(new Event('gattserverdisconnected'));
     };
     setInterval(() => {
-      if (aparato.mudo) return;
+      if (aparato.mudo || aparato.sordo) return;
       for (const [c, canal] of Object.entries(canales)) {
         canal.value = new DataView(Uint8Array.from(Object.values(servicios).find((s) => s[c])[c]).buffer);
         canal.dispatchEvent(new Event('characteristicvaluechanged'));
@@ -137,16 +138,15 @@ try {
   paso('Un corte avisa, pausa y se reconecta solo tras un intento fallido');
 
   await p.click('#seguir');
-  await p.evaluate(() => { falso.aparatos.pulso.mudo = true; });
+  await p.evaluate(() => { falso.aparatos.pulso.sordo = true; });
   await texto(p, 'aviso', 'Se ha perdido la banda.*en pausa', 9000);
   assert.equal(await p.textContent('#vatios'), '250');
   await p.click('#seguir');
   await texto(p, 'tiempo', '00:(0[5-9]|1)', 9000);
-  await p.waitForFunction(() => falso.aparatos.pulso.conexiones === 2, null, { timeout: 15000 });
-  await p.evaluate(() => { falso.aparatos.pulso.mudo = false; });
+  await p.waitForFunction(() => falso.aparatos.pulso.conexiones === 2, null, { timeout: 20000 });
   await texto(p, 'pulso', '^141$');
   assert.equal(await p.textContent('#cortes'), '2');
-  paso('Una banda muda cuenta como corte, deja seguir sin ella y se rehace la conexión');
+  paso('Una banda muda cuenta como corte, deja seguir sin ella y se corta y se conecta sola, como a mano');
 
   await irA(p, 'conexiones');
   assert.equal(await p.isVisible('#parar'), true);
@@ -215,6 +215,22 @@ try {
   assert.equal(await p.isChecked('[name=manda][value=rodillo]'), true);
   assert.deepEqual(p.errores, []);
   paso('Tras tres intentos fallidos se explica, y se puede volver a probar');
+
+  // La página se ha vuelto a abrir: el informe de antes sigue ahí
+  await irA(p, 'conexiones');
+  await p.click('summary:text-is("Detalles técnicos")');
+  assert.equal(await p.locator('#que-informe option').count(), 2);
+  assert.doesNotMatch(await p.textContent('#registro'), /CORTE/);
+  await p.selectOption('#que-informe', '0');
+  await texto(p, 'registro', 'CORTE de los pedales');
+  await foto(p, 'informe');
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await p.click('#copiar');
+  await texto(p, 'copiar', 'Copiado');
+  assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^RoadAsturias Versión [\d.]+\nMozilla.*\n\d+:\d\d:\d\d  [^]*CORTE de los pedales/);
+  await p.selectOption('#que-informe', '');
+  assert.doesNotMatch(await p.textContent('#registro'), /CORTE/);
+  paso('El informe se guarda solo, y tras cerrar la página se puede copiar el de la vez anterior');
   await p.close();
 
   p = await abrir({ falso: false });

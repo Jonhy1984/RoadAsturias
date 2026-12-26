@@ -1,7 +1,7 @@
 // Aparatos Bluetooth de mentira para las pruebas en Chromium. Se mete tal cual en la página.
 
 // window.falso: el rodillo obedece como dice la norma FTMS, y se queja si se le habla sin mando
-// o con dos operaciones a la vez. Los pedales marcan un 6 % más que él.
+// o con dos operaciones a la vez. Los pedales marcan un 6 % más que él, y el 52 % con la izquierda.
 export function ponerFalsos() {
   const falso = { ordenes: [], cadencia: 90, hechos: 0, pedido: null, cuesta: null, conMando: false, contesta: true, niega: false, solapes: 0 };
   window.falso = falso;
@@ -70,7 +70,7 @@ export function ponerFalsos() {
     falso.hechos = falso.cadencia ? falso.hechos + (meta - falso.hechos) * 0.12 : 0;
     if (!falso.rodillo.mudo) falso.rodillo.avisar('indoor_bike_data', [0x44, 0, 0, 0, ...par(falso.cadencia * 2), ...par(falso.hechos)]);
   }, 100);
-  setInterval(() => { if (!falso.pedales.mudo) falso.pedales.avisar('cycling_power_measurement', [0, 0, ...par(falso.hechos * 1.06)]); }, 1000);
+  setInterval(() => { if (!falso.pedales.mudo) falso.pedales.avisar('cycling_power_measurement', [3, 0, ...par(falso.hechos * 1.06), 104]); }, 1000);
   Object.defineProperty(navigator, 'bluetooth', { configurable: true, value: {
     getAvailability: async () => true,
     requestDevice: async (o) => (o.optionalServices.includes('fitness_machine') ? falso.rodillo : falso.pedales),

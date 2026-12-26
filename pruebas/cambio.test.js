@@ -88,7 +88,7 @@ test('En los extremos no hay más marchas', () => {
   assert.equal(caja.cual, 0);
 });
 
-test('Cambiar se nota en menos de un segundo, y nunca a más de 3 puntos por segundo', () => {
+test('Endurecer se nota en menos de un segundo, y nunca a más de 5 puntos por segundo', () => {
   const caja = new Caja(COG);
   const llega = rodar(40, (s, ahora) => {
     if (s === 20) caja.mover(1, ahora);
@@ -97,8 +97,30 @@ test('Cambiar se nota en menos de un segundo, y nunca a más de 3 puntos por seg
   }, caja);
   const en = (s) => llega.findLast((l) => l.s <= s).cuesta;
   assert.ok(en(21) - en(19.75) > 0.4, `${en(19.75)} y ${en(21)}`);
-  for (const { s, cuesta } of llega.filter((l) => l.s >= 2)) assert.ok(cuesta - en(s - 1) <= 3.2, `de ${en(s - 1)} a ${cuesta} en el segundo ${s}`);
+  for (const { s, cuesta } of llega.filter((l) => l.s >= 2)) assert.ok(cuesta - en(s - 1) <= 5.2, `de ${en(s - 1)} a ${cuesta} en el segundo ${s}`);
   assert.ok(en(33) > en(29) + 4);
+});
+
+test('Ablandar va de una vez: la primera orden ya lleva la marcha nueva, y no espera turno', () => {
+  for (const pasos of [-1, -3, -8]) {
+    const caja = new Caja(COG);
+    caja.mover(6, 0);
+    const llega = rodar(40, (s, ahora) => {
+      if (s === 30.25) caja.mover(pasos, ahora);
+      return { pendiente: s < 30 ? 6 : 6.3 }; // una orden justo antes, para que haya que saltarse la espera
+    }, caja);
+    const [primera] = llega.filter((l) => l.s >= 30.25);
+    assert.equal(primera.s, 30.25);
+    assert.ok(Math.abs(primera.cuesta - alFinal(llega)) <= 0.11, `${pasos}: ${primera.cuesta} y acaba en ${alFinal(llega)}`);
+  }
+});
+
+test('Sin cambiar de marcha, la cuesta de la carretera sigue entrando y saliendo como siempre', () => {
+  const llega = rodar(60, (s) => ({ pendiente: s < 30 ? 9 : 0 }), new Caja(COG)).filter((l) => l.s > 2);
+  for (const { s, cuesta } of llega) {
+    const antes = llega.findLast((l) => l.s <= s - 1)?.cuesta;
+    if (antes !== undefined) assert.ok(cuesta - antes <= 1.6 && antes - cuesta <= 3.1, `de ${antes} a ${cuesta} en el segundo ${s}`);
+  }
 });
 
 test('Arrancando no hay prisas aunque se cambie: entra a 1 punto por segundo', () => {

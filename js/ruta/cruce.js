@@ -9,8 +9,14 @@ const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textCon
 /** «a 350 m», «a 1,2 km». */
 export const aCuanto = (metros) => `a ${metros < 1000 ? `${Math.round(metros / 50) * 50} m` : `${km(metros)} km`}`;
 
-/** Lo que hay hasta la rotonda siguiente. */
-const explicar = ({ metros, sube }) => `${km(metros)}\u00a0km, sube\u00a0${sube.toLocaleString('es-ES')}\u00a0m`;
+/** Lo que hay hasta la rotonda siguiente. A pantalla completa solo se ven los kilómetros. */
+function explicar({ metros, sube }) {
+  const datos = document.createElement('small');
+  const cuesta = document.createElement('span');
+  cuesta.textContent = `, sube\u00a0${sube.toLocaleString('es-ES')}\u00a0m`;
+  datos.append(`${km(metros)}\u00a0km`, cuesta);
+  return datos;
+}
 
 /** Los sitios por los que se pasa siguiendo por ahí, además del que va en grande: el puerto, la rotonda siguiente y lo de después. */
 export function seguido({ nombre, destino, pasa, despues = [] }) {
@@ -40,8 +46,6 @@ export class Cruce {
     flecha.setAttribute('aria-hidden', 'true');
     const nombre = document.createElement('strong');
     nombre.textContent = opcion.nombre;
-    const datos = document.createElement('small');
-    datos.textContent = explicar(opcion);
     boton.append(flecha, nombre);
     const luego = seguido(opcion);
     if (luego) {
@@ -49,7 +53,7 @@ export class Cruce {
       sitios.textContent = luego;
       boton.append(sitios);
     }
-    boton.append(datos);
+    boton.append(explicar(opcion));
     boton.addEventListener('click', () => this.#marcar(i));
     return boton;
   }

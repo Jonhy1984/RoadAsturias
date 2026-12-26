@@ -6,6 +6,18 @@ import { girar, giroDelSalto, seSalta } from '../mundo/salto.js';
 /** De aquí para allá se enseñan las salidas. Es también cuando se pregunta rodando libre. */
 export const CERCA = 2000;
 
+const LLEGANDO = 100; // metros antes de la rotonda desde los que se dibuja mientras aún está lejos
+const SALIENDO = 150; // y los que se sigue viendo la que se acaba de dejar
+
+/**
+ * Desde qué metro se dibuja. Con una rotonda a menos de CERCA, como si ya se estuviera llegando: de lejos, las carreteras que van por el
+ * mismo valle salen pegadas y no se sabe cuál es cuál. Lo que falta de verdad lo dice el letrero.
+ */
+export function desdeDonde({ viene, dejada }, m) {
+  if (!viene?.salidas.length || viene.entra - m > CERCA || (dejada && m - dejada.fin < SALIENDO)) return m;
+  return Math.max(m, viene.entra - LLEGANDO);
+}
+
 const alOrigen = { corrida: { x: 0, y: 0, z: 0 } };
 
 /**

@@ -18,14 +18,14 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #ruta-desde { min-height: 44px; max-width: 60vw; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
 #ruta-desde:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
 #ruta svg { position: static; display: block; width: 100%; height: clamp(60px, 11vh, 110px); }
-#ruta-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+#ruta-monte, #mapa-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 /* Subiendo un puerto, el dibujo es el suyo: cada rampa, del color de lo que pica */
-#ruta-rampas path { stroke: var(--tinta); stroke-width: 1px; vector-effect: non-scaling-stroke; }
-#ruta.subida #ruta-monte, #ruta.subida h2, #ruta.subida #ruta-a-que-altura { display: none; }
+:is(#ruta-rampas, #mapa-rampas) path { stroke: var(--tinta); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+#ruta.subida #ruta-monte, .subida #mapa-monte, #ruta.subida h2, #ruta.subida #ruta-a-que-altura { display: none; }
 #ruta-queda:not(:empty)::before { content: " · "; }
-#ruta-porcentajes { position: absolute; inset: auto 0 1px; display: flex; pointer-events: none; }
-#ruta-porcentajes span { flex: 1 1 0; min-width: 0; text-align: center; font-size: clamp(.68rem, 1.1vw, 1rem); font-weight: 800; line-height: 1.15; }
-#ruta-hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
+#ruta-porcentajes, #mapa-porcentajes { position: absolute; inset: auto 0 1px; display: flex; pointer-events: none; }
+:is(#ruta-porcentajes, #mapa-porcentajes) span { flex: 1 1 0; min-width: 0; text-align: center; font-size: clamp(.68rem, 1.1vw, 1rem); font-weight: 800; line-height: 1.15; }
+#ruta-hecho, #mapa-hecho { position: absolute; z-index: 1; inset: 0 auto 0 0; background: rgb(255 253 246 / .62); box-shadow: 4px 0 0 var(--tinta); pointer-events: none; }
 #ruta-ahora { display: flex; gap: 6px 36px; font-size: 1.3rem; }
 #ruta-ahora small { display: block; font-size: 1.15rem; font-weight: 700; }
 #ruta-ahora output { font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; font-size: clamp(2.4rem, 5vw, 4.4rem); }
@@ -73,10 +73,6 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #minimapa p:first-of-type { padding-top: 4px; font-size: 1.15rem; font-weight: 700; }
 #minimapa p:last-of-type { padding-bottom: 5px; }
 #minimapa p:empty { display: none; }
-@media (max-height: 820px) {
-  .en-ruta #cruce-opciones { gap: 4px; }
-  .en-ruta #cruce button { min-height: 0; padding: 2px 10px; }
-}
 /* El dibujo de la cámara, solo donde no cabe su nombre */
 .en-ruta #camara-carretera .ico { display: none; }
 /* ---------- En el móvil: lo justo, y pequeño, para que se vea la carretera ---------- */
@@ -156,32 +152,6 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   #minimapa { width: 120px; }
 }
 
-/* ---------- El perfil de la etapa, abajo ---------- */
-#etapa { display: none; }
-/* En el móvil no: ahí abajo van los botones y el minimapa */
-@media (min-width: 761px) and (min-height: 501px) {
-  .en-ruta.perfil-abajo { --franja: clamp(88px, 15vh, 130px); }
-  /* Las columnas de los números; en las otras dos van Pausar y Parar, que no los tapa nada */
-  .en-ruta.perfil-abajo #etapa {
-    grid-area: 5 / 1 / 7 / 4; place-self: end stretch; position: relative; display: block; height: var(--franja); margin: 0 0 -12px -14px; overflow: hidden;
-    background: rgb(255 253 246 / .5); border: solid rgb(23 50 77 / .75); border-width: 3px 3px 0 0; border-radius: 0 18px 0 0; pointer-events: none;
-  }
-  #etapa svg { position: absolute; left: 0; bottom: 0; width: 100%; height: 70%; opacity: .72; }
-  #etapa-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
-  #etapa-hecho { position: absolute; inset: 0 auto 0 0; background: rgb(255 253 246 / .4); box-shadow: 4px 0 0 var(--tinta); }
-  #etapa p { position: relative; margin: 0; padding: 4px 16px 0; font-size: 1.02rem; line-height: 1.2; text-align: right; text-shadow: 0 0 4px #fffdf6, 0 0 8px #fffdf6; }
-  #etapa #etapa-pista { font-weight: 700; }
-  /* Arriba solo queda el puerto, mientras se sube */
-  .en-ruta.perfil-abajo #ruta:not(.subida), .en-ruta.perfil-abajo main:has(#ruta.subida) #etapa-pista { display: none; }
-  .en-ruta.perfil-abajo main:not(:has(#ruta.subida)) #cruce { margin-top: 10px; }
-  .en-ruta main:has(#ruta.subida) #cruce { margin-top: 134px; }
-  /* Lo que iba en ese hueco, justo encima */
-  .en-ruta.perfil-abajo :is(#simulado, .intensidad) { grid-area: 5 / 1 / 6 / 4; margin-bottom: calc(var(--franja) - 56px); }
-  .en-ruta.perfil-abajo #simulado { place-self: end start; }
-  .en-ruta.perfil-abajo .intensidad { place-self: end; }
-  .en-ruta.perfil-abajo #impedimento { margin-bottom: calc(var(--franja) - 56px); }
-}
-
 /* ---------- El fantasma de los puertos ---------- */
 #fantasma-cual { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; }
 #fantasma-cual select { min-height: 44px; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
@@ -197,10 +167,6 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 .en-ruta #fantasma {
   grid-area: 5 / 1 / 6 / -1; place-self: start; z-index: 1; margin: 10px 0 0 calc(min(560px, 46vw) + 14px); padding: 5px 14px 7px;
   background: rgb(255 253 246 / .9); border-width: 3px; border-left-width: 12px; border-radius: 16px;
-}
-@media (max-width: 1100px) and (min-height: 501px) {
-  .en-ruta #fantasma { place-self: end start; margin: 0 0 64px; }
-  .en-ruta.perfil-abajo #fantasma { margin-bottom: calc(var(--franja) + 4px); }
 }
 @media (max-width: 760px) {
   /* En el móvil, debajo de la ficha de la ruta */

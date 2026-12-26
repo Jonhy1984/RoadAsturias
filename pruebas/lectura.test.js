@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Balance } from '../js/conexion/balance.js';
 import { crearLectorPotencia, leerIndoorBike, leerPulso } from '../js/conexion/lectura.js';
 import { Sesion, formatoTiempo } from '../js/sesion.js';
 
@@ -32,6 +33,28 @@ test('Potencia: cadencia a partir de las pedaladas, también al dar la vuelta el
   assert.equal(leer(paquete(0, 512), 1000).cadencia, 60);
   assert.equal(leer(paquete(0, 512), 2000).cadencia, 60);
   assert.equal(leer(paquete(0, 512), 5000).cadencia, 0);
+});
+
+test('Potencia: el reparto entre las piernas, si el medidor dice cuál es la izquierda', () => {
+  // El primer paquete de los Assioma DUO de verdad, del informe del 22-12-2026: parado, 50 y 50
+  assert.deepEqual(crearLectorPotencia()(vista(0x23, 0, 0, 0, 0x64, 0, 0, 0, 0), 0), { vatios: 0, izquierda: 50, cadencia: 0 });
+  assert.deepEqual(crearLectorPotencia()(vista(0x03, 0, 200, 0, 105), 0), { vatios: 200, izquierda: 52.5 });
+  // Sin saber de qué pierna es, no se inventa
+  assert.deepEqual(crearLectorPotencia()(vista(0x01, 0, 200, 0, 105), 0), { vatios: 200 });
+});
+
+test('El reparto que se enseña es la media de cinco segundos, con más peso donde hay más vatios', () => {
+  const balance = new Balance();
+  balance.anotar(0, { vatios: 200 });
+  assert.equal(balance.loMide, false);
+  balance.anotar(0, { vatios: 0, izquierda: 50 });
+  assert.equal(balance.loMide, true);
+  assert.equal(balance.piernas(0), null);
+  balance.anotar(1000, { vatios: 300, izquierda: 54 });
+  balance.anotar(2000, { vatios: 100, izquierda: 50 });
+  assert.deepEqual(balance.piernas(2000), { izquierda: 53, derecha: 47 });
+  assert.deepEqual(balance.piernas(6500), { izquierda: 50, derecha: 50 });
+  assert.equal(balance.piernas(7500), null);
 });
 
 test('Pulso: 8 bits, 16 bits y sin contacto', () => {

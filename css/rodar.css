@@ -1,0 +1,103 @@
+/* La pantalla de rodar por una carretera, cuando hay sitio: cuadros pequeños en las esquinas y el centro libre.
+   A la izquierda, tú; arriba en medio, el recorrido; a la derecha, el mapa con el perfil dentro. En el móvil manda en-ruta.css. */
+#lado { display: contents; }
+.unidad, .de-salida, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos { display: none; }
+
+@media (min-width: 761px) and (min-height: 501px) {
+  .en-ruta main {
+    /* Todo crece con la ventana, sin que falte alto */
+    --letra: clamp(12.5px, min(1.19vw, 2.37vh), 26px); --papelillo: rgb(255 253 246 / .8); --raya: 2.5px solid rgb(23 50 77 / .85);
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 0; padding: 14px 14px 12px; font-size: var(--letra);
+  }
+  .en-ruta main::before { display: none; }
+  .en-ruta main :is(.numeros, #entreno, #cruce, #fantasma, #lado-pista, #pildora, #minimapa) { background: var(--papelillo); border: var(--raya); border-radius: .9em; }
+
+  /* ---------- A la izquierda ---------- */
+  .en-ruta #lado { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0 auto 0 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: .5em; pointer-events: none; }
+  .en-ruta main:has(#simulado:not([hidden])) #lado { bottom: 54px; }
+  .en-ruta #lado > * { width: 15em; margin: 0; pointer-events: auto; }
+  .en-ruta #lado #ruta, .en-ruta #salida-ahora, .en-ruta .numeros #salida-linea, .en-ruta .numeros .numero:is(.en-pista, .solo-ruta) { display: none; }
+
+  .en-ruta .numeros, .en-ruta .numeros:has(#salida-linea:not(:empty)) { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: .15em .8em; padding: .35em .75em .5em; }
+  .en-ruta .numeros .numero:not(.en-pista, .solo-ruta) { display: flex; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
+  .en-ruta .numeros .numero output { font-size: 1.35em; line-height: 1.15; font-weight: 800; }
+  .en-ruta .unidad { display: inline; font-size: .78em; font-weight: 700; opacity: .8; }
+  .en-ruta .numero > h2, .en-ruta .titulo h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .en-ruta .numeros .numero:first-child { grid-column: 1 / -1; justify-content: center; gap: .35em; margin-bottom: .15em; border-bottom: 2.5px solid rgb(23 50 77 / .25); }
+  .en-ruta .numeros .numero:first-child output { font-size: 3.3em; line-height: 1; }
+  .en-ruta .numero:first-child .unidad { font-size: 1.2em; }
+  .en-ruta .titulo { position: absolute; left: .7em; top: .6em; margin: 0; }
+  .en-ruta .numeros :is(#balance, #marcha) { display: flex; grid-column: 1 / -1; align-items: center; }
+  .en-ruta .numeros :is(#balance, #marcha) h2 { position: static; width: auto; height: auto; clip-path: none; font: 700 .85em/1.2 inherit; font-family: inherit; opacity: .85; }
+  .en-ruta .numeros #marcha { margin-top: .15em; padding-top: .3em; border-top: 2.5px solid rgb(23 50 77 / .25); }
+  .en-ruta .numeros #marcha output { min-width: 1.4em; font-size: 1.6em; text-align: center; }
+  .en-ruta .numeros #marcha .cambiar { gap: .4em; }
+  .en-ruta .numeros #marcha button { width: 1.8em; min-height: 1.7em; font-size: 1.1em; border-width: 2.5px; border-radius: .5em; }
+
+  /* El entreno: lo que toca ahora, lo que queda y la intensidad */
+  .en-ruta #entreno:not([hidden]):has(#ahora:not([hidden])) { display: block; padding: .35em .75em .5em; }
+  .en-ruta #ahora:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .1em .6em; align-items: end; }
+  .en-ruta #ahora > :nth-child(-n+2) { grid-area: auto; min-width: 0; padding: 0; font-size: .95em; }
+  .en-ruta #ahora .objetivo { padding-left: .5em; border-left-width: .45em; }
+  .en-ruta #ahora > :nth-child(2) { text-align: right; }
+  .en-ruta #ahora :is(.objetivo small, #tramo-nombre) { display: block; overflow: hidden; max-width: 8em; font-size: .85em; text-overflow: ellipsis; }
+  .en-ruta #ahora :is(#objetivo, #tramo-queda) { font-size: 1.7em; line-height: 1.05; }
+  .en-ruta #ahora :is(.textos, .intensidad) { grid-area: auto / 1 / auto / -1; justify-self: stretch; margin: 0; }
+  .en-ruta #ahora .intensidad { display: flex; gap: .3em; align-items: center; justify-content: space-between; padding: .2em 0 0; background: none; }
+  .en-ruta #ahora .intensidad button { min-width: 2em; min-height: 2em; padding: 0 .5em; font-size: .9em; border-width: 2.5px; border-radius: .6em; }
+  .en-ruta #ahora .intensidad output { min-width: 2.9em; font-size: .95em; white-space: nowrap; }
+  .en-ruta #ahora #saltar { margin: 0; padding: 0 .5em; font-size: .78em; white-space: nowrap; }
+  .en-ruta #ahora #pista { margin: .2em 0 0; padding: 0; font-size: .92em; line-height: 1.2; background: none; border: 0; }
+
+  /* Elegir en una rotonda: un renglón por salida */
+  .en-ruta #cruce { padding: .3em .45em .5em; }
+  .en-ruta #cruce h2 { padding: 0 .2em; font-size: 1.05em; }
+  .en-ruta #cruce-opciones { grid-template-columns: minmax(0, 1fr); gap: .2em; }
+  .en-ruta #cruce-opciones:not(:empty) { margin-top: .2em; }
+  .en-ruta #cruce button { grid-template-columns: 1em minmax(0, 1fr) auto; column-gap: .5em; min-height: 1.75em; padding: 0 .45em; font-size: 1em; border-width: 2.5px; border-radius: .6em; }
+  .en-ruta #cruce i { grid-row: 1; width: 1em; height: 1em; }
+  .en-ruta #cruce strong { overflow: hidden; font-size: 1em; text-overflow: ellipsis; white-space: nowrap; }
+  .en-ruta #cruce small, .en-ruta #cruce small span { display: none; }
+  .en-ruta #cruce small:last-child { grid-column: 3; display: block; font-size: .85em; white-space: nowrap; }
+
+  .en-ruta #fantasma { padding: .3em .7em .4em; border-left-width: .6em; }
+  .en-ruta #fantasma p { font-size: .92em; }
+  .en-ruta #fantasma #fantasma-va { font-size: 1.5em; }
+  .en-ruta #lado-pista:not(:empty) { display: block; padding: .3em .7em; font-size: 1em; }
+  /* Con entreno, la pausa ya la dice él */
+  .en-ruta main:has(#ahora:not([hidden]) #pista:not(:empty)) #lado-pista { display: none; }
+  .en-ruta #lado #lado-pista { order: 9; font-weight: 700; line-height: 1.2; }
+
+  /* ---------- Arriba, en medio ---------- */
+  .en-ruta #pildora { grid-area: 1 / 1 / -1 / -1; position: absolute; left: 50%; top: 0; display: flex; gap: 1.6em; padding: .3em 1.2em .35em; translate: -50%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #pildora div { display: flex; align-items: baseline; gap: .3em; }
+  #pildora b { font-size: 1.85em; font-weight: 800; line-height: 1.05; }
+  #pildora small { font-size: .78em; font-weight: 700; opacity: .8; }
+  .en-ruta :is(#tiempo, .recorrido) { display: none; }
+  .en-ruta main :is(#aviso, #sin-vatios) { grid-area: 2 / 1 / 3 / -1; max-width: calc(100% - 34em); margin: 4.2em 0 0; font-size: 1.25em; }
+
+  /* ---------- A la derecha: el mapa, sus botones y, abajo, Pausar y Parar ---------- */
+  .en-ruta .solo-ruta.esquina { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0 0 auto auto; width: 15.6em; grid-template-columns: repeat(3, auto) 1fr; gap: .4em; margin: 0; pointer-events: none; }
+  .en-ruta .solo-ruta.esquina > * { pointer-events: auto; }
+  .en-ruta .solo-ruta.esquina button { min-width: 2.7em; min-height: 2.2em; padding: 0 .6em; font-size: .95em; background: var(--papelillo); border-width: 2.5px; border-radius: .7em; }
+  .en-ruta .solo-ruta.esquina button .ico, .en-ruta #camara-carretera .ico { display: inline; vertical-align: middle; }
+  .en-ruta .solo-ruta.esquina .sobra { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .en-ruta #salir-carretera::first-letter { text-transform: uppercase; }
+  .en-ruta #minimapa { order: -1; width: 100%; }
+  .en-ruta #minimapa canvas { height: 11.9em; aspect-ratio: auto; border: 0; }
+  .en-ruta #mapa-perfil { position: relative; display: block; height: 2.75em; overflow: hidden; background: var(--papelillo); border-top: var(--raya); }
+  .en-ruta .subida #mapa-perfil { height: 4em; }
+  #mapa-perfil svg { position: absolute; inset: 8% 0 0; width: 100%; height: 92%; }
+  .en-ruta #mapa-porcentajes span { font-size: .72em; }
+  .en-ruta #minimapa p { padding: 0 .6em; font-size: .88em; line-height: 1.25; }
+  .en-ruta #minimapa p:first-of-type, .en-ruta #minimapa.subida #mapa-puerto { padding-top: .2em; font-size: 1.02em; font-weight: 700; border-top: var(--raya); }
+  .en-ruta #minimapa.subida #mapa-puerto { display: flex; justify-content: space-between; gap: .5em; white-space: nowrap; }
+  #mapa-hacia { overflow: hidden; text-overflow: ellipsis; }
+  .en-ruta #minimapa p:nth-of-type(2), .en-ruta #minimapa.subida p:first-of-type { display: none; }
+  .en-ruta #minimapa #mapa-datos { display: block; padding-bottom: .25em; }
+
+  .en-ruta .crono .mandos { grid-area: 5 / 2 / 6 / 3; place-self: end; }
+  .en-ruta .crono .mandos button { min-height: 2.4em; padding: .1em 1.1em; font-size: 1.2em; }
+  .en-ruta main #impedimento { grid-area: 4 / 1 / 5 / -1; place-self: end; margin: 0 0 8px; }
+  .en-ruta main #simulado { grid-area: 5 / 1 / 6 / 2; place-self: end start; margin: 0; }
+}

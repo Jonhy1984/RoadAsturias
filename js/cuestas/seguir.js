@@ -7,6 +7,7 @@ const TRAS_CAMBIAR = 250;
 export class Seguir {
   dureza = new Dureza();
   #orden = { pendiente: null, hora: -Infinity };
+  #cambios = 0; // los que llevaba la caja en la última orden
 
   /**
    * datos: { rodillo (el aparato), enMarcha, pendiente (la de la carretera, en %), vatios, cadencia }. 
@@ -20,7 +21,9 @@ export class Seguir {
     const pendiente = this.dureza.paso(ahora, { ...lectura, enMarcha, pendiente: cuesta, prisa });
     if (!rodillo.mandando) { this.#orden.pendiente = null; return; }
     const suelta = pendiente === 0 && !enMarcha; // esto no espera
-    if (pendiente === this.#orden.pendiente || (ahora - this.#orden.hora < (prisa ? TRAS_CAMBIAR : ENTRE_ORDENES) && !suelta)) return;
+    const otraMarcha = prisa && caja.cambios !== this.#cambios; // y la primera orden tras cambiar, tampoco
+    if (pendiente === this.#orden.pendiente || (ahora - this.#orden.hora < (prisa ? TRAS_CAMBIAR : ENTRE_ORDENES) && !suelta && !otraMarcha)) return;
+    this.#cambios = caja?.cambios ?? 0;
     this.#orden = { pendiente, hora: ahora };
     rodillo.pedirPendiente(pendiente);
   }

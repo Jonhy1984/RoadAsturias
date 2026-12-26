@@ -4,6 +4,7 @@ import * as almacen from './almacen.js';
 import { hacerCopia, recuperarCopia } from './copia.js';
 import { descargar, descargarFit, sello } from './descargar.js';
 import { pintarGrafica } from './grafica.js';
+import { mediasDe } from './medias.js';
 import { ANIMOS, limpiarNombre, mismoNombre } from './modelo.js';
 import { cuentaDe } from '../intervals/cuenta.js';
 import { apuntarBorrada, olvidarBorradas } from '../nube/enlaces.js';
@@ -238,7 +239,8 @@ async function ver(id) {
     ['Tiempo', formatoTiempo(ficha.duracion), `${ficha.cortes} ${ficha.cortes === 1 ? 'corte' : 'cortes'}${ficha.interrumpida ? ', recuperada de un corte' : ''}`],
     ...(conMetros(ficha) ? [['Distancia', kilometros(r.metros), `Media ${porHora(ficha.duracion ? (r.metros * 1000) / ficha.duracion : 0)}. Máxima ${porHora(r.maxVelocidad)}`]] : []),
     ...((r.desnivel ?? null) !== null ? [['Desnivel', `${r.desnivel.toLocaleString('es-ES')} m`, ficha.ruta === 'Rodar libre' ? 'Subidos rodando libre' : `Subidos por ${ficha.ruta}`]] : []),
-    ['Vatios', con(r.vatios, 'W'), `Máximo ${con(r.maxVatios, 'W')}. ${textoFuente(r.fuentes)}`],
+    ['Vatios medios', con(r.vatios, 'W'), `Máximo ${con(r.maxVatios, 'W')}. ${textoFuente(r.fuentes)}`],
+    ['Normalizada', con(mediasDe(abierta.trozos).normalizada, 'W'), 'Los ratos fuertes pesan más que en la media'],
     ['Pulso', con(r.pulso, 'ppm'), `Máximo ${con(r.maxPulso, 'ppm')}`],
     ['Cadencia', con(r.cadencia, 'rpm'), `Máxima ${con(r.maxCadencia, 'rpm')}. La media no cuenta los ratos sin pedalear`],
     ['Trabajo', con(kilojulios(r.julios), 'kJ'), 'Vatios por tiempo'],

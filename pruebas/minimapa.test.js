@@ -7,7 +7,7 @@ import { Red, SALIDAS } from '../js/mundo/red.js';
 import { girar, giroDelSalto, seSalta, vistoDesde } from '../js/mundo/salto.js';
 import { RUTAS } from '../js/mundo/rutas.js';
 import { AVISO, CIERRE, Libre } from '../js/ruta/libre.js';
-import { Guia, crucesDeRuta, situar, trazar } from '../js/ruta/minimapa.js';
+import { Guia, crucesDeRuta, desdeDonde, situar, trazar } from '../js/ruta/minimapa.js';
 
 const red = new Red(JSON.parse(readFileSync(new URL('../carreteras/red/red.json', import.meta.url), 'utf8')));
 const vias = new Map();
@@ -164,4 +164,18 @@ test('en las rotondas se coge la salida que toca, sin dar vueltas de más: ni en
     }
   }
   assert.ok(vistas > 100);
+});
+
+test('con la rotonda a menos de 2 km se dibuja como si ya se llegara, y al llegar sin saltos', () => {
+  const viene = { entra: 5000, salidas: [{}] };
+  assert.equal(desdeDonde({ viene, dejada: null }, 2900), 2900);
+  assert.equal(desdeDonde({ viene, dejada: null }, 3000), 4900);
+  assert.equal(desdeDonde({ viene, dejada: null }, 4890), 4900);
+  assert.equal(desdeDonde({ viene, dejada: null }, 4950), 4950);
+  // La que se acaba de dejar se sigue viendo un poco
+  assert.equal(desdeDonde({ viene, dejada: { fin: 4000 } }, 4100), 4100);
+  assert.equal(desdeDonde({ viene, dejada: { fin: 4000 } }, 4200), 4900);
+  // Sin nada que enseñar en ella, el mapa de siempre
+  assert.equal(desdeDonde({ viene: { entra: 5000, salidas: [] }, dejada: null }, 4000), 4000);
+  assert.equal(desdeDonde({ viene: null, dejada: null }, 4000), 4000);
 });

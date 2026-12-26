@@ -64,3 +64,17 @@ assert.equal(m.activityMesgs[0].numSessions, 1);
 assert.equal(m.activityMesgs[0].localTimestamp - m.activityMesgs[0].timestamp / 1000 + 631065600, 3600);
 console.log(`✓ El lector oficial de Garmin entiende el archivo: ${m.recordMesgs.length} puntos, ${bytes.length} bytes`);
 console.log(JSON.stringify(m.sessionMesgs[0]));
+
+// Y con mapa, como si se fuera por una carretera: del Molinón hacia el sur
+const conMapa = trozos.map((t) => ({ ...t, puntos: t.puntos.map((p) => [...p, 50, 43.5372 - p[4] / 111000, -5.6386]) }));
+const mapa = new Decoder(Stream.fromByteArray([...crearFit({ ficha, trozos: conMapa }, 60)]));
+assert.equal(mapa.checkIntegrity(), true);
+const { messages: suyos, errors: fallos } = mapa.read();
+assert.deepEqual(fallos, []);
+const ultimo = suyos.recordMesgs.at(-1);
+const grados = (n) => (n * 180) / 2 ** 31;
+assert.ok(Math.abs(grados(ultimo.positionLat) - conMapa.at(-1).puntos.at(-1)[7]) < 1e-6);
+assert.ok(Math.abs(grados(ultimo.positionLong) + 5.6386) < 1e-6);
+assert.equal(ultimo.altitude, 50);
+assert.equal(suyos.sessionMesgs[0].subSport, 'virtualActivity');
+console.log('También con mapa');

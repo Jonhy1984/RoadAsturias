@@ -33,7 +33,8 @@ export function crearLectorPotencia() {
     const hay = (bit) => (avisos & (1 << bit)) !== 0;
     const dato = { vatios: vista.getInt16(2, true) };
     let i = 4;
-    if (hay(0)) i += 1; // reparto izquierda/derecha
+    // Reparto entre las piernas, en medios puntos. Solo sirve si el medidor dice que es el de la izquierda
+    if (hay(0)) { if (hay(1)) dato.izquierda = vista.getUint8(i) / 2; i += 1; }
     if (hay(2)) i += 2; // par acumulado
     if (hay(4)) i += 6; // vueltas de rueda
     if (!hay(5)) return dato;
