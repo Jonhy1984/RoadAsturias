@@ -3,25 +3,32 @@ import { test } from 'node:test';
 import { cercano, vecino } from '../js/mandos/vecino.js';
 
 const caja = (left, top, ancho = 100, alto = 50) => ({ left, top, right: left + ancho, bottom: top + alto });
-// Dos anchas arriba y cuatro abajo, como el menú
-const menu = [caja(0, 0, 220), caja(240, 0, 220), caja(0, 70), caja(120, 70), caja(240, 70), caja(360, 70)];
-const ir = (desde, flecha) => vecino(menu[desde], menu, flecha);
+// Como el menú de verdad: los botones de la cabecera, dos puertas anchas y cuatro estrechas
+const NOMBRES = ['quien', 'nube', 'datos', 'ruta', 'velodromo', 'indoor', 'entrenos', 'conexiones', 'salidas'];
+const menu = [caja(850, 27, 280, 70), caja(1150, 27, 335, 70), caja(1507, 27, 240, 70), caja(52, 121, 896, 446), caja(972, 121, 896, 446),
+  caja(52, 582, 437, 340), caja(512, 582, 437, 340), caja(972, 582, 437, 340), caja(1431, 582, 437, 340)];
+const ir = (desde, flecha) => NOMBRES[vecino(menu[NOMBRES.indexOf(desde)], menu, flecha)] ?? null;
 
-test('las flechas van al de al lado, y en el borde no se mueven', () => {
-  assert.equal(ir(0, 'ArrowRight'), 1);
-  assert.equal(ir(1, 'ArrowLeft'), 0);
-  assert.equal(ir(3, 'ArrowRight'), 4);
-  assert.equal(ir(1, 'ArrowRight'), -1);
-  assert.equal(ir(2, 'ArrowLeft'), -1);
-  assert.equal(ir(0, 'ArrowUp'), -1);
-  assert.equal(ir(5, 'ArrowDown'), -1);
+test('en el menú, a los lados se sigue la fila y en el borde no se mueve', () => {
+  assert.equal(ir('ruta', 'ArrowRight'), 'velodromo');
+  assert.equal(ir('velodromo', 'ArrowRight'), null);
+  assert.equal(ir('velodromo', 'ArrowLeft'), 'ruta');
+  assert.equal(ir('ruta', 'ArrowLeft'), null);
+  for (const fila of [['quien', 'nube', 'datos'], ['indoor', 'entrenos', 'conexiones', 'salidas']]) {
+    fila.forEach((uno, i) => {
+      assert.equal(ir(uno, 'ArrowRight'), fila[i + 1] ?? null);
+      assert.equal(ir(uno, 'ArrowLeft'), fila[i - 1] ?? null);
+    });
+  }
 });
 
-test('arriba y abajo cambian de fila sin irse al otro lado', () => {
-  assert.ok([2, 3].includes(ir(0, 'ArrowDown')));
-  assert.ok([4, 5].includes(ir(1, 'ArrowDown')));
-  assert.equal(ir(5, 'ArrowUp'), 1);
-  assert.equal(ir(2, 'ArrowUp'), 0);
+test('en el menú, arriba y abajo van a lo que queda enfrente, y de lo ancho a lo primero', () => {
+  assert.equal(ir('ruta', 'ArrowDown'), 'indoor');
+  assert.equal(ir('velodromo', 'ArrowDown'), 'conexiones');
+  for (const uno of ['indoor', 'entrenos']) assert.equal(ir(uno, 'ArrowUp'), 'ruta');
+  for (const uno of ['conexiones', 'salidas']) assert.equal(ir(uno, 'ArrowUp'), 'velodromo');
+  assert.equal(ir('ruta', 'ArrowUp'), 'quien');
+  assert.equal(ir('indoor', 'ArrowDown'), null);
 });
 
 test('hacia los lados no salta a otra fila', () => {
@@ -30,7 +37,7 @@ test('hacia los lados no salta a otra fila', () => {
 });
 
 test('si un botón desaparece se busca el más cercano', () => {
-  assert.equal(cercano(caja(350, 75), menu), 5);
+  assert.equal(cercano(caja(1000, 700), menu), 7);
   assert.equal(cercano(caja(0, 0), []), -1);
 });
 

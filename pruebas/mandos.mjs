@@ -113,6 +113,13 @@ const pruebas = [
     await espera(p, 'ir-ruta');
     await foto(p, 'mandos_menu');
     await seLlegaATodo(p, 'menú');
+    // Correlativo: cada flecha, a lo de al lado, y con la contraria se vuelve a donde se estaba
+    for (const [boton, cual] of [['derecha', 'ir-velodromo'], ['derecha', 'ir-velodromo'], ['izquierda', 'ir-ruta'], ['abajo', 'ir-indoor'], ['derecha', 'ir-entrenos'],
+      ['arriba', 'ir-ruta'], ['abajo', 'ir-entrenos'], ['derecha', 'ir-conexiones'], ['derecha', 'ir-salidas'], ['arriba', 'ir-velodromo'], ['abajo', 'ir-salidas'],
+      ['izquierda', 'ir-conexiones'], ['arriba', 'ir-velodromo'], ['izquierda', 'ir-ruta']]) {
+      await dar(p, boton);
+      assert.equal(await marco(p), cual, boton);
+    }
     // Todas las puertas, de ida y de vuelta con B, y al volver se está en la misma
     for (const sitio of ['indoor', 'entrenos', 'conexiones', 'salidas']) {
       await llevar(p, `ir-${sitio}`);
