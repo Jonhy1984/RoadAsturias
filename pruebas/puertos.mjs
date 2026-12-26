@@ -48,31 +48,40 @@ try {
   assert.ok(altos.every((y, i) => !i || Math.abs(y - altos[i - 1]) < 3), 'el perfil da un salto');
   paso('El perfil de la etapa sube y baja sin escalones');
 
-  /** Si se ven el cuadro de arriba y la franja de abajo, y si la franja tapa Pausar o Parar. */
+  /** Qué se ve en la columna de la derecha, y qué cajas se pisan o se salen de la pantalla. */
   const cuadros = () => p.evaluate(() => {
-    const [cuadro, franja, ...botones] = ['ruta', 'etapa', 'pausar', 'parar'].map((id) => document.getElementById(id));
-    const { right, top } = franja.getBoundingClientRect();
-    return [cuadro.checkVisibility(), franja.checkVisibility(), botones.some((b) => { const c = b.getBoundingClientRect(); return c.left < right && c.bottom > top; })];
+    const cajas = ['.numeros', '#entreno', '#cruce', '#fantasma', '#lado-pista', '#pildora', '#aviso', '#minimapa', '#camara-carretera', '#salir-carretera', '#simulado', '#pausar', '#parar']
+      .map((cual) => [cual, document.querySelector(cual)]).filter(([, e]) => e.checkVisibility()).map(([cual, e]) => [cual, e.getBoundingClientRect()]);
+    return {
+      ficha: document.getElementById('ruta').checkVisibility(), perfil: document.getElementById('mapa-perfil').checkVisibility(),
+      fuera: cajas.filter(([, c]) => c.left < 0 || c.top < 0 || c.right > innerWidth || c.bottom > innerHeight).map(([cual]) => cual),
+      pisadas: cajas.flatMap(([una, a], k) => cajas.slice(k + 1).filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(([otra]) => `${una} pisa ${otra}`)),
+    };
   });
+  const EN_SU_SITIO = { ficha: false, perfil: true, fuera: [], pisadas: [] };
   await p.click('#ir-carretera');
   await p.waitForSelector('body.en-ruta');
   await p.click('#empezar');
   await espera('tiempo', '00:0[1-9]');
   await foto('perfil');
   assert.equal(await p.locator('#ruta.subida').count(), 0);
-  assert.deepEqual(await cuadros(), [false, true, false]);
-  assert.match(await p.textContent('#etapa-datos'), /^km 0,\d de 47,5$/);
+  assert.deepEqual(await cuadros(), EN_SU_SITIO);
+  assert.match(await p.textContent('#mapa-datos'), /^km 0,\d de 47,5 · altura \d+ m$/);
   await saltar(4520);
   await p.waitForTimeout(2500);
   await foto('pie');
   await saltar(6000);
-  await p.waitForSelector('#ruta.subida');
+  await p.waitForSelector('#minimapa.subida');
   assert.equal(await p.textContent('#ruta-hacia'), 'Alto de la Madera');
   assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,4$/);
   assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
-  assert.equal(await p.locator('#ruta-rampas path').count(), await p.locator('#ruta-porcentajes span').count());
-  assert.match(await p.textContent('#etapa-datos'), /^km 6,\d de 47,5$/);
-  assert.deepEqual(await cuadros(), [true, true, false]);
+  for (const donde of ['ruta', 'mapa']) assert.equal(await p.locator(`#${donde}-rampas path`).count(), await p.locator(`#${donde}-porcentajes span`).count());
+  assert.match(await p.innerText('#mapa-puerto'), /^La Madera\s+(5,0|4,9) km · \+\d\d\d m$/);
+  for (const [width, height] of [[1345, 675], [1920, 950], [960, 540], [1366, 768]]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(300);
+    assert.deepEqual(await cuadros(), EN_SU_SITIO, `${width} × ${height}`);
+  }
   await p.waitForTimeout(1500);
   await foto('subida');
   if (capturas) {
@@ -88,8 +97,8 @@ try {
   // Alguien a la izquierda, visto desde los ojos
   for (let i = 0; i < 3; i += 1) await p.click('#camara-carretera');
   await espera('camara-carretera', 'en tus ojos');
-  assert.deepEqual(await cuadros(), [true, false, false]);
-  paso('El perfil de la etapa va abajo sin tapar los botones, y desde el manillar sigue arriba');
+  assert.deepEqual(await cuadros(), EN_SU_SITIO);
+  paso('El perfil va dentro del mapa, con las dos cámaras, y nada se pisa ni se sale');
   const lados = await p.evaluate(async () => {
     const { vistaDePrueba } = await import('./js/en-ruta.js');
     const { rodada, ruta } = await import('./js/app.js');
@@ -126,8 +135,9 @@ try {
   paso('El mapa no tapa lo que dicen');
 
   await saltar(11500);
-  await p.waitForSelector('#ruta:not(.subida)');
+  await p.waitForSelector('#minimapa:not(.subida)');
   assert.match(await p.textContent('#ruta-datos'), /^km 11,\d de 47,5$/);
+  assert.equal(await p.isVisible('#mapa-puerto'), false);
   paso('Pasada la cima, vuelve el perfil de la etapa');
 
   await p.click('#salir-carretera');

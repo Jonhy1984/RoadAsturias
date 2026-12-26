@@ -371,6 +371,10 @@ function pintarSalida(piernas) {
     // Sin banda o sin cuestas, su hueco sobra. Los vatios van siempre
     $(`media-${clave}`).parentElement.hidden = valor === null && !['vatios', 'normalizada'].includes(clave);
   }
+  // Y en la pantalla de la carretera (rodar.css)
+  $('lado-media').textContent = datos?.vatios ?? '--';
+  $('lado-normalizada').textContent = datos?.normalizada ?? '--';
+  $('pildora-desnivel').textContent = datos?.desnivel ?? '0';
   $('salida-linea').textContent = [
     datos && `Media ${datos.vatios ?? '--'} W`, datos && `Normalizada ${datos.normalizada ?? '--'} W`, piernas && `Izq/Der ${piernas}`,
   ].filter(Boolean).join(' · ');
@@ -412,7 +416,7 @@ function pintar(ahora) {
     $(`soltar-${clave}`).hidden = suelto;
   }
 
-  $('tiempo').textContent = formatoTiempo(sesion.milisegundos);
+  for (const id of ['tiempo', 'pildora-tiempo']) $(id).textContent = formatoTiempo(sesion.milisegundos);
   $('cortes').textContent = sesion.cortes;
   $('empezar').hidden = sesion.estado !== 'parada';
   $('pausar').hidden = sesion.estado !== 'en marcha';

@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/menu.css">
 <link rel="stylesheet" href="css/cambio.css">
 <link rel="stylesheet" href="css/medias.css">
+<link rel="stylesheet" href="css/rodar.css">
 </head>
 <body data-pantalla="portada">
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
@@ -88,24 +89,28 @@
     <button id="salir-simulado" type="button">Salir<span class="sobra"> del simulador</span></button>
   </p>
 
+  <!-- Rodando por una carretera con sitio, la columna de la izquierda (rodar.css). En lo demás, como si no estuviera -->
+  <div id="lado">
   <div class="caja numeros" data-en="indoor ruta velodromo">
     <div class="numero">
       <div class="titulo">
         <h2>Vatios</h2>
         <span id="ritmo" class="ritmo" title="Cómo de seguidos llegan los datos del rodillo" hidden><i></i><i></i><i></i> <span id="ritmo-texto"></span></span>
       </div>
-      <output id="vatios">--</output>
+      <output id="vatios">--</output><small class="unidad">W</small>
       <p class="origen"><span id="origen-vatios"></span><span id="comparar"></span></p>
     </div>
     <div class="numero">
       <h2>Cadencia</h2>
-      <output id="cadencia">--</output>
+      <output id="cadencia">--</output><small class="unidad">rpm</small>
       <p id="origen-cadencia" class="origen"></p>
     </div>
     <div class="numero">
       <h2>Pulso</h2>
-      <output id="pulso">--</output>
+      <output id="pulso">--</output><small class="unidad">ppm</small>
     </div>
+    <div class="numero de-salida"><output id="lado-media">--</output><small class="unidad">media</small></div>
+    <div class="numero de-salida"><output id="lado-normalizada">--</output><small class="unidad">norm.</small></div>
     <div id="balance" class="numero" hidden>
       <h2>Izq / Der, %</h2>
       <output id="balance-cuanto">--</output>
@@ -204,18 +209,20 @@
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
   </section>
-  <!-- A pantalla completa, el perfil de la etapa abajo: arriba solo queda el puerto que se esté subiendo -->
-  <section id="etapa" class="solo-ruta" aria-label="Perfil de la etapa">
-    <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="etapa-monte"/></svg>
-    <div id="etapa-hecho"></div>
-    <p><b id="etapa-hacia"></b> · <span id="etapa-datos"></span> · altura <span id="etapa-altura"></span> m</p>
-    <p id="etapa-pista" role="status"></p>
-  </section>
   <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
     <p id="fantasma-puerto"></p>
     <p id="fantasma-va"></p>
     <p id="fantasma-cuando"></p>
   </section>
+  <p id="lado-pista" class="solo-ruta" role="status"></p>
+  </div>
+  <div id="pildora" class="solo-ruta" role="group" aria-label="Tu recorrido">
+    <div><b id="pildora-velocidad">0</b><small>km/h</small></div>
+    <div><b id="pildora-cuesta">0,0</b><small>% cuesta</small></div>
+    <div><b id="pildora-distancia">0,0</b><small>km</small></div>
+    <div><b id="pildora-desnivel">0</b><small>m subidos</small></div>
+    <div><b id="pildora-tiempo">00:00</b></div>
+  </div>
   <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
       <img src="imagenes/rodillo.webp" alt="">
@@ -338,7 +345,12 @@
     <button class="completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg></button>
     <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
     <button id="salir-carretera" type="button"><span class="sobra">Volver a los </span>datos</button>
-    <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas><p></p><p></p></div>
+    <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas>
+      <div id="mapa-perfil" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="mapa-monte"/><g id="mapa-rampas"/></svg><div id="mapa-porcentajes"></div><div id="mapa-hecho"></div></div>
+      <p></p><p></p>
+      <p id="mapa-puerto"><span id="mapa-hacia"></span> <span id="mapa-queda"></span></p>
+      <p id="mapa-datos"></p>
+    </div>
   </div>
   <!-- En el móvil, a los lados: en la tira de datos no hay sitio para el dedo -->
   <div id="marchas-lado" role="group" aria-label="Cambiar de marcha" hidden>

@@ -376,8 +376,6 @@ export class VistaCarretera {
     return CAMARAS[cual];
   }
 
-  get desdeElManillar() { return this.camara === OJOS; }
-
   get #desdeDentro() { return this.camara === OJOS && !this.parada?.cuanto; }
 
   saltar() {
