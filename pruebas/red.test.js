@@ -96,6 +96,27 @@ test('los paneles de la carretera llevan las mismas flechas que el cuadro (si fa
   }
 });
 
+test('en cada rotonda están señaladas todas las salidas que se pueden elegir, en su boca y en el panel de antes', () => {
+  const separa = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  for (const archivo of new Set(red.caminos.flatMap((c) => c.fichas.map(([a]) => a)))) {
+    const { ficha, rotondas } = traer(archivo);
+    for (const [i, rotonda] of rotondas.entries()) {
+      const flechas = ficha.flechas.filter((f) => f[1] === i);
+      if (!flechas.length) continue; // arriba de un puerto solo se puede volver
+      for (const o of red.opciones(rotonda.nombre)) {
+        const [rotulo, angulo] = [o.camino.rotulos, o.camino.angulos].map((x) => x[o.vuelve ? 1 : 0]);
+        if (!rotulo) continue;
+        assert.ok(flechas.some(([nombre, , a]) => nombre === rotulo || separa(a, angulo) < 0.25), `${archivo}, ${rotonda.nombre}: falta ${rotulo}`);
+      }
+      for (const [x, z, , destinos] of ficha.paneles) {
+        if (Math.hypot(x - rotonda.x, z - rotonda.z) > 130) continue;
+        // En el panel va todo menos la carretera por la que se llega
+        assert.ok(destinos.length >= flechas.length - 1, `${archivo}, panel de ${rotonda.nombre}: ${destinos.map(([d]) => d)}`);
+      }
+    }
+  }
+});
+
 test('en grande va lo más cercano, y lo que pone la flecha de la carretera no se pierde', () => {
   const nombres = (sitio) => red.opciones(sitio).map((o) => o.nombre).sort();
   assert.deepEqual(nombres('La Pola'), ['El Berrón', 'La Camperona', 'La Campa', 'Nava'].sort());
