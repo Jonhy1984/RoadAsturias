@@ -4,8 +4,9 @@ import { Mando } from './mando.js';
 
 const LIMITE_CONEXION = 20000;
 const INTENTOS_PRIMERA_VEZ = 3;
-/** Si está conectado pero mudo este tiempo, se rehace la conexión una vez. */
-const MUDO = 15000;
+/** Si está conectado pero mudo este tiempo, se corta y se conecta otra vez. Si sigue mudo, se espera el doble, y así hasta el tope. */
+const [MUDO, MUDO_TOPE] = [15000, 30000];
+const RESPIRO = 1000; // entre cortar y volver a conectar
 /** Pedaleando este tiempo sin que llegue cadencia, se pide también la fuente de reserva. */
 const SIN_CADENCIA = 5000;
 
@@ -24,7 +25,7 @@ export class AparatoBluetooth extends Aparato {
   #turno = 0; // cambia al desconectar o elegir otro aparato, y así lo antiguo se descarta
   #enlazando = false;
   #prueba = null; // el intento de conexión en curso
-  #rehechoPorMudo = false;
+  #aguante = MUDO; // lo que se le deja estar mudo
   #servidor = null;
   #conReserva = false;
   #cola = Promise.resolve();
@@ -92,6 +93,7 @@ export class AparatoBluetooth extends Aparato {
     dispositivo.addEventListener('gattserverdisconnected', this.#alCaer);
     this.reiniciarLectura();
     this.#conReserva = false;
+    this.#aguante = MUDO;
     this.ponerEstado('conectando');
     await this.#enlazar(INTENTOS_PRIMERA_VEZ);
   }
@@ -114,11 +116,23 @@ export class AparatoBluetooth extends Aparato {
   vigilar(ahora = performance.now()) {
     if (this.estado !== 'conectado') return;
     this.#pedirReservaSiHaceFalta(ahora);
-    if (ahora - this.ultimoDato < MUDO) { this.#rehechoPorMudo = false; return; }
-    if (this.#rehechoPorMudo) return;
-    this.#rehechoPorMudo = true;
-    this.registrar('conectado pero mudo: rehago la conexión');
-    this.#reconectar();
+    if (this.cuenta.paquetes && ahora - this.ultimoDato < MUDO) this.#aguante = MUDO;
+    if (ahora - this.ultimoDato < this.#aguante) return;
+    this.#aguante = Math.min(this.#aguante * 2, MUDO_TOPE);
+    this.registrar('conectado pero mudo: corto y conecto otra vez');
+    this.#rehacer();
+  }
+
+  /** Como desconectar y conectar a mano. Sin cortar antes, Chrome da por buena la conexión que tenía y el aparato sigue mudo. */
+  async #rehacer() {
+    const turno = ++this.#turno;
+    if (this.#prueba) this.#prueba.vigente = false;
+    this.#enlazando = true; // que el corte no cuente como una caída
+    this.#olvidarMando();
+    this.ponerEstado('reconectando');
+    this.#dispositivo.gatt.disconnect();
+    await esperar(RESPIRO);
+    if (turno === this.#turno) this.#reconectar();
   }
 
   #pedirReservaSiHaceFalta(ahora) {

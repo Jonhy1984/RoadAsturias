@@ -104,8 +104,9 @@ export class Aparato {
   pedirVatios() {}
   async soltarMando() {}
 
+  /** Conectado no basta: hasta que no llega un dato por esta conexión, lo que hay es de la anterior. */
   recibiendo(ahora = performance.now()) {
-    return this.estado === 'conectado' && ahora - this.ultimoDato <= SILENCIO_MAXIMO;
+    return this.estado === 'conectado' && this.cuenta.paquetes > 0 && ahora - this.ultimoDato <= SILENCIO_MAXIMO;
   }
 
   /**
