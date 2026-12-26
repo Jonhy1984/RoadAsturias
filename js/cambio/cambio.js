@@ -1,6 +1,6 @@
 // El cambio en la pantalla: elegir normal o virtual en Conexiones, ajustar las marchas y cambiarlas rodando.
-// Se cambia con las flechas de arriba (más dura) y abajo del teclado, que es lo que manda un mando con BikeControl,
-// con + y −, o con los botones. Las flechas de los lados son para las rotondas (js/ruta/cruce.js).
+// Rodando se cambia con las flechas de arriba (más dura) y abajo del teclado, con + y −, o con los botones.
+// Las flechas de los lados son para las rotondas (js/ruta/cruce.js) y los Zwift Play van en js/mandos.
 import { cambioDe, guardarCambio } from './ajuste.js';
 import { Caja } from './caja.js';
 import { COG, leerDientes, marchasDe } from './marchas.js';

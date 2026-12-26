@@ -250,3 +250,17 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #nube-nota { font-weight: 700; }
 #nube-nota:empty { display: none; }
 #nube-opciones { flex-wrap: wrap; justify-content: flex-start; }
+
+/* ---------- El marco de los mandos ---------- */
+/* Se tiene que ver desde la bici: amarillo gordo entre dos rayas oscuras */
+[data-mando] {
+  position: relative; z-index: 3; scroll-margin: 24px;
+  outline: 10px solid var(--amarillo) !important; outline-offset: 3px !important;
+  box-shadow: 0 0 0 3px var(--tinta), 0 0 0 16px var(--tinta) !important;
+}
+label[data-mando] { border-radius: 14px; }
+/* Dentro de una lista o de una barra, con las flechas cambiándole el valor */
+[data-mando=ajustando] { outline-color: var(--verde) !important; }
+/* La tarjeta de cada persona recorta lo que se sale: el marco va por fuera */
+.persona-posible[data-mando] { outline: none !important; box-shadow: none !important; }
+#personas-posibles li:has(.persona-posible[data-mando]) { outline: 10px solid var(--amarillo); outline-offset: 3px; box-shadow: 0 0 0 16px var(--tinta); }
