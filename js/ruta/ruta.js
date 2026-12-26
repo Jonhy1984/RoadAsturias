@@ -3,6 +3,7 @@ import { Seguir } from '../cuestas/seguir.js';
 import { LIMITE } from '../cuestas/dureza.js';
 import { cargarCarretera } from '../mundo/carretera.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { enElMapa } from '../mundo/posicion.js';
 import { puertoEn } from '../mundo/puertos.js';
 import { Red, SALIDAS } from '../mundo/red.js';
 import { RUTAS } from '../mundo/rutas.js';
@@ -180,7 +181,11 @@ export class Ruta {
   pendienteEn(metros) { return this.elegida && this.#rodando ? this.punto(metros).pendiente : 0; }
 
   /** Lo que se apunta en la salida. Sin ruta en marcha, nada. */
-  apunte(metros) { return this.#rodando ? { ruta: this.elegida.nombre, altura: this.punto(metros).y, subidas: this.fantasma.subidas } : {}; }
+  apunte(metros) {
+    if (!this.#rodando) return {};
+    const p = this.punto(metros);
+    return { ruta: this.elegida.nombre, altura: p.y, ...enElMapa(this.#via(this.sitio(metros)).ficha, p), subidas: this.fantasma.subidas };
+  }
 
   // ---------- Durante ----------
 

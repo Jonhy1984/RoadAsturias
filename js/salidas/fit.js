@@ -9,6 +9,7 @@ const ENUM = [0x00, 1, 0xff];
 const U8 = [0x02, 1, 0xff];
 const U16 = [0x84, 2, 0xffff];
 const U32 = [0x86, 4, 0xffffffff];
+const S32 = [0x85, 4, 0x7fffffff];
 const U32Z = [0x8c, 4, 0];
 const TEXTO = [0x07, 13, 0]; // «RoadAsturias» y el cero del final
 
@@ -19,6 +20,7 @@ const MENSAJES = {
   suceso: [21, { hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM] }],
   punto: [20, { hora: [253, U32], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   puntoConAltura: [20, { hora: [253, U32], altura: [2, U16], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
+  puntoConMapa: [20, { hora: [253, U32], lat: [0, S32], lon: [1, S32], altura: [2, U16], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   vuelta: [19, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], transcurrido: [7, U32], rodado: [8, U32],
     metros: [9, U32], velocidad: [13, U16], maxVelocidad: [14, U16], pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
@@ -76,7 +78,7 @@ class Escritor {
       const valor = valores[nombre];
       if (tipo === TEXTO) for (let i = 0; i < largo; i += 1) this.#bytes.push(valor.charCodeAt(i) || 0);
       // Lo que se pase del tope se queda en el tope, para que no se lea como «sin dato»
-      else this.#numero(valor === null ? vacio : tipo === U32Z ? valor : Math.min(Math.max(0, valor), vacio - 1), largo);
+      else this.#numero(valor === null ? vacio : tipo === U32Z || tipo === S32 ? valor : Math.min(Math.max(0, valor), vacio - 1), largo);
     }
   }
 
@@ -103,6 +105,8 @@ function serieDe(id) {
 const aCentimetros = (metros) => (metros === null ? null : Math.round(metros * 100));
 // La altura va en quintos de metro, contados desde 500 metros bajo el mar
 const aQuintos = (altura) => (altura === null ? null : Math.round((altura + 500) * 5));
+// La posición va en semicírculos: media vuelta al mundo son 2^31
+const aSemicirculos = (grados) => (grados === null ? null : Math.round((grados / 180) * 2 ** 31));
 const aMilimetros = (velocidad) => (velocidad === null ? null : Math.round(velocidad * 1000));
 
 /** @param desfase minutos de la hora local respecto a la universal, el día de la salida */
@@ -122,6 +126,8 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
     vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios,
   };
 
+  // Las salidas de antes de la 0.44 y las que no van por una carretera no llevan mapa
+  const clase = fila.some((p) => p.lat !== null) ? 'puntoConMapa' : desnivel === null ? 'punto' : 'puntoConAltura';
   const fit = new Escritor();
   const nombre = 'RoadAsturias';
   fit.poner('archivo', { tipo: 4, fabricante: DESARROLLO, producto: 0, serie: serieDe(ficha.id), creado: inicio, nombre });
@@ -133,7 +139,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
       if (anterior) fit.poner('suceso', { hora: cero + anterior.segundo + 1, suceso: CRONO, tipo: PARADO });
       fit.poner('suceso', { hora, suceso: CRONO, tipo: EN_MARCHA });
     }
-    fit.poner(desnivel === null ? 'punto' : 'puntoConAltura', { hora, altura: aQuintos(punto.altura), vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso, metros: aCentimetros(punto.metros), velocidad: aMilimetros(punto.velocidad) });
+    fit.poner(clase, { hora, lat: aSemicirculos(punto.lat), lon: aSemicirculos(punto.lon), altura: aQuintos(punto.altura), vatios: punto.vatios, cadencia: punto.cadencia, pulso: punto.pulso, metros: aCentimetros(punto.metros), velocidad: aMilimetros(punto.velocidad) });
   });
   fit.poner('suceso', { hora: fin, suceso: CRONO, tipo: PARADO });
   fit.poner('vuelta', { ...cuentas, suceso: 9, motivo: 7 });

@@ -184,6 +184,19 @@ test('Con metros, el FIT lleva distancia y velocidad, y pasa a ser una salida vi
   assert.deepEqual([vuelta[39], vuelta[9], vuelta[13], vuelta[14]], [58, 1311, 2850, 6000]);
 });
 
+test('Rodando por una carretera, el FIT lleva por dónde se fue, y sin ella no', () => {
+  const conMapa = [
+    { ...conMetros[0], puntos: conMetros[0].puntos.map((p, i) => [...p, 12, 43.5372 + i / 1e5, -5.6386]) },
+    { ...conMetros[1], puntos: conMetros[1].puntos.map((p) => [...p, 12]) },
+  ];
+  const puntos = leerFit(crearFit({ ficha, trozos: conMapa }, 60)).filter((m) => m.numero === 20).map((m) => m.campos);
+  const grados = (n) => ((n | 0) * 180) / 2 ** 31;
+  assert.ok(Math.abs(grados(puntos[1][0]) - 43.53721) < 1e-6);
+  assert.ok(Math.abs(grados(puntos[1][1]) + 5.6386) < 1e-6);
+  assert.deepEqual([puntos[4][0], puntos[4][1]], [0x7fffffff, 0x7fffffff]); // sin dato
+  assert.ok(leerFit(crearFit({ ficha, trozos: conMetros }, 60)).filter((m) => m.numero === 20).every((m) => !(0 in m.campos)));
+});
+
 // ---------- Copia ----------
 
 const entreno = { version: 1, nombre: 'Uno', carpeta: 'otros', unidad: 'ftp', bloques: [{ tipo: 'constante', segundos: 600, valor: 70 }], id: 'e1' };

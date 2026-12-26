@@ -77,7 +77,7 @@ try {
   assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
   for (const donde of ['ruta', 'mapa']) assert.equal(await p.locator(`#${donde}-rampas path`).count(), await p.locator(`#${donde}-porcentajes span`).count());
   assert.match(await p.innerText('#mapa-puerto'), /^La Madera\s+(5,0|4,9) km · \+\d\d\d m$/);
-  for (const [width, height] of [[1345, 675], [1920, 950], [960, 540], [1366, 768]]) {
+  for (const [width, height] of [[1345, 675], [1920, 950], [960, 540], [ANCHO, ALTO]]) {
     await p.setViewportSize({ width, height });
     await p.waitForTimeout(300);
     assert.deepEqual(await cuadros(), EN_SU_SITIO, `${width} × ${height}`);

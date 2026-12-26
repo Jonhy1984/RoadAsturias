@@ -247,7 +247,7 @@ const pruebas = [
       await texto(p, 'distancia', '0,0[1-9]', 40000);
       const fuera = await p.evaluate(() => [...document.querySelectorAll('.numero')].filter((e) => e.offsetParent).some((e, i, l) => {
         const [a, b] = [e.getBoundingClientRect(), l[i + 1]?.getBoundingClientRect()];
-        return a.left < 0 || a.right > innerWidth || (b && a.right > b.left + 1);
+        return a.left < 0 || a.right > innerWidth || (b && a.right > b.left + 1 && a.left < b.right && a.bottom > b.top + 1 && a.top < b.bottom);
       }));
       await foto(p, `carretera_${nombre}`);
       assert.equal(fuera, false, `en ${nombre} se pisan los números`);
@@ -264,7 +264,7 @@ const pruebas = [
       }
       await p.close();
     }
-    paso('La marcha cabe en la tira de datos, y en el móvil se cambia con el dedo, a los lados, sin pisar nada');
+    paso('La marcha cabe con los demás datos, y en el móvil se cambia con el dedo, a los lados, sin pisar nada');
   },
   async () => {
     for (const [nombre, viewport] of [['movil', { width: 412, height: 892 }], ['tumbado', { width: 843, height: 412 }]]) {
