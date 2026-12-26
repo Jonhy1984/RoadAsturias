@@ -33,3 +33,7 @@ body:not(.velodromo) .numeros #balance output { font-size: min(7vw, 100cqh - 112
 @media (max-width: 760px), (max-height: 500px) {
   .velodromo #salida-linea:not(:empty) { font-size: .82rem; }
 }
+@media (max-height: 600px) {
+  .velodromo .numeros:has(#salida-linea:not(:empty)) { padding-bottom: .95rem; }
+  .velodromo #salida-linea:not(:empty) { bottom: 2px; font-size: .75rem; }
+}
