@@ -305,6 +305,37 @@ const pruebas = [
     paso('Con los aparatos conectados se pide que la pantalla no se apague, y otra vez si el móvil la suelta');
     await p.close();
   },
+  async () => {
+    const p = await abrir();
+    await conectar(p);
+    await ponerVirtual(p);
+    await p.click('#cambio-guardar');
+    await irA(p, 'indoor');
+    await p.click('#empezar');
+    await texto(p, 'marcha-cual', '^12$');
+    // Los Zwift Play con BikeControl: el derecho manda K y el izquierdo I, en mayúscula o no según el teclado
+    for (const [tecla, marcha] of [['K', 13], ['k', 14], ['I', 13], ['i', 12]]) {
+      await p.keyboard.press(tecla);
+      await texto(p, 'marcha-cual', `^${marcha}$`);
+    }
+    await p.keyboard.down('k');
+    for (let i = 0; i < 5; i += 1) await p.keyboard.down('k');
+    await p.keyboard.up('k');
+    await texto(p, 'marcha-cual', '^13$');
+    await p.keyboard.press('Control+k');
+    await p.keyboard.press('h');
+    // Escribiendo son letras, no marchas
+    await p.evaluate(() => { const campo = document.createElement('input'); campo.id = 'campo-prueba'; document.body.append(campo); campo.focus(); });
+    await p.keyboard.type('KIKIkk');
+    assert.equal(await p.inputValue('#campo-prueba'), 'KIKIkk');
+    await p.evaluate(() => document.getElementById('campo-prueba').remove());
+    await texto(p, 'marcha-cual', '^13$');
+    await p.keyboard.press('ArrowUp');
+    await texto(p, 'marcha-cual', '^14$');
+    await parar(p);
+    paso('La K y la I de los Zwift Play cambian de marcha, una por pulsación, y escribiendo no');
+    await p.close();
+  },
 ];
 
 try {
