@@ -330,6 +330,8 @@ const pruebas = [
     assert.equal(await p.inputValue('#campo-prueba'), 'KIKIkk');
     await p.evaluate(() => document.getElementById('campo-prueba').remove());
     await texto(p, 'marcha-cual', '^13$');
+    // Antes de dar pedales, las flechas son de los menús
+    await texto(p, 'tiempo', '00:0[1-9]');
     await p.keyboard.press('ArrowUp');
     await texto(p, 'marcha-cual', '^14$');
     await parar(p);

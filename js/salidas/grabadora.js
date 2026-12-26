@@ -1,5 +1,6 @@
 // Va guardando la salida mientras se rueda. Mira el cronómetro y apunta un punto por segundo.
 import * as almacenDeChrome from './almacen.js';
+import { Medias } from './medias.js';
 import { PUNTOS_POR_TROZO, fichaNueva, resumir } from './modelo.js';
 
 /** Lo que se perdería, como mucho, si se cuelga el PC. */
@@ -16,6 +17,7 @@ function cogerCerrojo(nombre) {
 }
 
 class Grabacion {
+  medias = new Medias();
   #trozos = [];
   #sinGuardar = new Set();
   #tramo = -1;
@@ -47,7 +49,9 @@ class Grabacion {
       trozo = { n: this.#trozos.length, tramo: this.#tramo, fuente, puntos: [] };
       this.#trozos.push(trozo);
     }
-    trozo.puntos.push([segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad), ...(altura === undefined ? [] : [centesimas(altura)])]);
+    const punto = [segundo, redondo(vatios), redondo(cadencia), redondo(pulso), centesimas(metros), centesimas(velocidad), ...(altura === undefined ? [] : [centesimas(altura)])];
+    trozo.puntos.push(punto);
+    this.medias.apuntar(punto);
     this.#sinGuardar.add(trozo);
   }
 
@@ -136,6 +140,9 @@ export class Grabadora {
       actual.guardar();
     }
   }
+
+  /** Cómo va la salida que se está haciendo, o null si no hay ninguna. */
+  get medias() { return this.#actual?.medias ?? null; }
 
   /** Para cuando se cierra o se esconde la página. */
   guardarYa() { this.#actual?.guardar(); }

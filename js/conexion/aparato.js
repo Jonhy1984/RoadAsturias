@@ -1,5 +1,6 @@
 // Lo común a cualquier aparato, sea real o simulado: su estado y su último dato.
 
+import { Balance } from './balance.js';
 import { Ritmo } from './ritmo.js';
 
 /** Más de este tiempo sin recibir nada cuenta como corte. */
@@ -40,6 +41,7 @@ export class Aparato {
   reiniciarLectura() {
     this.lecturas = new Map();
     this.lectores = new Map(this.ficha.fuentes.map((f) => [f.id, f.crearLector()]));
+    this.balance = new Balance();
     this.ftmsDaCadencia = false;
     this.sinCadenciaDesde = null; // desde cuándo hay vatios sin cadencia
   }
@@ -78,6 +80,7 @@ export class Aparato {
       else this.sinCadenciaDesde = null;
     }
     this.lecturas.set(idFuente, { ...dato, hora: ahora });
+    this.balance.anotar(ahora, dato);
     if (this.cuenta.paquetes) this.cuenta.mayorHueco = Math.max(this.cuenta.mayorHueco, ahora - this.ultimoDato);
     this.cuenta.paquetes += 1;
     this.ritmo.anotar(ahora);

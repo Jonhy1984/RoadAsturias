@@ -353,11 +353,37 @@ function textoOrigen(clave) {
   return clave === 'pedales' ? 'de los pedales' : 'del rodillo';
 }
 
+/** Cómo va la salida hasta ahora. @param piernas el reparto, o false si no se mide */
+function pintarSalida(piernas) {
+  const { medias } = grabadora;
+  $('salida-ahora').hidden = !medias;
+  const datos = medias && {
+    vatios: medias.vatios, normalizada: medias.normalizada, pulso: medias.pulso, cadencia: medias.cadencia,
+    velocidad: sesion.milisegundos > 0 ? ((rodada.metros / sesion.milisegundos) * 3600).toFixed(1).replace('.', ',') : null,
+    desnivel: medias.desnivel,
+  };
+  for (const [clave, valor] of Object.entries(datos ?? {})) {
+    $(`media-${clave}`).textContent = valor ?? '--';
+    // Sin banda o sin cuestas, su hueco sobra. Los vatios van siempre
+    $(`media-${clave}`).parentElement.hidden = valor === null && !['vatios', 'normalizada'].includes(clave);
+  }
+  $('salida-linea').textContent = [
+    datos && `Media ${datos.vatios ?? '--'} W`, datos && `Normalizada ${datos.normalizada ?? '--'} W`, piernas && `Izq/Der ${piernas}`,
+  ].filter(Boolean).join(' · ');
+}
+
 function pintar(ahora) {
   const { rodillo, pulso } = aparatos;
   const deCadencia = mandaEnCadencia(ahora);
   pintarDato('vatios', aparatos[manda].valor('vatios', ahora));
   pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
+  // Solo con un medidor que mire las dos piernas
+  const { balance } = aparatos[manda];
+  $('balance').hidden = !balance.loMide;
+  const reparto = aparatos[manda].recibiendo(ahora) && balance.piernas(ahora);
+  const piernas = reparto ? `${reparto.izquierda}/${reparto.derecha}` : '--';
+  $('balance-cuanto').textContent = piernas;
+  pintarSalida(balance.loMide && piernas);
   $('origen-vatios').textContent = textoOrigen(manda);
   $('origen-cadencia').textContent = textoOrigen(deCadencia);
   const otros = manda === 'pedales' ? rodillo.valor('vatios', ahora) : undefined;

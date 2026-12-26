@@ -29,11 +29,12 @@ const temblor = () => (piernas.pedaleando ? 8 * Math.random() - 4 : 0);
 // Una pedalada por paquete, a unas 88 por minuto
 function paquetePedales() {
   if (piernas.pedaleando) { piernas.vueltas += 1; piernas.hora += 698; }
-  const vista = new DataView(new ArrayBuffer(8));
-  vista.setUint16(0, 0b100000, true); // con datos de biela
+  const vista = new DataView(new ArrayBuffer(9));
+  vista.setUint16(0, 0b100011, true); // con el reparto entre las piernas y con datos de biela, como los Assioma DUO
   vista.setInt16(2, Math.round(piernas.vatios + temblor()), true);
-  vista.setUint16(4, piernas.vueltas & 0xffff, true);
-  vista.setUint16(6, piernas.hora & 0xffff, true);
+  vista.setUint8(4, piernas.pedaleando ? Math.round(2 * (52 + temblor() / 2)) : 100);
+  vista.setUint16(5, piernas.vueltas & 0xffff, true);
+  vista.setUint16(7, piernas.hora & 0xffff, true);
   return ['Potencia', vista];
 }
 

@@ -1,7 +1,7 @@
 // Pinta el minimapa: lo de delante, arriba. Se acerca solo al llegar a una rotonda.
 import { girar, giroDelSalto, seSalta } from '../mundo/salto.js';
 import { aCuanto } from '../ruta/cruce.js';
-import { CERCA, Guia, situar, trazar } from '../ruta/minimapa.js';
+import { CERCA, Guia, desdeDonde, situar, trazar } from '../ruta/minimapa.js';
 
 const [TINTA, PAPEL, AMARILLO, PRAU, HECHO] = ['#17324d', '#fffdf6', '#ffd23f', '#a9d18a', '#c3ccd2'];
 const CADA = 30; // milisegundos entre dibujo y dibujo
@@ -43,7 +43,9 @@ export class Minimapa {
     const [w, h] = [Math.round(ancho * nitidez), Math.round(alto * nitidez)];
     if (this.#lienzo.width !== w || this.#lienzo.height !== h) Object.assign(this.#lienzo, { width: w, height: h });
     this.#lapiz.setTransform(nitidez, 0, 0, nitidez, 0, 0);
-    this.#dibujar(mirado, m, dt, ancho, alto);
+    const desde = desdeDonde(mirado, m);
+    this.#dibujar(mirado, desde, dt, ancho, alto);
+    if (desde > m) this.#corte(ancho / 2, alto * 0.68);
   }
 
   #letrero({ recorrido, viene, falta, elige }, m) {
@@ -124,6 +126,13 @@ export class Minimapa {
     this.#ciclista(ancho / 2, alto * ABAJO, derecho(p.rumbo - this.#rumbo));
   }
 
+  /** La carretera partida, como en los planos: hasta la rotonda falta más de lo que se ve. */
+  #corte(x, y) {
+    const raya = (dy) => [[x - 13, y + dy + 4], [x + 13, y + dy - 4]];
+    this.#linea(raya(0), TINTA, 11);
+    this.#linea(raya(0), PRAU, 6);
+  }
+
   /** Por dónde se rodeará la isleta si no se cambia de salida. */
   #porElAro({ salidas, sigue, centro }, medio, radio, ver) {
     if (!salidas[sigue]) return;
@@ -156,7 +165,7 @@ export class Minimapa {
   /** Adónde lleva cada salida, al lado de su carretera y sin pisarse. */
   #nombres({ medio, radio, salidas }, ancho, alto) {
     const lapiz = this.#lapiz;
-    const letra = ancho < 220 ? 12 : 16;
+    const letra = ancho < 220 ? 12 : ancho < 280 ? 13 : 16; // más grande, los nombres tapan la rotonda
     lapiz.font = `700 ${letra}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
     Object.assign(lapiz, { textAlign: 'center', textBaseline: 'middle' });
     const medioAlto = letra * 0.72;
