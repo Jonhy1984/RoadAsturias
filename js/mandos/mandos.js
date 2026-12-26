@@ -8,6 +8,7 @@ import { cercano, vecino } from './vecino.js';
 const $ = (id) => document.getElementById(id);
 const RODANDO = ['indoor', 'ruta', 'velodromo'];
 const OLVIDO = 8000; // milisegundos que dura el marco rodando si no se toca nada
+const AL_REVES = { ArrowUp: 'ArrowDown', ArrowDown: 'ArrowUp', ArrowLeft: 'ArrowRight', ArrowRight: 'ArrowLeft' };
 const PALAS = { k: 'mas', i: 'menos' };
 const SE_ELIGE = 'button, a[href], input:not([type=hidden], [type=file]), select, textarea, summary';
 /** Por dónde se empieza en cada sitio, en este orden. Si no hay nada de esto, por el primer botón. */
@@ -32,6 +33,7 @@ let porTabulador = false; // se está yendo de botón en botón con el tabulador
 let escribiendo = null; // el campo en el que se ha entrado con A
 let ajustando = null; // la lista o la barra en la que se ha entrado con A: las flechas le cambian el valor
 let tocado = 0;
+let vuelta = null; // de dónde se viene, { control, flecha }: con la flecha contraria se vuelve ahí
 const recuerdo = new Map(); // el último de cada pantalla, para volver a él
 
 /** El creador de entrenos y las salidas son páginas metidas dentro de esta. */
@@ -73,6 +75,7 @@ function dejarDeAjustar() {
 
 function quitar() {
   dejarDeAjustar();
+  vuelta = null;
   if (marcado) delete letrero(marcado).dataset.mando;
   marcado = null;
   escribiendo = null;
@@ -145,8 +148,11 @@ function mover(flecha) {
     return;
   }
   const lista = controles(alcance()).filter((e) => e !== marcado);
-  const cual = vecino(cajaDe(marcado), lista.map(cajaDe), flecha);
-  if (cual >= 0) marcar(lista[cual]);
+  const nuevo = vuelta?.flecha === flecha && lista.includes(vuelta.control) ? vuelta.control : lista[vecino(cajaDe(marcado), lista.map(cajaDe), flecha)];
+  if (!nuevo) return;
+  const antes = marcado;
+  marcar(nuevo);
+  vuelta = { control: antes, flecha: AL_REVES[flecha] };
 }
 
 function aceptar() {
