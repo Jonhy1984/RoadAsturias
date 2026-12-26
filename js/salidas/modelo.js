@@ -66,7 +66,7 @@ function media(valores) {
   return valores.length ? Math.round(valores.reduce((a, b) => a + b, 0) / valores.length) : null;
 }
 const UMBRAL = 2; // metros que hay que subir seguidos para que cuenten, y no sumar ondulaciones
-const ATAJO = 10; // metros de altura de un segundo a otro que no se pueden pedalear: es un túnel atajo, que lleva a otro sitio
+const ATAJO = 30; // metros de altura de un punto al siguiente que no se pueden pedalear: es un túnel atajo, que lleva a otro sitio
 
 /** Metros subidos en total, o null si no hay alturas. */
 export function desnivel(alturas) {

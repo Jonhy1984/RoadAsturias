@@ -68,8 +68,10 @@ test('en una carretera no se anda hasta darle a Empezar', () => {
 test('el desnivel suma lo subido y no las ondulaciones', () => {
   assert.equal(desnivel([]), null);
   assert.equal(desnivel([10, 10.5, 10, 10.5, 10]), 0);
-  assert.equal(desnivel([0, 50, 100, 99, 100, 40, 90]), 150);
-  assert.equal(desnivel([100, 50, 0]), 0);
+  // De una altura a otra, metro a metro: de golpe solo se cambia en los túneles atajo
+  const pasando = (...alturas) => alturas.flatMap((y, i) => (i ? Array.from({ length: Math.abs(y - alturas[i - 1]) }, (_, k) => alturas[i - 1] + Math.sign(y - alturas[i - 1]) * (k + 1)) : [y]));
+  assert.equal(desnivel(pasando(0, 50, 100, 99, 100, 40, 90)), 150);
+  assert.equal(desnivel(pasando(100, 50, 0)), 0);
 });
 
 test('la altura y la ruta se guardan, pasan por la copia y van en el FIT', () => {
