@@ -61,6 +61,20 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 }
 .en-ruta #cruce h2 { font-size: 1.15rem; white-space: normal; }
 .en-ruta #cruce-opciones { grid-template-columns: 1fr; gap: 6px; }
+/* Con sitio, un renglón por salida, para que se vea la carretera */
+@media (min-width: 761px) and (min-height: 501px) {
+  .en-ruta #cruce { width: fit-content; min-width: 270px; padding: 6px 8px 8px; }
+  .en-ruta #cruce-opciones { gap: 3px; }
+  .en-ruta #cruce-opciones:not(:empty) { margin-top: 4px; }
+  .en-ruta #cruce button { grid-template-columns: 18px 1fr auto; column-gap: 9px; min-height: 34px; padding: 0 9px; border-width: 2px; border-radius: 10px; }
+  .en-ruta #cruce i { grid-row: 1; width: 18px; height: 18px; }
+  .en-ruta #cruce strong { font-size: 1.05rem; white-space: nowrap; }
+  .en-ruta #cruce small { display: none; }
+  .en-ruta #cruce small:last-child { grid-column: 3; display: block; font-size: .9rem; white-space: nowrap; }
+  .en-ruta #cruce small span { display: none; }
+  /* La ficha de arriba crece cuando avisa de algo */
+  .en-ruta:not(.perfil-abajo) main:has(#ruta-pista:not(:empty)) #cruce { margin-top: 138px; }
+}
 /* El minimapa, debajo de los botones de la esquina */
 .en-ruta .solo-ruta.esquina { display: grid; grid-template-columns: repeat(4, auto); }
 #sonido[aria-pressed=true] .tacha { display: none; }

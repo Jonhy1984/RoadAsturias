@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { desnivel } from '../js/salidas/modelo.js';
 import { Medias, mediasDe } from '../js/salidas/medias.js';
 
 const punto = (segundo, vatios, resto = {}) => [segundo, vatios, resto.cadencia ?? 90, resto.pulso ?? 140, 0, 30, resto.altura ?? null];
@@ -41,4 +42,11 @@ test('sin banda ni carretera, ni pulso ni desnivel', () => {
 test('las de una salida ya guardada, con todos sus trozos', () => {
   const trozo = (desde, vatios) => ({ puntos: Array.from({ length: 60 }, (_, i) => punto(desde + i, vatios)) });
   assert.equal(mediasDe([trozo(0, 150), trozo(60, 250)]).vatios, 200);
+});
+
+test('el desnivel no cuenta el salto de los túneles atajo', () => {
+  const cuesta = (desde, cuanto) => Array.from({ length: 101 }, (_, i) => desde + (cuanto * i) / 100);
+  assert.equal(desnivel([...cuesta(10, 30), ...cuesta(97, 20)]), 50); // de 40 a 97 se pasa por el túnel
+  assert.equal(desnivel([...cuesta(100, -30), ...cuesta(13, 0)]), 0);
+  assert.equal(desnivel(cuesta(0, 100)), 100);
 });

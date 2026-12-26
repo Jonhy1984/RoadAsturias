@@ -44,8 +44,7 @@ export class Minimapa {
     if (this.#lienzo.width !== w || this.#lienzo.height !== h) Object.assign(this.#lienzo, { width: w, height: h });
     this.#lapiz.setTransform(nitidez, 0, 0, nitidez, 0, 0);
     const desde = desdeDonde(mirado, m);
-    this.#dibujar(mirado, desde, dt, ancho, alto);
-    if (desde > m) this.#corte(ancho / 2, alto * 0.68);
+    this.#dibujar(mirado, desde, dt, ancho, alto, desde > m);
   }
 
   #letrero({ recorrido, viene, falta, elige }, m) {
@@ -56,7 +55,8 @@ export class Minimapa {
     escribir(this.#sigue, !salida ? '' : elige && lejos ? 'Allí eliges tú' : salida.atras && salida.nombre === 'Dar la vuelta' ? 'Das la vuelta' : `Sales hacia ${salida.nombre}`);
   }
 
-  #dibujar({ recorrido, viene, dejada, elige }, m, dt, ancho, alto) {
+  /** @param partida hasta la rotonda falta más de lo que se ve */
+  #dibujar({ recorrido, viene, dejada, elige }, m, dt, ancho, alto, partida) {
     const p = recorrido.punto(m);
     const dentro = viene && m >= viene.entra && viene.fin > viene.entra;
     const falta = viene ? viene.entra - m : Infinity;
@@ -122,6 +122,7 @@ export class Minimapa {
       else this.#linea(queda.map(ver), AMARILLO, 7);
     }
 
+    if (partida) this.#corte(ancho / 2, alto * 0.68);
     if (viene && centro && !dentro) for (const aro of aros) if (aro.c === viene) this.#nombres(aro, ancho, alto);
     this.#ciclista(ancho / 2, alto * ABAJO, derecho(p.rumbo - this.#rumbo));
   }
@@ -165,12 +166,13 @@ export class Minimapa {
   /** Adónde lleva cada salida, al lado de su carretera y sin pisarse. */
   #nombres({ medio, radio, salidas }, ancho, alto) {
     const lapiz = this.#lapiz;
+    const diminuto = ancho < 150; // en el móvil taparían la rotonda, y ya están en el cuadro
     const letra = ancho < 220 ? 12 : ancho < 280 ? 13 : 16; // más grande, los nombres tapan la rotonda
     lapiz.font = `700 ${letra}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
     Object.assign(lapiz, { textAlign: 'center', textBaseline: 'middle' });
     const medioAlto = letra * 0.72;
     const lejos = radio + letra * 1.4;
-    const carteles = salidas.filter((s) => s.marcada || !(s.atras)).map(({ nombre, vistos, marcada }) => {
+    const carteles = salidas.filter((s) => s.marcada || (!s.atras && !diminuto)).map(({ nombre, vistos, marcada }) => {
       const q = vistos.find(([x, y]) => Math.hypot(x - medio[0], y - medio[1]) > lejos) ?? vistos.at(-1);
       const largo = Math.hypot(q[0] - medio[0], q[1] - medio[1]) || 1;
       const [ux, uy] = [(q[0] - medio[0]) / largo, (q[1] - medio[1]) / largo];
