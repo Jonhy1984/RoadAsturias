@@ -57,6 +57,12 @@ test('el alto de La Madera se corona en mitad de la primera curva a la izquierda
   for (const { via: v } of suyas) { const [a, b] = sitio(v); assert.ok(Math.hypot(a - x, b - z) < 4); }
 });
 
+test('ningún puerto da la vuelta entera a la carretera: el pie y la cima son de la misma subida', () => {
+  for (const [nombre, { via }] of Object.entries(vias)) {
+    for (const p of puertosDe(via)) assert.ok(p.desnivel / p.largo > 0.015, `${nombre}: ${p.nombre}, ${p.largo} m para subir ${Math.round(p.desnivel)}`);
+  }
+});
+
 test('las rampas de un puerto van seguidas del pie a la cima, y el color depende de lo que pican', () => {
   for (const { via } of Object.values(vias)) {
     for (const puerto of puertosDe(via)) {

@@ -215,6 +215,22 @@ try {
   assert.equal(await p.isChecked('[name=manda][value=rodillo]'), true);
   assert.deepEqual(p.errores, []);
   paso('Tras tres intentos fallidos se explica, y se puede volver a probar');
+
+  // La página se ha vuelto a abrir: el informe de antes sigue ahí
+  await irA(p, 'conexiones');
+  await p.click('summary:text-is("Detalles técnicos")');
+  assert.equal(await p.locator('#que-informe option').count(), 2);
+  assert.doesNotMatch(await p.textContent('#registro'), /CORTE/);
+  await p.selectOption('#que-informe', '0');
+  await texto(p, 'registro', 'CORTE de los pedales');
+  await foto(p, 'informe');
+  await p.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await p.click('#copiar');
+  await texto(p, 'copiar', 'Copiado');
+  assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^RoadAsturias Versión [\d.]+\nMozilla.*\n\d+:\d\d:\d\d  [^]*CORTE de los pedales/);
+  await p.selectOption('#que-informe', '');
+  assert.doesNotMatch(await p.textContent('#registro'), /CORTE/);
+  paso('El informe se guarda solo, y tras cerrar la página se puede copiar el de la vez anterior');
   await p.close();
 
   p = await abrir({ falso: false });

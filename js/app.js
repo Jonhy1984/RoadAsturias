@@ -19,6 +19,7 @@ import { Ruta } from './ruta/ruta.js';
 import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
 import { Grabadora } from './salidas/grabadora.js';
+import { Informes } from './informes.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -26,6 +27,8 @@ const sesion = new Sesion();
 /** Velocidad y metros. Avanza aquí, a la vez que se guarda la salida, y el velódromo la dibuja. */
 export const rodada = new Rodada(performance.now(), leerPeso());
 const registro = [];
+const informes = new Informes({ almacen: localStorage, abierta: Date.now(), version: $('version').textContent, navegador: navigator.userAgent });
+let informeAnterior = null; // el que se está mirando en Detalles técnicos, si no es el de ahora
 let simulando = false;
 let aparatos = {};
 let recibia = {};
@@ -64,7 +67,8 @@ const FRASES = {
 export function anotar(texto) {
   registro.push(`${new Date().toLocaleTimeString('es-ES')}  ${texto}`);
   if (registro.length > 1000) registro.shift();
-  $('registro').textContent = registro.join('\n');
+  informes.poner(registro);
+  if (!informeAnterior) $('registro').textContent = registro.join('\n');
 }
 
 function crearAparatos(Clase) {
@@ -612,9 +616,20 @@ $('piernas').addEventListener('click', () => {
 });
 $('salir-simulado').addEventListener('click', () => location.reload());
 
+/** Los informes de otras veces, para copiarlos aunque se cerrara la página. */
+{
+  const cuando = (ms) => new Date(ms).toLocaleString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const anteriores = informes.anteriores();
+  $('que-informe').append(...anteriores.map(({ desde, hasta }, i) => new Option(`${cuando(desde)}, ${Math.max(1, Math.round((hasta - desde) / 60000))} min`, i)));
+  $('que-informe').parentElement.hidden = !anteriores.length;
+  $('que-informe').addEventListener('change', () => {
+    informeAnterior = anteriores[$('que-informe').value] ?? null;
+    $('registro').textContent = (informeAnterior?.lineas ?? registro).join('\n');
+  });
+}
 $('copiar').addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(`RoadAsturias ${$('version').textContent}\n${navigator.userAgent}\n${registro.join('\n')}`);
+    await navigator.clipboard.writeText((informeAnterior ?? informes).texto);
     $('copiar').textContent = 'Copiado';
   } catch {
     getSelection().selectAllChildren($('registro'));
@@ -627,8 +642,12 @@ document.addEventListener('visibilitychange', () => {
   anotar(document.visibilityState === 'visible' ? 'Página a la vista' : 'Página en segundo plano');
   mantenerPantalla();
   grabadora.guardarYa();
+  informes.repasar(Date.now(), { ya: true });
 });
-addEventListener('pagehide', () => grabadora.guardarYa());
+addEventListener('pagehide', () => {
+  grabadora.guardarYa();
+  informes.repasar(Date.now(), { ya: true });
+});
 
 // Cerrar a medias dejaría el rodillo como estuviera
 addEventListener('beforeunload', (evento) => { if (mandamos() && !simulando) evento.preventDefault(); });
@@ -644,6 +663,8 @@ setInterval(() => {
   const parada = ahora - ultimoRepaso;
   if (parada > 3000 && document.visibilityState === 'visible') anotar(`La página ha estado ${(parada / 1000).toFixed(1)} s parada`);
   ultimoRepaso = ahora;
+  if (!simulando && Object.values(aparatos).some((a) => a.estado === 'conectado')) informes.empezar();
+  informes.repasar(Date.now());
   if (ahora - ultimoMinuto >= 60000) {
     ultimoMinuto = ahora;
     apuntarMinuto(ahora);
