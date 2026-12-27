@@ -273,7 +273,7 @@ export class Marcha {
     $('paso').hidden = !erg;
     $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
     const corre = erg && !erg.enEspera && sesion.estado === 'en marcha' && !['esperando', 'terminado'].includes(erg.estado);
-    this.#cuenta.seguir(corre ? { tramo: erg.tramo, queda: erg.queda, viene: queViene(erg.tramo, erg.siguiente, (v) => erg.ajustar(v)) } : null);
+    this.#cuenta.seguir(corre ? { tramo: erg.tramo, queda: erg.queda, viene: queViene(erg.siguiente, (v) => erg.ajustar(v)) } : null);
     if (!erg) return;
 
     const { tramo, siguiente, estado } = erg;

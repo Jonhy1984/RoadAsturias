@@ -270,10 +270,23 @@ label[data-mando] { border-radius: 14px; }
 
 /* ---------- Haciendo un entreno: cuenta atrás hasta el bloque siguiente ---------- */
 #cuenta-atras {
-  position: fixed; z-index: 8; left: 50%; top: 22%; translate: -50%; display: flex; align-items: center; gap: .5em; width: max-content; max-width: 92vw; padding: 2px 24px 4px 20px; pointer-events: none;
-  font-size: clamp(1.25rem, 2.2vw, 2.7rem); background: var(--papel); border: 4px solid var(--tinta); border-radius: 20px;
+  position: fixed; z-index: 8; left: 50%; top: 22%; translate: -50%; width: max-content; max-width: 92vw; pointer-events: none;
+  font-size: clamp(1.25rem, 1.55vw, 2.4rem); text-align: center;
 }
-#cuenta-atras.fuerte { background: var(--amarillo); }
-#cuenta-numero { min-width: .7em; font-size: 3.2em; font-weight: 800; line-height: 1.05; text-align: center; font-variant-numeric: tabular-nums; }
-#cuenta-viene { margin: 0; font-weight: 800; line-height: 1.15; }
-@media (max-width: 760px), (max-height: 500px) { #cuenta-atras { top: 34%; font-size: 1.1rem; } }
+#cuenta-atras svg { position: static; display: block; width: auto; height: 5.6em; margin: 0 auto; overflow: visible; stroke: var(--tinta); stroke-width: 4; stroke-linejoin: round; }
+#cuenta-atras .oro { fill: #d9a441; }
+#cuenta-atras .boton { fill: var(--rojo); }
+#cuenta-atras .caja { fill: var(--amarillo); }
+#cuenta-atras .esfera { fill: var(--papel); }
+#cuenta-queda { fill: none; stroke: var(--amarillo); stroke-width: 42; stroke-dasharray: 1; opacity: .5; }
+#cuenta-aguja { fill: none; stroke: var(--rojo); stroke-width: 6; stroke-linecap: round; transform-origin: 60px 60px; }
+#cuenta-numero { fill: var(--tinta); stroke: var(--papel); stroke-width: 7; paint-order: stroke; font-size: 56px; font-weight: 800; text-anchor: middle; font-variant-numeric: tabular-nums; }
+#cuenta-atras.ya #cuenta-numero { font-size: 36px; translate: 0 -7px; }
+#cuenta-atras.ya #cuenta-aguja { display: none; }
+#cuenta-viene { margin: 0; font-weight: 800; line-height: 1.2; -webkit-text-stroke: .28em var(--papel); paint-order: stroke fill; }
+/* En la pantalla de números, abajo, entre el tiempo y los botones, para no tapar ninguno */
+[data-pantalla=indoor] #cuenta-atras { top: auto; bottom: 14px; }
+@media (max-width: 760px), (max-height: 500px) {
+  #cuenta-atras { top: 34%; font-size: 1.1rem; }
+  [data-pantalla=indoor] #cuenta-atras { top: 8px; bottom: auto; }
+}

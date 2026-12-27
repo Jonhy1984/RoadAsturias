@@ -101,7 +101,7 @@ const pruebas = [
       const { start } = OscillatorNode.prototype;
       OscillatorNode.prototype.start = function tocar(cuando) { pitidos.push(this.frequency.value); return start.call(this, cuando); };
     });
-    await texto(p, 'cuenta-viene', '^Fuerte, 12 s, 300 W$', 25000);
+    await texto(p, 'cuenta-viene', '^12 s · 300 W$', 25000);
     await foto(p, 'cuenta-atras');
     await texto(p, 'tramo-nombre', 'Serie 1 de 2', 7000);
     await p.waitForSelector('#cuenta-atras', { state: 'hidden' });

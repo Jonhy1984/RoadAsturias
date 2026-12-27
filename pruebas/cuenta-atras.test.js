@@ -6,12 +6,11 @@ const igual = (v) => v;
 const suave = { tipo: 'descanso', inicio: 0, segundos: 15, desde: 100, hasta: 100 };
 const libre = { tipo: 'series', inicio: 15, segundos: 30, desde: 250, hasta: 250, libre: true, serie: 1, series: 13 };
 
-test('Dice qué viene: fuerte o suave, cuánto dura y a qué vatios', () => {
-  assert.deepEqual(queViene(suave, libre, igual), { texto: 'Fuerte, 30 s, libre', fuerte: true });
-  assert.deepEqual(queViene(libre, suave, igual), { texto: 'Suave, 15 s, 100 W', fuerte: false });
-  assert.equal(queViene(suave, { ...suave, segundos: 600, tipo: 'constante', libre: true }, igual).texto, '10 min, libre');
-  assert.equal(queViene(suave, { ...suave, segundos: 600, desde: 200, hasta: 250 }, (v) => v / 2).texto, 'Fuerte, 10 min, de 100 a 125 W');
-  assert.equal(queViene(suave, undefined, igual).texto, 'Fin del entreno');
+test('Dice qué viene: cuánto dura y a qué vatios', () => {
+  assert.equal(queViene(libre, igual), '30 s · libre');
+  assert.equal(queViene(suave, igual), '15 s · 100 W');
+  assert.equal(queViene({ ...suave, segundos: 600, desde: 200, hasta: 250 }, (v) => v / 2), '10 min · de 100 a 125 W');
+  assert.equal(queViene(undefined, igual), 'Fin del entreno');
 });
 
 /** Un bloque detrás de otro, con el entreno avisando cada segundo y la cuenta mirándose cada 50 ms. */

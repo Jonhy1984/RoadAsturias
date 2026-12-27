@@ -23,7 +23,17 @@
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
 <canvas id="carretera-foto" aria-hidden="true" hidden></canvas>
 <p id="carretera-espera" role="status" hidden></p>
-<div id="cuenta-atras" role="status" hidden><b id="cuenta-numero"></b><p id="cuenta-viene"></p></div>
+<div id="cuenta-atras" role="status" hidden>
+  <svg viewBox="-2 -22 124 142">
+    <rect class="oro" x="52" y="-10" width="16" height="16"/><rect class="boton" x="45" y="-20" width="30" height="13" rx="5"/><rect class="oro" x="98" y="8" width="16" height="11" rx="4" transform="rotate(45 106 13)"/>
+    <circle class="caja" cx="60" cy="60" r="56"/><circle class="esfera" cx="60" cy="60" r="44"/>
+    <circle id="cuenta-queda" cx="60" cy="60" r="21" pathLength="1" transform="rotate(-90 60 60)"/>
+    <g class="marcas"><path d="M60 21v9" stroke-width="4" transform="rotate(0 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(36 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(72 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(108 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(144 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(180 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(216 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(252 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(288 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(324 60 60)"/></g>
+    <path id="cuenta-aguja" d="M60 60V24"/>
+    <text id="cuenta-numero" x="60" y="80"></text>
+  </svg>
+  <p id="cuenta-viene"></p>
+</div>
 <div id="media-vuelta" role="status" hidden><p></p><div class="cuanto"><i></i></div></div>
 <div id="vineta" aria-hidden="true" hidden><b></b><p></p></div>
 <section id="portada" aria-labelledby="logo">

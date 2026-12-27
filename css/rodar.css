@@ -4,9 +4,10 @@
 .unidad, .de-salida, #entreno-tiempos, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos, #paso, #entreno-pasos { display: none; }
 
 @media (min-width: 761px) and (min-height: 501px) {
+  /* Todo crece con la ventana, sin que falte alto */
+  .en-ruta { --letra: clamp(12.5px, min(1.19vw, 2.37vh), 26px); }
   .en-ruta main {
-    /* Todo crece con la ventana, sin que falte alto */
-    --letra: clamp(12.5px, min(1.19vw, 2.37vh), 26px); --papelillo: rgb(255 253 246 / .8); --raya: 2.5px solid rgb(23 50 77 / .85);
+    --papelillo: rgb(255 253 246 / .8); --raya: 2.5px solid rgb(23 50 77 / .85);
     grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 0; padding: 14px 14px 12px; font-size: var(--letra);
   }
   .en-ruta main::before { display: none; }
@@ -97,7 +98,10 @@
   .en-ruta main:has(#paso:not([hidden])) .numeros .numero:first-child > :not(.titulo) { display: none; }
   .en-ruta main:has(#paso:not([hidden])) .titulo { left: 50%; translate: -50%; }
   .en-ruta main:has(#paso:not([hidden])) :is(#aviso, #sin-vatios) { margin-top: 7.2em; }
-  .en-ruta :is(#cuenta-atras, #media-vuelta) { top: 25%; }
+  .en-ruta #media-vuelta { top: 25%; }
+  /* El cronómetro, pegado al cuadro del paso; si hay un aviso, debajo de él */
+  .en-ruta #cuenta-atras { top: calc(14px + 7.7 * var(--letra)); font-size: calc(1.3 * var(--letra)); }
+  .en-ruta #cuenta-atras:not([hidden]) ~ main :is(#aviso, #sin-vatios) { margin-top: 13.6em; }
   .en-ruta :is(#tiempo, .recorrido) { display: none; }
   .en-ruta main :is(#aviso, #sin-vatios) { grid-area: 2 / 1 / 3 / -1; max-width: calc(100% - 34em); margin: 4.2em 0 0; font-size: 1.25em; }
 

@@ -1,21 +1,16 @@
-// Avisar de que viene otro bloque: los últimos cinco segundos, en grande y con un pitido cada uno, y otro más largo al cambiar.
+// Avisar de que viene otro bloque: un cronómetro los últimos cinco segundos, con un pitido cada uno, y otro más largo al cambiar.
 import { formatoDuracion } from './modelo.js';
 
 const DESDE = 5; // segundos
 const RESPIRO = 1.5; // en un bloque muy corto, lo que se espera desde que empieza para contar el siguiente
 const YA = 1200; // milisegundos que se queda el aviso al cambiar
-const NOTABLE = 1.1; // de aquí para arriba, lo que viene es más fuerte; al revés, más suave
 
 /** Qué viene, en pocas palabras. @param ajustar pone la intensidad y los topes a unos vatios */
-export function queViene(tramo, siguiente, ajustar) {
-  if (!siguiente) return { texto: 'Fin del entreno', fuerte: false };
-  const [antes, luego] = [tramo.hasta, siguiente.desde];
-  const fuerte = siguiente.libre ? siguiente.tipo === 'series' : luego > antes * NOTABLE;
-  const como = fuerte ? 'Fuerte' : siguiente.libre ? '' : luego * NOTABLE < antes ? 'Suave' : 'Sigue';
+export function queViene(siguiente, ajustar) {
+  if (!siguiente) return 'Fin del entreno';
   const [desde, hasta] = [ajustar(siguiente.desde), ajustar(siguiente.hasta)];
   const vatios = siguiente.libre ? 'libre' : desde === hasta ? `${desde} W` : `de ${desde} a ${hasta} W`;
-  const texto = [como, formatoDuracion(siguiente.segundos), vatios].filter(Boolean).join(', ');
-  return { texto: texto[0].toUpperCase() + texto.slice(1), fuerte };
+  return `${formatoDuracion(siguiente.segundos)} · ${vatios}`;
 }
 
 /** Lleva la cuenta. Entre aviso y aviso del entreno sigue sola, para que cada número salga a su hora. */
@@ -128,9 +123,14 @@ export class CuentaAtras {
     $('cuenta-atras').hidden = !aviso;
     if (!aviso) return;
     const { numero, viene } = aviso;
-    $('cuenta-atras').classList.toggle('fuerte', viene.fuerte);
+    $('cuenta-atras').classList.toggle('ya', !numero);
     $('cuenta-numero').textContent = numero || '¡Ya!';
-    $('cuenta-viene').textContent = viene.texto;
+    $('cuenta-viene').textContent = viene;
+    // La aguja da una vuelta en toda la cuenta y se lleva por delante lo que queda
+    const [desde, hasta] = [numero, Math.max(0, numero - 1)].map((n) => 1 - n / DESDE);
+    const segundo = { duration: 1000, fill: 'forwards' };
+    $('cuenta-aguja').animate({ rotate: [`${desde}turn`, `${hasta}turn`] }, segundo);
+    $('cuenta-queda').animate({ strokeDashoffset: [-desde, -hasta] }, segundo);
     if (numero) pitar(880, 0.11);
     else pitar(1320, 0.5);
   }
