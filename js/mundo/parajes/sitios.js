@@ -10,6 +10,7 @@ export const PARAJES = [
   sitio('horreo', 36495.0, 8201.4, 1.341, 12, [16, 12, 8]),
   sitio('casaCarlos', 36521.8, 8135.9, 1.059, 12, [22, 12, 9]),
   sitio('gasolinera', 44305.4, 8072.0, 0.593, 13, [36, 20, 8]),
+  sitio('gasolinera', 7409.3, 18183.1, 2.630, 13, [36, 20, 8], { cual: 2 }), // la de pasado Lieres, a la derecha según se va a Nava
   sitio('explanada', 37049.3, 16210.5, 1.177, 28, [60, 20, 8], { baja: 4.6 }),
   sitio('queseria', 36027.1, 15515.7, 1.910, 12, [44, 26, 14]),
   sitio('mirador', 35924.5, 10961.3, -2.553, 11, [46, 30, 14]),

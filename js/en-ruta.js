@@ -24,7 +24,7 @@ const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, 
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 const mapa = new Minimapa($('minimapa'));
-const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, #charla, #charla-volver, .crono, #pildora, #ruta, #cruce, #cuenta-atras, .solo-ruta.esquina > *, #aviso')]);
+export const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numeros, .numero, #entreno, #ahora > *, #entreno > *, #lado-pista, #media-vuelta, #simulado, #sin-vatios, #impedimento, #charla, #charla-volver, .crono, .mandos, #pildora, #ruta, #cruce, #cuenta-atras, .solo-ruta.esquina > *, #aviso')]);
 const memoria = new Memoria({ almacen: globalThis.localStorage });
 const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
 let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
