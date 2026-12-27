@@ -56,7 +56,9 @@
   .en-ruta #ahora .intensidad { display: flex; gap: .3em; align-items: center; justify-content: space-between; padding: .2em 0 0; background: none; }
   .en-ruta #ahora .intensidad button { min-width: 2em; min-height: 2em; padding: 0 .5em; font-size: .9em; border-width: 2.5px; border-radius: .6em; }
   .en-ruta #ahora .intensidad output { min-width: 2.9em; font-size: .95em; white-space: nowrap; }
-  .en-ruta #ahora #saltar { margin: 0; padding: 0 .5em; font-size: .78em; white-space: nowrap; }
+  .en-ruta #ahora .intensidad { flex-wrap: wrap; justify-content: center; }
+  .en-ruta #ahora :is(#esperar, #saltar) { flex: 1 1 45%; margin: 0; padding: 0 .4em; font-size: .85em; white-space: nowrap; }
+  .en-ruta #ahora :is(#esperar, #saltar) .sobra { display: none; }
   .en-ruta #ahora #pista { margin: .2em 0 0; padding: 0; font-size: .92em; line-height: 1.2; background: none; border: 0; }
 
   /* Elegir en una rotonda: un renglón por salida */

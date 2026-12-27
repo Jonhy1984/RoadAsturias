@@ -162,7 +162,8 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 .intensidad output { min-width: 4.2em; text-align: center; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .intensidad button { min-width: 58px; min-height: 58px; line-height: 1; }
 #menos, #mas { font-size: 1.6rem; }
-#saltar { margin-left: 12px; }
+#esperar { margin-left: 12px; }
+#esperar[aria-pressed=true] { background: var(--amarillo); }
 #pista { margin: 0; font-size: 1.2rem; font-weight: 700; }
 #perfil { height: clamp(70px, 13vh, 130px); border-bottom: 2px solid var(--tinta); }
 .perfil { position: relative; }

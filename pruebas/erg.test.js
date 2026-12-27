@@ -139,6 +139,19 @@ test('Saltar pasa al tramo siguiente, y al acabar el último suelta', () => {
   assert.equal(erg.milisegundos, 150000);
 });
 
+test('Con el bloque en espera se siguen pidiendo sus vatios, y al soltarlo sigue por donde iba', () => {
+  const erg = crear(plano(30, 50), plano(60, 120));
+  const h = rodar(erg, 90, { mientras: (s, e) => { e.enEspera = s >= 20 && s < 50; } });
+  const alEsperar = en(h, 20).posicion;
+  assert.equal(en(h, 49).posicion, alEsperar);
+  assert.equal(en(h, 49).orden, 100);
+  assert.ok(Math.abs(en(h, 55).posicion - alEsperar - 5) <= 0.5);
+  assert.equal(en(h, 80).orden, 240);
+  erg.enEspera = true;
+  erg.saltar();
+  assert.equal(erg.enEspera, false);
+});
+
 test('Un parón del PC no hace saltar el entreno', () => {
   const erg = crear(plano(3600, 60));
   rodar(erg, 20);

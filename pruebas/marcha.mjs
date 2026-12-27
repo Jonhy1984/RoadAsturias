@@ -112,6 +112,19 @@ const pruebas = [
     await foto(p, 'serie');
     await texto(p, 'tramo-nombre', 'Descanso', 15000);
     await pedido(p, 90, 100, 4000);
+    // El bloque en espera: ni corre ni avisa, se siguen pidiendo sus vatios y la salida cuenta
+    await p.click('#esperar');
+    const antes = await p.evaluate(() => ['tramo-queda', 'tiempo'].map((id) => document.getElementById(id).textContent));
+    await p.waitForTimeout(3000);
+    const luego = await p.evaluate(() => ['tramo-queda', 'tiempo'].map((id) => document.getElementById(id).textContent));
+    assert.equal(luego[0], antes[0]);
+    assert.notEqual(luego[1], antes[1]);
+    assert.equal(await p.isVisible('#cuenta-atras'), false);
+    await pedido(p, 90, 100);
+    await foto(p, 'esperar');
+    await p.click('#esperar');
+    await p.waitForFunction((queda) => document.getElementById('tramo-queda').textContent !== queda, antes[0]);
+    paso('El bloque espera sin parar la salida, y sigue por donde iba');
     await p.click('#saltar');
     await texto(p, 'tramo-nombre', 'Serie 2 de 2');
     await p.click('#menos');

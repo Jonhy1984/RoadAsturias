@@ -46,6 +46,7 @@ export class Erg {
   intensidad = 100;
   milisegundos = 0; // por dónde va el entreno
   factor = 1; // cuánto se corrige al rodillo para que los pedales marquen lo pedido
+  enEspera = false; // el bloque se queda donde está, con sus vatios, y se sigue rodando
   dispares = false; // los dos medidores no se parecen en nada
   #fila;
   #tope;
@@ -101,6 +102,7 @@ export class Erg {
   saltar() {
     if (this.estado === 'terminado') return;
     const { siguiente } = this;
+    this.enEspera = false;
     this.milisegundos = siguiente ? siguiente.inicio * 1000 : this.total;
     if (!siguiente) this.estado = 'terminado';
   }
@@ -136,7 +138,7 @@ export class Erg {
     if (this.estado === 'esperando') return SUELTO;
 
     if (this.estado !== 'terminado') {
-      this.milisegundos += ms;
+      if (!this.enEspera) this.milisegundos += ms;
       if (this.milisegundos >= this.total) {
         this.milisegundos = this.total;
         this.estado = 'terminado';

@@ -122,14 +122,15 @@ const pruebas = [
     await p.click('#ir-carretera');
     await p.waitForSelector('body.en-ruta', { timeout: 60000 });
     await p.click('#empezar');
-    await saltar(p, 700);
+    await saltar(p, 1300);
     await p.click('#cruce button:has(strong:text-is("Avilés"))');
     await p.waitForTimeout(1000);
     await foto(p, 'cruce_en_la_carretera');
     await texto(p, 'minimapa', 'El Molinón, a .*Sales hacia Avilés');
     await sinPisar(p);
-    const suma = await p.evaluate(() => ['hecho', 'queda'].flatMap((cual) => document.getElementById(`entreno-${cual}`).textContent.split(':').reduce((s, n) => s * 60 + Number(n), 0)).reduce((a, b) => a + b));
-    assert.equal(suma, 3600);
+    const tiempos = await p.evaluate(() => ['tiempo', 'entreno-hecho', 'entreno-queda'].map((cual) => document.getElementById(cual).textContent));
+    assert.equal(tiempos[0], tiempos[1]);
+    assert.match(tiempos[2], /^59:\d\d$/);
     assert.equal(await p.isVisible('#entreno #perfil'), true);
     assert.equal(await p.isVisible('#pildora-tiempo'), false);
     paso('Con un entreno se ve entero, lo hecho y lo que queda, una sola vez');

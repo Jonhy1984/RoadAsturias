@@ -48,6 +48,11 @@ export class Marcha {
       this.erg.saltar();
       this.#alCambiar();
     });
+    $('esperar').addEventListener('click', () => {
+      this.erg.enEspera = !this.erg.enEspera;
+      this.#registrar(`${nombreTramo(this.erg.tramo)}: ${this.erg.enEspera ? 'en espera' : 'sigue'}`);
+      this.#alCambiar();
+    });
     // El entreno y el FTP se cambian en otra pestaña
     addEventListener('storage', () => { if (!this.erg) this.refrescar(); });
   }
@@ -232,7 +237,7 @@ export class Marcha {
     $('ahora').hidden = !erg;
     $('entreno-tiempos').hidden = !erg || erg.estado === 'terminado';
     $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
-    const corre = erg && sesion.estado === 'en marcha' && !['esperando', 'terminado'].includes(erg.estado);
+    const corre = erg && !erg.enEspera && sesion.estado === 'en marcha' && !['esperando', 'terminado'].includes(erg.estado);
     this.#cuenta.seguir(corre ? { tramo: erg.tramo, queda: erg.queda, viene: queViene(erg.tramo, erg.siguiente, (v) => erg.ajustar(v)) } : null);
     if (!erg) return;
 
@@ -245,21 +250,23 @@ export class Marcha {
     $('tramo-nombre').textContent = fin ? '¡Entreno hecho!' : nombreTramo(tramo);
     // Hacia arriba, para que llegue a 00:00 justo al cambiar
     $('tramo-queda').textContent = fin ? '' : formatoTiempo(Math.ceil(erg.queda / 1000) * 1000);
-    // Los dos suman siempre el entreno entero
-    const queda = Math.ceil((erg.total - erg.milisegundos) / 1000) * 1000;
-    $('entreno-queda').textContent = formatoTiempo(queda);
-    $('entreno-hecho').textContent = formatoTiempo(erg.total - queda);
+    // Lo que se lleva sigue contando aunque el bloque espere
+    $('entreno-hecho').textContent = formatoTiempo(sesion.milisegundos);
+    $('entreno-queda').textContent = formatoTiempo(Math.ceil((erg.total - erg.milisegundos) / 1000) * 1000);
     const luego = siguiente && `${nombreTramo(siguiente)}, ${formatoDuracion(siguiente.segundos)} ${siguiente.libre ? 'sin vatios fijos' : `a ${erg.ajustar(siguiente.desde)}${siguiente.desde === siguiente.hasta ? '' : ` a ${erg.ajustar(siguiente.hasta)}`} W`}`;
     $('luego').textContent = fin ? 'Rueda suelto lo que quieras y dale a Parar.' : `Luego: ${luego || 'se acabó'}`;
     $('intensidad').textContent = `${erg.intensidad} %`;
     $('menos').disabled = fin || erg.intensidad <= INTENSIDAD.min;
     $('mas').disabled = fin || erg.intensidad >= INTENSIDAD.max;
-    $('saltar').disabled = fin;
+    $('saltar').disabled = $('esperar').disabled = fin;
+    $('esperar').setAttribute('aria-pressed', erg.enEspera && !fin);
+    $('esperar').firstChild.data = erg.enEspera && !fin ? 'Seguir' : 'Esperar';
     const pista = sesion.estado !== 'en marcha' ? 'En pausa: el rodillo está suelto.'
       : estado === 'esperando' ? 'Dale a los pedales y arranco. Subo la dureza poco a poco.'
         : estado === 'aliviando' ? 'Vas atrancado: te quito dureza. Sube la cadencia por encima de 50.'
-          : erg.dispares ? 'Los pedales y el rodillo marcan vatios muy distintos. No corrijo nada: mira el informe.'
-            : [libre && 'El rodillo hace de carretera llana: la dureza, con los cambios.', !fin && tramo.texto].filter(Boolean).join(' ');
+          : erg.enEspera ? 'Bloque en espera.'
+            : erg.dispares ? 'Los pedales y el rodillo marcan vatios muy distintos. No corrijo nada: mira el informe.'
+              : (!fin && tramo.texto) || '';
     if ($('pista').textContent !== pista) $('pista').textContent = pista;
   }
 }
