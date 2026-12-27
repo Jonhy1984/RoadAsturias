@@ -112,7 +112,7 @@ try {
   paso('Desde sus ojos, lo que dice quien va al lado sale por ese borde de la pantalla');
 
   // Desde el manillar se lee a quien espera en la cuneta
-  await saltar(2300);
+  await saltar(2390); // cerca, para que llegue a tiempo aunque el ordenador dibuje despacio
   await p.waitForFunction(() => document.querySelector('#vineta:not([hidden])')?.textContent.startsWith('Luis'));
   await p.waitForTimeout(300);
   await foto('cita');
@@ -127,7 +127,7 @@ try {
     vistaDePrueba().enPantalla = () => ({ x: left + width / 2, y: top + height / 2 });
     compania.vaciar();
   });
-  await saltar(2300);
+  await saltar(2390); // cerca, para que llegue a tiempo aunque el ordenador dibuje despacio
   await p.waitForFunction(() => {
     const [v, mapa] = ['vineta', 'minimapa'].map((id) => document.getElementById(id).getBoundingClientRect());
     return v.width > 50 && (v.left >= mapa.right || v.right <= mapa.left || v.top >= mapa.bottom || v.bottom <= mapa.top);
