@@ -377,11 +377,10 @@ export class Ruta {
     for (const donde of ['ruta', 'mapa']) $(`${donde}-hecho`).style.width = `${tramo.hecho * 100}%`;
     escribir('ruta-datos', tramo.datos);
     escribir('ruta-queda', tramo.queda ?? '');
-    escribir('ruta-altura', conComa(p.y, 0));
     escribir('mapa-hacia', tramo.hacia.replace(/^Alto del /, 'El ').replace(/^Alto de (la )?/, (_, la) => (la ? 'La ' : '')));
     escribir('mapa-queda', tramo.queda?.replace('quedan ', '').replace(', ', ' · ') ?? '');
-    // Rodando libre no hay final, y a la rotonda ya lo dice el letrero del mapa
-    escribir('mapa-datos', `${elegida.libre ? '' : `${tramo.datos} · `}altura ${conComa(p.y, 0)} m`);
+    // Rodando libre no hay final, y a la rotonda ya lo dice el letrero del mapa. La altura, solo en los puertos
+    escribir('mapa-datos', [!elegida.libre && tramo.datos, tramo.queda && `altura ${conComa(p.y, 0)} m`].filter(Boolean).join(' · '));
     escribir('ruta-hacia', tramo.hacia);
     for (const id of ['ruta-pendiente', 'ruta-cuesta', 'pildora-cuesta']) escribir(id, conComa(p.pendiente));
     escribir('ruta-velocidad', conComa(rodando ? velocidad * 3.6 : 0, 0));

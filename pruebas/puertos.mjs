@@ -66,7 +66,7 @@ try {
   await foto('perfil');
   assert.equal(await p.locator('#ruta.subida').count(), 0);
   assert.deepEqual(await cuadros(), EN_SU_SITIO);
-  assert.match(await p.textContent('#mapa-datos'), /^km 0,\d de 47,5 · altura \d+ m$/);
+  assert.match(await p.textContent('#mapa-datos'), /^km 0,\d de 47,5$/);
   await saltar(4520);
   await p.waitForTimeout(2500);
   await foto('pie');
@@ -75,6 +75,7 @@ try {
   assert.equal(await p.textContent('#ruta-hacia'), 'Alto de la Madera');
   assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,4$/);
   assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
+  assert.match(await p.textContent('#mapa-datos'), /^km 1,\d de 6,4 · altura \d+ m$/);
   for (const donde of ['ruta', 'mapa']) assert.equal(await p.locator(`#${donde}-rampas path`).count(), await p.locator(`#${donde}-porcentajes span`).count());
   assert.match(await p.innerText('#mapa-puerto'), /^La Madera\s+(5,0|4,9) km · \+\d\d\d m$/);
   for (const [width, height] of [[1345, 675], [1920, 950], [960, 540], [ANCHO, ALTO]]) {
