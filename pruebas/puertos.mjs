@@ -135,8 +135,8 @@ try {
   paso('El mapa no tapa lo que dicen');
 
   await saltar(11500);
+  await espera('ruta-datos', '^km 11,\\d de 47,5$');
   await p.waitForSelector('#minimapa:not(.subida)');
-  assert.match(await p.textContent('#ruta-datos'), /^km 11,\d de 47,5$/);
   assert.equal(await p.isVisible('#mapa-puerto'), false);
   paso('Pasada la cima, vuelve el perfil de la etapa');
 

@@ -3,7 +3,8 @@
 import { Camino } from '../mundo/camino.js';
 import { fichaDe } from '../mundo/red.js';
 
-export const AVISO = 2000; // metros antes de la rotonda en los que se pregunta
+export const AVISO = 1000; // metros antes de la rotonda en los que se pregunta
+const MONTAR = 2000; // y en los que se empieza a montar la carretera marcada, para que esté al llegar
 export const CIERRE = 150; // y en los que ya se coge lo que esté marcado
 const RECIEN = 500; // metros que hay que alejarse de una rotonda para dar la vuelta: si no, se vuelve a ella sin tiempo de elegir
 const BOCA = 30; // y los que hay que dejar hasta un túnel
@@ -104,7 +105,7 @@ export class Libre {
   /** La carretera que toca después, si es otra y ya está traída: { via, sitio } para ir montándola. */
   get siguiente() {
     const { oferta } = this;
-    if (!oferta?.aLaVista) return null;
+    if (!oferta || oferta.metros > MONTAR) return null;
     const opcion = oferta.opciones[oferta.marcada];
     const via = this.#lista(opcion);
     if (!via || via === this.camino.ultima.via) return null;

@@ -41,7 +41,7 @@ test('de las siete salidas se llega a la rotonda en un rato, y allí se puede ir
   }
 });
 
-test('se pregunta a 2 km, se puede cambiar hasta 150 m y se va por lo marcado', async () => {
+test('se pregunta a 1 km, se puede cambiar hasta 150 m y se va por lo marcado', async () => {
   const { libre } = await salir('Gijón');
   libre.avanzar(50);
   assert.equal(libre.oferta.aLaVista, false);
@@ -60,6 +60,27 @@ test('se pregunta a 2 km, se puede cambiar hasta 150 m y se va por lo marcado', 
   libre.mover(-1);
   cruzar(libre);
   assert.equal(libre.camino.destino, 'Langreo');
+});
+
+test('la carretera marcada se va montando desde 2 km, antes de preguntar', async () => {
+  let cambia = 0;
+  for (const cual of [0, 1, 2]) {
+    const { libre } = await salir('Gijón');
+    hastaElAviso(libre);
+    libre.marcar(cual);
+    await respiro();
+    cruzar(libre);
+    await respiro();
+    libre.avanzar(libre.camino.largo - 2100);
+    assert.equal(libre.siguiente, null);
+    libre.avanzar(libre.camino.largo - 1500);
+    assert.equal(libre.oferta.aLaVista, false);
+    const marcada = libre.oferta.opciones[libre.oferta.marcada];
+    if (libre.archivoDe(marcada) === libre.camino.ultima.archivo) continue;
+    cambia += 1;
+    assert.ok(libre.siguiente.via);
+  }
+  assert.ok(cambia);
 });
 
 test('en Granda no hay nada que elegir: no se pregunta y se sigue', async () => {
@@ -211,7 +232,7 @@ test('no se da la vuelta pegado a una rotonda, dentro de ella ni en un túnel', 
 
 test('al dar la vuelta, lo que se ofrece es la rotonda de la que se venía, y el mapa no pinta la otra', async () => {
   const { libre, sale } = await reglas('La Villa', 'Gijón');
-  const m = sale + 1500;
+  const m = sale + 800;
   libre.darLaVuelta(m);
   libre.avanzar(m + 30);
   assert.equal(libre.oferta.sitio, 'La Villa');
