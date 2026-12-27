@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/cambio.css">
 <link rel="stylesheet" href="css/medias.css">
 <link rel="stylesheet" href="css/rodar.css">
+<link rel="stylesheet" href="css/grupeta.css">
 </head>
 <body data-pantalla="portada">
 <canvas id="mundo" aria-label="El velódromo, visto en 3D" hidden></canvas>
@@ -35,7 +36,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.44</span>
+    <span id="version">Versión 0.45</span>
   </div>
 </section>
 
@@ -77,10 +78,82 @@
         <span class="img"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 8v34h38"/><path d="M11 33l8-12 7 7 8-16 7 9"/></svg></span>
         <span class="tx"><b>Mis salidas</b> <span>Historial y archivos FIT</span></span>
       </button>
+      <button id="ir-grupeta" class="loseta" type="button">
+        <span class="img"><img src="imagenes/grupeta.webp" alt=""></span>
+        <span class="tx"><b>La grupeta</b> <span>Habla inglés con ellos</span></span>
+      </button>
     </div>
   </nav>
   <iframe id="hoja-entrenos" data-en="entrenos" title="Creador de entrenos"></iframe>
   <iframe id="hoja-salidas" data-en="salidas" title="Mis salidas"></iframe>
+
+  <section id="grupeta-agenda" data-en="grupeta" aria-label="A quién llamas">
+    <ul id="companeros"></ul>
+    <div class="caja barra">
+      <p id="grupeta-elegidos" role="status"></p>
+      <button id="grupeta-llamar" class="principal" type="button" disabled>Llamar</button>
+    </div>
+    <p id="grupeta-mentira" class="cinta"><strong>Respuestas de mentira.</strong> Hablan con frases ya escritas, gratis, para probar la voz, el micro y los botones.</p>
+    <section id="grupeta-resultado" class="caja" aria-labelledby="grupeta-resultado-titulo" hidden>
+      <div class="cabecera"><h2 id="grupeta-resultado-titulo">Tú dijiste, un nativo diría</h2> <button id="grupeta-cerrar-resultado" class="discreto" type="button">Cerrar</button></div>
+      <p id="grupeta-resultado-nota" role="status"></p>
+      <ul id="grupeta-resultado-lista" class="fallos"></ul>
+      <button id="grupeta-otra-vez" type="button" hidden>Probar otra vez</button>
+    </section>
+    <div class="caja barra">
+      <label id="grupeta-clase">Qué toca en clase <input id="grupeta-tema" type="text" maxlength="200" autocomplete="off" placeholder="Por ejemplo: third conditional, travelling"></label>
+      <button id="ver-fallos" type="button" aria-haspopup="dialog">Mis fallos</button>
+    </div>
+    <div class="caja barra">
+      <fieldset class="manda">
+        <legend>Rodando</legend>
+        <label><input type="radio" name="grupeta-compania" value="si"><span>Compañía</span></label>
+        <label><input type="radio" name="grupeta-compania" value="no"><span>Silencio</span></label>
+      </fieldset>
+      <fieldset class="manda">
+        <legend>En las series</legend>
+        <label><input type="radio" name="grupeta-series" value="escuchar"><span>Yo escucho</span></label>
+        <label><input type="radio" name="grupeta-series" value="silencio"><span>Silencio</span></label>
+      </fieldset>
+    </div>
+    <details class="caja" id="grupeta-claude">
+      <summary>Claude de verdad <small id="grupeta-claude-estado"></small></summary>
+      <p>Para más adelante, cuando ya los hayas probado así. Hace falta una clave de Claude con saldo, que se paga aparte de tu plan. Se pone una vez en cada aparato y no va ni a Drive ni en la copia de seguridad.</p>
+      <div id="claude-sin">
+        <label>Clave de Claude <input id="claude-clave" type="text" maxlength="220" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <button id="claude-conectar" type="button">Conectar</button>
+      </div>
+      <button id="claude-quitar" class="discreto" type="button" hidden>Quitar la clave de este aparato</button>
+      <p id="claude-nota" role="status"></p>
+    </details>
+  </section>
+
+  <section id="charla" class="caja" data-en="grupeta indoor ruta velodromo" aria-label="Charla con la grupeta" hidden>
+    <div id="charla-caras"></div>
+    <div id="charla-dicho">
+      <p id="charla-estado" role="status"></p>
+      <p lang="en"><b id="charla-quien"></b> <span id="charla-texto"></span></p>
+    </div>
+    <form id="charla-escribir"><input id="charla-frase" type="text" maxlength="300" autocomplete="off" lang="en" aria-label="Escribe lo que les dirías" placeholder="O escríbelo aquí"><button type="submit">Decir</button></form>
+    <div class="botones">
+      <button id="charla-sigo" class="principal" type="button" hidden>Sigo aquí</button>
+      <button id="charla-palabra" type="button">¿Cómo se dice?</button>
+      <button id="charla-no" type="button">No te pillé</button>
+      <button id="charla-callar" type="button" aria-pressed="false">Callar</button>
+      <button id="charla-siguiente" type="button">Que pase el siguiente</button>
+      <button id="charla-colgar" type="button">Colgar</button>
+      <details>
+        <summary>Más</summary>
+        <div>
+          <label><input id="charla-subtitulos" type="checkbox"> Subtítulos</label>
+          <button id="charla-velocidad" type="button" title="A qué velocidad hablan"></button>
+          <label>Volumen <input id="charla-volumen" type="range" min="0" max="100" step="5"></label>
+          <span id="charla-gasto"></span>
+        </div>
+      </details>
+    </div>
+  </section>
+  <button id="charla-volver" data-en="indoor ruta velodromo" type="button" hidden>Que venga la grupeta</button>
 
   <p id="simulado" class="cinta" data-en="conexiones indoor ruta velodromo" hidden>
     <strong>Simulador<span>: estos datos son de mentira.</span></strong>
@@ -390,6 +463,11 @@
       <button id="no-descartar" type="button">No, déjala</button>
     </div>
     <p>Si no la descartas, se queda guardada en Mis salidas.</p>
+    <section id="final-ingles" aria-labelledby="final-ingles-titulo" hidden>
+      <strong id="final-ingles-titulo">Tu inglés de hoy</strong>
+      <p id="final-ingles-nota" role="status"></p>
+      <ul id="final-ingles-lista" class="fallos"></ul>
+    </section>
   </form>
 </dialog>
 
@@ -475,6 +553,27 @@
   </form>
 </dialog>
 
+<dialog id="ficha-companero" aria-labelledby="companero-nombre">
+  <div class="cabecera">
+    <img id="companero-foto" alt="">
+    <h2 id="companero-nombre"></h2>
+    <span id="companero-de"></span>
+    <button id="cerrar-companero" type="button">Cerrar</button>
+  </div>
+  <p id="companero-explica"></p>
+  <div id="companero-notas"></div>
+  <p id="companero-pega" role="alert"></p>
+</dialog>
+
+<dialog id="mis-fallos" aria-labelledby="fallos-titulo">
+  <div class="cabecera">
+    <h2 id="fallos-titulo">Tú dijiste, un nativo diría</h2>
+    <button id="cerrar-fallos" type="button">Cerrar</button>
+  </div>
+  <p id="fallos-nada">Todavía no hay ninguno. Salen aquí al acabar una charla.</p>
+  <ul id="fallos-lista" class="fallos"></ul>
+</dialog>
+
 <dialog id="dialogo-cambio" aria-labelledby="cambio-titulo">
   <div class="cabecera">
     <h2 id="cambio-titulo">Cambio virtual</h2>
@@ -514,6 +613,8 @@
 <script type="module" src="js/app.js"></script>
 <script type="module" src="js/velodromo.js"></script>
 <script type="module" src="js/en-ruta.js"></script>
+<script type="module" src="js/grupeta/rodando.js"></script>
+<script type="module" src="js/grupeta/pantalla.js"></script>
 <script type="module" src="js/menu.js"></script>
 <script type="module" src="js/pantalla-completa.js"></script>
 <script type="module" src="js/mandos/mandos.js"></script>

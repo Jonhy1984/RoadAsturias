@@ -433,6 +433,7 @@ function pintar(ahora) {
   $('ir-ruta').disabled = !libre && !enRuta;
   $('ir-indoor').disabled = !libre && enRuta;
   $('ir-velodromo').disabled = !libre && (enRuta || cuestas.elegida);
+  $('ir-grupeta').disabled = !libre;
   $('menu-rodando').hidden = libre;
   $('entreno-pista').hidden = !libre;
   $('entreno-pista').textContent = marcha.entreno ? `Entreno: ${marcha.entreno.nombre}` : 'Entreno';
@@ -477,6 +478,9 @@ export function olvidarAviso() {
   if (aviso?.tipo === 'info') aviso = null;
   pintar(performance.now());
 }
+
+/** Pone al día el Drive de quien rueda, sin molestar: solo si ya había entrado. */
+export const guardarEnDrive = () => nube.callando();
 
 /** Lo que se está midiendo ahora mismo, para quien lo quiera dibujar. */
 export function medidas(ahora = performance.now()) {

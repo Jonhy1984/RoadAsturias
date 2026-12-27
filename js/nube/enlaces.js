@@ -4,7 +4,7 @@ import { mismoNombre } from '../salidas/modelo.js';
 
 const ENLACES = 'drive-roadasturias';
 
-/** { personas: { nombre: { cuenta, correo, perfil, entrenos, salidas: { id: huella } } }, borradas: [ids] } */
+/** { personas: { nombre: { cuenta, correo, perfil, entrenos, grupeta, salidas: { id: huella } } }, borradas: [ids] } */
 function leer() {
   try {
     const { personas = {}, borradas = [] } = JSON.parse(localStorage.getItem(ENLACES) ?? '{}');

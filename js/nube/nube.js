@@ -1,11 +1,13 @@
 // Pone al día este ordenador y el Drive de una persona: su perfil, los entrenos y sus salidas.
 //
 // En Drive hay un archivo «perfil.json» y uno por salida, «salida-<id>.json», con la huella de su ficha en las
-// propiedades para no tener que bajarlo si no ha cambiado. La clave de Intervals no va: se pone en cada ordenador.
+// propiedades para no tener que bajarlo si no ha cambiado. El cuaderno de la grupeta va en otro, «grupeta.json»: así un ordenador
+// con el programa sin actualizar no lo borra al escribir el perfil. La clave de Intervals no va: se pone en cada ordenador.
 // Primero se escribe en Drive, luego aquí y al final se apunta cómo ha quedado: si se corta a medias, basta repetir.
 import { leerEntreno } from '../entrenos/modelo.js';
 import { ponerTodos, propios } from '../entrenos/almacen.js';
 import { moverCambio } from '../cambio/ajuste.js';
+import { cuadernoDe, entender, guardarCuaderno, juntarCuadernos, moverCuaderno } from '../grupeta/cuaderno.js';
 import { moverCuenta } from '../intervals/cuenta.js';
 import { cambiarPerfil, crearPerfil, leerPerfiles, perfiles } from '../perfiles/almacen.js';
 import * as almacen from '../salidas/almacen.js';
@@ -14,6 +16,8 @@ import { borradas, enlaceDe, guardarEnlace, moverEnlace, olvidarBorradas, person
 import { iguales, juntarEntrenos, juntarPerfil, repartirSalidas } from './juntar.js';
 
 const PERFIL = 'perfil.json';
+const GRUPETA = 'grupeta.json';
+const DE_LA_GRUPETA = 'cuaderno de la grupeta de RoadAsturias';
 const FORMATO = 'perfil de RoadAsturias';
 const VERSION = 1;
 const nombreDe = (id) => `salida-${id}.json`;
@@ -67,6 +71,20 @@ async function renombrar(de, a) {
   moverCuenta(de, a);
   moverEnlace(de, a);
   moverCambio(de, a);
+  moverCuaderno(de, a);
+}
+
+/** El cuaderno de la grupeta. Se junta solo, sin preguntar. Devuelve cómo queda. */
+async function juntarGrupeta({ drive, archivo, nombre, base }) {
+  const dato = archivo && await drive.leer(archivo.id);
+  // De una versión más nueva: ni se toca ni se rompe lo demás
+  if (dato && (dato.formato !== DE_LA_GRUPETA || dato.version !== VERSION)) return { base };
+  const enDrive = dato ? entender(dato.cuaderno) : null;
+  const aqui = cuadernoDe(nombre);
+  const cuaderno = juntarCuadernos({ base: enDrive ? base : undefined, aqui, drive: enDrive });
+  const vacio = iguales(cuaderno, entender(null));
+  if (!iguales(cuaderno, enDrive) && !(vacio && !enDrive)) await drive.escribir({ id: archivo?.id, nombre: GRUPETA, dato: { formato: DE_LA_GRUPETA, version: VERSION, cuaderno } });
+  return { base: cuaderno, guardar: iguales(cuaderno, aqui) ? null : cuaderno };
 }
 
 /**
@@ -155,6 +173,7 @@ async function alDia({ drive, persona = null, preguntar, contar = () => {} }) {
     huellas.set(id, await huellaDe(ficha));
   }
   contar('Terminando…');
+  const deGrupeta = await juntarGrupeta({ drive, archivo: archivos.find((a) => a.name === GRUPETA), nombre, base: enlace?.grupeta });
   const fuera = [...new Set([...borradasDrive, ...[...borradasAqui].filter((id) => base.has(id))])];
   const paraDrive = { formato: FORMATO, version: VERSION, perfil, entrenos, borradas: fuera };
   const igual = enDrive && iguales(enDrive, { perfil, entrenos, borradas: fuera });
@@ -167,8 +186,9 @@ async function alDia({ drive, persona = null, preguntar, contar = () => {} }) {
   if (nuevo) crearPerfil(perfil);
   else if (!iguales(perfil, aqui)) cambiarPerfil(nombre, perfil);
   if (!iguales(entrenos, entrenosAqui)) ponerTodos(entrenos);
+  if (deGrupeta.guardar) guardarCuaderno(nombre, deGrupeta.guardar);
   for (const id of [...plan.borrarAqui, ...plan.borrarDrive]) huellas.delete(id);
-  guardarEnlace(nombre, { cuenta: cuenta.id, correo: cuenta.correo, perfil, entrenos, salidas: Object.fromEntries(huellas) });
+  guardarEnlace(nombre, { cuenta: cuenta.id, correo: cuenta.correo, perfil, entrenos, salidas: Object.fromEntries(huellas), ...(deGrupeta.base && { grupeta: deGrupeta.base }) });
   olvidarBorradas(plan.borrarDrive);
   return {
     nombre, nuevo, subidas: plan.subir.length, bajadas: plan.bajar.length,

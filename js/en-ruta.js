@@ -9,6 +9,10 @@ import { Marcha, seOye } from './compania/marcha.js';
 import { Memoria } from './compania/memoria.js';
 import { SaludoDelAndarin } from './compania/vecinos.js';
 import { Esfuerzo } from './esfuerzo.js';
+import { companero } from './grupeta/companeros.js';
+import { EnBici } from './grupeta/en-bici.js';
+import { grupeta } from './grupeta/grupeta.js';
+import { pedirSilencio } from './grupeta/rodando.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
@@ -20,7 +24,7 @@ const conComa = (n, d) => n.toLocaleString('es-ES', { minimumFractionDigits: d, 
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 const mapa = new Minimapa($('minimapa'));
-const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, .crono, #pildora, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
+const vineta = new Vineta($('vineta'), () => [...document.querySelectorAll('.numero, #ahora > *, #entreno > *, #charla, #charla-volver, .crono, #pildora, #ruta, #cruce, #fantasma, .solo-ruta.esquina > *, #aviso')]);
 const memoria = new Memoria({ almacen: globalThis.localStorage });
 const gallo = new Gallo({ memoria, almacen: globalThis.localStorage, persona: () => perfilActual()?.nombre ?? '' });
 let deBroma = null; // la frase de una broma que espera turno: { quien, nombre, frase, espera }
@@ -37,6 +41,8 @@ const enBroma = (quien, nombre, frase) => { deBroma = { quien: { broma: quien },
 export const bromas = new Bromas({ memoria, decir: enBroma });
 const vozDeCasa = new VozDeCasa({ memoria, decir: enBroma });
 const andarin = new SaludoDelAndarin({ memoria, decir: enBroma });
+/** Los de la grupeta, si te acompañan hablando en inglés. */
+export const enBici = new EnBici();
 const sirena = new Sirena();
 const marcha = new Marcha();
 const ESPERA = 4; // segundos que se deja acabar a quien esté hablando
@@ -110,7 +116,14 @@ function acompanar(dt, rodado, enMarcha, conFantasma, margen) {
   rodada.rebufo = compania.rebufo;
   // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
   const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);
-  vista.moverCompania(dt, presentes);
+  enBici.poner(grupeta.rodandoContigo ? grupeta.charla.quienes.map(companero) : []);
+  const mios = enBici.colocar(dt, {
+    rodado, velocidad: rodada.velocidad, enMarcha, camino: recorrido, otros: compania.gente, habla: grupeta.charla.habla, vatios: esfuerzo.vatios ?? 0,
+    seVe: libre ? (m) => camino.pieza(m).via === vista.via : undefined,
+  });
+  vista.moverCompania(dt, [...presentes, ...mios]);
+  // No se habla encima de otro ni con la rotonda delante
+  pedirSilencio(Boolean(vineta.quien) || hastaElCruce(recorrido, rodado) === 0);
   // La frase de una broma espera un poco a que acabe quien esté hablando
   if (deBroma && ((deBroma.espera -= dt) <= 0 || !vineta.quien || vineta.quien.broma)) {
     vineta.decir(deBroma.quien, deBroma.nombre, deBroma.frase);
@@ -163,6 +176,7 @@ function imagen(ahora) {
   if (Math.abs(rodado - sitioPintado) > 100) {
     vista.saltar();
     compania.vaciar();
+    enBici.vaciar();
     olvidarBromas();
   }
   sitioPintado = rodado;
@@ -242,6 +256,8 @@ async function entrar() {
 function salir() {
   abierta = false;
   compania.vaciar();
+  enBici.vaciar();
+  pedirSilencio(false);
   olvidarBromas();
   marcha.poner(0);
   vineta.callar();

@@ -10,6 +10,7 @@ const TITULOS = {
   velodromo: 'Velódromo',
   entrenos: 'Creador de entrenos',
   salidas: 'Mis salidas',
+  grupeta: 'La grupeta',
 };
 const PARA_RODAR = ['indoor', 'ruta', 'velodromo'];
 
