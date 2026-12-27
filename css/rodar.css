@@ -1,7 +1,7 @@
 /* La pantalla de rodar por una carretera, cuando hay sitio: cuadros pequeños en las esquinas y el centro libre.
    A la izquierda, tú; arriba en medio, el recorrido; a la derecha, el mapa con el perfil dentro. En el móvil manda en-ruta.css. */
 #lado { display: contents; }
-.unidad, .de-salida, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos { display: none; }
+.unidad, .de-salida, #entreno-tiempos, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos { display: none; }
 
 @media (min-width: 761px) and (min-height: 501px) {
   .en-ruta main {
@@ -10,7 +10,7 @@
     grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 0; padding: 14px 14px 12px; font-size: var(--letra);
   }
   .en-ruta main::before { display: none; }
-  .en-ruta main :is(.numeros, #entreno, #cruce, #fantasma, #lado-pista, #pildora, #minimapa) { background: var(--papelillo); border: var(--raya); border-radius: .9em; }
+  .en-ruta main :is(.numeros, #entreno, #cruce, #lado-pista, #pildora, #minimapa) { background: var(--papelillo); border: var(--raya); border-radius: .9em; }
 
   /* ---------- A la izquierda ---------- */
   .en-ruta #lado { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0 auto 0 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: .5em; pointer-events: none; }
@@ -19,11 +19,11 @@
   .en-ruta #lado #ruta, .en-ruta #salida-ahora, .en-ruta .numeros #salida-linea, .en-ruta .numeros .numero:is(.en-pista, .solo-ruta) { display: none; }
 
   .en-ruta .numeros, .en-ruta .numeros:has(#salida-linea:not(:empty)) { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: .15em .8em; padding: .35em .75em .5em; }
-  .en-ruta .numeros .numero:not(.en-pista, .solo-ruta) { display: flex; align-items: baseline; justify-content: space-between; padding: 0; border: 0; }
+  .en-ruta .numeros .numero:not(.en-pista, .solo-ruta) { display: flex; align-items: baseline; justify-content: center; gap: .3em; padding: 0; border: 0; }
   .en-ruta .numeros .numero output { font-size: 1.35em; line-height: 1.15; font-weight: 800; }
   .en-ruta .unidad { display: inline; font-size: .78em; font-weight: 700; opacity: .8; }
   .en-ruta .numero > h2, .en-ruta .titulo h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .en-ruta .numeros .numero:first-child { grid-column: 1 / -1; justify-content: center; gap: .35em; margin-bottom: .15em; border-bottom: 2.5px solid rgb(23 50 77 / .25); }
+  .en-ruta .numeros .numero:first-child { grid-column: 1 / -1; gap: .35em; margin-bottom: .15em; border-bottom: 2.5px solid rgb(23 50 77 / .25); }
   .en-ruta .numeros .numero:first-child output { font-size: 3.3em; line-height: 1; }
   .en-ruta .numero:first-child .unidad { font-size: 1.2em; }
   .en-ruta .titulo { position: absolute; left: .7em; top: .6em; margin: 0; }
@@ -34,9 +34,19 @@
   .en-ruta .numeros #marcha .cambiar { gap: .4em; }
   .en-ruta .numeros #marcha button { width: 1.8em; min-height: 1.7em; font-size: 1.1em; border-width: 2.5px; border-radius: .5em; }
 
-  /* El entreno: lo que toca ahora, lo que queda y la intensidad */
-  .en-ruta #entreno:not([hidden]):has(#ahora:not([hidden])) { display: block; padding: .35em .75em .5em; }
-  .en-ruta #ahora:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .1em .6em; align-items: end; }
+  /* El entreno: lo que toca ahora, el entreno entero con lo hecho y lo que queda, lo que viene y la intensidad */
+  .en-ruta #entreno:not([hidden]):has(#ahora:not([hidden])) { display: grid; grid-template-columns: 1fr auto; gap: .1em .6em; align-items: end; padding: .35em .75em .5em; }
+  .en-ruta #ahora:not([hidden]) { display: contents; }
+  .en-ruta #ahora:not([hidden]) ~ .perfil { grid-column: 1 / -1; display: block; margin-top: .3em; }
+  .en-ruta #entreno #perfil { height: 3.4em; border-bottom-width: 2px; }
+  .en-ruta #ahora:not([hidden]) ~ #entreno-tiempos { grid-column: 1 / -1; display: flex; margin: .1em 0 0; justify-content: space-between; font-size: .92em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .en-ruta #ahora :is(.textos, .intensidad) { order: 1; }
+  .en-ruta #ahora #luego { display: block; margin: 0; padding: 0; font-size: .92em; line-height: 1.2; background: none; border: 0; }
+  /* Con una rotonda delante, lo justo para que quepa todo en la columna */
+  .en-ruta main:has(#cruce button) #entreno #perfil { height: 2.2em; }
+  .en-ruta main:has(#cruce button) #ahora #luego { display: none; }
+  /* Lo hecho ya lo dice el entreno: no va también arriba */
+  .en-ruta main:has(#entreno:not([hidden]) #entreno-tiempos:not([hidden])) #pildora div:has(#pildora-tiempo) { display: none; }
   .en-ruta #ahora > :nth-child(-n+2) { grid-area: auto; min-width: 0; padding: 0; font-size: .95em; }
   .en-ruta #ahora .objetivo { padding-left: .5em; border-left-width: .45em; }
   .en-ruta #ahora > :nth-child(2) { text-align: right; }
@@ -60,9 +70,6 @@
   .en-ruta #cruce small, .en-ruta #cruce small span { display: none; }
   .en-ruta #cruce small:last-child { grid-column: 3; display: block; font-size: .85em; white-space: nowrap; }
 
-  .en-ruta #fantasma { padding: .3em .7em .4em; border-left-width: .6em; }
-  .en-ruta #fantasma p { font-size: .92em; }
-  .en-ruta #fantasma #fantasma-va { font-size: 1.5em; }
   .en-ruta #lado-pista:not(:empty) { display: block; padding: .3em .7em; font-size: 1em; }
   /* Con entreno, la pausa ya la dice él */
   .en-ruta main:has(#ahora:not([hidden]) #pista:not(:empty)) #lado-pista { display: none; }
@@ -95,6 +102,8 @@
   #mapa-hacia { overflow: hidden; text-overflow: ellipsis; }
   .en-ruta #minimapa p:nth-of-type(2), .en-ruta #minimapa.subida p:first-of-type { display: none; }
   .en-ruta #minimapa #mapa-datos { display: block; padding-bottom: .25em; }
+  .en-ruta #minimapa #mapa-fantasma:not([hidden]) { padding-bottom: .3em; font-size: 1.02em; }
+  .en-ruta #minimapa #mapa-datos:has(+ #mapa-fantasma:not([hidden])) { padding-bottom: 0; }
 
   .en-ruta .crono .mandos { grid-area: 5 / 2 / 6 / 3; place-self: end; }
   .en-ruta .crono .mandos button { min-height: 2.4em; padding: .1em 1.1em; font-size: 1.2em; }

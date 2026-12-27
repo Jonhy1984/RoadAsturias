@@ -117,6 +117,8 @@ const pruebas = [
     await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p);
+    await p.click('#elegir');
+    await p.click('#entrenos-posibles button:has(strong:text-is("Fondo de 1 hora"))');
     await p.click('#ir-carretera');
     await p.waitForSelector('body.en-ruta', { timeout: 60000 });
     await p.click('#empezar');
@@ -126,6 +128,11 @@ const pruebas = [
     await foto(p, 'cruce_en_la_carretera');
     await texto(p, 'minimapa', 'El Molinón, a .*Sales hacia Avilés');
     await sinPisar(p);
+    const suma = await p.evaluate(() => ['hecho', 'queda'].flatMap((cual) => document.getElementById(`entreno-${cual}`).textContent.split(':').reduce((s, n) => s * 60 + Number(n), 0)).reduce((a, b) => a + b));
+    assert.equal(suma, 3600);
+    assert.equal(await p.isVisible('#entreno #perfil'), true);
+    assert.equal(await p.isVisible('#pildora-tiempo'), false);
+    paso('Con un entreno se ve entero, lo hecho y lo que queda, una sola vez');
     for (const [width, height] of [[1920, 950], [1366, 650], [390, 844], [1280, 720]]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(300);
@@ -210,6 +217,36 @@ const pruebas = [
     await p.click('#pausar');
     await parar(p);
     paso('En el móvil, de pie y tumbado, nada se pisa y todo se puede pulsar');
+    await p.close();
+  },
+  async () => {
+    const p = await abrir();
+    await conectar(p);
+    await elegir(p, 'La Villa');
+    await p.click('#empezar');
+    await p.click('#cruce button:has(strong:text-is("Gijón"))');
+    const apretar = async (ms) => { await p.keyboard.down('ArrowDown'); await p.waitForTimeout(ms); await p.keyboard.up('ArrowDown'); };
+    await p.waitForTimeout(1500);
+    await saltar(p, 860);
+    await texto(p, 'cruce-titulo', 'En La Villa: Gijón');
+    await apretar(1500);
+    assert.match(await p.textContent('#media-vuelta p'), /rotonda/);
+    await saltar(p, 1200);
+    await texto(p, 'ruta-hacia', 'hacia El Molinón|Pedroso');
+    await apretar(1500);
+    assert.match(await p.textContent('#media-vuelta p'), /acabas de salir/);
+    await saltar(p, 3000);
+    await texto(p, 'ruta-hacia', 'hacia El Molinón|Pedroso');
+    await p.waitForTimeout(500);
+    await apretar(150);
+    await p.waitForTimeout(300);
+    assert.equal(await p.isVisible('#media-vuelta p:text("Sigue")'), false);
+    await p.waitForTimeout(2500);
+    await apretar(1500);
+    await texto(p, 'media-vuelta', 'Media vuelta, hacia La Villa');
+    await texto(p, 'ruta-hacia', 'hacia La Villa', 15000);
+    await parar(p);
+    paso('Con la flecha de abajo apretada se da media vuelta; con un toque, o recién salido, no');
     await p.close();
   },
 ];

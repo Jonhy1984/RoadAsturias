@@ -37,7 +37,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.45</span>
+    <span id="version">Versión 0.46</span>
   </div>
 </section>
 
@@ -255,6 +255,7 @@
       </div>
     </div>
     <div class="perfil"><div id="perfil"></div><div id="hecho"></div></div>
+    <p id="entreno-tiempos" hidden><span>Hecho <b id="entreno-hecho"></b></span><span>Quedan <b id="entreno-queda"></b></span></p>
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
@@ -265,7 +266,7 @@
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><span class="sobra" id="ruta-a-que-altura"> · altura <span id="ruta-altura"></span> m</span></span>
+      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><b id="ruta-fantasma" class="fantasma" title="Tu fantasma" hidden></b><span class="sobra" id="ruta-a-que-altura"> · altura <span id="ruta-altura"></span> m</span></span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
     </div>
     <div class="botones">
@@ -282,11 +283,6 @@
     <p id="ruta-pista" role="status"></p>
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
-  </section>
-  <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
-    <p id="fantasma-puerto"></p>
-    <p id="fantasma-va"></p>
-    <p id="fantasma-cuando"></p>
   </section>
   <p id="lado-pista" class="solo-ruta" role="status"></p>
   </div>
@@ -424,6 +420,7 @@
       <p></p><p></p>
       <p id="mapa-puerto"><span id="mapa-hacia"></span> <span id="mapa-queda"></span></p>
       <p id="mapa-datos"></p>
+      <p id="mapa-fantasma" class="fantasma" title="Tu fantasma" hidden></p>
     </div>
   </div>
   <!-- En el móvil, a los lados: en la tira de datos no hay sitio para el dedo -->

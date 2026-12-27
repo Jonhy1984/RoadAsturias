@@ -140,33 +140,28 @@ export class Minimapa {
       else this.#linea(queda.map(ver), AMARILLO, 7);
     }
 
-    if (saltado > 0) this.#puntitos(queda.map(ver), saltado, ancho);
+    if (saltado > 0) this.#puntitos(queda.map(ver), alto);
     if (viene && centro && !dentro) for (const aro of aros) if (aro.c === viene) this.#nombres(aro, ancho, alto);
     this.#ciclista(ancho / 2, alto * ABAJO, derecho(p.rumbo - this.#rumbo));
   }
 
-  /** Unos puntitos en vez de carretera, y al lado lo que falta: entre el ciclista y la rotonda hay más de lo que se ve. */
-  #puntitos(camino, metros, ancho) {
+  /** Unos puntitos en vez de carretera: hasta la rotonda hay más de lo que se ve. Cuánto, lo dice el letrero de debajo. */
+  #puntitos(camino, alto) {
     const lapiz = this.#lapiz;
-    const hueco = trozo(camino, ...HUECO);
+    const talla = Math.min(1, alto / 170); // en el móvil el mapa es pequeño
+    const [desde, hasta] = HUECO.map((q) => q * talla);
     lapiz.lineCap = 'butt';
-    this.#linea(hueco, PRAU, 13);
+    this.#linea(trozo(camino, desde, hasta), PRAU, 13);
     lapiz.lineCap = 'round';
     for (const parte of [0.22, 0.5, 0.78]) {
-      const [x, y] = trozo(camino, HUECO[0] + (HUECO[1] - HUECO[0]) * parte, Infinity)[0];
+      const [punto] = trozo(camino, desde + (hasta - desde) * parte, Infinity);
+      if (!punto) return;
       lapiz.beginPath();
-      lapiz.arc(x, y, 3.4, 0, Math.PI * 2);
-      Object.assign(lapiz, { fillStyle: AMARILLO, strokeStyle: TINTA, lineWidth: 3 });
+      lapiz.arc(...punto, 3.4 * talla, 0, Math.PI * 2);
+      Object.assign(lapiz, { fillStyle: AMARILLO, strokeStyle: TINTA, lineWidth: 3 * talla });
       lapiz.stroke();
       lapiz.fill();
     }
-    if (ancho < 150) return;
-    const [x, y] = hueco[Math.floor(hueco.length / 2)];
-    lapiz.font = `700 ${ancho < 280 ? 13 : 16}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
-    Object.assign(lapiz, { textAlign: 'left', textBaseline: 'middle', fillStyle: TINTA, strokeStyle: PRAU, lineWidth: 4 });
-    const texto = aCuanto(metros).slice(2);
-    lapiz.strokeText(texto, x + 13, y);
-    lapiz.fillText(texto, x + 13, y);
   }
 
   /** Por dónde se rodeará la isleta si no se cambia de salida. */

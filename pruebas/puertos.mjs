@@ -50,7 +50,7 @@ try {
 
   /** Qué se ve en la columna de la derecha, y qué cajas se pisan o se salen de la pantalla. */
   const cuadros = () => p.evaluate(() => {
-    const cajas = ['.numeros', '#entreno', '#cruce', '#fantasma', '#lado-pista', '#pildora', '#aviso', '#minimapa', '#camara-carretera', '#salir-carretera', '#simulado', '#pausar', '#parar']
+    const cajas = ['.numeros', '#entreno', '#cruce', '#lado-pista', '#pildora', '#aviso', '#minimapa', '#camara-carretera', '#salir-carretera', '#simulado', '#pausar', '#parar']
       .map((cual) => [cual, document.querySelector(cual)]).filter(([, e]) => e.checkVisibility()).map(([cual, e]) => [cual, e.getBoundingClientRect()]);
     return {
       ficha: document.getElementById('ruta').checkVisibility(), perfil: document.getElementById('mapa-perfil').checkVisibility(),

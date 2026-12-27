@@ -226,6 +226,7 @@ export class Marcha {
     $('entreno-datos').hidden = Boolean(erg);
     $('entreno-explica').hidden = !entreno?.notas;
     $('ahora').hidden = !erg;
+    $('entreno-tiempos').hidden = !erg || erg.estado === 'terminado';
     $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
     if (!erg) return;
 
@@ -238,6 +239,10 @@ export class Marcha {
     $('tramo-nombre').textContent = fin ? '¡Entreno hecho!' : nombreTramo(tramo);
     // Hacia arriba, para que llegue a 00:00 justo al cambiar
     $('tramo-queda').textContent = fin ? '' : formatoTiempo(Math.ceil(erg.queda / 1000) * 1000);
+    // Los dos suman siempre el entreno entero
+    const queda = Math.ceil((erg.total - erg.milisegundos) / 1000) * 1000;
+    $('entreno-queda').textContent = formatoTiempo(queda);
+    $('entreno-hecho').textContent = formatoTiempo(erg.total - queda);
     const luego = siguiente && `${nombreTramo(siguiente)}, ${formatoDuracion(siguiente.segundos)} ${siguiente.libre ? 'sin vatios fijos' : `a ${erg.ajustar(siguiente.desde)}${siguiente.desde === siguiente.hasta ? '' : ` a ${erg.ajustar(siguiente.hasta)}`} W`}`;
     $('luego').textContent = fin ? 'Rueda suelto lo que quieras y dale a Parar.' : `Luego: ${luego || 'se acabó'}`;
     $('intensidad').textContent = `${erg.intensidad} %`;

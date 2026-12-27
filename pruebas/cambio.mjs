@@ -76,7 +76,7 @@ const sinPisar = async (p, donde) => assert.deepEqual(await p.evaluate(() => {
   const estaba = [cruce.hidden, cruce.innerHTML];
   cruce.hidden = false;
   document.getElementById('cruce-opciones').innerHTML = '<button><i></i><strong>La Madera</strong><small>a 12 km</small></button>'.repeat(6);
-  const cajas = '#ruta, #cruce, #minimapa, #fantasma, .esquina button, .mandos button, #simulado, .intensidad, .numeros, #tiempo, .recorrido';
+  const cajas = '#ruta, #cruce, #minimapa, .esquina button, .mandos button, #simulado, .intensidad, .numeros, #tiempo, .recorrido';
   const ver = (e) => e.checkVisibility() && e.getBoundingClientRect().width > 1;
   const pisados = [...document.querySelectorAll('#marchas-lado button')].flatMap((boton) => {
     const a = boton.getBoundingClientRect();

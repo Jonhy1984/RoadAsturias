@@ -94,6 +94,8 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #ruta-porcentajes { display: none; }
   /* Lo que falta para la cima, en su propio renglón */
   .en-ruta #ruta.subida #ruta-queda { display: block; }
+  .en-ruta #ruta-fantasma { display: block; margin: 0; }
+  .en-ruta #ruta-fantasma[hidden] { display: none; }
   .en-ruta #ruta.subida #ruta-queda::before { content: none; }
   .en-ruta main:has(#cruce:not([hidden])) #ruta .perfil { display: none; }
   /* Las salidas: la flecha, el nombre y, en pequeño, lo que viene después. A cuánto está ya lo dice la ficha de arriba */
@@ -145,7 +147,6 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
   .en-ruta #cruce button { height: 38px; }
   .en-ruta #cruce:has(button:nth-child(5)) { width: 330px; }
   .en-ruta #cruce:has(button:nth-child(5)) #cruce-opciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .en-ruta #fantasma { grid-area: 7 / 1 / 8 / -1; margin-bottom: 6px; }
   .en-ruta #simulado { grid-area: 8 / 1 / 9 / 4; place-self: center start; margin: 0; }
   .en-ruta .crono .mandos { grid-row: 8; }
   .en-ruta .crono .mandos button { min-height: 48px; padding-inline: 16px; }
@@ -156,23 +157,15 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #fantasma-cual { display: flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 700; }
 #fantasma-cual select { min-height: 44px; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
 #fantasma-cual select:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
-#fantasma { padding: 8px 18px 10px; border-left-width: 12px; }
-#fantasma[data-va=delante] { border-left-color: #2f8f3a; }
-#fantasma[data-va=detras] { border-left-color: #cf4a26; }
-#fantasma p { margin: 0; font-size: 1.05rem; font-weight: 700; line-height: 1.25; }
-#fantasma #fantasma-va { font-size: clamp(1.6rem, 2.4vw, 2.6rem); line-height: 1.1; font-variant-numeric: tabular-nums; }
-#fantasma #fantasma-cuando { font-weight: 400; }
-.velodromo:not(.en-ruta) #fantasma { display: none; }
-/* Al lado de la ficha de la ruta: a la derecha van los botones */
-.en-ruta #fantasma {
-  grid-area: 5 / 1 / 6 / -1; place-self: start; z-index: 1; margin: 10px 0 0 calc(min(560px, 46vw) + 14px); padding: 5px 14px 7px;
-  background: rgb(255 253 246 / .9); border-width: 3px; border-left-width: 12px; border-radius: 16px;
+/* Solo cuánto se le saca, con su dibujo delante: en el mapa y, en el móvil, en la ficha de la ruta */
+.fantasma { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fantasma[data-va=delante] { color: #23702d; }
+.fantasma[data-va=detras] { color: #b23a1a; }
+.fantasma::before {
+  content: ""; display: inline-block; width: .85em; height: 1em; margin-right: .35em; vertical-align: -.12em; background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 20'%3E%3Cpath fill-rule='evenodd' d='M0 20V8.5a8.5 8.5 0 0 1 17 0V20l-2.8-2.6L11.300 20 8.500 17.400 5.700 20 2.800 17.400ZM5.500 6.500a1.700 2.100 0 1 0 .01 0ZM11.500 6.500a1.700 2.100 0 1 0 .01 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
-@media (max-width: 760px) {
-  /* En el móvil, debajo de la ficha de la ruta */
-  .en-ruta #fantasma { grid-area: 7 / 1 / 8 / -1; place-self: start; max-width: 100%; margin: 5px 0 0; padding-block: 2px 4px; }
-  .en-ruta #fantasma #fantasma-cuando { display: none; }
-}
+#ruta-fantasma { margin-left: .6em; }
 
 /* ---------- Lo que dicen los otros ciclistas ---------- */
 #vineta {

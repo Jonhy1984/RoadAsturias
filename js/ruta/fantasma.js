@@ -24,7 +24,7 @@ export class Fantasma {
   #fichas = Promise.resolve([]);
   #ultimo = null; // { ahora, enMarcha }
   #ultimoMetro = 0; // el último en el que se estaba dentro del puerto
-  #vuelta = 0; // metros rodados en la última media vuelta: lo de antes no es de la subida siguiente
+  #vuelta = -Infinity; // metros rodados en la última media vuelta: lo de antes no es de la subida siguiente
 
   constructor({ registrar = () => {}, almacen = almacenDeChrome } = {}) {
     this.#registrar = registrar;
@@ -35,7 +35,7 @@ export class Fantasma {
   empezar(quien) {
     Object.assign(this, { subidas: [], curso: null, resultado: null });
     this.#quien = quien;
-    this.#vuelta = 0;
+    this.#vuelta = -Infinity;
     this.#fichas = quien.cual === 'no' ? Promise.resolve([]) : this.#almacen.listar().catch((error) => {
       this.#registrar(`Fantasma: no puedo leer las salidas (${error.message})`);
       return [];
