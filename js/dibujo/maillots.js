@@ -1,10 +1,13 @@
 // Los maillots de los ciclistas de la carretera, todos en una lámina: así la tarjeta gráfica los pinta de una tacada.
 import { PERSONAJES } from '../compania/personajes.js';
+import { laminaTrigijon } from './ciclista.js';
 import { LETRA } from './piezas.js';
 import { estampado, lienzo } from './torno.js';
 
 export const COLUMNAS = 8;
-export const FILAS = Math.ceil(PERSONAJES.length / COLUMNAS);
+/** El cuadro de los de la grupeta: todos llevan el mismo, y va el último. */
+export const TRIGIJON = PERSONAJES.length;
+export const FILAS = Math.ceil((TRIGIJON + 1) / COLUMNAS);
 const [W, H] = [512, 256];
 const MEDIDA = 0.75; // son muchos: así la lámina entera cabe bien en la tarjeta gráfica
 const [PECHO, ESPALDA] = [W * 0.25, W * 0.75];
@@ -79,7 +82,8 @@ const DIBUJOS = {
 
 const oscuro = (color) => { const n = parseInt(color.slice(1), 16); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255) < 120; };
 
-export function pintarMaillots() {
+/** @param logo el del TriGijón, como lo trae cargarModelo() */
+export function pintarMaillots(logo) {
   const c = lienzo(W * COLUMNAS * MEDIDA, H * FILAS * MEDIDA);
   const l = c.getContext('2d');
   l.scale(MEDIDA, MEDIDA);
@@ -110,5 +114,6 @@ export function pintarMaillots() {
     });
     l.restore();
   });
+  l.drawImage(laminaTrigijon(logo), (TRIGIJON % COLUMNAS) * W, Math.floor(TRIGIJON / COLUMNAS) * H, W, H);
   return estampado(c);
 }

@@ -27,6 +27,7 @@ export const ACCESORIOS = {
   bigote: { en: 'cabeza', tinte: 'pelo', partes: () => deLado((x) => [bola(0.034, BLANCO, en(0.026 * x, -0.05, 0.094, { gz: -0.35 * x, sy: 0.42, sz: 0.5 })), bola(0.014, BLANCO, en(0.056 * x, -0.053, 0.082, { gz: 0.5 * x, sy: 0.6 }))]) },
   barba: { en: 'cabeza', tinte: 'pelo', partes: () => [bola(0.074, BLANCO, en(0, -0.09, 0.052, { sx: 1.05, sy: 0.72, sz: 0.82 }), 18), ...deLado((x) => [bola(0.03, BLANCO, en(0.07 * x, -0.06, 0.038, { sy: 1.4, sz: 0.8 })), bola(0.026, BLANCO, en(0.02 * x, -0.052, 0.094, { gz: -0.3 * x, sy: 0.36, sz: 0.4 }))])] },
   // Los pelos que asoman por los agujeros del casco
+  melena: { en: 'cabeza', tinte: 'pelo', partes: () => [bola(0.108, BLANCO, en(0, -0.045, -0.05, { sx: 1.02, sy: 1.15, sz: 0.72 }), 20), ...deLado((x) => [bola(0.04, BLANCO, en(0.088 * x, -0.06, 0.0, { sy: 2.1, sz: 1.15 }), 14)])] },
   mechones: { en: 'cabeza', tinte: 'pelo', partes: () => [[-0.045, 0.108, 0.05, 0.5], [0.0, 0.118, 0.055, 0.45], [0.045, 0.108, 0.05, 0.5], [-0.025, 0.122, 0.0, 0.1], [0.025, 0.122, 0.0, 0.1], [0, 0.112, -0.055, -0.4], [-0.05, 0.095, -0.05, -0.4], [0.05, 0.095, -0.05, -0.4]].map(([x, y, z, gx]) => cono(0.02, 0.07, BLANCO, en(x, y, z, { gx: gx - 0.5, gz: -x * 9 }), 7)) },
   // El casco de contrarreloj: un colín que se afila hacia atrás
   colin: { en: 'cabeza', tinte: 'casco', partes: () => [cono(0.088, 0.24, BLANCO, en(0, 0.035, -0.17, { gx: -Math.PI / 2 - 0.12, sz: 0.75 }), 18)] },

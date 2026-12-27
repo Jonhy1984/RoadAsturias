@@ -230,6 +230,30 @@ try {
   assert.equal('salida-g2.json' in enDrive('uno'), false);
   paso('Los cambios van y vienen, también lo borrado, y lo de la otra persona ni se toca');
 
+  // La grupeta: cada ordenador ha hablado con ellos por su cuenta, y en uno se borra algo
+  assert.equal('grupeta.json' in enDrive('uno'), false);
+  const cuaderno = (p, hacer) => p.evaluate(async (h) => {
+    const m = await import('./js/grupeta/cuaderno.js');
+    m.cambiarCuaderno('Uno', (c) => { Object.assign(c.notas, h.notas); c.clase = h.clase ?? c.clase; });
+    localStorage.setItem('claude-roadasturias', JSON.stringify({ clave: 'SECRETO456', gastado: 0 }));
+  }, hacer);
+  const leerCuaderno = (p) => p.evaluate(async () => (await import('./js/grupeta/cuaderno.js')).cuadernoDe('Uno'));
+  const nota = (de, texto) => ({ de, tipo: 'vida', texto, dia: '2026-12-01' });
+  await cuaderno(gym, { notas: { x: nota('nigel', 'Fact one.'), y: nota('bruce', 'Fact two.') }, clase: 'travelling' });
+  await cuaderno(portatil, { notas: { z: nota('danny', 'Fact three.') } });
+  await alDia(gym); await cerrar(gym);
+  await alDia(portatil); await cerrar(portatil);
+  await cuaderno(portatil, { notas: { x: null } });
+  await alDia(portatil); await cerrar(portatil);
+  await alDia(gym); await cerrar(gym);
+  const juntos = { notas: { x: null, y: nota('bruce', 'Fact two.'), z: nota('danny', 'Fact three.') }, fallos: {}, clase: 'travelling' };
+  assert.deepEqual([await leerCuaderno(gym), await leerCuaderno(portatil), enDrive('uno')['grupeta.json'].cuaderno], [juntos, juntos, juntos]);
+  assert.equal(JSON.stringify(enDrive('uno')).includes('SECRETO'), false);
+  antes = google.escrituras;
+  await alDia(gym); await cerrar(gym);
+  assert.equal(google.escrituras, antes);
+  paso('Las fichas de la grupeta se juntan solas, lo borrado no vuelve y la clave de Claude no viaja');
+
   // La otra persona, en el gimnasio, con la cuenta equivocada y luego con la suya
   await gym.click('#quien');
   await irA(gym, 'menu', 'Dos');
@@ -272,7 +296,7 @@ try {
   const teniaNuevo = await estado(nuevo);
   await alDia(nuevo); await cerrar(nuevo);
   assert.deepEqual(await estado(nuevo), teniaNuevo);
-  assert.equal(Object.keys(enDrive('uno')).length, 5);
+  assert.equal(Object.keys(enDrive('uno')).length, 6); // el perfil, la grupeta y cuatro salidas
   paso('Con el Drive vaciado, no borra nada y lo vuelve a subir');
 
   // Rodar y que suba sola al cerrar el cuadro del final

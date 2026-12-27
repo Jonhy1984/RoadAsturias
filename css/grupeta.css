@@ -1,0 +1,141 @@
+/* La grupeta: la agenda para llamar, las fichas y el cuadro de la charla, que es el mismo por teléfono y rodando. */
+
+/* ---------- La agenda ---------- */
+#grupeta-agenda { display: grid; gap: 16px; }
+.al-telefono #grupeta-agenda { display: none; }
+#companeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+#companeros li { display: flex; flex-direction: column; align-items: stretch; background: var(--papel); border: 4px solid var(--tinta); border-radius: 22px; overflow: hidden; }
+#companeros li:has([aria-pressed=true]) { background: var(--amarillo); }
+#companeros .companero { flex: 1; display: grid; align-content: start; padding: 0 0 4px; text-align: center; background: none; border: 0; border-radius: 0; }
+#companeros .companero[aria-pressed=true] img { background: #fff3c4; }
+#companeros img { width: 100%; aspect-ratio: 1.15; object-fit: cover; object-position: 50% 20%; background: #a9e0f2; border-bottom: 4px solid var(--tinta); }
+#companeros strong { font-size: 1.35rem; line-height: 1.2; }
+#companeros small { padding: 0 10px; font-size: .95rem; font-weight: 400; line-height: 1.25; }
+.barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 12px 20px; }
+.barra p { margin: 0; font-size: 1.1rem; font-weight: 700; }
+.barra .manda { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; }
+#grupeta-llamar { font-size: 1.25rem; }
+/* A mano aunque la agenda no quepa entera */
+.barra:has(#grupeta-llamar) { position: sticky; bottom: 10px; z-index: 2; }
+#grupeta-clase { flex: 1 1 320px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 1.05rem; font-weight: 700; }
+#grupeta-agenda input[type=text], #charla-frase {
+  flex: 1 1 220px; min-width: 0; min-height: 44px; padding: 6px 12px; font: inherit; font-weight: 400; color: var(--tinta); background: #fff; border: 3px solid var(--tinta); border-radius: 12px;
+}
+#grupeta-agenda input[type=text]:focus-visible, #charla-frase:focus-visible, #ficha-companero textarea:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 1px; }
+#grupeta-resultado { padding: 14px 20px; }
+#grupeta-resultado .discreto { margin-left: auto; }
+#grupeta-resultado-nota, #final-ingles p { margin: 4px 0 0; }
+#grupeta-claude { padding: 0; }
+#grupeta-claude[open] { padding: 0 20px 14px; border-width: 4px; border-radius: 24px; }
+#grupeta-claude summary { font-weight: 700; }
+#grupeta-claude small { font-weight: 400; }
+#grupeta-claude p { margin: 0 0 10px; }
+#claude-nota { font-weight: 700; }
+#claude-nota:empty { display: none; }
+#claude-sin { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 10px; }
+#claude-sin label { display: grid; font-weight: 700; }
+/* Se tapa como una contraseña, pero sin que Chrome la guarde */
+#claude-clave { width: 18em; max-width: 100%; -webkit-text-security: disc; }
+
+/* ---------- Tú dijiste, un nativo diría ---------- */
+.fallos { display: grid; gap: 10px; margin: 10px 0 0; padding: 0; list-style: none; }
+.fallos li { display: grid; gap: 2px; padding: 10px 14px; background: #fff; border: 3px solid var(--tinta); border-left-width: 12px; border-left-color: var(--verde); border-radius: 16px; }
+.fallos p, #final .fallos p { margin: 0; overflow-wrap: anywhere; font-size: 1.05rem; }
+.fallos small { display: block; font-size: .85rem; font-weight: 700; opacity: .75; }
+.fallos .mejor, #final .fallos .mejor { font-size: 1.2rem; font-weight: 700; }
+.fallos .discreto { justify-self: start; padding: 4px 0; min-height: 36px; }
+#final-ingles { width: 100%; }
+#mis-fallos, #ficha-companero { width: min(720px, 94vw); }
+
+/* ---------- La ficha ---------- */
+#ficha-companero .cabecera { align-items: center; }
+#companero-foto { width: 72px; height: 72px; object-fit: cover; background: #a9e0f2; border: 3px solid var(--tinta); border-radius: 50%; }
+#ficha-companero h3 { margin: 12px 0 6px; font-size: 1.15rem; }
+#ficha-companero ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#ficha-companero li { display: flex; align-items: center; gap: 8px; }
+#ficha-companero textarea { flex: 1; min-width: 0; padding: 6px 10px; font: inherit; line-height: 1.25; color: inherit; background: #fff; border: 2px solid var(--tinta); border-radius: 12px; resize: none; field-sizing: content; }
+#companero-pega { margin: 8px 0 0; font-weight: 700; color: var(--rojo); }
+
+/* ---------- El cuadro de la charla ---------- */
+#charla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px 18px; }
+#charla p { margin: 0; }
+#charla-caras { display: flex; justify-content: center; gap: 14px; }
+#charla figure { margin: 0; text-align: center; font-weight: 700; }
+#charla figure img { display: block; background: #a9e0f2; border: 4px solid var(--tinta); border-radius: 50%; object-fit: cover; object-position: 50% 20%; }
+#charla figure.habla img { border-color: var(--amarillo); box-shadow: 0 0 0 4px var(--tinta); }
+#charla-dicho { min-width: 0; }
+#charla-estado { font-weight: 700; }
+#charla-estado:empty { display: none; }
+#charla-estado.pega { color: var(--rojo); }
+#charla[data-estado=escuchando] #charla-estado { width: fit-content; padding: 0 12px; background: var(--amarillo); border: 3px solid var(--tinta); border-radius: 12px; }
+#charla-dicho [lang=en] { overflow-wrap: anywhere; line-height: 1.25; }
+#charla .botones { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+#charla details { background: none; }
+#charla summary { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 12px; font-weight: 700; text-decoration: underline; list-style: none; }
+#charla details[open] { flex: 1 0 100%; padding: 0; border: 0; text-align: center; }
+#charla details > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 16px; }
+#charla details label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 700; }
+#charla input[type=checkbox] { width: 1.4em; height: 1.4em; margin: 0; accent-color: var(--tinta); }
+#charla input[type=range] { width: 130px; accent-color: var(--tinta); }
+#charla-escribir { display: flex; gap: 8px; }
+
+/* Por teléfono: grande, que es lo único que hay */
+.al-telefono #charla { align-content: center; gap: 18px; min-height: 62vh; padding: 24px; }
+.al-telefono #charla figure { font-size: 1.3rem; }
+.al-telefono #charla figure img { width: clamp(92px, 24vw, 190px); height: clamp(92px, 24vw, 190px); }
+.al-telefono #charla-dicho { display: grid; justify-items: center; align-content: start; gap: 8px; min-height: 8.5em; text-align: center; font-size: clamp(1.15rem, 2vw, 1.6rem); }
+.al-telefono #charla-dicho [lang=en] { max-width: 34em; }
+.al-telefono #charla-escribir { width: min(560px, 100%); margin: 0 auto; }
+.al-telefono #charla-colgar { background: var(--rojo); color: #fff; }
+
+/* Rodando: pequeño, y lo que se usa poco, dentro de «Más» */
+:where(body:not(.al-telefono)) #charla { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 14px; padding: 8px 14px; }
+:where(body:not(.al-telefono)) #charla-caras { gap: 6px; }
+:where(body:not(.al-telefono)) #charla figure img { width: 52px; height: 52px; border-width: 3px; }
+:where(body:not(.al-telefono)) #charla figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:where(body:not(.al-telefono)) #charla-dicho { min-height: 2.5em; align-content: center; display: grid; font-size: 1.12rem; }
+:where(body:not(.al-telefono)) #charla .botones { grid-column: 1 / -1; justify-content: flex-start; }
+:where(body:not(.al-telefono)) #charla:not(:has(details[open])) :is(#charla-siguiente, #charla-colgar) { display: none; }
+#charla-volver { justify-self: start; }
+/* En la pantalla de números, en una fila: que no empuje el entreno hacia abajo */
+@media (min-width: 900px) {
+  body:not(.al-telefono, .velodromo) #charla { grid-template-columns: auto minmax(0, 1fr) auto; }
+  body:not(.al-telefono, .velodromo) #charla:not(:has(details[open])) .botones { grid-column: auto; }
+}
+/* Con poco alto, las medias le dejan el sitio: el entreno y sus botones se tienen que ver */
+@media (min-width: 900px) and (max-height: 900px) {
+  body.con-entreno:not(.velodromo) main:has(#charla:not([hidden])) #salida-ahora { display: none; }
+}
+
+/* Encima del paisaje, abajo y en el centro: a la izquierda van los números y a la derecha, Pausar y Parar */
+.velodromo #charla, .velodromo #charla-volver { position: fixed; z-index: 2; left: 50%; bottom: 12px; translate: -50%; }
+.velodromo #charla { width: min(43vw, 660px); background: rgb(255 253 246 / .92); border-width: 3px; border-radius: 18px; }
+.velodromo #charla button, .velodromo #charla summary { min-height: 38px; padding: 3px 12px; font-size: 1rem; }
+.velodromo #charla-volver { min-height: 40px; background: rgb(255 253 246 / .88); }
+/* La cinta del simulador, por encima */
+@media (max-width: 1240px) { .velodromo:not(.en-ruta) main:has(#simulado:not([hidden])) #charla { bottom: 78px; } }
+
+@media (max-width: 760px), (max-height: 500px) {
+  .velodromo #charla { left: 12px; right: 12px; bottom: 74px; width: auto; translate: none; gap: 2px 8px; padding: 5px 9px; border-radius: 14px; }
+  /* Quién habla ya lo dice su nombre */
+  .velodromo #charla-caras { display: none; }
+  .velodromo #charla { grid-template-columns: minmax(0, 1fr); }
+  .velodromo #charla-dicho { min-height: 2.5em; font-size: .98rem; }
+  .velodromo #charla .botones { gap: 5px; }
+  .velodromo #charla button, .velodromo #charla summary { min-height: 34px; padding: 0 8px; font-size: .88rem; border-width: 2px; border-radius: 10px; }
+  .velodromo #charla-volver { left: 12px; bottom: 82px; translate: none; min-height: 36px; padding: 0 10px; font-size: .9rem; }
+  /* El minimapa, la intensidad y el simulador suben lo que ella ocupa */
+  .en-ruta main:has(#charla:not([hidden])) { --sube: 124px; }
+  .en-ruta main:has(#charla:not([hidden])) #minimapa { display: none; }
+}
+@media (max-width: 760px) {
+  #companeros { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .al-telefono #charla { min-height: 72vh; padding: 16px 12px; }
+  .barra .manda legend { float: none; flex: 1 0 100%; }
+  .en-ruta main:has(#charla:not([hidden])) :is(.intensidad, #simulado, #impedimento) { margin-bottom: var(--sube); }
+  .en-ruta main:has(#charla:not([hidden])) .intensidad { bottom: 76px; }
+}
+/* Tumbado, a la derecha de la ruta */
+@media (min-width: 761px) and (max-height: 500px) {
+  .velodromo #charla { left: 226px; right: 226px; bottom: 8px; }
+}

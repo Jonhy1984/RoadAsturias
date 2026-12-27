@@ -5,7 +5,7 @@ import { alIr, ir, pantalla } from './pantallas.js';
 
 const $ = (id) => document.getElementById(id);
 
-for (const destino of ['indoor', 'ruta', 'conexiones', 'entrenos', 'salidas']) {
+for (const destino of ['indoor', 'ruta', 'conexiones', 'entrenos', 'salidas', 'grupeta']) {
   $(`ir-${destino}`).addEventListener('click', () => ir(destino));
 }
 for (const boton of document.querySelectorAll('.a-conexiones')) boton.addEventListener('click', () => ir('conexiones'));

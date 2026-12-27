@@ -4,15 +4,17 @@ const CLAVE = 'roadasturias.compania';
 
 export class Memoria {
   #dado;
+  #clave;
   #almacen;
   #azar;
 
-  /** @param almacen dónde se guarda, como localStorage. Sin él, o si falla, se acuerda solo hasta cerrar la página */
-  constructor({ almacen = null, azar = Math.random } = {}) {
+  /** @param almacen dónde se guarda, como localStorage. Sin él, o si falla, se acuerda solo hasta cerrar la página. clave: cada memoria, la suya, o se pisan */
+  constructor({ almacen = null, azar = Math.random, clave = CLAVE } = {}) {
+    this.#clave = clave;
     this.#almacen = almacen;
     this.#azar = azar;
     try {
-      this.#dado = JSON.parse(almacen?.getItem(CLAVE) ?? '{}') ?? {};
+      this.#dado = JSON.parse(almacen?.getItem(this.#clave) ?? '{}') ?? {};
     } catch { this.#dado = {}; }
   }
 
@@ -24,7 +26,7 @@ export class Memoria {
     const libres = quedan.length ? quedan : lista.filter((x) => x !== salidos.at(-1) || lista.length === 1);
     const elegido = libres[Math.floor(this.#azar() * libres.length)];
     this.#dado[baraja] = quedan.length ? [...salidos, elegido] : [elegido];
-    try { this.#almacen?.setItem(CLAVE, JSON.stringify(this.#dado)); } catch { /* sin sitio o sin permiso: se sigue igual */ }
+    try { this.#almacen?.setItem(this.#clave, JSON.stringify(this.#dado)); } catch { /* sin sitio o sin permiso: se sigue igual */ }
     return elegido;
   }
 }

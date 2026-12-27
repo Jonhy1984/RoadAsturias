@@ -2,6 +2,7 @@
 import { moverCambio, quitarCambio } from '../cambio/ajuste.js';
 import { moverCuenta, quitarCuenta } from '../intervals/cuenta.js';
 import { FichaIntervals } from '../intervals/ficha.js';
+import { moverCuaderno, quitarCuaderno } from '../grupeta/cuaderno.js';
 import { moverEnlace, quitarEnlace } from '../nube/enlaces.js';
 import { cambiarPersona, listar } from '../salidas/almacen.js';
 import { ir } from '../pantallas.js';
@@ -165,6 +166,7 @@ export class Quien {
         moverCuenta(anterior, datos.nombre);
         moverEnlace(anterior, datos.nombre);
         moverCambio(anterior, datos.nombre);
+        moverCuaderno(anterior, datos.nombre);
       } else crearPerfil(datos);
     } catch (error) {
       $('ficha-aviso').textContent = `No se ha guardado: ${error.message}`;
@@ -189,6 +191,7 @@ export class Quien {
       quitarCuenta(nombre);
       quitarEnlace(nombre);
       quitarCambio(nombre);
+      quitarCuaderno(nombre);
     } catch (error) {
       $('ficha-aviso').textContent = error.message;
       return;

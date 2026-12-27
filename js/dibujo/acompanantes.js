@@ -2,22 +2,23 @@
 // cada uno, se apunta dónde queda cada pieza y la tarjeta gráfica las repite todas juntas. Solo cuesta lo que se ve.
 import * as T from '../terceros/three.module.min.js';
 import { PERSONAJES } from '../compania/personajes.js';
+import { COMPANEROS } from '../grupeta/companeros.js';
 import { ACCESORIOS } from './accesorios.js';
 import { Ciclista, leerMallas } from './ciclista.js';
 import { alargarLaMano, contarte, enLaCuneta, recoger, saludar } from './cuneta.js';
-import { COLUMNAS, FILAS, pintarMaillots } from './maillots.js';
+import { COLUMNAS, FILAS, TRIGIJON, pintarMaillots } from './maillots.js';
 import { juntar, tebeo } from './piezas.js';
 import { aligerar } from './torno.js';
 
-/** Los que caben a la vez. */
-export const CABEN = 8;
+/** Los que caben a la vez: un pelotón que pasa y los tres de tu grupeta. */
+export const CABEN = 11;
 const SIN_CASCO = ['boina', 'toca', 'velo', 'cinta', 'integral', 'gorro', 'gorra', 'microfono'];
 const SIN_GAFAS = ['ojos', 'integral', 'nadar'];
 const GAFAS = 'gafas';
 
 /** El maillot de cada uno sale de su cuadro de la lámina. */
-function telaDeMaillots() {
-  const tela = new T.MeshStandardMaterial({ roughness: 0.3, map: pintarMaillots() });
+function telaDeMaillots(logo) {
+  const tela = new T.MeshStandardMaterial({ roughness: 0.3, map: pintarMaillots(logo) });
   tela.onBeforeCompile = (programa) => {
     programa.vertexShader = `attribute vec2 cuadro;\n${programa.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       vMapUv = (vMapUv * vec2(0.996, 0.992) + vec2(0.002, 0.004) + cuadro) / vec2(${COLUMNAS}.0, ${FILAS}.0);`)}`;
@@ -26,7 +27,7 @@ function telaDeMaillots() {
   return tela;
 }
 
-const FICHAS = new Map(PERSONAJES.map((p, i) => [p, {
+const FICHAS = new Map([...PERSONAJES.map((p, i) => [p, i]), ...COMPANEROS.map((c) => [c.figura, TRIGIJON])].map(([p, i]) => [p, {
   cuadro: [i % COLUMNAS, FILAS - 1 - Math.floor(i / COLUMNAS)],
   tintes: Object.fromEntries([['maillot', p.manga], ['casco', p.casco], ['bici', p.bici], ['pelo', p.pelo]].map(([n, c]) => [n, new T.Color(c)])),
   cosas: new Set([...p.lleva, ...(p.lleva.some((c) => SIN_CASCO.includes(c)) ? [] : ['casco']), ...(p.lleva.some((c) => SIN_GAFAS.includes(c)) ? [] : [GAFAS])]),
@@ -46,7 +47,7 @@ export class Acompanantes {
 
   /** @param mallas lo que devuelve cargarAcompanantes() */
   constructor(modelo, mallas, reflejos) {
-    const molde = new Ciclista(modelo, { mallas, maillot: telaDeMaillots(), coleta: { pelo: new T.Color('#ffffff'), goma: new T.Color('#e2382f') } });
+    const molde = new Ciclista(modelo, { mallas, maillot: telaDeMaillots(modelo.logo), coleta: { pelo: new T.Color('#ffffff'), goma: new T.Color('#e2382f') } });
     this.molde = molde;
     molde.grupo.rotation.order = 'YXZ';
     molde.barnizar(reflejos);

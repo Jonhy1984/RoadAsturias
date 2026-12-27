@@ -16,10 +16,11 @@ body:not(.velodromo), dialog { font-family: "Baloo 2", "Trebuchet MS", system-ui
 [data-pantalla=ruta] [data-en]:not([data-en~=ruta]),
 [data-pantalla=velodromo] [data-en]:not([data-en~=velodromo]),
 [data-pantalla=entrenos] [data-en]:not([data-en~=entrenos]),
-[data-pantalla=salidas] [data-en]:not([data-en~=salidas]) { display: none !important; }
+[data-pantalla=salidas] [data-en]:not([data-en~=salidas]),
+[data-pantalla=grupeta] [data-en]:not([data-en~=grupeta]) { display: none !important; }
 body:not(.velodromo) .en-pista, body:not(.en-ruta) .solo-ruta { display: none !important; }
 /* Rodando, el cronómetro y Parar salen en todas */
-body:not(.rodando):is([data-pantalla=menu], [data-pantalla=conexiones], [data-pantalla=entrenos], [data-pantalla=salidas]) .crono { display: none !important; }
+body:not(.rodando):is([data-pantalla=menu], [data-pantalla=conexiones], [data-pantalla=entrenos], [data-pantalla=salidas], [data-pantalla=grupeta]) .crono { display: none !important; }
 
 /* ---------- Piezas ---------- */
 .logo {
@@ -86,12 +87,12 @@ body:not(.velodromo) .crono .mandos button { border-width: 4px; border-radius: 1
 #hoy-dibujo { flex: 0 1 calc(360 * var(--u)); height: calc(54 * var(--u)); margin-left: auto; }
 #hoy-dibujo > * { display: block; height: 100%; }
 #menu-rodando { margin: 0; padding: 8px 20px; font-size: 1.15rem; font-weight: 700; background: var(--papel); border: 4px solid var(--tinta); border-radius: 18px; }
-.losetas { flex: 1 0 calc(430 * var(--u)); display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: minmax(0, 1.32fr) minmax(0, 1fr); gap: calc(18 * var(--u)); min-height: 0; }
-.loseta { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; text-align: left; background: var(--papel); border-width: 5px; border-radius: 26px; overflow: hidden; box-shadow: 0 calc(6 * var(--u)) 0 var(--tinta); }
+.losetas { flex: 1 0 calc(430 * var(--u)); display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: minmax(0, 1.32fr) minmax(0, 1fr); gap: calc(18 * var(--u)); min-height: 0; }
+.loseta { grid-column: span 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; text-align: left; background: var(--papel); border-width: 5px; border-radius: 26px; overflow: hidden; box-shadow: 0 calc(6 * var(--u)) 0 var(--tinta); }
 .loseta:hover:not(:disabled) { filter: none; transform: translateY(-3px); }
 .loseta:focus-visible { box-shadow: 0 0 0 4px var(--tinta); }
 .loseta:disabled { opacity: .5; }
-.grande { grid-column: span 2; }
+.grande { grid-column: span 5; }
 .img { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; border-bottom: 5px solid var(--tinta); }
 .img > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #ir-ruta img { object-position: 52% 70%; }
@@ -200,6 +201,8 @@ body:not(.velodromo) .crono { border-width: 5px; }
   [data-pantalla]:not(.velodromo) > main { padding: 12px 12px 20px; gap: 12px; }
   #titulo { flex: 1 0 100%; order: -1; margin: 0; font-size: 34px; }
   .losetas { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: minmax(150px, auto); }
+  .loseta { grid-column: auto; }
+  .grande, #ir-grupeta { grid-column: span 2; }
   .grande .tx b { font-size: 24px; }
   #hoy { flex-wrap: wrap; }
   #hoy b { font-size: 26px; }

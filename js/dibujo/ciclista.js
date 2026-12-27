@@ -114,8 +114,8 @@ function pieza(hueso, geometria, material, sitio) {
 const palo = (desde, hasta, grueso, fino, barriga, puntas, hastaDonde = 1) => torneado(desde, hasta, (v) =>
   redondeo(v, ...puntas) * mezclar(grueso, fino, v) * (1 + barriga * Math.sin(limitar(v * hastaDonde, 0, 1) * 3.1)));
 
-/** El maillot, con el degradado de puntos y el logotipo delante y detrás. */
-function maillot(logo) {
+/** La lámina del maillot del TriGijón, con el degradado de puntos y el logotipo delante y detrás. */
+export function laminaTrigijon(logo) {
   const [w, h] = [2048, 1024];
   const c = lienzo(w, h);
   const l = c.getContext('2d');
@@ -159,7 +159,7 @@ function maillot(logo) {
   l.fillRect(w * 0.25 - 3, 0, 6, h);
   l.fillStyle = oscuro;
   l.fillRect(0, h * 0.965, w, h);
-  return estampado(c);
+  return c;
 }
 
 /** Superficie de la cabeza en una dirección: un huevo algo cuadrado. */
@@ -353,7 +353,7 @@ export class Ciclista {
       const cintura = redondeo(v, 0.16, 0.3) * (1 - 0.1 * Math.exp(-(((v - 0.16) / 0.14) ** 2)));
       return [0.165 * cintura * mezclar(0.96, 1.04, v), 0.135 * cintura];
     }, { vueltas: 48, anillos: 40 });
-    pieza(this.tronco, forma, this.traje?.maillot ?? barniz({ map: maillot(logo) }));
+    pieza(this.tronco, forma, this.traje?.maillot ?? barniz({ map: estampado(laminaTrigijon(logo)) }));
     const cuello = torneado(0, 0.13, () => 0.06, { vueltas: 24, anillos: 6 }).rotateX(-0.27);
     pieza(this.tronco, cuello, franjas([[0.4, negro], [1, haya]]), V(0, 0.4, 0));
   }
