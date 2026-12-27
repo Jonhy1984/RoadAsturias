@@ -93,7 +93,21 @@ const pruebas = [
     await foto(p, 'en-marcha');
     paso('Pide el mando, espera a que se pedalee y sube hasta el objetivo');
 
-    await texto(p, 'tramo-nombre', 'Serie 1 de 2', 25000);
+    await p.evaluate(() => {
+      globalThis.cantado = [];
+      const caja = document.getElementById('cuenta-atras');
+      new MutationObserver(() => { const n = caja.hidden ? '' : document.getElementById('cuenta-numero').textContent; if (n !== cantado.at(-1)) cantado.push(n); }).observe(caja, { attributes: true, childList: true, subtree: true });
+      globalThis.pitidos = [];
+      const { start } = OscillatorNode.prototype;
+      OscillatorNode.prototype.start = function tocar(cuando) { pitidos.push(this.frequency.value); return start.call(this, cuando); };
+    });
+    await texto(p, 'cuenta-viene', '^Fuerte, 12 s, 300 W$', 25000);
+    await foto(p, 'cuenta-atras');
+    await texto(p, 'tramo-nombre', 'Serie 1 de 2', 7000);
+    await p.waitForSelector('#cuenta-atras', { state: 'hidden' });
+    assert.deepEqual(await p.evaluate(() => cantado), ['5', '4', '3', '2', '1', '¡Ya!', '']);
+    assert.deepEqual(await p.evaluate(() => pitidos), [880, 880, 880, 880, 880, 1320]);
+    paso('Antes de cada bloque, cuenta atrás de cinco segundos con lo que viene y sus pitidos');
     await pedido(p, 280, 300, 7000);
     await foto(p, 'serie');
     await texto(p, 'tramo-nombre', 'Descanso', 15000);

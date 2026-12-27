@@ -201,3 +201,5 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #media-vuelta .cuanto { height: 14px; margin-top: 6px; overflow: hidden; background: #fff; border: 3px solid var(--tinta); border-radius: 10px; }
 #media-vuelta .cuanto i { display: block; height: 100%; background: var(--tinta); }
 #media-vuelta.no { background: #fff; }
+/* Las dos a la vez, una debajo de otra */
+#cuenta-atras:not([hidden]) ~ #media-vuelta { top: 52%; }

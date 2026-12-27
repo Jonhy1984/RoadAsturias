@@ -5,9 +5,12 @@ const ENTRE_ORDENES = 500;
 const TRAS_CAMBIAR = 250;
 
 export class Seguir {
-  dureza = new Dureza();
+  dureza;
   #orden = { pendiente: null, hora: -Infinity };
   #cambios = 0; // los que llevaba la caja en la última orden
+
+  /** opciones: las de la dureza */
+  constructor(opciones) { this.dureza = new Dureza(opciones); }
 
   /**
    * datos: { rodillo (el aparato), enMarcha, pendiente (la de la carretera, en %), vatios, cadencia }. 

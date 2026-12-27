@@ -39,6 +39,18 @@ test('Un escalón de la carretera sube a 1 punto por segundo y baja a 2', () => 
   assert.equal(a(h, 31), 0);
 });
 
+test('En un tramo libre la dureza entra en 6 segundos, repartida, y tras pararse vuelve a ir despacio', () => {
+  for (const pendiente of [3, 11, LIMITE.max]) {
+    const h = rodar(new Dureza({ plazo: 6 }), 60, (s) => ({ pendiente, ...(s > 20 && s < 30 && { vatios: 0, cadencia: 0 }) }));
+    assert.equal(a(h, 0), 0);
+    assert.equal(a(h, 6), pendiente);
+    assert.ok(Math.abs(a(h, 3) - Math.max(3, pendiente / 2)) < 0.6, `a la mitad lleva ${a(h, 3)} de ${pendiente}`);
+    for (let i = 4; i < h.length; i += 1) assert.ok(h[i].pide - h[i - 4].pide <= Math.max(1, pendiente / 6) + 0.15);
+    assert.equal(a(h, 24), 0);
+    assert.ok(a(h, 33) <= 2.5);
+  }
+});
+
 test('No se pasa de lo que admite el rodillo', () => {
   assert.equal(rodar(new Dureza(), 40, () => ({ pendiente: 23 })).at(-1).pide, LIMITE.max);
   assert.equal(rodar(new Dureza(), 40, () => ({ pendiente: -18 })).at(-1).pide, LIMITE.min);

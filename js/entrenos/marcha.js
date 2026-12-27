@@ -3,6 +3,7 @@ import { cuentaDe } from '../intervals/cuenta.js';
 import { leerFtp, perfilActual } from '../perfiles/almacen.js';
 import { deSerie, propios } from './almacen.js';
 import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
+import { CuentaAtras, queViene } from './cuenta-atras.js';
 import { barras, claseZona, miniatura } from './grafico.js';
 import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
 import { Seguir } from '../cuestas/seguir.js';
@@ -12,6 +13,7 @@ const $ = (id) => document.getElementById(id);
 const ENTRE_ORDENES = 500;
 const TIRON = 20; // si hay que bajar más que esto, no se espera
 const LIBRE = 'libre';
+const ENTRADA = 6; // segundos en que un tramo libre coge la dureza de la marcha que se lleve
 
 const nombreTramo = (t) => (t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : t.libre ? 'Tramo libre' : TIPOS[t.tipo] ?? 'Descanso');
 
@@ -26,11 +28,13 @@ export class Marcha {
   #tramo = null; // el que se está midiendo: { t, suma, segundos }
   #ultimo = 0;
   #llano = null; // en un tramo libre con cambio virtual, quien hace que las marchas pesen
+  #cuenta;
   #apunte; // el aviso pendiente de apuntar la intensidad
 
   constructor({ registrar, alCambiar }) {
     this.#registrar = registrar;
     this.#alCambiar = alCambiar;
+    this.#cuenta = new CuentaAtras(alCambiar);
     $('elegir').addEventListener('click', () => this.#abrirLista());
     $('cambiar-entreno').addEventListener('click', () => this.#abrirLista());
     $('quitar-entreno').addEventListener('click', () => this.elegir(null));
@@ -122,7 +126,7 @@ export class Marcha {
     this.#medir(ahora, datos);
     if (!rodillo.mandando) { this.#orden.vatios = null; return; }
     if (this.erg.libre && datos.caja) {
-      this.#llano ??= new Seguir();
+      this.#llano ??= new Seguir({ plazo: ENTRADA });
       this.#llano.paso(ahora, { ...datos, rodillo, pendiente: 0 });
       this.#orden = { vatios: LIBRE, hora: ahora };
       return;
@@ -228,6 +232,8 @@ export class Marcha {
     $('ahora').hidden = !erg;
     $('entreno-tiempos').hidden = !erg || erg.estado === 'terminado';
     $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
+    const corre = erg && sesion.estado === 'en marcha' && !['esperando', 'terminado'].includes(erg.estado);
+    this.#cuenta.seguir(corre ? { tramo: erg.tramo, queda: erg.queda, viene: queViene(erg.tramo, erg.siguiente, (v) => erg.ajustar(v)) } : null);
     if (!erg) return;
 
     const { tramo, siguiente, estado } = erg;
