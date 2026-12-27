@@ -29,24 +29,10 @@ export function enCarril(via, s, vuelve = false) {
   return vuelve ? { x, y, z, rumbo: p.rumbo + Math.PI, curvatura: -p.curvatura, pendiente: -p.pendiente } : { ...p, x, y, z };
 }
 
-/** Una vuelta por una rotonda, siempre dejando la isleta a la izquierda. */
-export class Vuelta {
-  constructor(rotonda, entra, sale, s) {
-    this.s = s;
-    this.rotonda = rotonda;
-    const { x, z, y, radio } = rotonda;
-    const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
-    const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
-    const entre = (llega - deja + Math.PI * 4) % (Math.PI * 2);
-    const alLado = entre > LA_MISMA && entre < AL_LADO;
-    const abrir = entre > LA_MISMA ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
-    const desde = llega - abrir;
-    let hasta = deja + abrir;
-    while (hasta > desde - 0.05) hasta -= Math.PI * 2;
-    const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
-    const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
-    const gira = Math.abs(derecho(sale.rumbo - entra.rumbo));
-    const puntos = alLado ? enlace(entra, sale, (2 / 3) * Math.tan(gira / 4) / Math.sin(gira / 2)) : [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
+/** Un camino que pasa por esos puntos: los reparte y saca el rumbo, la cuesta y la curva de cada uno. */
+class Trazada {
+  /** @param rumbo con el que se entra */
+  constructor(puntos, rumbo) {
     const metros = [0];
     for (let i = 1; i < puntos.length; i += 1) metros.push(metros[i - 1] + Math.hypot(puntos[i].x - puntos[i - 1].x, puntos[i].z - puntos[i - 1].z));
     this.largo = metros.at(-1);
@@ -60,7 +46,6 @@ export class Vuelta {
       const t = (m - metros[k]) / (metros[k + 1] - metros[k]);
       return Object.fromEntries(['x', 'y', 'z'].map((c) => [c, puntos[k][c] + (puntos[k + 1][c] - puntos[k][c]) * t]));
     });
-    let rumbo = entra.rumbo;
     this.puntos.forEach((p, i) => {
       const [a, b] = [this.puntos[Math.max(0, i - 1)], this.puntos[Math.min(n, i + 1)]];
       rumbo += derecho(Math.atan2(b.x - a.x, b.z - a.z) - rumbo);
@@ -79,6 +64,46 @@ export class Vuelta {
     const [a, b] = [this.puntos[i], this.puntos[i + 1]];
     return Object.fromEntries(Object.keys(a).map((c) => [c, a[c] + (b[c] - a[c]) * (t - i)]));
   }
+}
+
+/** Una vuelta por una rotonda, siempre dejando la isleta a la izquierda. */
+export class Vuelta extends Trazada {
+  constructor(rotonda, entra, sale, s) {
+    const { x, z, y, radio } = rotonda;
+    const enAro = (a) => ({ x: x + Math.cos(a) * radio, z: z + Math.sin(a) * radio, y, rumbo: Math.atan2(Math.sin(a), -Math.cos(a)) });
+    const [llega, deja] = [Math.atan2(entra.z - z, entra.x - x), Math.atan2(sale.z - z, sale.x - x)];
+    const entre = (llega - deja + Math.PI * 4) % (Math.PI * 2);
+    const alLado = entre > LA_MISMA && entre < AL_LADO;
+    const abrir = entre > LA_MISMA ? Math.min(19 / radio, entre * 0.4) : 19 / radio;
+    const desde = llega - abrir;
+    let hasta = deja + abrir;
+    while (hasta > desde - 0.05) hasta -= Math.PI * 2;
+    const trozos = Math.ceil(((desde - hasta) * radio) / 1.5);
+    const aro = Array.from({ length: trozos + 1 }, (_, i) => enAro(desde + ((hasta - desde) * i) / trozos));
+    const gira = Math.abs(derecho(sale.rumbo - entra.rumbo));
+    const puntos = alLado ? enlace(entra, sale, (2 / 3) * Math.tan(gira / 4) / Math.sin(gira / 2)) : [...enlace(entra, aro[0]), ...aro.slice(1, -1), ...enlace(aro.at(-1), sale)];
+    super(puntos, entra.rumbo);
+    Object.assign(this, { s, rotonda });
+  }
+}
+
+const ABRE = 2.8; // metros del centro de la calzada a los que se abre para girar en redondo. La calzada tiene 3,6 por lado
+const TOMA = 3.5; // y los que avanza mientras se abre
+
+/** Dar la vuelta en mitad de la carretera, sin salirse de ella: se abre un poco a la derecha y gira hasta el otro carril, a la altura del metro «s». */
+export class MediaVuelta extends Trazada {
+  constructor(via, s, vuelve) {
+    const sentido = vuelve ? -1 : 1;
+    const curva = (n, donde) => Array.from({ length: n + 1 }, (_, i) => donde(i / n));
+    const ir = curva(8, (t) => [TOMA * t, CARRIL + (ABRE - CARRIL) * t * t * (3 - 2 * t)]);
+    const giro = curva(24, (t) => [TOMA + ABRE * Math.sin(Math.PI * t), ABRE * Math.cos(Math.PI * t)]);
+    const planos = [...ir, ...giro.slice(1, -1), ...ir.map(([d, lado]) => [d, -lado]).reverse()]; // [metros por delante, metros a su derecha]
+    super(planos.map(([d, lado]) => { const [x, y, z] = via.junto(s + d * sentido, lado * sentido); return { x, y, z }; }), enCarril(via, s, vuelve).rumbo);
+    Object.assign(this, { s, vuelve });
+  }
+
+  /** También en qué metro de la carretera se está y hacia dónde se mira ya. */
+  punto(m) { return { ...super.punto(m), s: this.s, vuelve: m < this.largo / 2 ? this.vuelve : !this.vuelve }; }
 }
 
 const ARCEN = 2.5; // metros del centro del carril a la señal

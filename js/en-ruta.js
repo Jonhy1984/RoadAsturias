@@ -39,6 +39,7 @@ export const compania = new Compania({ memoria, gallo, enCasa, decir: (uno, fras
 const enBroma = (quien, nombre, frase) => { deBroma = { quien: { broma: quien }, nombre, frase, espera: ESPERA }; };
 /** Y esta, pruebas/bromas.mjs. */
 export const bromas = new Bromas({ memoria, decir: enBroma });
+ruta.ocupada = () => bromas.activas;
 const vozDeCasa = new VozDeCasa({ memoria, decir: enBroma });
 const andarin = new SaludoDelAndarin({ memoria, decir: enBroma });
 /** Los de la grupeta, si te acompañan hablando en inglés. */
@@ -55,6 +56,7 @@ let ultimaImagen = 0;
 let metrosPintados = 0;
 let sitioPintado = 0;
 let ftp;
+let girando = null; // la media vuelta que se está dando o a la que se va, mientras los demás sigan de frente
 let corrida = null; // rodando libre, lo que está movida la carretera que se ve respecto a la de la salida
 
 /** La carretera que toca dibujar en ese metro y el recorrido visto desde ella. */
@@ -104,18 +106,35 @@ function seguirCamino(m, ms) {
   else if (!libre.oferta.aLaVista) vista.soltarEncargo();
   // En un ordenador lento cada imagen ya tarda lo suyo, y un poco más no se nota
   vista.dedicar(Math.min(40, Math.max(4, ms / 5)));
-  for (const { giro, via } of camino.piezas) if (giro && via === vista.via) vista.abrirPaso(giro);
+  // La media vuelta se da en el asfalto que ya hay
+  for (const { tipo, giro, via } of camino.piezas) if (tipo === 'giro' && via === vista.via) vista.abrirPaso(giro);
   return true;
+}
+
+/** Al dar la vuelta los demás siguen de frente, y cuando ya no se les ve se les deja ir. Devuelve por dónde van ellos. */
+function porDondeSiguen(rodado) {
+  const camino = ruta.elegida.libre?.camino;
+  const media = camino?.media(rodado) ?? null;
+  if (media && rodado < media.inicio + media.largo / 2) {
+    girando = media;
+    return camino.sinVuelta(media);
+  }
+  if (girando) {
+    girando = null;
+    compania.vaciar();
+  }
+  return vista.recorrido;
 }
 
 /** Los otros ciclistas, con lo que dicen y el aire que quitan. Va después de colocar la cámara. */
 function acompanar(dt, rodado, enMarcha, conFantasma, margen) {
   const { recorrido } = vista;
   const { libre, recorrido: camino } = ruta.elegida;
-  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido, conFantasma, esfuerzo, pedaleado: rodada.pedaleado, cerrado: bromas.activas, margen });
+  const suyo = porDondeSiguen(rodado);
+  compania.avanzar(dt, { rodado, velocidad: rodada.velocidad, enMarcha, recorrido: suyo, conFantasma, esfuerzo, pedaleado: rodada.pedaleado, cerrado: bromas.activas, margen });
   rodada.rebufo = compania.rebufo;
   // Rodando libre, pasada la rotonda puede tocar otra carretera, que aún no se ve
-  const presentes = compania.colocados(dt, rodado, recorrido, libre ? (m) => camino.pieza(m).via === vista.via : undefined);
+  const presentes = compania.colocados(dt, rodado, suyo, libre && !girando ? (m) => camino.pieza(m).via === vista.via : undefined);
   enBici.poner(grupeta.rodandoContigo ? grupeta.charla.quienes.map(companero) : []);
   const mios = enBici.colocar(dt, {
     rodado, velocidad: rodada.velocidad, enMarcha, camino: recorrido, otros: compania.gente, habla: grupeta.charla.habla, vatios: esfuerzo.vatios ?? 0,
@@ -187,7 +206,8 @@ function imagen(ahora) {
   // Lejos no se ve, y detrás solo si está cerca
   const cerca = carrera && carrera.delante > -60 && carrera.delante < 400;
   vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
-  const margen = margenHasta(hastaElCruce(vista.recorrido, rodado, ruta.elegida.libre), rodada.velocidad);
+  // Dando la vuelta, como en un cruce: que no empiece nada
+  const margen = ruta.elegida.libre?.camino.media(rodado) ? 0 : margenHasta(hastaElCruce(vista.recorrido, rodado, ruta.elegida.libre), rodada.velocidad);
   bromear(dt, rodado, datos, margen);
   if (datos.estado === 'en marcha') {
     vozDeCasa.avanzar(dt, vista.familia, vista.muneco, margen);

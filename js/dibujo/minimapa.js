@@ -8,9 +8,27 @@ const CADA = 30; // milisegundos entre dibujo y dibujo
 const ABAJO = 0.82; // dónde va el ciclista, de arriba abajo
 const SUBE = 0.46; // qué parte del alto queda entre él y la rotonda a la que va
 const [CORTO, NORMAL] = [120, 1000]; // metros que se ven por delante, encima de esa parte: en la rotonda y lejos de ellas
+const HUECO = [22, 54]; // de dónde a dónde van los puntitos, en puntos de pantalla desde el ciclista
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const derecho = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const escribir = (nodo, texto) => { if (nodo.textContent !== texto) nodo.textContent = texto; };
+
+/** El trozo de una línea entre esas dos distancias, medidas por ella. */
+function trozo(linea, desde, hasta) {
+  const dentro = [];
+  let hecho = 0;
+  for (let i = 1; i < linea.length && hecho < hasta; i += 1) {
+    const [a, b] = [linea[i - 1], linea[i]];
+    const largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const en = (d) => { const t = largo ? limitar((d - hecho) / largo, 0, 1) : 0; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+    if (hecho + largo >= desde) {
+      if (!dentro.length) dentro.push(en(desde));
+      dentro.push(en(hasta));
+    }
+    hecho += largo;
+  }
+  return dentro;
+}
 
 export class Minimapa {
   #guia = new Guia();
@@ -44,7 +62,7 @@ export class Minimapa {
     if (this.#lienzo.width !== w || this.#lienzo.height !== h) Object.assign(this.#lienzo, { width: w, height: h });
     this.#lapiz.setTransform(nitidez, 0, 0, nitidez, 0, 0);
     const desde = desdeDonde(mirado, m);
-    this.#dibujar(mirado, desde, dt, ancho, alto, desde > m);
+    this.#dibujar(mirado, desde, dt, ancho, alto, desde - m);
   }
 
   #letrero({ recorrido, viene, falta, elige }, m) {
@@ -55,8 +73,8 @@ export class Minimapa {
     escribir(this.#sigue, !salida ? '' : elige && lejos ? 'Allí eliges tú' : salida.atras && salida.nombre === 'Dar la vuelta' ? 'Das la vuelta' : `Sales hacia ${salida.nombre}`);
   }
 
-  /** @param partida hasta la rotonda falta más de lo que se ve */
-  #dibujar({ recorrido, viene, dejada, elige }, m, dt, ancho, alto, partida) {
+  /** @param saltado metros de carretera que no se dibujan entre el ciclista y la rotonda */
+  #dibujar({ recorrido, viene, dejada, elige }, m, dt, ancho, alto, saltado) {
     const p = recorrido.punto(m);
     const dentro = viene && m >= viene.entra && viene.fin > viene.entra;
     const falta = viene ? viene.entra - m : Infinity;
@@ -122,16 +140,33 @@ export class Minimapa {
       else this.#linea(queda.map(ver), AMARILLO, 7);
     }
 
-    if (partida) this.#corte(ancho / 2, alto * 0.68);
+    if (saltado > 0) this.#puntitos(queda.map(ver), saltado, ancho);
     if (viene && centro && !dentro) for (const aro of aros) if (aro.c === viene) this.#nombres(aro, ancho, alto);
     this.#ciclista(ancho / 2, alto * ABAJO, derecho(p.rumbo - this.#rumbo));
   }
 
-  /** La carretera partida, como en los planos: hasta la rotonda falta más de lo que se ve. */
-  #corte(x, y) {
-    const raya = (dy) => [[x - 13, y + dy + 4], [x + 13, y + dy - 4]];
-    this.#linea(raya(0), TINTA, 11);
-    this.#linea(raya(0), PRAU, 6);
+  /** Unos puntitos en vez de carretera, y al lado lo que falta: entre el ciclista y la rotonda hay más de lo que se ve. */
+  #puntitos(camino, metros, ancho) {
+    const lapiz = this.#lapiz;
+    const hueco = trozo(camino, ...HUECO);
+    lapiz.lineCap = 'butt';
+    this.#linea(hueco, PRAU, 13);
+    lapiz.lineCap = 'round';
+    for (const parte of [0.22, 0.5, 0.78]) {
+      const [x, y] = trozo(camino, HUECO[0] + (HUECO[1] - HUECO[0]) * parte, Infinity)[0];
+      lapiz.beginPath();
+      lapiz.arc(x, y, 3.4, 0, Math.PI * 2);
+      Object.assign(lapiz, { fillStyle: AMARILLO, strokeStyle: TINTA, lineWidth: 3 });
+      lapiz.stroke();
+      lapiz.fill();
+    }
+    if (ancho < 150) return;
+    const [x, y] = hueco[Math.floor(hueco.length / 2)];
+    lapiz.font = `700 ${ancho < 280 ? 13 : 16}px "Trebuchet MS", "Segoe UI", system-ui, sans-serif`;
+    Object.assign(lapiz, { textAlign: 'left', textBaseline: 'middle', fillStyle: TINTA, strokeStyle: PRAU, lineWidth: 4 });
+    const texto = aCuanto(metros).slice(2);
+    lapiz.strokeText(texto, x + 13, y);
+    lapiz.fillText(texto, x + 13, y);
   }
 
   /** Por dónde se rodeará la isleta si no se cambia de salida. */

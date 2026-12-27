@@ -5,6 +5,8 @@ import { fichaDe } from '../mundo/red.js';
 
 export const AVISO = 2000; // metros antes de la rotonda en los que se pregunta
 export const CIERRE = 150; // y en los que ya se coge lo que esté marcado
+const RECIEN = 500; // metros que hay que alejarse de una rotonda para dar la vuelta: si no, se vuelve a ella sin tiempo de elegir
+const BOCA = 30; // y los que hay que dejar hasta un túnel
 const GUARDADAS = 3; // carreteras que se tienen a mano, por si se vuelve a ellas
 
 export class Libre {
@@ -107,6 +109,31 @@ export class Libre {
     const via = this.#lista(opcion);
     if (!via || via === this.camino.ultima.via) return null;
     return { via, sitio: via.punto(fichaDe(opcion, this.archivoDe(opcion))[1]) };
+  }
+
+  /** Por qué no se puede dar la vuelta en ese metro, o null si se puede. @param m donde se empezaría a girar */
+  pegaParaVolver(m) {
+    const { camino } = this;
+    const { tipo, inicio, largo, archivo, via, vuelve } = camino.ultima;
+    if (tipo !== 'tramo' || m < inicio) return 'Aún estás en la rotonda.';
+    if (inicio + largo - m <= CIERRE) return 'La rotonda está encima.';
+    const { s } = camino.punto(m);
+    const [, punta] = fichaDe(camino.opcion, archivo);
+    if ((s - punta) * (vuelve ? -1 : 1) < RECIEN) return 'Un poco más adelante: acabas de salir.';
+    // Lo que ocupa el giro, y un poco más
+    if ([-1, 1].some((lado) => via.enTunel(via.punto(s + lado * 8), BOCA))) return 'En el túnel no se puede.';
+    return null;
+  }
+
+  /** Da la vuelta en ese metro, que tiene que valer: se vuelve a la rotonda de la que se venía. */
+  darLaVuelta(m) {
+    const { camino } = this;
+    const { opcion } = camino;
+    const vuelta = this.#red.opciones(opcion.destino, opcion).find((o) => o.atras);
+    camino.darLaVuelta(m, vuelta);
+    this.decidido = null;
+    this.#registrar(`Media vuelta, hacia ${vuelta.destino}`);
+    this.#ofrecer();
   }
 
   /** @param m metros rodados desde la salida */

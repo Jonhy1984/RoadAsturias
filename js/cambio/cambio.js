@@ -1,6 +1,7 @@
 // El cambio en la pantalla: elegir normal o virtual en Conexiones, ajustar las marchas y cambiarlas rodando.
 // Rodando se cambia con las flechas de arriba (más dura) y abajo del teclado, con + y −, o con los botones.
 // Las flechas de los lados son para las rotondas (js/ruta/cruce.js) y los Zwift Play van en js/mandos.
+import { TOQUE } from '../ruta/apretar.js';
 import { cambioDe, guardarCambio } from './ajuste.js';
 import { Caja } from './caja.js';
 import { COG, leerDientes, marchasDe } from './marchas.js';
@@ -17,12 +18,14 @@ export class Cambio {
   get parte() { return this.#ajuste.dureza / 100; }
   /** La caja de cambios, o null con el cambio normal. */
   caja = null;
+  #abajo = -Infinity; // desde cuándo está apretada la flecha de abajo
   #persona;
   #ajuste;
   #registrar;
   #alCambiar;
 
-  constructor({ registrar, alCambiar }) {
+  /** @param sirveMantener si dejar apretada la flecha de abajo es ahora otra cosa: dar la vuelta (js/ruta/dar-la-vuelta.js) */
+  constructor({ registrar, alCambiar, sirveMantener = () => false }) {
     this.#registrar = registrar;
     this.#alCambiar = alCambiar;
     addEventListener('keydown', (evento) => {
@@ -31,7 +34,15 @@ export class Cambio {
       if (document.querySelector('dialog[open]') || evento.target.closest?.('input, select, textarea')) return;
       evento.preventDefault();
       // Dejar la tecla apretada no se lleva diez marchas de golpe
-      if (!evento.repeat) this.#mover(pasos);
+      if (evento.repeat) return;
+      // Si se deja apretada para dar la vuelta no se cambia: hasta que se suelta no se sabe
+      if (evento.key === 'ArrowDown' && sirveMantener()) this.#abajo = performance.now();
+      else this.#mover(pasos);
+    });
+    addEventListener('keyup', ({ key }) => {
+      if (key !== 'ArrowDown') return;
+      if (performance.now() - this.#abajo < TOQUE) this.#mover(-1);
+      this.#abajo = -Infinity;
     });
     $('marcha-menos').addEventListener('click', () => this.#mover(-1));
     $('marcha-mas').addEventListener('click', () => this.#mover(1));
@@ -70,6 +81,9 @@ export class Cambio {
   #mover(pasos) {
     if (this.caja?.mover(pasos, performance.now())) this.#alCambiar();
   }
+
+  /** Vuelve a la marcha que se llevaba, si sigue habiendo cambio virtual. @param cual la de Caja.cual */
+  volverA(cual) { if (this.caja && cual !== undefined) this.#mover(cual - this.caja.cual); }
 
   // ---------- Ajustes ----------
 

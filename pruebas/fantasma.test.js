@@ -244,3 +244,25 @@ test('las subidas van en la copia y en Drive, las de antes siguen valiendo y una
   const mala = leerSalida({ ficha: { ...ficha, subidas: [{ ...subida, cima: -1 }, null, 'x', { ...subida, lado: [1] }] }, trozos });
   assert.equal('subidas' in mala.ficha, false);
 });
+
+test('dar la vuelta a medio puerto, o a dos pasos de la cima, no cuenta como subida, y bajando no se empieza otra', () => {
+  const madera = puerto('gijon-la-pola', 'Alto de la Madera');
+  const suya = via('gijon-la-pola');
+  for (const falta of [1500, 3]) {
+    const fantasma = new Fantasma({ almacen: almacenDePrueba() });
+    fantasma.empezar({ persona: 'Ana', simulada: false, cual: 'no' });
+    const sentido = madera.vuelve ? -1 : 1;
+    const gira = madera.largo - falta;
+    const dato = (metros, s, vuelve) => fantasma.actualizar(metros * 200, suya, { s, vuelve }, { enMarcha: true, metros, velocidad: 5, tiempo: metros * 200 });
+    for (let m = 0; m < gira; m += 4) dato(1000 + m, madera.pie + m * sentido, madera.vuelve);
+    assert.ok(fantasma.curso);
+    fantasma.darLaVuelta(1000 + gira, suya, { s: madera.pie + gira * sentido, vuelve: madera.vuelve });
+    assert.equal(fantasma.curso, null);
+    // Abajo se pasa del pie, y 40 metros antes de llegar a él se gira otra vez hacia arriba: tampoco vale, que falta el pie
+    for (let m = 0; m < gira - 40; m += 4) dato(1000 + gira + m, madera.pie + (gira - m) * sentido, !madera.vuelve);
+    const abajo = 1000 + 2 * gira - 40;
+    fantasma.darLaVuelta(abajo, suya, { s: madera.pie + 40 * sentido, vuelve: !madera.vuelve });
+    for (let m = 40; m < madera.largo + 200; m += 4) dato(abajo + m - 40, madera.pie + m * sentido, madera.vuelve);
+    assert.deepEqual(fantasma.subidas, []);
+  }
+});

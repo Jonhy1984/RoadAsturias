@@ -93,7 +93,7 @@ export function crucesLibres(libre, red) {
   const { camino, oferta, decidido } = libre;
   const lista = [];
   camino.piezas.forEach((llega, i) => {
-    if (llega.tipo !== 'tramo') return;
+    if (llega.tipo !== 'tramo' || camino.piezas[i + 1]?.tipo === 'media') return; // si se da la vuelta antes, a esa rotonda no se llega
     const sale = camino.piezas.slice(i + 1).find((p) => p.tipo === 'tramo');
     const ultima = !sale;
     const sitio = llega.opcion.destino;

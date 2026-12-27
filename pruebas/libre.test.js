@@ -4,6 +4,7 @@ import test from 'node:test';
 import { leer } from '../herramientas/red.mjs';
 import { Red, SALIDAS } from '../js/mundo/red.js';
 import { AVISO, CIERRE, Libre } from '../js/ruta/libre.js';
+import { crucesLibres } from '../js/ruta/minimapa.js';
 import { Compania } from '../js/compania/compania.js';
 import { Memoria } from '../js/compania/memoria.js';
 import { hastaElCruce, margenHasta } from '../js/ruta/tranquilo.js';
@@ -149,4 +150,78 @@ test('saliendo de Gijón hacia La Madera, quien espera en la cuneta sale y habla
     }
     assert.ok(habla > 5, `a ${velocidad} m/s: ${habla}`);
   }
+});
+
+// ---------- Dar la vuelta a media carretera ----------
+
+const reglas = async (nombre, por) => {
+  const { libre } = await salir(nombre);
+  hastaElAviso(libre);
+  await marcar(libre, por);
+  const m = cruzar(libre);
+  await respiro();
+  return { libre, m, sale: libre.camino.ultima.inicio };
+};
+
+test('dando la vuelta a media carretera se sigue sin saltos por el otro carril, hasta la rotonda de la que se venía', async () => {
+  for (const [nombre, por, vuelta] of [['La Villa', 'Gijón', 'La Villa'], ['Gijón', 'La Madera', 'El Molinón'], ['Avilés', 'Gijón', 'Avilés']]) {
+    const { libre, sale } = await reglas(nombre, por);
+    const m = sale + 4000.3;
+    assert.equal(libre.pegaParaVolver(m), null, nombre);
+    const antes = libre.camino.punto(m);
+    libre.darLaVuelta(m);
+    assert.equal(libre.camino.destino, vuelta);
+    const { giro } = libre.camino.media(m);
+    assert.ok(giro.largo > 12 && giro.largo < 20, `${giro.largo}`);
+    let previo = libre.camino.punto(m - 5);
+    for (let k = m - 4.75; k < m + giro.largo + 100; k += 0.25) {
+      const p = libre.camino.punto(k);
+      assert.ok(Math.hypot(p.x - previo.x, p.z - previo.z) < 0.3, `salto a ${k - m}`);
+      assert.ok(Math.cos(p.rumbo - previo.rumbo) > 0.98, `giro brusco a ${k - m}`);
+      assert.ok(Math.abs(p.pendiente) < 16);
+      // Nunca fuera del asfalto
+      assert.ok(libre.camino.ultima.via.distancia(p.x, p.z) < 3.6, `fuera a ${k - m}`);
+      previo = p;
+    }
+    const luego = libre.camino.punto(m + giro.largo + 0.01);
+    assert.notEqual(luego.vuelve, antes.vuelve);
+    assert.ok(Math.abs(luego.s - antes.s) < 1);
+    assert.ok(Math.abs(libre.camino.largo - (m + giro.largo + 4000)) < 60, `${libre.camino.largo - m}`);
+    // Y se puede volver a girar
+    assert.equal(libre.pegaParaVolver(m + 600), null);
+    libre.darLaVuelta(m + 600);
+    assert.notEqual(libre.camino.destino, vuelta);
+  }
+});
+
+test('no se da la vuelta pegado a una rotonda, dentro de ella ni en un túnel', async () => {
+  const { libre, m, sale } = await reglas('La Villa', 'Gijón');
+  assert.match(libre.pegaParaVolver(m), /rotonda/);
+  assert.match(libre.pegaParaVolver(sale + 300), /acabas de salir/);
+  assert.equal(libre.pegaParaVolver(sale + 560), null);
+  assert.equal(libre.pegaParaVolver(libre.camino.largo - 200), null);
+  assert.match(libre.pegaParaVolver(libre.camino.largo - 140), /encima/);
+  const por = await reglas('Gijón', 'La Madera');
+  const { via } = por.libre.camino.ultima;
+  assert.ok(via.saltoEn);
+  const alTunel = por.sale + Math.abs(via.saltoEn - por.libre.camino.ultima.sale);
+  for (const d of [-90, -40, 0, 40, 90]) assert.match(por.libre.pegaParaVolver(alTunel + d), /túnel|salir/, `${d}`);
+  assert.equal(por.libre.pegaParaVolver(alTunel + 700), null);
+});
+
+test('al dar la vuelta, lo que se ofrece es la rotonda de la que se venía, y el mapa no pinta la otra', async () => {
+  const { libre, sale } = await reglas('La Villa', 'Gijón');
+  const m = sale + 1500;
+  libre.darLaVuelta(m);
+  libre.avanzar(m + 30);
+  assert.equal(libre.oferta.sitio, 'La Villa');
+  assert.equal(libre.oferta.aLaVista, true);
+  assert.ok(libre.oferta.opciones.some((o) => o.nombre === 'Dar la vuelta'));
+  assert.equal(crucesLibres(libre, red).at(-1).sitio, 'La Villa');
+  assert.ok(crucesLibres(libre, red).every((c) => c.sitio === 'La Villa'));
+  // Los que iban delante siguen de frente
+  const media = libre.camino.media(m);
+  const [recto, mio] = [libre.camino.sinVuelta(media).punto(m + 100), libre.camino.punto(m + 100)];
+  assert.ok(Math.abs(recto.s - mio.s) > 150);
+  assert.equal(libre.camino.media(m + 30), null);
 });

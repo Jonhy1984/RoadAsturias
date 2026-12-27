@@ -196,6 +196,14 @@ export class Carretera {
     return lista;
   }
 
+  /** Si ese punto cae dentro de un túnel, o a menos de «margen» metros de su boca. */
+  enTunel({ x, z }, margen = 0) {
+    return this.tuneles.some((t) => {
+      const [dx, dz] = [x - t.x, z - t.z];
+      return Math.abs(dx * Math.sin(t.rumbo) + dz * Math.cos(t.rumbo)) < t.hasta + margen && Math.abs(dx * Math.cos(t.rumbo) - dz * Math.sin(t.rumbo)) < 12;
+    });
+  }
+
   enPuente(s, margen = 0) { return [...this.puentes, ...this.puentesRio].some(([a, b]) => s > a - margen && s < b + margen); }
 
   /** En qué metro empieza lo que se dibuja: negativo si por detrás de la salida hay más carretera. */
