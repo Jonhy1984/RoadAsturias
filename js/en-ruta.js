@@ -239,6 +239,7 @@ async function entrar() {
       // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
       const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
       vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio(), muneco: munecoActual() });
+      vista.alCambiarDibujo = anotar;
     } else if (vista.via !== via) await vista.ponerCarretera(via, montando, { recorrido, inicio: inicio() });
     else {
       vista.recorrido = recorrido;
