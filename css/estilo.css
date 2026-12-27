@@ -238,6 +238,8 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 @media (max-width: 760px) {
   #ahora, #cuestas-ahora { grid-template-columns: 1fr 1fr; }
   .textos, .intensidad { grid-column: 1 / -1; }
+  .intensidad { flex-wrap: wrap; }
+  #esperar { margin-left: 0; }
   .numeros { grid-template-columns: 1fr 1fr; }
   .ritmo { position: static; transform: none; justify-content: center; margin: 6px 0; }
   .numero:first-child { grid-column: 1 / -1; }
