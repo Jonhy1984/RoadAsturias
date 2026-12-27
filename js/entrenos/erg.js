@@ -71,6 +71,8 @@ export class Erg {
     return this.#fila.findLastIndex((t) => t.inicio <= s);
   }
 
+  /** El entreno entero, tramo a tramo. */
+  get fila() { return this.#fila; }
   get tramo() { return this.#fila[this.indice]; }
   /** Ahora mismo no hay vatios que pedir: el rodillo tiene que hacer de carretera llana. */
   get libre() { return this.estado === 'normal' && Boolean(this.tramo.libre); }

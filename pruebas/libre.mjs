@@ -128,12 +128,15 @@ const pruebas = [
     await foto(p, 'cruce_en_la_carretera');
     await texto(p, 'minimapa', 'El Molinón, a .*Sales hacia Avilés');
     await sinPisar(p);
-    const tiempos = await p.evaluate(() => ['tiempo', 'entreno-hecho', 'entreno-queda'].map((cual) => document.getElementById(cual).textContent));
-    assert.equal(tiempos[0], tiempos[1]);
-    assert.match(tiempos[2], /^59:\d\d$/);
+    assert.match(await p.textContent('#entreno-queda'), /^59:\d\d$/);
     assert.equal(await p.isVisible('#entreno #perfil'), true);
-    assert.equal(await p.isVisible('#pildora-tiempo'), false);
-    paso('Con un entreno se ve entero, lo hecho y lo que queda, una sola vez');
+    assert.equal(await p.isVisible('#pildora-tiempo'), true);
+    // Los vatios, el objetivo y lo que queda del paso, solo en el centro
+    for (const cual of ['#vatios', '#objetivo', '#tramo-queda', '#luego']) assert.equal(await p.isVisible(cual), false, cual);
+    const dobles = await p.evaluate(() => ['paso-vatios', 'vatios', 'paso-queda', 'tramo-queda'].map((cual) => document.getElementById(cual).textContent));
+    assert.deepEqual([dobles[0], dobles[2]], [dobles[1], dobles[3]]);
+    assert.match(await p.innerText('#entreno-pasos li:first-child .ahora'), /^10 min\s+\d+ a \d+ W$/);
+    paso('Con un entreno se ven los pasos que vienen y lo que queda y, en el centro, el de ahora');
     for (const [width, height] of [[1920, 950], [1366, 650], [390, 844], [1280, 720]]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(300);

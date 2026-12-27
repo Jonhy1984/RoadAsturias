@@ -390,6 +390,7 @@ function pintar(ahora) {
   const deCadencia = mandaEnCadencia(ahora);
   const mide = aparatos[manda];
   pintarDato('vatios', enPantalla.pasar(ahora, mide.valor('vatios', ahora) && mide.empuje(ahora)));
+  $('paso-vatios').textContent = $('vatios').textContent;
   pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
   // Solo con un medidor que mire las dos piernas
   const { balance } = aparatos[manda];

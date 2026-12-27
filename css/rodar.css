@@ -1,7 +1,7 @@
 /* La pantalla de rodar por una carretera, cuando hay sitio: cuadros pequeños en las esquinas y el centro libre.
    A la izquierda, tú; arriba en medio, el recorrido; a la derecha, el mapa con el perfil dentro. En el móvil manda en-ruta.css. */
 #lado { display: contents; }
-.unidad, .de-salida, #entreno-tiempos, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos { display: none; }
+.unidad, .de-salida, #entreno-tiempos, #lado-pista, #pildora, #mapa-perfil, #mapa-puerto, #mapa-datos, #paso, #entreno-pasos { display: none; }
 
 @media (min-width: 761px) and (min-height: 501px) {
   .en-ruta main {
@@ -10,7 +10,7 @@
     grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto minmax(0, 1fr) auto auto; gap: 0; padding: 14px 14px 12px; font-size: var(--letra);
   }
   .en-ruta main::before { display: none; }
-  .en-ruta main :is(.numeros, #entreno, #cruce, #lado-pista, #pildora, #minimapa) { background: var(--papelillo); border: var(--raya); border-radius: .9em; }
+  .en-ruta main :is(.numeros, #entreno, #cruce, #lado-pista, #pildora, #paso, #minimapa) { background: var(--papelillo); border: var(--raya); border-radius: .9em; }
 
   /* ---------- A la izquierda ---------- */
   .en-ruta #lado { grid-area: 1 / 1 / -1 / -1; position: absolute; inset: 0 auto 0 0; display: flex; flex-flow: column wrap; align-content: flex-start; gap: .5em; pointer-events: none; }
@@ -34,24 +34,24 @@
   .en-ruta .numeros #marcha .cambiar { gap: .4em; }
   .en-ruta .numeros #marcha button { width: 1.8em; min-height: 1.7em; font-size: 1.1em; border-width: 2.5px; border-radius: .5em; }
 
-  /* El entreno: lo que toca ahora, el entreno entero con lo hecho y lo que queda, lo que viene y la intensidad */
-  .en-ruta #entreno:not([hidden]):has(#ahora:not([hidden])) { display: grid; grid-template-columns: 1fr auto; gap: .1em .6em; align-items: end; padding: .35em .75em .5em; }
+  /* El entreno: lo que queda, el entreno entero, los pasos que vienen y la intensidad. El de ahora va en el centro */
+  .en-ruta #entreno:not([hidden]):has(#ahora:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .1em; padding: .3em .75em .5em; }
   .en-ruta #ahora:not([hidden]) { display: contents; }
-  .en-ruta #ahora:not([hidden]) ~ .perfil { grid-column: 1 / -1; display: block; margin-top: .3em; }
-  .en-ruta #entreno #perfil { height: 3.4em; border-bottom-width: 2px; }
-  .en-ruta #ahora:not([hidden]) ~ #entreno-tiempos { grid-column: 1 / -1; display: flex; margin: .1em 0 0; justify-content: space-between; font-size: .92em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .en-ruta #ahora > :nth-child(-n+2), .en-ruta #ahora:not(.fin) #luego { display: none; }
+  .en-ruta #ahora:not([hidden]) ~ .perfil { display: block; margin-top: .15em; }
+  .en-ruta #entreno #perfil { height: 2.1em; border-bottom-width: 2px; }
+  .en-ruta #ahora:not([hidden]) ~ #entreno-tiempos { order: -1; display: flex; align-items: baseline; justify-content: space-between; margin: 0; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .en-ruta #entreno-queda { font-size: 1.25em; }
+  .en-ruta #ahora:not([hidden]) ~ #entreno-pasos:not(:empty) { display: grid; gap: 1px; margin: .3em 0 0; padding: 0; list-style: none; font-size: .92em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+  #entreno-pasos li { display: grid; gap: 1px; white-space: nowrap; }
+  #entreno-pasos li:has(.veces) { grid-template-columns: 3em minmax(0, 1fr); }
+  #entreno-pasos .veces { align-self: center; font-size: 1.15em; font-weight: 800; }
+  #entreno-pasos div { display: flex; justify-content: space-between; padding: 0 .45em 0 .4em; background: color-mix(in srgb, var(--color) 26%, transparent); border-left: .45em solid var(--color); border-radius: 0 .35em .35em 0; }
+  #entreno-pasos .ahora { color: #fff; background: var(--tinta); }
+  #entreno-pasos .ahora span { font-weight: 700; }
+  #entreno-pasos .mas { justify-content: end; font-weight: 700; opacity: .75; }
   .en-ruta #ahora :is(.textos, .intensidad) { order: 1; }
   .en-ruta #ahora #luego { display: block; margin: 0; padding: 0; font-size: .92em; line-height: 1.2; background: none; border: 0; }
-  /* Con una rotonda delante, lo justo para que quepa todo en la columna */
-  .en-ruta main:has(#cruce button) #entreno #perfil { height: 2.2em; }
-  .en-ruta main:has(#cruce button) #ahora #luego { display: none; }
-  /* Lo hecho ya lo dice el entreno: no va también arriba */
-  .en-ruta main:has(#entreno:not([hidden]) #entreno-tiempos:not([hidden])) #pildora div:has(#pildora-tiempo) { display: none; }
-  .en-ruta #ahora > :nth-child(-n+2) { grid-area: auto; min-width: 0; padding: 0; font-size: .95em; }
-  .en-ruta #ahora .objetivo { padding-left: .5em; border-left-width: .45em; }
-  .en-ruta #ahora > :nth-child(2) { text-align: right; }
-  .en-ruta #ahora :is(.objetivo small, #tramo-nombre) { display: block; overflow: hidden; max-width: 8em; font-size: .85em; text-overflow: ellipsis; }
-  .en-ruta #ahora :is(#objetivo, #tramo-queda) { font-size: 1.7em; line-height: 1.05; }
   .en-ruta #ahora :is(.textos, .intensidad) { grid-area: auto / 1 / auto / -1; justify-self: stretch; margin: 0; }
   .en-ruta #ahora .intensidad { display: flex; gap: .3em; align-items: center; justify-content: space-between; padding: .2em 0 0; background: none; }
   .en-ruta #ahora .intensidad button { min-width: 2em; min-height: 2em; padding: 0 .5em; font-size: .9em; border-width: 2.5px; border-radius: .6em; }
@@ -82,6 +82,22 @@
   #pildora div { display: flex; align-items: baseline; gap: .3em; }
   #pildora b { font-size: 1.85em; font-weight: 800; line-height: 1.05; }
   #pildora small { font-size: .78em; font-weight: 700; opacity: .8; }
+  /* Con un entreno, debajo: lo que pide el paso, los vatios que se llevan y lo que le queda. Los vatios dejan entonces la izquierda */
+  .en-ruta #paso:not([hidden]) { grid-area: 1 / 1 / -1 / -1; position: absolute; left: 50%; top: 3.15em; display: grid; grid-template-columns: 7.4em 6.8em 8.2em; gap: .8em; align-items: end; padding: .3em .8em .55em; overflow: hidden; translate: -50%; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #paso small { font-size: .85em; font-weight: 700; }
+  #paso :is(.objetivo, div:nth-child(3)) small { display: block; line-height: 1.2; }
+  #paso b { font-size: 1.85em; font-weight: 800; line-height: 1.1; }
+  .en-ruta #paso > div { grid-area: auto; }
+  #paso .objetivo { padding-left: .5em; border-left-width: .5em; font-size: 1em; }
+  #paso div:nth-child(2) { text-align: center; }
+  #paso div:nth-child(3) { text-align: right; }
+  #paso output { font-size: 3.3em; font-weight: 800; line-height: .95; }
+  #paso-hecho { position: absolute; left: 0; bottom: 0; height: .3em; background: var(--tinta); }
+  .en-ruta main:has(#paso:not([hidden])) .numeros .numero:first-child { display: contents; }
+  .en-ruta main:has(#paso:not([hidden])) .numeros .numero:first-child > :not(.titulo) { display: none; }
+  .en-ruta main:has(#paso:not([hidden])) .titulo { left: 50%; translate: -50%; }
+  .en-ruta main:has(#paso:not([hidden])) :is(#aviso, #sin-vatios) { margin-top: 7.2em; }
+  .en-ruta :is(#cuenta-atras, #media-vuelta) { top: 25%; }
   .en-ruta :is(#tiempo, .recorrido) { display: none; }
   .en-ruta main :is(#aviso, #sin-vatios) { grid-area: 2 / 1 / 3 / -1; max-width: calc(100% - 34em); margin: 4.2em 0 0; font-size: 1.25em; }
 

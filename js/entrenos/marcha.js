@@ -6,6 +6,7 @@ import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
 import { CuentaAtras, queViene } from './cuenta-atras.js';
 import { barras, claseZona, miniatura } from './grafico.js';
 import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
+import { agrupar, donde, porDelante } from './pasos.js';
 import { Seguir } from '../cuestas/seguir.js';
 import { formatoTiempo } from '../sesion.js';
 
@@ -13,6 +14,7 @@ const $ = (id) => document.getElementById(id);
 const ENTRE_ORDENES = 500;
 const TIRON = 20; // si hay que bajar más que esto, no se espera
 const LIBRE = 'libre';
+const CABEN = { sinCruce: 14, conCruce: 4 }; // renglones de la lista; con el cuadro de elegir delante hay menos sitio
 const ENTRADA = 6; // segundos en que un tramo libre coge la dureza de la marcha que se lleve
 
 const nombreTramo = (t) => (t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t.tipo === 'series' ? 'Serie' : t.libre ? 'Tramo libre' : TIPOS[t.tipo] ?? 'Descanso');
@@ -29,6 +31,8 @@ export class Marcha {
   #ultimo = 0;
   #llano = null; // en un tramo libre con cambio virtual, quien hace que las marchas pesen
   #cuenta;
+  #grupos = [];
+  #pintados = ''; // qué hay en la lista de pasos, para no rehacerla sin motivo
   #apunte; // el aviso pendiente de apuntar la intensidad
 
   constructor({ registrar, alCambiar }) {
@@ -119,6 +123,8 @@ export class Marcha {
     this.#orden = { vatios: null, hora: -Infinity };
     this.#ultimo = ahora;
     this.#tramo = null;
+    this.#grupos = agrupar(this.erg.fila);
+    this.#pintados = '';
     this.#registrar(`Entreno «${this.entreno.nombre}», tope ${tope} W`);
   }
 
@@ -225,6 +231,34 @@ export class Marcha {
     $('entreno-notas').textContent = entreno.notas ?? '';
   }
 
+  /** Rodando por una carretera con sitio: el paso de ahora, en el centro, y la lista de los que vienen. */
+  #pintarPaso(fin) {
+    const { erg } = this;
+    const { tramo, indice, intensidad } = erg;
+    const { cual, paso, vuelta } = donde(this.#grupos, indice);
+    const { veces } = this.#grupos[cual];
+    $('paso-objetivo').textContent = [$('objetivo').textContent, $('objetivo-unidad').textContent].filter(Boolean).join(' ');
+    $('paso-objetivo').parentElement.className = $('objetivo').parentElement.className;
+    $('paso-nombre').textContent = !fin && veces > 1 && !tramo.series ? `${nombreTramo(tramo)} ${vuelta} de ${veces}` : $('tramo-nombre').textContent;
+    $('paso-queda').textContent = $('tramo-queda').textContent;
+    $('paso-hecho').style.width = fin ? '100%' : `${(1 - erg.queda / 1000 / tramo.segundos) * 100}%`;
+
+    const caben = $('cruce').hidden ? CABEN.sinCruce : CABEN.conCruce;
+    const pintados = fin ? '' : [cual, paso, intensidad, caben].join(' ');
+    if (pintados === this.#pintados) return;
+    this.#pintados = pintados;
+    const { grupos, mas } = fin ? { grupos: [], mas: 0 } : porDelante(this.#grupos, cual, caben);
+    const nodo = (etiqueta, clase, ...dentro) => { const n = document.createElement(etiqueta); n.className = clase; n.append(...dentro); return n; };
+    const renglones = grupos.map((g, i) => nodo('li', '', ...(g.veces > 1 ? [Object.assign(nodo('span', 'veces', `${g.veces} ×`), { style: `grid-row: 1 / span ${g.pasos.length}` })] : []), ...g.pasos.map((t, k) => {
+      const [desde, hasta] = [erg.ajustar(t.desde), erg.ajustar(t.hasta)];
+      const color = claseZona(t.libre ? undefined : zona(Math.max(desde, hasta), 'w', this.#ftp));
+      const vatios = t.libre ? 'libre' : desde === hasta ? `${desde} W` : `${desde} a ${hasta} W`;
+      return nodo('div', `${color}${!i && k === paso ? ' ahora' : ''}`, nodo('span', '', formatoDuracion(t.segundos)), nodo('b', '', vatios));
+    })));
+    if (mas) renglones.push(nodo('li', 'mas', `+${mas} más`));
+    $('entreno-pasos').replaceChildren(...renglones);
+  }
+
   pintar(sesion, { tomando }) {
     const { entreno, erg } = this;
     const parada = sesion.estado === 'parada' && !tomando;
@@ -236,6 +270,7 @@ export class Marcha {
     $('entreno-explica').hidden = !entreno?.notas;
     $('ahora').hidden = !erg;
     $('entreno-tiempos').hidden = !erg || erg.estado === 'terminado';
+    $('paso').hidden = !erg;
     $('hecho').style.width = erg ? `${(erg.milisegundos / erg.total) * 100}%` : '0';
     const corre = erg && !erg.enEspera && sesion.estado === 'en marcha' && !['esperando', 'terminado'].includes(erg.estado);
     this.#cuenta.seguir(corre ? { tramo: erg.tramo, queda: erg.queda, viene: queViene(erg.tramo, erg.siguiente, (v) => erg.ajustar(v)) } : null);
@@ -250,11 +285,11 @@ export class Marcha {
     $('tramo-nombre').textContent = fin ? '¡Entreno hecho!' : nombreTramo(tramo);
     // Hacia arriba, para que llegue a 00:00 justo al cambiar
     $('tramo-queda').textContent = fin ? '' : formatoTiempo(Math.ceil(erg.queda / 1000) * 1000);
-    // Lo que se lleva sigue contando aunque el bloque espere
-    $('entreno-hecho').textContent = formatoTiempo(sesion.milisegundos);
     $('entreno-queda').textContent = formatoTiempo(Math.ceil((erg.total - erg.milisegundos) / 1000) * 1000);
     const luego = siguiente && `${nombreTramo(siguiente)}, ${formatoDuracion(siguiente.segundos)} ${siguiente.libre ? 'sin vatios fijos' : `a ${erg.ajustar(siguiente.desde)}${siguiente.desde === siguiente.hasta ? '' : ` a ${erg.ajustar(siguiente.hasta)}`} W`}`;
     $('luego').textContent = fin ? 'Rueda suelto lo que quieras y dale a Parar.' : `Luego: ${luego || 'se acabó'}`;
+    $('ahora').classList.toggle('fin', fin);
+    this.#pintarPaso(fin);
     $('intensidad').textContent = `${erg.intensidad} %`;
     $('menos').disabled = fin || erg.intensidad <= INTENSIDAD.min;
     $('mas').disabled = fin || erg.intensidad >= INTENSIDAD.max;

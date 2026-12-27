@@ -257,7 +257,8 @@
       </div>
     </div>
     <div class="perfil"><div id="perfil"></div><div id="hecho"></div></div>
-    <p id="entreno-tiempos" hidden><span>Hecho <b id="entreno-hecho"></b></span><span>Quedan <b id="entreno-queda"></b></span></p>
+    <p id="entreno-tiempos" hidden>Termina en <b id="entreno-queda"></b></p>
+    <ol id="entreno-pasos" aria-label="Lo que viene"></ol>
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
@@ -295,6 +296,12 @@
     <div><b id="pildora-desnivel">0</b><small>m subidos</small></div>
     <div><b id="pildora-tiempo">00:00</b></div>
   </div>
+  <section id="paso" class="solo-ruta" aria-label="El paso de ahora" hidden>
+    <div class="objetivo"><small>Objetivo</small><b id="paso-objetivo"></b></div>
+    <div><output id="paso-vatios">--</output><small>W</small></div>
+    <div><small id="paso-nombre"></small><b id="paso-queda"></b></div>
+    <i id="paso-hecho"></i>
+  </section>
   <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
       <img src="imagenes/rodillo.webp" alt="">
