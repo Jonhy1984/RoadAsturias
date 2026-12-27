@@ -59,3 +59,16 @@ test('La Madera, con los vatios de una salida de verdad, sale en un tiempo parec
     assert.ok(Math.abs(t / calle - 1) < 0.05, `${desde}: ${t.toFixed(0)} s, y en la calle ${calle}`);
   }
 });
+
+test('con un tope se va a eso como mucho, y al quitarlo se vuelve a coger velocidad', () => {
+  const rodada = new Rodada(0, 75);
+  const pasa = (desde, hasta, tope) => { for (let t = desde; t < hasta; t += 250) rodada.avanzar(t, { vatios: 220, estado: 'en marcha', enRuta: true, tope }); };
+  pasa(0, 60000);
+  assert.ok(rodada.velocidad > 7);
+  const antes = rodada.metros;
+  pasa(60000, 64000, 3);
+  assert.equal(rodada.velocidad, 3);
+  assert.ok(rodada.metros - antes < 14 && rodada.metros > antes);
+  pasa(64000, 90000);
+  assert.ok(rodada.velocidad > 6);
+});

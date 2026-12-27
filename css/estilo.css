@@ -162,7 +162,8 @@ svg { position: fixed; inset: auto 0 0 0; width: 100%; height: 38vh; overflow: v
 .intensidad output { min-width: 4.2em; text-align: center; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .intensidad button { min-width: 58px; min-height: 58px; line-height: 1; }
 #menos, #mas { font-size: 1.6rem; }
-#saltar { margin-left: 12px; }
+#esperar { margin-left: 12px; }
+#esperar[aria-pressed=true] { background: var(--amarillo); }
 #pista { margin: 0; font-size: 1.2rem; font-weight: 700; }
 #perfil { height: clamp(70px, 13vh, 130px); border-bottom: 2px solid var(--tinta); }
 .perfil { position: relative; }
@@ -237,6 +238,8 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 @media (max-width: 760px) {
   #ahora, #cuestas-ahora { grid-template-columns: 1fr 1fr; }
   .textos, .intensidad { grid-column: 1 / -1; }
+  .intensidad { flex-wrap: wrap; }
+  #esperar { margin-left: 0; }
   .numeros { grid-template-columns: 1fr 1fr; }
   .ritmo { position: static; transform: none; justify-content: center; margin: 6px 0; }
   .numero:first-child { grid-column: 1 / -1; }
@@ -264,3 +267,26 @@ label[data-mando] { border-radius: 14px; }
 /* La tarjeta de cada persona recorta lo que se sale: el marco va por fuera */
 .persona-posible[data-mando] { outline: none !important; box-shadow: none !important; }
 #personas-posibles li:has(.persona-posible[data-mando]) { outline: 10px solid var(--amarillo); outline-offset: 3px; box-shadow: 0 0 0 16px var(--tinta); }
+
+/* ---------- Haciendo un entreno: cuenta atrás hasta el bloque siguiente ---------- */
+#cuenta-atras {
+  position: fixed; z-index: 8; left: 50%; top: 22%; translate: -50%; width: max-content; max-width: 92vw; pointer-events: none;
+  font-size: clamp(1.25rem, 1.55vw, 2.4rem); text-align: center;
+}
+#cuenta-atras svg { position: static; display: block; width: auto; height: 5.6em; margin: 0 auto; overflow: visible; stroke: var(--tinta); stroke-width: 4; stroke-linejoin: round; }
+#cuenta-atras .oro { fill: #d9a441; }
+#cuenta-atras .boton { fill: var(--rojo); }
+#cuenta-atras .caja { fill: var(--amarillo); }
+#cuenta-atras .esfera { fill: var(--papel); }
+#cuenta-queda { fill: none; stroke: var(--amarillo); stroke-width: 42; stroke-dasharray: 1; opacity: .5; }
+#cuenta-aguja { fill: none; stroke: var(--rojo); stroke-width: 6; stroke-linecap: round; transform-origin: 60px 60px; }
+#cuenta-numero { fill: var(--tinta); stroke: var(--papel); stroke-width: 7; paint-order: stroke; font-size: 56px; font-weight: 800; text-anchor: middle; font-variant-numeric: tabular-nums; }
+#cuenta-atras.ya #cuenta-numero { font-size: 36px; translate: 0 -7px; }
+#cuenta-atras.ya #cuenta-aguja { display: none; }
+#cuenta-viene { margin: 0; font-weight: 800; line-height: 1.2; -webkit-text-stroke: .28em var(--papel); paint-order: stroke fill; }
+/* En la pantalla de números, abajo, entre el tiempo y los botones, para no tapar ninguno */
+[data-pantalla=indoor] #cuenta-atras { top: auto; bottom: 14px; }
+@media (max-width: 760px), (max-height: 500px) {
+  #cuenta-atras { top: 34%; font-size: 1.1rem; }
+  [data-pantalla=indoor] #cuenta-atras { top: 8px; bottom: auto; }
+}

@@ -23,6 +23,18 @@
 <canvas id="carretera" aria-label="La carretera, vista en 3D" hidden></canvas>
 <canvas id="carretera-foto" aria-hidden="true" hidden></canvas>
 <p id="carretera-espera" role="status" hidden></p>
+<div id="cuenta-atras" role="status" hidden>
+  <svg viewBox="-2 -22 124 142">
+    <rect class="oro" x="52" y="-10" width="16" height="16"/><rect class="boton" x="45" y="-20" width="30" height="13" rx="5"/><rect class="oro" x="98" y="8" width="16" height="11" rx="4" transform="rotate(45 106 13)"/>
+    <circle class="caja" cx="60" cy="60" r="56"/><circle class="esfera" cx="60" cy="60" r="44"/>
+    <circle id="cuenta-queda" cx="60" cy="60" r="21" pathLength="1" transform="rotate(-90 60 60)"/>
+    <g class="marcas"><path d="M60 21v9" stroke-width="4" transform="rotate(0 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(36 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(72 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(108 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(144 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(180 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(216 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(252 60 60)"/><path d="M60 21v9" stroke-width="4" transform="rotate(288 60 60)"/><path d="M60 21v5" stroke-width="2" transform="rotate(324 60 60)"/></g>
+    <path id="cuenta-aguja" d="M60 60V24"/>
+    <text id="cuenta-numero" x="60" y="80"></text>
+  </svg>
+  <p id="cuenta-viene"></p>
+</div>
+<div id="media-vuelta" role="status" hidden><p></p><div class="cuanto"><i></i></div></div>
 <div id="vineta" aria-hidden="true" hidden><b></b><p></p></div>
 <section id="portada" aria-labelledby="logo">
   <h1 id="logo" class="logo">Road<br>Asturias</h1>
@@ -36,7 +48,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.45</span>
+    <span id="version">Versión 0.46</span>
   </div>
 </section>
 
@@ -250,10 +262,13 @@
         <button id="menos" type="button" aria-label="Bajar la intensidad">−</button>
         <output id="intensidad"></output>
         <button id="mas" type="button" aria-label="Subir la intensidad">+</button>
-        <button id="saltar" type="button">Saltar bloque</button>
+        <button id="esperar" type="button" aria-pressed="false">Esperar</button>
+        <button id="saltar" type="button">Saltar<span class="sobra"> bloque</span></button>
       </div>
     </div>
     <div class="perfil"><div id="perfil"></div><div id="hecho"></div></div>
+    <p id="entreno-tiempos" hidden>Termina en <b id="entreno-queda"></b></p>
+    <ol id="entreno-pasos" aria-label="Lo que viene"></ol>
     <details id="entreno-explica" hidden><summary>Notas del entreno</summary><p id="entreno-notas"></p></details>
   </section>
 
@@ -264,7 +279,7 @@
   <section id="ruta" class="caja" data-en="ruta" aria-label="Carretera" hidden>
     <div class="cabecera">
       <h2 id="ruta-nombre"></h2>
-      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><span class="sobra" id="ruta-a-que-altura"> · altura <span id="ruta-altura"></span> m</span></span>
+      <span><b id="ruta-hacia"></b><span class="sobra"> · </span><span id="ruta-datos"></span><span id="ruta-queda"></span><b id="ruta-fantasma" class="fantasma" title="Tu fantasma" hidden></b></span>
       <button id="cambiar-ruta" class="discreto" type="button">Cambiar</button>
     </div>
     <div class="botones">
@@ -282,11 +297,6 @@
     <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
   </section>
-  <section id="fantasma" class="caja" data-en="ruta" aria-label="Tu fantasma" hidden>
-    <p id="fantasma-puerto"></p>
-    <p id="fantasma-va"></p>
-    <p id="fantasma-cuando"></p>
-  </section>
   <p id="lado-pista" class="solo-ruta" role="status"></p>
   </div>
   <div id="pildora" class="solo-ruta" role="group" aria-label="Tu recorrido">
@@ -296,6 +306,12 @@
     <div><b id="pildora-desnivel">0</b><small>m subidos</small></div>
     <div><b id="pildora-tiempo">00:00</b></div>
   </div>
+  <section id="paso" class="solo-ruta" aria-label="El paso de ahora" hidden>
+    <div class="objetivo"><small>Objetivo</small><b id="paso-objetivo"></b></div>
+    <div><output id="paso-vatios">--</output><small>W</small></div>
+    <div><small id="paso-nombre"></small><b id="paso-queda"></b></div>
+    <i id="paso-hecho"></i>
+  </section>
   <div class="aparatos" data-en="conexiones">
     <section id="caja-rodillo" class="caja aparato" aria-label="Rodillo">
       <img src="imagenes/rodillo.webp" alt="">
@@ -423,6 +439,7 @@
       <p></p><p></p>
       <p id="mapa-puerto"><span id="mapa-hacia"></span> <span id="mapa-queda"></span></p>
       <p id="mapa-datos"></p>
+      <p id="mapa-fantasma" class="fantasma" title="Tu fantasma" hidden></p>
     </div>
   </div>
   <!-- En el móvil, a los lados: en la tira de datos no hay sitio para el dedo -->

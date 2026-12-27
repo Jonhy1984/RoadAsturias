@@ -93,11 +93,38 @@ const pruebas = [
     await foto(p, 'en-marcha');
     paso('Pide el mando, espera a que se pedalee y sube hasta el objetivo');
 
-    await texto(p, 'tramo-nombre', 'Serie 1 de 2', 25000);
+    await p.evaluate(() => {
+      globalThis.cantado = [];
+      const caja = document.getElementById('cuenta-atras');
+      new MutationObserver(() => { const n = caja.hidden ? '' : document.getElementById('cuenta-numero').textContent; if (n !== cantado.at(-1)) cantado.push(n); }).observe(caja, { attributes: true, childList: true, subtree: true });
+      globalThis.pitidos = [];
+      const { start } = OscillatorNode.prototype;
+      OscillatorNode.prototype.start = function tocar(cuando) { pitidos.push(this.frequency.value); return start.call(this, cuando); };
+    });
+    await texto(p, 'cuenta-viene', '^12 s · 300 W$', 25000);
+    await foto(p, 'cuenta-atras');
+    await texto(p, 'tramo-nombre', 'Serie 1 de 2', 7000);
+    await p.waitForSelector('#cuenta-atras', { state: 'hidden' });
+    assert.deepEqual(await p.evaluate(() => cantado), ['5', '4', '3', '2', '1', '¡Ya!', '']);
+    assert.deepEqual(await p.evaluate(() => pitidos), [880, 880, 880, 880, 880, 1320]);
+    paso('Antes de cada bloque, cuenta atrás de cinco segundos con lo que viene y sus pitidos');
     await pedido(p, 280, 300, 7000);
     await foto(p, 'serie');
     await texto(p, 'tramo-nombre', 'Descanso', 15000);
     await pedido(p, 90, 100, 4000);
+    // El bloque en espera: ni corre ni avisa, se siguen pidiendo sus vatios y la salida cuenta
+    await p.click('#esperar');
+    const antes = await p.evaluate(() => ['tramo-queda', 'tiempo'].map((id) => document.getElementById(id).textContent));
+    await p.waitForTimeout(3000);
+    const luego = await p.evaluate(() => ['tramo-queda', 'tiempo'].map((id) => document.getElementById(id).textContent));
+    assert.equal(luego[0], antes[0]);
+    assert.notEqual(luego[1], antes[1]);
+    assert.equal(await p.isVisible('#cuenta-atras'), false);
+    await pedido(p, 90, 100);
+    await foto(p, 'esperar');
+    await p.click('#esperar');
+    await p.waitForFunction((queda) => document.getElementById('tramo-queda').textContent !== queda, antes[0]);
+    paso('El bloque espera sin parar la salida, y sigue por donde iba');
     await p.click('#saltar');
     await texto(p, 'tramo-nombre', 'Serie 2 de 2');
     await p.click('#menos');

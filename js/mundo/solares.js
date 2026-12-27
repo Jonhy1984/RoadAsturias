@@ -3,6 +3,7 @@
 /** El medio de cada una, en metros desde El Molinón: al este y al sur. */
 const SOLARES = [
   [-4656.6, 7503.8], // la de la curva del Facherito (vecinos/sitios.js)
+  [5121.2, 17623.6], [5114.2, 17648.6], // el palacio de Lieres y su capilla (parajes/sitios.js)
 ];
 
 /** Deja esas casas sin medidas, y así nadie las levanta. No se borran de la lista, que cada una se pinta según su número. */

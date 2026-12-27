@@ -2,9 +2,10 @@
 // Todo en metros desde donde se está, con x al este y z al sur.
 import { rotondaEn } from '../mundo/camino.js';
 import { girar, giroDelSalto, seSalta } from '../mundo/salto.js';
+import { AVISO } from './libre.js';
 
-/** De aquí para allá se enseñan las salidas. Es también cuando se pregunta rodando libre. */
-export const CERCA = 2000;
+/** Desde aquí se enseñan las salidas: a la vez que se pregunta rodando libre. */
+export const CERCA = AVISO;
 
 const LLEGANDO = 100; // metros antes de la rotonda desde los que se dibuja mientras aún está lejos
 const SALIENDO = 150; // y los que se sigue viendo la que se acaba de dejar
@@ -93,7 +94,7 @@ export function crucesLibres(libre, red) {
   const { camino, oferta, decidido } = libre;
   const lista = [];
   camino.piezas.forEach((llega, i) => {
-    if (llega.tipo !== 'tramo') return;
+    if (llega.tipo !== 'tramo' || camino.piezas[i + 1]?.tipo === 'media') return; // si se da la vuelta antes, a esa rotonda no se llega
     const sale = camino.piezas.slice(i + 1).find((p) => p.tipo === 'tramo');
     const ultima = !sale;
     const sitio = llega.opcion.destino;

@@ -199,7 +199,7 @@ try {
   await p.waitForFunction(() => window.falso.pedido >= 100, null, { timeout: 9000 });
   await texto(p, 'objetivo', 'Libre', 15000);
   await texto(p, 'tramo-nombre', 'Serie 1 de 2');
-  await texto(p, 'pista', 'carretera llana.*A tope');
+  await texto(p, 'pista', '^A tope');
   await foto(p, 'libre');
   await p.waitForFunction(() => window.falso.ordenes.at(-1).cuesta === 0, null, { timeout: 2000 });
   await texto(p, 'tramo-nombre', 'Descanso');

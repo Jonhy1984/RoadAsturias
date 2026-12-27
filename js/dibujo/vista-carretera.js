@@ -12,6 +12,7 @@ import { ParadaDibujada } from './bromas/parada.js';
 import { RodandoDibujado } from './bromas/rodando.js';
 import { crearCasco } from './ciclista.js';
 import { FantasmaDibujado } from './fantasma.js';
+import { Fluidez } from './fluidez.js';
 import { crearMuneco } from './munecos.js';
 
 export const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
@@ -20,8 +21,7 @@ const BORDE = 54; // píxeles del borde al pico de su viñeta
 const DETRAS = { lejos: 4.2, alto: 2.5, mira: 0.87 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: si se sube, que mire más abajo, o la franja del perfil tapa la rueda
 const SE_VUELVE = { tope: 0.6, borde: 0.2, tarda: 0.7 }; // radianes que gira la vista hacia quien habla, lo que lo mete del borde, y segundos
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
-// De más bonito a más ligero. Si el PC no llega, se baja un escalón. Cuando va sobrado se prueba a subir otra vez,
-// por si el tropiezo fue solo del arranque; el escalón que falla dos veces ya no se vuelve a probar
+// De más bonito a más ligero. Si el PC no llega se baja un escalón, y cuando va sobrado se vuelve a probar: ver fluidez.js
 const CALIDADES = [
   { nombre: 'máximo', nitidez: 1.5, sombra: true, alcance: 1 },
   { nombre: 'muy bueno', nitidez: 1, sombra: true, alcance: 0.8 },
@@ -30,7 +30,6 @@ const CALIDADES = [
   { nombre: 'ligero', nitidez: 0.75, sombra: false, alcance: 0.45 },
   { nombre: 'mínimo', nitidez: 0.5, sombra: false, alcance: 0.35 },
 ];
-const SOBRADO = 8; // tandas buenas seguidas antes de probar a subir, unos 16 segundos
 const NIEBLA = '#cfe4ea';
 const ARRIBA = new T.Vector3(0, 1, 0);
 const APARTE = 1; // capa en la que se pinta lo que se está preparando, sin que se vea
@@ -78,11 +77,8 @@ export class VistaCarretera {
   #inclinacion = 0;
   #atiende = null;
   #vuelta = 0; // radianes que lleva vuelta la vista, a la izquierda positivos
-  #tiempos = [];
-  #fallos = CALIDADES.map(() => 0);
-  #buenas = 0;
-  calidad = 0;
-  imagenesPorSegundo = 0;
+  #fluidez = new Fluidez(CALIDADES.length);
+  alCambiarDibujo = null; // recibe una línea para el informe
   #encargo = null; // otra carretera que se está montando mientras se rueda: { via, turno, parte, paisaje }
   #asfaltadas = new WeakSet();
 
@@ -317,15 +313,17 @@ export class VistaCarretera {
     this.reflejos = crearReflejos(this.pintor);
     this.ojo = new T.PerspectiveCamera(50, 1, 0.25, 65000);
     this.escena.add(this.sol, this.sol.target, this.#motas.malla);
-    this.#ponerCalidad(0);
+    this.#ponerCalidad();
   }
 
-  #ponerCalidad(n) {
-    this.calidad = n;
-    this.#buenas = 0;
-    this.pintor.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, CALIDADES[n].nitidez));
-    this.sol.castShadow = CALIDADES[n].sombra;
-    this.#tiempos = [];
+  /** El escalón de CALIDADES que se está usando. */
+  get calidad() { return this.#fluidez.escalon; }
+  get imagenesPorSegundo() { return this.#fluidez.imagenesPorSegundo; }
+
+  #ponerCalidad() {
+    const { nitidez, sombra } = CALIDADES[this.calidad];
+    this.pintor.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, nitidez));
+    this.sol.castShadow = sombra;
   }
 
   /** Para el informe. */
@@ -333,19 +331,12 @@ export class VistaCarretera {
 
   get dibujo() { return CALIDADES[this.calidad].nombre; }
 
-  /** Apunta lo que tarda cada imagen y, si va a tirones, aligera el dibujo. */
+  /** Mira lo que tarda cada imagen y pone el dibujo más ligero o más bonito, según vaya. */
   vigilarFluidez(ms) {
-    if (ms > 500) return;
-    this.#tiempos.push(ms);
-    if (this.#tiempos.length < 120) return;
-    const tipico = this.#tiempos.sort((a, b) => a - b)[72];
-    this.imagenesPorSegundo = Math.round(1000 / tipico);
-    this.#tiempos = [];
-    this.#buenas = tipico < 1000 / 55 ? this.#buenas + 1 : 0;
-    if (tipico > 1000 / 45 && this.calidad < CALIDADES.length - 1) {
-      this.#fallos[this.calidad] += 1;
-      this.#ponerCalidad(this.calidad + 1);
-    } else if (this.#buenas >= SOBRADO && this.calidad && this.#fallos[this.calidad - 1] < 2) this.#ponerCalidad(this.calidad - 1);
+    const antes = this.calidad;
+    if (!this.#fluidez.imagen(ms)) return;
+    this.#ponerCalidad();
+    this.alCambiarDibujo?.(`Dibujo: ${this.imagenesPorSegundo} imágenes por segundo, ${this.calidad > antes ? 'baja' : 'sube'} a ${this.dibujo}`);
   }
 
   medir(ancho, alto) {

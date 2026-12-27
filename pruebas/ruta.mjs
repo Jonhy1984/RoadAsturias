@@ -87,8 +87,8 @@ const pruebas = [
     await p.click('#elegir');
     await p.click('#entrenos-posibles button');
     await p.click('#empezar');
-    await texto(p, 'ruta-pista', 'manda el entreno', 9000);
-    await p.waitForTimeout(3000);
+    await texto(p, 'tiempo', '00:0[5-9]', 12000);
+    assert.equal(await p.textContent('#ruta-pista'), '');
     assert.ok((await ordenes(p, 5)).length > 0);
     assert.deepEqual(await ordenes(p, 17), []);
     await foto(p, 'con_entreno');

@@ -117,15 +117,26 @@ const pruebas = [
     await irA(p, 'conexiones');
     await p.click('#simular');
     await elegir(p);
+    await p.click('#elegir');
+    await p.click('#entrenos-posibles button:has(strong:text-is("Fondo de 1 hora"))');
     await p.click('#ir-carretera');
     await p.waitForSelector('body.en-ruta', { timeout: 60000 });
     await p.click('#empezar');
-    await saltar(p, 700);
+    await saltar(p, 1300);
     await p.click('#cruce button:has(strong:text-is("Avilés"))');
     await p.waitForTimeout(1000);
     await foto(p, 'cruce_en_la_carretera');
     await texto(p, 'minimapa', 'El Molinón, a .*Sales hacia Avilés');
     await sinPisar(p);
+    assert.match(await p.textContent('#entreno-queda'), /^59:\d\d$/);
+    assert.equal(await p.isVisible('#entreno #perfil'), true);
+    assert.equal(await p.isVisible('#pildora-tiempo'), true);
+    // Los vatios, el objetivo y lo que queda del paso, solo en el centro
+    for (const cual of ['#vatios', '#objetivo', '#tramo-queda', '#luego']) assert.equal(await p.isVisible(cual), false, cual);
+    const dobles = await p.evaluate(() => ['paso-vatios', 'vatios', 'paso-queda', 'tramo-queda'].map((cual) => document.getElementById(cual).textContent));
+    assert.deepEqual([dobles[0], dobles[2]], [dobles[1], dobles[3]]);
+    assert.match(await p.innerText('#entreno-pasos li:first-child .ahora'), /^10 min\s+\d+ a \d+ W$/);
+    paso('Con un entreno se ven los pasos que vienen y lo que queda y, en el centro, el de ahora');
     for (const [width, height] of [[1920, 950], [1366, 650], [390, 844], [1280, 720]]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(300);
@@ -210,6 +221,36 @@ const pruebas = [
     await p.click('#pausar');
     await parar(p);
     paso('En el móvil, de pie y tumbado, nada se pisa y todo se puede pulsar');
+    await p.close();
+  },
+  async () => {
+    const p = await abrir();
+    await conectar(p);
+    await elegir(p, 'La Villa');
+    await p.click('#empezar');
+    await p.click('#cruce button:has(strong:text-is("Gijón"))');
+    const apretar = async (ms) => { await p.keyboard.down('ArrowDown'); await p.waitForTimeout(ms); await p.keyboard.up('ArrowDown'); };
+    await p.waitForTimeout(1500);
+    await saltar(p, 860);
+    await texto(p, 'cruce-titulo', 'En La Villa: Gijón');
+    await apretar(1500);
+    assert.match(await p.textContent('#media-vuelta p'), /rotonda/);
+    await saltar(p, 1200);
+    await texto(p, 'ruta-hacia', 'hacia El Molinón|Pedroso');
+    await apretar(1500);
+    assert.match(await p.textContent('#media-vuelta p'), /acabas de salir/);
+    await saltar(p, 3000);
+    await texto(p, 'ruta-hacia', 'hacia El Molinón|Pedroso');
+    await p.waitForTimeout(500);
+    await apretar(150);
+    await p.waitForTimeout(300);
+    assert.equal(await p.isVisible('#media-vuelta p:text("Sigue")'), false);
+    await p.waitForTimeout(2500);
+    await apretar(1500);
+    await texto(p, 'media-vuelta', 'Media vuelta, hacia La Villa');
+    await texto(p, 'ruta-hacia', 'hacia La Villa', 15000);
+    await parar(p);
+    paso('Con la flecha de abajo apretada se da media vuelta; con un toque, o recién salido, no');
     await p.close();
   },
 ];

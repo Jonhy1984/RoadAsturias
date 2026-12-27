@@ -17,13 +17,23 @@ const SALTO_MAXIMO = 5000; // el mismo tope que el cronómetro
 
 // Corrección con los pedales
 const ASENTARSE = 5000; // tras un cambio, lo que se espera antes de comparar
-const PROMEDIO = 10; // segundos
-const MUESTRA_MINIMA = 10; // segundos comparados antes de empezar a corregir
+const BLOQUE_MINIMO = 60; // segundos: en uno más corto no da tiempo a que los vatios se asienten, y se queda lo aprendido antes
+const VENTANA = 60; // segundos que se tienen en cuenta
+const MUESTRA_MINIMA = 20; // y los comparados antes de empezar a corregir
+const SUELTOS = 0.25; // parte que se descarta por arriba y por abajo, para que un acelerón no cuente
 const CORRECCION = { min: 0.85, max: 1.15 };
-const VELOCIDAD_CORRECCION = 0.01; // por segundo
+const VELOCIDAD_CORRECCION = 0.005; // por segundo
 const DISPARIDAD = 1.3; // si un medidor marca esto más que el otro, algo va mal y no se corrige
 
 const acotar = (n, min, max) => Math.min(max, Math.max(min, n));
+
+/** La media de los de en medio, sin los más altos ni los más bajos. */
+function mediaCentral(numeros) {
+  const orden = [...numeros].sort((a, b) => a - b);
+  const fuera = Math.floor(orden.length * SUELTOS);
+  const centro = orden.slice(fuera, orden.length - fuera);
+  return centro.reduce((suma, n) => suma + n, 0) / centro.length;
+}
 
 /** Lo máximo que se le pide al rodillo, diga lo que diga el entreno. */
 export function topeVatios(ftp) {
@@ -46,6 +56,7 @@ export class Erg {
   intensidad = 100;
   milisegundos = 0; // por dónde va el entreno
   factor = 1; // cuánto se corrige al rodillo para que los pedales marquen lo pedido
+  enEspera = false; // el bloque se queda donde está, con sus vatios, y se sigue rodando
   dispares = false; // los dos medidores no se parecen en nada
   #fila;
   #tope;
@@ -53,7 +64,7 @@ export class Erg {
   #suave = true; // viene de estar suelto
   #ultimo = null;
   #desde = {};
-  #medias = null; // { orden, pedales, rodillo, segundos }
+  #muestras = []; // lo último comparado: { pedales, respecto a lo pedido; rodillo, respecto a los pedales; segundos }
 
   constructor(fila, tope) {
     this.#fila = fila;
@@ -70,6 +81,8 @@ export class Erg {
     return this.#fila.findLastIndex((t) => t.inicio <= s);
   }
 
+  /** El entreno entero, tramo a tramo. */
+  get fila() { return this.#fila; }
   get tramo() { return this.#fila[this.indice]; }
   /** Ahora mismo no hay vatios que pedir: el rodillo tiene que hacer de carretera llana. */
   get libre() { return this.estado === 'normal' && Boolean(this.tramo.libre); }
@@ -101,6 +114,7 @@ export class Erg {
   saltar() {
     if (this.estado === 'terminado') return;
     const { siguiente } = this;
+    this.enEspera = false;
     this.milisegundos = siguiente ? siguiente.inicio * 1000 : this.total;
     if (!siguiente) this.estado = 'terminado';
   }
@@ -109,7 +123,7 @@ export class Erg {
   olvidarCorreccion() {
     this.factor = 1;
     this.dispares = false;
-    this.#medias = null;
+    this.#muestras = [];
   }
 
   /** Suelta las piernas. Para volver hay que pedalear, y se sube poco a poco. */
@@ -136,7 +150,7 @@ export class Erg {
     if (this.estado === 'esperando') return SUELTO;
 
     if (this.estado !== 'terminado') {
-      this.milisegundos += ms;
+      if (!this.enEspera) this.milisegundos += ms;
       if (this.milisegundos >= this.total) {
         this.milisegundos = this.total;
         this.estado = 'terminado';
@@ -195,17 +209,17 @@ export class Erg {
    * marquen justo el objetivo. Va en proporción, así vale igual para una serie que para el descanso.
    */
   #comparar(ahora, segundos, { vatios, rodillo, cadencia }, objetivo) {
-    const estable = this.#actual === objetivo && vatios > 30 && !(cadencia < CADENCIA_BUENA);
+    const estable = this.tramo.segundos >= BLOQUE_MINIMO && this.#actual === objetivo && vatios > 30 && !(cadencia < CADENCIA_BUENA);
     if (this.#lleva('estable', estable, ahora) < ASENTARSE || !this.orden || !segundos) return;
-    const m = (this.#medias ??= { orden: this.orden, pedales: vatios, rodillo, segundos: 0 });
-    const peso = 1 - Math.exp(-segundos / PROMEDIO);
-    m.orden += (this.orden - m.orden) * peso;
-    m.pedales += (vatios - m.pedales) * peso;
-    if (rodillo !== undefined) m.rodillo = m.rodillo === undefined ? rodillo : m.rodillo + (rodillo - m.rodillo) * peso;
-    m.segundos += segundos;
-    if (m.segundos < MUESTRA_MINIMA) return;
-    this.dispares = m.rodillo > 0 && Math.max(m.rodillo / m.pedales, m.pedales / m.rodillo) > DISPARIDAD;
-    const quiere = this.dispares ? 1 : acotar(m.orden / m.pedales, CORRECCION.min, CORRECCION.max);
+    const m = this.#muestras;
+    m.push({ pedales: vatios / this.orden, rodillo: rodillo > 0 ? rodillo / vatios : undefined, segundos });
+    let comparado = m.reduce((suma, x) => suma + x.segundos, 0);
+    while (comparado - m[0].segundos >= VENTANA) comparado -= m.shift().segundos;
+    if (comparado < MUESTRA_MINIMA) return;
+    const entreMedidores = m.flatMap((x) => x.rodillo ?? []);
+    const distintos = entreMedidores.length ? mediaCentral(entreMedidores) : 1;
+    this.dispares = Math.max(distintos, 1 / distintos) > DISPARIDAD;
+    const quiere = this.dispares ? 1 : acotar(1 / mediaCentral(m.map((x) => x.pedales)), CORRECCION.min, CORRECCION.max);
     const salto = VELOCIDAD_CORRECCION * segundos;
     this.factor = acotar(quiere, this.factor - salto, this.factor + salto);
   }

@@ -24,6 +24,7 @@ export class Fantasma {
   #fichas = Promise.resolve([]);
   #ultimo = null; // { ahora, enMarcha }
   #ultimoMetro = 0; // el último en el que se estaba dentro del puerto
+  #vuelta = -Infinity; // metros rodados en la última media vuelta: lo de antes no es de la subida siguiente
 
   constructor({ registrar = () => {}, almacen = almacenDeChrome } = {}) {
     this.#registrar = registrar;
@@ -34,6 +35,7 @@ export class Fantasma {
   empezar(quien) {
     Object.assign(this, { subidas: [], curso: null, resultado: null });
     this.#quien = quien;
+    this.#vuelta = -Infinity;
     this.#fichas = quien.cual === 'no' ? Promise.resolve([]) : this.#almacen.listar().catch((error) => {
       this.#registrar(`Fantasma: no puedo leer las salidas (${error.message})`);
       return [];
@@ -41,6 +43,12 @@ export class Fantasma {
   }
 
   acabar() { this.curso = null; }
+
+  /** Se va a dar la vuelta. Si aún se está en el puerto, esa subida no cuenta. @param metros los rodados al girar; via y punto, dónde se gira */
+  darLaVuelta(metros, via, { s, vuelve }) {
+    this.#vuelta = metros;
+    if (puertoEn(via, s, vuelve)?.nombre === this.curso?.puerto.puerto) this.curso = null;
+  }
 
   /** Trae la salida contra la que se corre. Mientras llega, se sigue cronometrando igual. */
   async #buscarRival(curso) {
@@ -82,7 +90,7 @@ export class Fantasma {
     }
     if (!puerto || !enMarcha) return;
     const subido = Math.abs(s - puerto.pie);
-    if (subido > PASARSE) return;
+    if (subido > PASARSE || metros - subido < this.#vuelta) return;
     const atras = Math.min(subido, metros);
     const nuevo = {
       puerto: { puerto: puerto.nombre, lado: puerto.lado, largo: puerto.largo },

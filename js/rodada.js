@@ -35,10 +35,11 @@ export class Rodada {
   }
 
   /**
-   * @param datos {{ vatios?: number, estado: string, pendiente?: number, enRuta?: boolean }} estado del cronómetro:
-   * parada, en marcha o pausada; pendiente en %; enRuta, si se va por una carretera: ahí no se anda hasta empezar
+   * @param datos {{ vatios?: number, estado: string, pendiente?: number, enRuta?: boolean, tope?: number }} estado del cronómetro:
+   * parada, en marcha o pausada; pendiente en %; enRuta, si se va por una carretera: ahí no se anda hasta empezar;
+   * tope, los metros por segundo de los que no se pasa, para dar la vuelta sin salirse
    */
-  avanzar(ahora, { vatios = 0, estado, pendiente = 0, enRuta = false }) {
+  avanzar(ahora, { vatios = 0, estado, pendiente = 0, enRuta = false, tope = Infinity }) {
     const segundos = Math.min(Math.max(0, (ahora - this.#ultimo) / 1000), SALTO_MAXIMO);
     this.#ultimo = ahora;
     // Al empezar una sesión se sale desde la meta, para que las vueltas cuadren con lo que se ve
@@ -56,8 +57,9 @@ export class Rodada {
     const bici = { ...suya, aire: suya.aire * (this.carrera?.rebufo ?? this.rebufo) };
     // En pausa frena solo; sin sesión se puede rodar, pero no cuenta
     const paso = avanzar({ velocidad: this.velocidad, segundos, vatios, peso: this.pesoUsado, pendiente, frenar: estado === 'pausada', bici });
-    this.velocidad = paso.velocidad;
-    this.sitio += paso.metros;
-    if (estado === 'en marcha') this.metros += paso.metros;
+    this.velocidad = Math.min(paso.velocidad, tope);
+    const metros = paso.velocidad > tope ? Math.min(paso.metros, tope * segundos) : paso.metros;
+    this.sitio += metros;
+    if (estado === 'en marcha') this.metros += metros;
   }
 }

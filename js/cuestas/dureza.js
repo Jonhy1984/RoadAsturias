@@ -21,12 +21,20 @@ export class Dureza {
   topada = false; // tocaría más de lo que admite el rodillo
   #ultimo = null;
   #entrando = true; // viene de estar suelto y aún no ha llegado: aquí no hay prisas que valgan
+  #plazo = 0; // segundos que quedan para tener puesta la que toca, si se ha pedido
   #desde = {};
+
+  /** @param plazo si ya se viene pedaleando: no se espera, y la primera dureza entra poco a poco pero entera en esos segundos */
+  constructor({ plazo = 0 } = {}) {
+    this.#plazo = plazo;
+    if (plazo) this.estado = 'normal';
+  }
 
   /** Quita la cuesta de golpe. Una bajada se queda, que ya va suelta. Para volver hay que pedalear, y sube poco a poco. */
   soltar() {
     this.estado = 'esperando';
     this.#entrando = true;
+    this.#plazo = 0;
     this.asentada = false;
     this.actual = Math.min(0, this.actual);
     this.#desde = {};
@@ -46,7 +54,13 @@ export class Dureza {
       if (this.estado === 'normal') {
         const meta = acotar(pendiente, LIMITE.min, LIMITE.max);
         const baja = prisa ? Infinity : BAJADA * segundos;
-        const sube = (prisa && !this.#entrando ? CAMBIO : SUBIDA) * segundos;
+        // Con plazo, lo que falte se reparte entre los segundos que quedan
+        const ritmo = this.#plazo > 0 ? acotar((meta - this.actual) / this.#plazo, SUBIDA, CAMBIO) : prisa && !this.#entrando ? CAMBIO : SUBIDA;
+        const sube = ritmo * segundos;
+        if (this.#plazo > 0) {
+          this.#plazo -= segundos;
+          if (this.#plazo <= 0) this.#entrando = false;
+        }
         this.actual = acotar(meta, this.actual - baja, this.actual + sube);
         this.asentada = this.actual === meta;
         if (this.asentada) this.#entrando = false;

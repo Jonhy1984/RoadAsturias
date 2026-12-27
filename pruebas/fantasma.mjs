@@ -44,7 +44,9 @@ async function subir(p, espera) {
   await texto(p, 'tiempo', '00:0[3-9]', 20000);
   await espera?.();
   await saltar(p, 2060);
-  await texto(p, 'fantasma-puerto', 'El Infanzón, coronado', 30000);
+  const coronado = () => p.evaluate(async () => (await import('./js/app.js')).ruta.fantasma.resultado?.puerto);
+  for (let i = 0; i < 100 && !await coronado(); i += 1) await p.waitForTimeout(300);
+  assert.equal(await coronado(), 'El Infanzón');
 }
 async function guardar(p) {
   await parar(p);
@@ -64,8 +66,8 @@ try {
   for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await texto(p, `estado-${clave}`, 'Conectado'); }
   await elegir(p);
   assert.equal(await p.inputValue('#fantasma-cual select'), 'mejor');
-  await subir(p, async () => assert.equal(await p.isVisible('#fantasma'), false));
-  await texto(p, 'fantasma-cuando', 'Apuntado');
+  await subir(p, async () => assert.equal(await p.locator('.fantasma:visible').count(), 0));
+  assert.equal(await p.locator('.fantasma:visible').count(), 0);
   await guardar(p);
   const [primera] = await leerSalidas(p);
   assert.equal(primera.subidas.length, 1);
@@ -75,10 +77,11 @@ try {
   await p.click('#ir-carretera');
   await p.waitForSelector('body.en-ruta', { timeout: 60000 });
   await subir(p, async () => {
-    await texto(p, 'fantasma-cuando', '^Tu subida del \\d+ de \\w+: 0:\\d\\d$', 30000);
+    await texto(p, 'mapa-fantasma', '^(a la par|0:\\d\\d por (delante|detrás))$', 30000);
+    assert.equal(await p.locator('.fantasma:visible').count(), 1);
     await foto(p, 'fantasma');
   });
-  await texto(p, 'fantasma-cuando', 'tu fantasma del', 20000);
+  assert.match(await p.innerText('#mapa-fantasma'), /^(a la par|0:\d\d por (delante|detrás))$/);
   await foto(p, 'coronado');
   await guardar(p);
   await p.click('#salir-carretera');
@@ -87,7 +90,7 @@ try {
   await p.selectOption('#fantasma-cual select', 'no');
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:0[3-9]', 20000);
-  assert.equal(await p.isVisible('#fantasma'), false);
+  assert.equal(await p.locator('.fantasma:visible').count(), 0);
   await guardar(p);
   assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('roadasturias.perfiles')).find((q) => q.nombre === 'Ana').fantasma), 'no');
   paso('Se puede quitar, y queda en el perfil');
@@ -100,7 +103,7 @@ try {
   assert.equal(await p.inputValue('#fantasma-cual select'), 'mejor');
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:0[3-9]', 20000);
-  assert.equal(await p.isVisible('#fantasma'), false);
+  assert.equal(await p.locator('.fantasma:visible').count(), 0);
   await parar(p);
   paso('Otra persona no corre contra las de la primera');
   assert.deepEqual(errores, []);

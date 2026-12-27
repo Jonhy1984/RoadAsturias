@@ -15,12 +15,14 @@ import { guardarManda, leerFantasma, leerFtp, leerManda, leerPeso } from './perf
 import { Quien } from './perfiles/pantalla.js';
 import { Rodada } from './rodada.js';
 import { BICI, EN_CARRETERA } from './fisica/velocidad.js';
+import { DarLaVuelta } from './ruta/dar-la-vuelta.js';
 import { Ruta } from './ruta/ruta.js';
 import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Informes } from './informes.js';
 import { Sesion, formatoTiempo } from './sesion.js';
+import { Suavizado } from './suavizado.js';
 
 const $ = (id) => document.getElementById(id);
 const sesion = new Sesion();
@@ -42,7 +44,9 @@ const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 /** La carretera por la que se va, si se ha elegido una. */
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 /** El cambio, normal o virtual, y cuánto se notan las cuestas. */
-const cambio = new Cambio({ registrar: anotar, alCambiar: actualizar });
+const cambio = new Cambio({ registrar: anotar, alCambiar: actualizar, sirveMantener: () => ruta.rodando && Boolean(ruta.elegida.libre) });
+new DarLaVuelta({ ruta, rodada, cambio, enMarcha: () => sesion.estado === 'en marcha' });
+let enPantalla = new Suavizado(); // los vatios que se ven
 let llano = null; // con cambio virtual, sin entreno ni cuestas también hay que mandar: si no, las marchas no pesarían
 const quien = new Quien({ alCambiar: cambiarPersona });
 const calendario = new Calendario({ elegir: elegirDelCalendario, conectar: () => quien.abrirDatos(), registrar: anotar });
@@ -102,6 +106,7 @@ function elegirQuienManda(clave) {
 
 function ponerManda(clave) {
   manda = clave;
+  enPantalla = new Suavizado();
   anotar(`Los vatios los mandan ${clave === 'pedales' ? 'los pedales' : 'el rodillo'}`);
   marcha.erg?.olvidarCorreccion();
   // Si no mandan, los pedales no pintan nada conectados
@@ -293,7 +298,7 @@ async function recuperarAMedias() {
 /** Cómo es la carretera en el sitio en el que se está. */
 function camino() {
   const { metros } = rodada;
-  return { enRuta: Boolean(ruta.elegida), pendiente: ruta.elegida ? ruta.pendienteEn(metros) : cuestas.pendienteEn(metros) };
+  return { enRuta: Boolean(ruta.elegida), tope: ruta.topeEn(metros), pendiente: ruta.elegida ? ruta.pendienteEn(metros) : cuestas.pendienteEn(metros) };
 }
 
 function actualizar() {
@@ -383,7 +388,9 @@ function pintarSalida(piernas) {
 function pintar(ahora) {
   const { rodillo, pulso } = aparatos;
   const deCadencia = mandaEnCadencia(ahora);
-  pintarDato('vatios', aparatos[manda].valor('vatios', ahora));
+  const mide = aparatos[manda];
+  pintarDato('vatios', enPantalla.pasar(ahora, mide.valor('vatios', ahora) && mide.empuje(ahora)));
+  $('paso-vatios').textContent = $('vatios').textContent;
   pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
   // Solo con un medidor que mire las dos piernas
   const { balance } = aparatos[manda];

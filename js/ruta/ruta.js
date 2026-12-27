@@ -17,6 +17,8 @@ import { Libre } from './libre.js';
 const $ = (id) => document.getElementById(id);
 const conComa = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d + 0).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d });
 const LIBRE = 'Rodar libre';
+// Para dar la vuelta se frena: a cuánto se gira, en m/s, y los que se quitan por segundo hasta llegar a eso
+const [GIRANDO, FRENA] = [3, 3];
 const escribir = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto; };
 
 export class Ruta {
@@ -37,6 +39,8 @@ export class Ruta {
   /** La red de carreteras, para saber adónde lleva cada salida. Null si no se ha podido traer. */
   red = null;
   #salida = 0; // cuál de las SALIDAS, rodando libre
+  /** Si está pasando algo en la carretera que no se pueda dejar a medias. Lo pone en-ruta.js, que es quien lo sabe. */
+  ocupada = () => false;
   #registrar;
   #alCambiar;
 
@@ -185,6 +189,39 @@ export class Ruta {
     if (!this.#rodando) return {};
     const p = this.punto(metros);
     return { ruta: this.elegida.nombre, altura: p.y, ...enElMapa(this.#via(this.sitio(metros)).ficha, p), subidas: this.fantasma.subidas };
+  }
+
+  // ---------- Dar la vuelta ----------
+
+  get rodando() { return this.#rodando; }
+
+  /** Metro en el que se empezaría a girar, dejando sitio para frenar. */
+  #dondeGira(metros, velocidad) { return this.sitio(metros) + Math.max(0, velocidad ** 2 - GIRANDO ** 2) / (2 * FRENA) + velocidad * 0.3 + 1; }
+
+  /** Por qué no se puede dar la vuelta ahora, o null si se puede. */
+  pegaParaVolver(metros, velocidad) {
+    const { libre } = this.elegida;
+    if (!libre) return 'Solo se da la vuelta rodando libre.';
+    if (this.ocupada()) return 'Ahora no. Prueba en un momento.';
+    return libre.camino.media(this.sitio(metros)) ? 'Ya estás dando la vuelta.' : libre.pegaParaVolver(this.#dondeGira(metros, velocidad));
+  }
+
+  /** Da la vuelta un poco más adelante. Devuelve hacia dónde se va, o null si ahí no se puede. */
+  darLaVuelta(metros, velocidad) {
+    if (this.pegaParaVolver(metros, velocidad)) return null;
+    const { libre } = this.elegida;
+    const m = this.#dondeGira(metros, velocidad);
+    this.fantasma.darLaVuelta(m, this.#via(m), libre.camino.punto(m));
+    libre.darLaVuelta(m);
+    this.#alCambiar();
+    return libre.camino.destino;
+  }
+
+  /** A cuánto se puede ir en ese metro, en m/s: al ir a dar la vuelta se frena. */
+  topeEn(metros) {
+    const m = this.#rodando && this.elegida.libre ? this.sitio(metros) : 0;
+    const media = m && this.elegida.libre.camino.media(m);
+    return media ? Math.sqrt(GIRANDO ** 2 + 2 * FRENA * Math.max(0, media.inicio - m)) : Infinity;
   }
 
   // ---------- Durante ----------
@@ -340,18 +377,17 @@ export class Ruta {
     for (const donde of ['ruta', 'mapa']) $(`${donde}-hecho`).style.width = `${tramo.hecho * 100}%`;
     escribir('ruta-datos', tramo.datos);
     escribir('ruta-queda', tramo.queda ?? '');
-    escribir('ruta-altura', conComa(p.y, 0));
     escribir('mapa-hacia', tramo.hacia.replace(/^Alto del /, 'El ').replace(/^Alto de (la )?/, (_, la) => (la ? 'La ' : '')));
     escribir('mapa-queda', tramo.queda?.replace('quedan ', '').replace(', ', ' · ') ?? '');
-    // Rodando libre no hay final, y a la rotonda ya lo dice el letrero del mapa
-    escribir('mapa-datos', `${elegida.libre ? '' : `${tramo.datos} · `}altura ${conComa(p.y, 0)} m`);
+    // Rodando libre no hay final, y a la rotonda ya lo dice el letrero del mapa. La altura, solo en los puertos
+    escribir('mapa-datos', [!elegida.libre && tramo.datos, tramo.queda && `altura ${conComa(p.y, 0)} m`].filter(Boolean).join(' · '));
     escribir('ruta-hacia', tramo.hacia);
     for (const id of ['ruta-pendiente', 'ruta-cuesta', 'pildora-cuesta']) escribir(id, conComa(p.pendiente));
     escribir('ruta-velocidad', conComa(rodando ? velocidad * 3.6 : 0, 0));
     const dureza = this.#seguir?.dureza;
     const pista = !rodando ? ''
       : estado !== 'en marcha' ? 'En pausa: el rodillo está suelto.'
-        : !dureza ? 'En el rodillo manda el entreno. La cuesta solo cambia la velocidad.'
+        : !dureza ? ''
           : dureza.estado === 'esperando' ? 'Dale a los pedales. La cuesta entra poco a poco.'
             : dureza.topada ? `El rodillo no sube más: se queda en el ${LIMITE.max} %.` : '';
     escribir('ruta-pista', pista);

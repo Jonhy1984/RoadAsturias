@@ -50,7 +50,7 @@ try {
 
   /** Qué se ve en la columna de la derecha, y qué cajas se pisan o se salen de la pantalla. */
   const cuadros = () => p.evaluate(() => {
-    const cajas = ['.numeros', '#entreno', '#cruce', '#fantasma', '#lado-pista', '#pildora', '#aviso', '#minimapa', '#camara-carretera', '#salir-carretera', '#simulado', '#pausar', '#parar']
+    const cajas = ['.numeros', '#entreno', '#cruce', '#lado-pista', '#pildora', '#aviso', '#minimapa', '#camara-carretera', '#salir-carretera', '#simulado', '#pausar', '#parar']
       .map((cual) => [cual, document.querySelector(cual)]).filter(([, e]) => e.checkVisibility()).map(([cual, e]) => [cual, e.getBoundingClientRect()]);
     return {
       ficha: document.getElementById('ruta').checkVisibility(), perfil: document.getElementById('mapa-perfil').checkVisibility(),
@@ -66,7 +66,7 @@ try {
   await foto('perfil');
   assert.equal(await p.locator('#ruta.subida').count(), 0);
   assert.deepEqual(await cuadros(), EN_SU_SITIO);
-  assert.match(await p.textContent('#mapa-datos'), /^km 0,\d de 47,5 · altura \d+ m$/);
+  assert.match(await p.textContent('#mapa-datos'), /^km 0,\d de 47,5$/);
   await saltar(4520);
   await p.waitForTimeout(2500);
   await foto('pie');
@@ -75,6 +75,7 @@ try {
   assert.equal(await p.textContent('#ruta-hacia'), 'Alto de la Madera');
   assert.match(await p.textContent('#ruta-datos'), /^km 1,\d de 6,4$/);
   assert.match(await p.textContent('#ruta-queda'), /^quedan (5,0|4,9) km, \+\d\d\d m$/);
+  assert.match(await p.textContent('#mapa-datos'), /^km 1,\d de 6,4 · altura \d+ m$/);
   for (const donde of ['ruta', 'mapa']) assert.equal(await p.locator(`#${donde}-rampas path`).count(), await p.locator(`#${donde}-porcentajes span`).count());
   assert.match(await p.innerText('#mapa-puerto'), /^La Madera\s+(5,0|4,9) km · \+\d\d\d m$/);
   for (const [width, height] of [[1345, 675], [1920, 950], [960, 540], [ANCHO, ALTO]]) {
@@ -111,7 +112,7 @@ try {
   paso('Desde sus ojos, lo que dice quien va al lado sale por ese borde de la pantalla');
 
   // Desde el manillar se lee a quien espera en la cuneta
-  await saltar(2300);
+  await saltar(2390); // cerca, para que llegue a tiempo aunque el ordenador dibuje despacio
   await p.waitForFunction(() => document.querySelector('#vineta:not([hidden])')?.textContent.startsWith('Luis'));
   await p.waitForTimeout(300);
   await foto('cita');
@@ -126,7 +127,7 @@ try {
     vistaDePrueba().enPantalla = () => ({ x: left + width / 2, y: top + height / 2 });
     compania.vaciar();
   });
-  await saltar(2300);
+  await saltar(2390); // cerca, para que llegue a tiempo aunque el ordenador dibuje despacio
   await p.waitForFunction(() => {
     const [v, mapa] = ['vineta', 'minimapa'].map((id) => document.getElementById(id).getBoundingClientRect());
     return v.width > 50 && (v.left >= mapa.right || v.right <= mapa.left || v.top >= mapa.bottom || v.bottom <= mapa.top);
@@ -135,8 +136,8 @@ try {
   paso('El mapa no tapa lo que dicen');
 
   await saltar(11500);
+  await espera('ruta-datos', '^km 11,\\d de 47,5$');
   await p.waitForSelector('#minimapa:not(.subida)');
-  assert.match(await p.textContent('#ruta-datos'), /^km 11,\d de 47,5$/);
   assert.equal(await p.isVisible('#mapa-puerto'), false);
   paso('Pasada la cima, vuelve el perfil de la etapa');
 

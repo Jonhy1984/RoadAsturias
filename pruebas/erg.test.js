@@ -111,6 +111,25 @@ for (const sesgo of [1.06, 0.93]) {
   });
 }
 
+test('Un acelerón suelto no cambia lo aprendido', () => {
+  const erg = crear(plano(600, 150));
+  rodar(erg, 200, { corregir: true, sesgo: 1.03 });
+  const antes = erg.factor;
+  assert.ok(Math.abs(antes - 1 / 1.03) < 0.005, `factor ${antes}`);
+  const visto = [];
+  rodar(erg, 60, { corregir: true, sesgo: 1.03, desde: 200000, mientras: (s, e) => { visto.push(e.factor); return s > 20 && s < 26 ? { vatios: 450, rodillo: 437 } : {}; } });
+  assert.ok(visto.every((v) => Math.abs(v - antes) < 0.01), `de ${Math.min(...visto)} a ${Math.max(...visto)}`);
+});
+
+test('En los descansos de 15 segundos no aprende, y vale lo aprendido antes', () => {
+  const erg = crear(plano(120, 100), { tipo: 'series', repeticiones: 6, segundos: 30, valor: 150, descanso: { segundos: 15, valor: 50 } });
+  rodar(erg, 119, { corregir: true, sesgo: 1.04 });
+  const antes = erg.factor;
+  rodar(erg, 240, { corregir: true, desde: 119000, sesgo: 1.04, mientras: (s, e) => (e.tramo.tipo === 'descanso' ? { vatios: 125, rodillo: 120 } : {}) });
+  assert.ok(Math.abs(erg.factor - antes) < 1e-6, `pasa de ${antes} a ${erg.factor}`);
+  assert.ok(antes < 0.97);
+});
+
 test('Si mandan los vatios del rodillo no se corrige nada', () => {
   const erg = crear(plano(120, 100));
   rodar(erg, 100, { sesgo: 1.06 });
@@ -137,6 +156,19 @@ test('Saltar pasa al tramo siguiente, y al acabar el último suelta', () => {
   assert.equal(h.at(-1).orden, SUELTO);
   erg.saltar();
   assert.equal(erg.milisegundos, 150000);
+});
+
+test('Con el bloque en espera se siguen pidiendo sus vatios, y al soltarlo sigue por donde iba', () => {
+  const erg = crear(plano(30, 50), plano(60, 120));
+  const h = rodar(erg, 90, { mientras: (s, e) => { e.enEspera = s >= 20 && s < 50; } });
+  const alEsperar = en(h, 20).posicion;
+  assert.equal(en(h, 49).posicion, alEsperar);
+  assert.equal(en(h, 49).orden, 100);
+  assert.ok(Math.abs(en(h, 55).posicion - alEsperar - 5) <= 0.5);
+  assert.equal(en(h, 80).orden, 240);
+  erg.enEspera = true;
+  erg.saltar();
+  assert.equal(erg.enEspera, false);
 });
 
 test('Un parón del PC no hace saltar el entreno', () => {

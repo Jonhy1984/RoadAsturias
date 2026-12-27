@@ -67,7 +67,7 @@ body:not(.velodromo) .en-pista { display: none; }
 .velodromo .intensidad { justify-self: end; gap: 5px; padding: 4px; background: rgb(255 253 246 / .9); border-radius: 16px; }
 .velodromo .intensidad button { min-width: 50px; min-height: 48px; }
 .velodromo .intensidad output { min-width: 3.6em; font-size: 1.15rem; }
-.velodromo #saltar { margin-left: 4px; }
+.velodromo #esperar { margin-left: 4px; }
 .velodromo .crono .mandos { grid-area: 6 / 4 / 7 / 6; place-self: center end; }
 .velodromo .crono .mandos button { min-height: 54px; padding: 6px 24px; }
 .velodromo #simulado { z-index: 1; }

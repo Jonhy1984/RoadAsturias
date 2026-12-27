@@ -2,7 +2,7 @@
 // «m» son los metros rodados desde el principio. Cada ficha tiene su propio cero, así que cada pieza sabe cuánto está
 // corrida respecto a la primera.
 import { fichaDe } from './red.js';
-import { Recorrido, Vuelta, enCarril } from './recorrido.js';
+import { MediaVuelta, Recorrido, Vuelta, enCarril } from './recorrido.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const correr = (p, x, y, z) => ({ ...p, x: p.x + x, y: p.y + y, z: p.z + z });
@@ -31,10 +31,11 @@ export class Camino {
 
   #poner(pieza) { this.piezas.push({ ...pieza, inicio: this.piezas.length ? this.largo : 0 }); }
 
-  #tramo(opcion, archivo, via, corrida) {
+  /** @param desde metro de la ficha en el que se coge, si no es en su punta */
+  #tramo(opcion, archivo, via, corrida, desde = null) {
     const [, punta, llega] = fichaDe(opcion, archivo);
     // En la salida solo se hacen los últimos metros
-    const sale = opcion.ultimos ? llega - Math.sign(llega - punta) * Math.min(opcion.ultimos, Math.abs(llega - punta)) : punta;
+    const sale = desde ?? (opcion.ultimos ? llega - Math.sign(llega - punta) * Math.min(opcion.ultimos, Math.abs(llega - punta)) : punta);
     this.#poner({ tipo: 'tramo', opcion, archivo, via, corrida, sale, vuelve: llega < sale, largo: Math.abs(llega - sale) });
     this.opcion = opcion;
   }
@@ -68,9 +69,24 @@ export class Camino {
     this.#tramo(opcion, archivo, via, corrida);
   }
 
-  /** El tramo por el que se va o, en una rotonda, el que viene. */
+  /** En ese metro del último tramo se da la vuelta y se sigue por «opcion», que es el mismo camino hacia atrás. */
+  darLaVuelta(m, opcion) {
+    const viene = this.ultima;
+    const { archivo, via, corrida, vuelve } = viene;
+    const { s } = this.punto(m);
+    const entero = this.largo;
+    viene.largo = m - viene.inicio;
+    const giro = new MediaVuelta(via, s, vuelve);
+    this.#poner({ tipo: 'media', archivo, via, corrida, giro, largo: giro.largo, entero });
+    this.#tramo(opcion, archivo, via, corrida, s);
+  }
+
+  /** La media vuelta que se está dando o a la que se va, o null. */
+  media(m) { return this.piezas.find((p) => p.tipo === 'media' && m < p.inicio + p.largo) ?? null; }
+
+  /** El tramo por el que se va o, en una rotonda o a punto de dar la vuelta, el que viene. */
   tramo(m) {
-    const desde = this.piezas.indexOf(this.pieza(m));
+    const desde = this.piezas.indexOf(this.media(m) ?? this.pieza(m));
     return this.piezas.slice(desde).find((p) => p.tipo === 'tramo');
   }
 
@@ -85,6 +101,7 @@ export class Camino {
   punto(m) {
     const pieza = this.pieza(m);
     const dentro = limitar(m - pieza.inicio, 0, pieza.largo);
+    if (pieza.tipo === 'media') return pieza.giro.punto(dentro);
     if (pieza.tipo === 'giro') return { ...pieza.giro.punto(pieza.desde + dentro), s: pieza.giro.s, vuelve: false };
     const s = pieza.vuelve ? pieza.sale - dentro : pieza.sale + dentro;
     return { ...enCarril(pieza.via, s, pieza.vuelve), s, vuelve: pieza.vuelve };
@@ -102,5 +119,17 @@ export class Camino {
       },
       junto(m, lado, alto = 0) { return Recorrido.prototype.junto.call(this, m, lado, alto); },
     };
+  }
+
+  /** Lo mismo que «desde», pero como si en esa media vuelta se siguiera de frente: es por donde siguen los demás. */
+  sinVuelta(media) {
+    const antes = this.piezas[this.piezas.indexOf(media) - 1];
+    const visto = this.desde(antes);
+    const punto = (m) => {
+      if (m <= media.inicio) return visto.punto(m);
+      const s = antes.sale + (antes.vuelve ? -1 : 1) * (Math.min(m, media.entero) - antes.inicio);
+      return { ...enCarril(antes.via, s, antes.vuelve), s, vuelve: antes.vuelve };
+    };
+    return { ...visto, largo: media.entero, punto };
   }
 }

@@ -130,6 +130,7 @@ body:not(.velodromo) .crono .mandos button { border-width: 4px; border-radius: 1
 body:not(.velodromo) .numeros { flex: 1 0 calc(190 * var(--u)); container-type: size; grid-template-columns: 1.25fr 1fr 1fr; border-width: 5px; border-radius: 30px; overflow: hidden; }
 body:not(.velodromo) .numero { display: flex; flex-direction: column; justify-content: center; }
 body:not(.velodromo) .numero + .numero { border-left: 5px solid var(--tinta); }
+body:not(.velodromo) .numero.de-salida { display: none; } /* la media y la normalizada van en su propio cuadro */
 body:not(.velodromo) .numero:first-child { background: var(--amarillo); }
 body:not(.velodromo) .numero h2 { font-size: calc(34 * var(--u)); }
 body:not(.velodromo) .numero output { font-size: min(14vw, 100cqh - 112 * var(--u)); font-weight: 800; letter-spacing: -.03em; line-height: .95; }

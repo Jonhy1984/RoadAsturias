@@ -5,6 +5,7 @@ const HUECO = 6; // y hasta los paneles
 const PICO = 20; // lo que mide el pico
 const ESQUINA = 40; // lo más cerca de una esquina que puede salir el pico
 const MIRAR = 0.5; // cada cuánto se mira, en el móvil, si ha cambiado el hueco
+const PANELES = 0.2; // y en el ordenador, si algún panel ha salido, crecido o se ha quitado
 const [MINIMO, POR_LETRA] = [3.2, 0.065]; // segundos que dura, y los que se suman por cada letra que haya que leer
 
 /** Segundos que se queda una frase en pantalla. */
@@ -12,13 +13,16 @@ export const loQueDura = (frase) => MINIMO + frase.length * POR_LETRA;
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 
+/** Si puesta ahí no pisa ningún panel. */
+export const cabe = (x, y, [ancho, alto], tapados) => tapados.every((t) => x + ancho + HUECO < t.left || x - HUECO > t.right || y + alto + HUECO < t.top || y - HUECO > t.bottom);
+
 /**
  * Dónde ponerla para no pisar los paneles: encima de la cabeza, corrida a un lado si hace falta; si no cabe, a la izquierda, y si tampoco, donde quepa.
  * @param cabeza { x, y }; tapados, los paneles { left, top, right, bottom }
  * @returns {{ x, y, pico, deLado }} su esquina y a cuántos píxeles de ella sale el pico
  */
 export function ponerVineta(cabeza, [ancho, alto], tapados, [pantalla, altura]) {
-  const libre = (x, y) => tapados.every((t) => x + ancho + HUECO < t.left || x - HUECO > t.right || y + alto + HUECO < t.top || y - HUECO > t.bottom);
+  const libre = (x, y) => cabe(x, y, [ancho, alto], tapados);
   const y = cabeza.y - alto - PICO;
   const [izquierda, derecha] = [Math.max(MARGEN, cabeza.x - ancho + ESQUINA), Math.min(pantalla - ancho - MARGEN, cabeza.x - ESQUINA)];
   const centro = limitar(cabeza.x - ancho / 2, MARGEN, pantalla - ancho - MARGEN);
@@ -102,12 +106,21 @@ export class Vineta {
     caja.classList.toggle('fija', fija);
     if (fija) { this.#dejarQuieta(dt, cabeza); return; }
     caja.style.maxWidth = '';
-    this.#medidas ??= { tamano: [caja.offsetWidth, caja.offsetHeight], tapados: this.#paneles().map((p) => p.getBoundingClientRect()).filter((r) => r.width) };
+    if (!this.#medidas?.tamano) this.#medidas = { tamano: [caja.offsetWidth, caja.offsetHeight] };
+    this.#mirado -= dt;
+    if (this.#mirado <= 0 || !this.#medidas.tapados) {
+      this.#mirado = PANELES;
+      this.#medidas.tapados = this.#paneles().map((p) => p.getBoundingClientRect()).filter((r) => r.width);
+    }
     const { tamano, tapados } = this.#medidas;
     const { x, y, pico, deLado } = ponerVineta(cabeza, tamano, tapados, [innerWidth, innerHeight]);
     const meta = { x: x - cabeza.x, y: y - cabeza.y };
     this.#corre ??= meta;
     for (const eje of ['x', 'y']) this.#corre[eje] += (meta[eje] - this.#corre[eje]) * (1 - Math.exp(-dt * 6));
+    // De camino a su sitio tampoco se sale ni pasa por encima de un panel: se salta
+    const [va, baja] = [cabeza.x + this.#corre.x, cabeza.y + this.#corre.y];
+    const dentro = va >= 0 && baja >= 0 && va + tamano[0] <= innerWidth && baja + tamano[1] <= innerHeight;
+    if (!dentro || !cabe(va, baja, tamano, tapados)) this.#corre = meta;
     caja.classList.toggle('de-lado', deLado);
     caja.style.translate = `${(cabeza.x + this.#corre.x).toFixed(1)}px ${(cabeza.y + this.#corre.y).toFixed(1)}px`;
     caja.style.setProperty('--pico', `${(deLado ? pico : limitar(-this.#corre.x, 24, tamano[0] - 24)).toFixed(1)}px`);

@@ -16,7 +16,7 @@ import { Andarin, orillas } from '../js/mundo/vecinos/andarin.js';
 import { paseoDe, vecinosDe } from '../js/mundo/vecinos/sitios.js';
 import { colorDe, rampas } from '../js/ruta/altimetria.js';
 import { silueta } from '../js/ruta/camino.js';
-import { ponerVineta } from '../js/ruta/vineta.js';
+import { ponerVineta, Vineta } from '../js/ruta/vineta.js';
 
 const carpeta = new URL('../carreteras/', import.meta.url);
 const vias = Object.fromEntries(readdirSync(carpeta).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).map((nombre) => {
@@ -169,6 +169,36 @@ test('la marcha cuadra: ninguna nota se sale de la vuelta, y se oye más cuanto 
   for (let compas = 0; compas < 16; compas += 1) assert.ok(notas.some((n) => n.que === 'trompeta' && n.cuando >= compas * 2 && n.cuando < compas * 2 + 2));
   assert.deepEqual([seOye(Infinity), seOye(200), seOye(5)], [0, 0, 1]);
   assert.ok(seOye(100) < seOye(50));
+});
+
+test('la viñeta no pasa por encima de ningún panel, ni moviéndose quien habla ni si sale un panel a media frase', () => {
+  const [ancho, alto, pantalla, altura] = [290, 80, 1366, 768];
+  const panel = (left, top, right, bottom) => ({ left, top, right, bottom, width: right - left });
+  // Los números, el entreno, la fila de arriba, el mapa, los botones y Parar
+  const paneles = [panel(14, 14, 258, 172), panel(14, 181, 258, 430), panel(441, 14, 925, 60), panel(1098, 14, 1352, 346), panel(1098, 353, 1352, 387), panel(1125, 709, 1352, 756)];
+  const cuenta = panel(470, 170, 895, 284);
+  const antes = [globalThis.matchMedia, globalThis.innerWidth, globalThis.innerHeight];
+  Object.assign(globalThis, { matchMedia: () => ({ matches: false }), innerWidth: pantalla, innerHeight: altura });
+  let donde;
+  const caja = { children: [{}, {}], hidden: true, offsetWidth: ancho, offsetHeight: alto, classList: { toggle() {} }, style: { setProperty() {}, set translate(texto) { donde = texto.split(' ').map(parseFloat); } } };
+  try {
+    // Le pasa por un lado, por el otro, se cruza y vuelve: desde lejos, delante, hasta el borde, como se ve desde el manillar
+    for (const viaje of [[[640, 330], [0, 420]], [[720, 330], [1366, 420]], [[0, 420], [660, 330]], [[1366, 300], [0, 300]], [[200, 100], [1200, 200]]]) {
+      for (const segundos of [0.4, 1.5, 4]) {
+        let ahora = paneles;
+        const vineta = new Vineta(caja, () => ahora.map((p) => ({ getBoundingClientRect: () => p })));
+        vineta.decir({}, 'Nadie', 'Una frase cualquiera, para que dure lo suyo en la pantalla');
+        for (let t = 0; t <= segundos; t += 1 / 60) {
+          if (t > 0.6) ahora = [...paneles, cuenta];
+          const [x, y] = [0, 1].map((eje) => viaje[0][eje] + (viaje[1][eje] - viaje[0][eje]) * (t / segundos));
+          vineta.mover(1 / 60, { x, y });
+          const [a, b] = donde;
+          assert.ok(a >= 0 && b >= 0 && a + ancho <= pantalla && b + alto <= altura, `se sale: ${donde}`);
+          for (const p of t > 0.85 ? ahora : paneles) assert.ok(a >= p.right || a + ancho <= p.left || b >= p.bottom || b + alto <= p.top, `con la cabeza en ${x | 0}, ${y | 0} pisa ${JSON.stringify(p)}`);
+        }
+      }
+    }
+  } finally { [globalThis.matchMedia, globalThis.innerWidth, globalThis.innerHeight] = antes; }
 });
 
 test('quien habla detrás del minimapa se lee igual', () => {
