@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Carretera, MEDIO_ANCHO } from '../js/mundo/carretera.js';
+import { Casas } from '../js/mundo/casas.js';
 import { subidas } from '../js/mundo/cimas.js';
 import { DE_PASO, SITIOS, cartelesDe, monumentosDe, punto, visitasDe } from '../js/mundo/lugar/sitios.js';
 import { MONUMENTOS } from '../js/mundo/lugar/monumentos.js';
 import { VISITAS } from '../js/mundo/lugar/visitas.js';
+import { parajesDe } from '../js/mundo/parajes/sitios.js';
 
 const carpeta = new URL('../carreteras/', import.meta.url);
 const leer = (nombre) => {
@@ -84,4 +86,17 @@ test('todos los monumentos salen en alguna ruta, y todo lo apuntado tiene su for
   assert.deepEqual([...salen].sort(), SITIOS.map((m) => m.que).sort());
   for (const { que } of SITIOS) assert.ok(MONUMENTOS[que], que);
   for (const que of Object.keys(DE_PASO)) assert.ok(VISITAS[que], que);
+});
+
+test('de La Pola a Nava: el palacio, el santuario y una sola gasolinera, y ninguna casa del mapa encima', () => {
+  for (const nombre of ['vuelta-la-faya', 'gijon-los-lagos']) {
+    const via = leer(nombre);
+    const suyos = parajesDe(via).filter((m) => ['palacio', 'santuario', 'gasolinera'].includes(m.que));
+    assert.deepEqual(suyos.map((m) => m.que).sort(), ['gasolinera', 'palacio', 'santuario']);
+    const casas = new Casas(via.datos.casas, via.ficha.porMetro);
+    for (const m of suyos) {
+      for (const a of [-0.45, 0, 0.45]) for (const b of [-0.45, 0, 0.45]) assert.ok(!casas.tocan(...punto(m, a * m.ancho, b * m.fondo), 0), `${m.que} en ${nombre}`);
+      if (!m.suelto) assert.ok(via.distancia(m.x + Math.sin(m.giro) * m.fondo / 2, m.z + Math.cos(m.giro) * m.fondo / 2, 60) > 6, m.que);
+    }
+  }
 });

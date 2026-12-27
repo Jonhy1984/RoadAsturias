@@ -6,10 +6,10 @@ import { en, LETRA } from '../../dibujo/piezas.js';
 import { gente } from '../adornos-piezas.js';
 import { crearHorreo } from '../horreo.js';
 import { crearPaisanaje } from '../paisanaje.js';
-import { COLOR as C, HONDO, aro, bloque, cono, deLado, huevo, malla, mover as llevar, muro, vara, veces, ventana } from '../lugar/formas.js';
+import { COLOR as C, HONDO, aro, bloque, cono, deLado, huevo, malla, mover as llevar, muro, tejado, vara, veces, ventana } from '../lugar/formas.js';
 import { punto } from '../lugar/sitios.js';
 import { canoaVacia } from './sella.js';
-import { ASFALTO, CAL, CHAPA, GRAVA, HIERRO, PIEDRA, casona, coche, conIndice, conifera, cuadro, lisa, mesa, patio, peñasco, renglon, rotulo, sombrilla } from './piezas.js';
+import { ASFALTO, CAL, CHAPA, GRAVA, HIERRO, PIEDRA, TEJA, casona, coche, conIndice, conifera, cuadro, lisa, mesa, patio, peñasco, renglon, rotulo, sombrilla } from './piezas.js';
 
 const quieto = () => {};
 const TINTA = '#2a1a12';
@@ -349,4 +349,55 @@ function* casaPancho(barniz) {
   return { cosas: [lisa(partes), rotulo([1.5, 5.5, 1.98], 7.1, 0.96, '#1f5a35', [['CASA PANCHO', 0.52, 0.72, '#fff4df']]), ...personas.mallas, p.grupo], mover: (dt, ciclista) => p.mover(dt, ciclista) };
 }
 
-export const LUGARES = { horreo, casaCarlos, gasolinera, surtidores: gasolinera, explanada, queseria, mirador, antena, cantera, casaPancho };
+// ---------- De La Pola a Nava: el palacio de Lieres y el santuario del Remediu ----------
+
+const SILLAR = tono('#d8c7a3');
+/** Un tejado a cuatro aguas, cortado arriba si «corte» no es 0. */
+const cuatroAguas = (x, y, z, ancho, alto, fondo, corte = 0.02) => [new T.CylinderGeometry(corte * Math.SQRT1_2, Math.SQRT1_2, 1, 4), TEJA, en(x, y + alto / 2, z, { sx: ancho, sy: alto, sz: fondo }).multiply(en(0, 0, 0, { gy: Math.PI / 4 }))];
+/** Una ventana con su marco de piedra; con reja, si se pide. */
+const conMarco = (x, y, z, ancho, alto, reja = false) => [
+  bloque(x, y - 0.25, z, ancho + 0.6, alto + 0.6, 0.16, SILLAR), ventana(x, y, z + 0.1, ancho, alto, C.noche, true),
+  ...(reja ? [...veces(4, (i) => [bloque(x + (i / 3 - 0.5) * ancho, y, z + 0.2, 0.06, alto, 0.06, HIERRO)]), bloque(x, y + alto / 2, z + 0.2, ancho, 0.06, 0.06, HIERRO)] : []),
+];
+/** Un balcón de hierro. */
+const balcon = (x, y, z, ancho) => [bloque(x, y - 0.18, z + 0.45, ancho, 0.18, 0.9, SILLAR), bloque(x, y + 0.95, z + 0.86, ancho, 0.07, 0.07, HIERRO), ...veces(Math.round(ancho * 3), (i, n = Math.round(ancho * 3)) => [bloque(x + ((i + 0.5) / n - 0.5) * ancho, y, z + 0.86, 0.05, 0.95, 0.05, HIERRO)])];
+
+function* palacio() {
+  const [ANCHO, FONDO, ALTO, Z] = [27, 23, 7.8, -8.6];
+  const frente = Z + FONDO / 2;
+  const caras = [[FONDO, ANCHO / 2, Math.PI / 2], [FONDO, ANCHO / 2, -Math.PI / 2], [ANCHO, FONDO / 2, Math.PI]];
+  yield;
+  return { cosas: [lisa([
+    patio(24, 14, GRAVA, 0, 10), muro(0, Z, ANCHO, ALTO, FONDO, CAL), muro(0, Z, ANCHO + 0.24, 0.9, FONDO + 0.24, SILLAR), bloque(0, 3.85, Z, ANCHO + 0.2, 0.24, FONDO + 0.2, SILLAR), bloque(0, ALTO - 0.1, Z, ANCHO + 1, 0.4, FONDO + 1, SILLAR),
+    ...deLado((k) => deLado((l) => veces(12, (i) => [bloque(k * (ANCHO / 2 - 0.4), i * 0.64, Z + l * (FONDO / 2 - 0.4), i % 2 ? 1 : 1.5, 0.6, i % 2 ? 1.5 : 1, SILLAR)]))),
+    // El tejado y las buhardillas
+    cuatroAguas(0, ALTO + 0.3, Z, ANCHO + 2, 4.6, FONDO + 2, 0.3), ...[-7.4, 0, 7.4].flatMap((x) => [bloque(x, ALTO + 0.9, frente - 2.6, 1.9, 1.7, 3, CAL), ventana(x, ALTO + 1.2, frente - 1.08, 1, 1.1, C.noche, true), tejado(x, ALTO + 2.6, frente - 2.6, 2.5, 0.8, 3.4, TEJA)]),
+    ...deLado((k) => [bloque(k * 8, ALTO + 2, Z - 4, 1.1, 3.6, 1.1, SILLAR)]),
+    // La portada: dos arcos y, a los lados, ventanas con reja
+    bloque(0, 0, frente, 7.4, 3.85, 0.4, SILLAR), ...deLado((k) => [ventana(k * 1.65, 0.05, frente + 0.24, 2.5, 3.1)]), ...[-11, -6.6, 6.6, 11].flatMap((x) => conMarco(x, 1.4, frente, 1.1, 1.5, true)),
+    // Arriba, los tres balcones y el escudo encima del de en medio
+    ...[-3.6, 0, 3.6].flatMap((x) => conMarco(x, 4.3, frente, 1.2, 2.2)), ...balcon(0, 4.1, frente, 9.6), ...deLado((k) => conMarco(k * 9.4, 4.3, frente, 1.2, 2.2)), ...deLado((k) => balcon(k * 9.4, 4.1, frente, 2.2)),
+    bloque(0, 6.95, frente + 0.16, 1.5, 1.5, 0.2, SILLAR), bloque(0, 7.1, frente + 0.28, 0.9, 1, 0.12, C.arena),
+    // Las otras tres caras, con sus dos filas de ventanas
+    ...caras.flatMap(([largo, lejos, gy]) => llevar(veces(4, (i) => [1.4, 4.7].flatMap((y) => conMarco(((i + 0.5) / 4 - 0.5) * (largo - 2), y, lejos, 1.1, 1.6))), en(0, 0, Z, { gy }))),
+    // La capilla, con su pórtico
+    ...llevar([muro(0, -0.8, 6.4, 3.4, 5.4, CAL), tejado(0, 3.4, 0, 7.6, 1.9, 7.8, TEJA), ventana(0, 0, 1.94, 1.4, 2.3, C.roble), muro(0, 3.3, 6.4, 0.55, 0.4, SILLAR), ...[-2.9, -1, 1, 2.9].map((x) => cono(x, 0.55, 3.3, 0.17, 0.14, 2.75, SILLAR, 10)), bloque(0, 3.25, 3.3, 6.6, 0.24, 0.5, C.roble), bloque(0, 5.2, 3.6, 0.12, 1, 0.12, HIERRO), bloque(0, 5.75, 3.6, 0.55, 0.12, 0.12, HIERRO)], en(2.5, 0, 17.2)),
+  ])], mover: quieto };
+}
+
+/** En lo alto, a medio kilómetro: solo cuenta la silueta. La torre va a poniente, que es donde tiene la entrada. */
+function* santuario() {
+  const portico = (largo) => [muro(0, 0, largo, 0.8, 0.4, PIEDRA), ...veces(Math.round(largo / 3) + 1, (i, n = Math.round(largo / 3)) => [bloque((i / n - 0.5) * (largo - 0.6), 0.8, 0, 0.55, 2.3, 0.55, PIEDRA)]), bloque(0, 3.1, 0, largo + 0.4, 0.3, 0.6, C.roble), bloque(0, 3.5, -1.7, largo + 0.8, 0.2, 4.4, TEJA, { gx: 0.2 })];
+  yield;
+  return { cosas: [lisa([
+    muro(1, -1.5, 25, 8, 11, CAL), tejado(1, 8, -1.5, 12.6, 3.4, 26, TEJA, { gy: Math.PI / 2 }), ...veces(4, (i) => conMarco(-7 + i * 5, 4.6, 4.05, 1, 2)),
+    // La cabecera, más alta
+    muro(12.4, -1.5, 9, 10, 12.4, CAL), cuatroAguas(12.4, 10, -1.5, 10.4, 3, 13.8), ...conMarco(12.4, 6, 4.75, 1.1, 2.2),
+    // La torre
+    muro(-14.4, -1.5, 5.6, 14, 5.6, CAL), ...deLado((k) => deLado((l) => [muro(-14.4 + k * 2.6, -1.5 + l * 2.6, 0.7, 14, 0.7, PIEDRA)])), bloque(-14.4, 9.6, -1.5, 6, 0.4, 6, PIEDRA), bloque(-14.4, 14, -1.5, 6.4, 0.5, 6.4, PIEDRA), cuatroAguas(-14.4, 14.5, -1.5, 6.6, 3.2, 6.6),
+    ...veces(4, (i) => llevar([ventana(0, 10.4, 2.83, 1.7, 2.8)], en(-14.4, 0, -1.5, { gy: (i * Math.PI) / 2 }))), vara([-14.4, 17.4, -1.5], [-14.4, 19, -1.5], 0.08, HIERRO), bloque(-14.4, 18.3, -1.5, 0.8, 0.12, 0.12, HIERRO),
+    ...llevar(portico(24), en(-0.5, 0, 7.4)), ...llevar(portico(12), en(-20.4, 0, -1.5, { gy: -Math.PI / 2 })),
+  ])], mover: quieto };
+}
+
+export const LUGARES = { horreo, casaCarlos, gasolinera, surtidores: gasolinera, explanada, queseria, mirador, antena, cantera, casaPancho, palacio, santuario };

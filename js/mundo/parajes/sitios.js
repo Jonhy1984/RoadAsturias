@@ -3,7 +3,7 @@ import { REFERENCIAS } from '../lugar/sitios.js';
 
 /**
  * «x» y «z», en metros desde El Molinón; el giro, hacia dónde mira; «cerca», del eje de la carretera a su frente; «s», el metro más cercano.
- * «baja», lo que se hunde la explanada respecto al prau; «suelto», que se queda en el monte tal como está y se ve de lejos.
+ * «baja», lo que se hunde la explanada respecto al prau; «suelto», que se queda en el monte tal como está y se ve de lejos; «hasta», a cuántos metros de la carretera aún se pone.
  */
 const sitio = (que, x, z, giro, cerca, [ancho, fondo, alto], mas = {}) => ({ que, x, z, giro, cerca, ancho, fondo, alto, ...mas });
 export const PARAJES = [
@@ -11,6 +11,8 @@ export const PARAJES = [
   sitio('casaCarlos', 36521.8, 8135.9, 1.059, 12, [22, 12, 9]),
   sitio('gasolinera', 44305.4, 8072.0, 0.593, 13, [36, 20, 8]),
   sitio('gasolinera', 7504.2, 18236.9, 2.597, 13, [36, 20, 8], { cual: 2 }), // la de pasado Lieres, a la derecha según se va a Nava
+  sitio('palacio', 5118.2, 17631.2, -0.370, 8.5, [32, 43, 13]), // el de Lieres, con su capilla delante, donde el mapa pone los dos (../solares.js)
+  sitio('santuario', 7349.7, 17452.8, -0.210, 560, [38, 20, 19], { suelto: true, hasta: 1500 }), // el del Remediu, en su alto
   sitio('explanada', 37049.3, 16210.5, 1.177, 28, [60, 20, 8], { baja: 4.6 }),
   sitio('queseria', 36027.1, 15515.7, 1.910, 12, [44, 26, 14]),
   sitio('mirador', 35924.5, 10961.3, -2.553, 11, [46, 30, 14]),
@@ -32,6 +34,6 @@ export function parajesDe(via) {
       const dist = Math.hypot(xs[k] - suyo.x, zs[k] - suyo.z);
       if (dist < d) [d, i] = [dist, k];
     }
-    return d > m.cerca + m.fondo / 2 + (m.suelto ? 5000 : 5) ? [] : [{ ...suyo, s: i * via.paso }];
+    return d > m.cerca + m.fondo / 2 + (m.suelto ? m.hasta ?? 5000 : 5) ? [] : [{ ...suyo, s: i * via.paso }];
   });
 }
