@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "RoadAsturias en la tele",
+  "description": "Los datos del entreno encima de lo que estés viendo, y subir la salida a Garmin.",
+  "version": "0.47",
+  "minimum_chrome_version": "116",
+  "icons": { "48": "icono-48.png", "192": "icono-192.png" },
+  "permissions": ["storage"],
+  "background": { "service_worker": "fondo.js" },
+  "content_scripts": [
+    { "matches": ["https://jonhy1984.github.io/RoadAsturias/*"], "js": ["puente.js"], "run_at": "document_start" },
+    { "matches": ["https://connect.garmin.com/*"], "js": ["garmin.js"], "run_at": "document_idle" },
+    { "matches": ["http://*/*", "https://*/*"], "exclude_matches": ["https://jonhy1984.github.io/RoadAsturias/*"], "js": ["estilo.js", "tele.js"], "run_at": "document_start", "all_frames": true }
+  ],
+  "web_accessible_resources": [{ "resources": ["baloo-2.woff2"], "matches": ["http://*/*", "https://*/*"], "use_dynamic_url": true }]
+}

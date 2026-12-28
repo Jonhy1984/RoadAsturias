@@ -229,7 +229,7 @@ const pruebas = [
     await elegir(p, 'La Villa');
     await p.click('#empezar');
     await p.click('#cruce button:has(strong:text-is("Gijón"))');
-    const apretar = async (ms) => { await p.keyboard.down('ArrowDown'); await p.waitForTimeout(ms); await p.keyboard.up('ArrowDown'); };
+    const apretar = async (ms) => { await p.keyboard.down('z'); await p.waitForTimeout(ms); await p.keyboard.up('z'); };
     await p.waitForTimeout(1500);
     await saltar(p, 860);
     await texto(p, 'cruce-titulo', 'En La Villa: Gijón');
@@ -250,7 +250,7 @@ const pruebas = [
     await texto(p, 'media-vuelta', 'Media vuelta, hacia La Villa');
     await texto(p, 'ruta-hacia', 'hacia La Villa', 15000);
     await parar(p);
-    paso('Con la flecha de abajo apretada se da media vuelta; con un toque, o recién salido, no');
+    paso('Con la Z apretada se da media vuelta; con un toque, o recién salido, no');
     await p.close();
   },
 ];

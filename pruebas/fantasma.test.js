@@ -195,7 +195,7 @@ test('rodando libre también: de la Villa a Gijón, por el Pedroso', async () =>
 
 test('una pausa a media subida no cuenta, y el fantasma espera', async () => {
   const almacen = almacenDePrueba();
-  const { pie, cima } = puerto('gijon-la-villa', 'El Infanzón');
+  const { pie, cima } = puerto('gijon-la-villa', 'El Pedroso');
   const recorrido = new Recorrido(via('gijon-la-villa'));
   const datos = { ruta: 'gijon-la-villa', desde: recorrido.alPasar(pie), hasta: recorrido.alPasar(cima) + 100, vatios: 200 };
   await rodar(almacen, datos);
@@ -208,7 +208,7 @@ test('una pausa a media subida no cuenta, y el fantasma espera', async () => {
 
 test('una subida dejada a medias no se apunta', async () => {
   const almacen = almacenDePrueba();
-  const { pie, cima } = puerto('gijon-la-villa', 'El Infanzón');
+  const { pie, cima } = puerto('gijon-la-villa', 'El Pedroso');
   const recorrido = new Recorrido(via('gijon-la-villa'));
   const [abajo, arriba] = [recorrido.alPasar(pie), recorrido.alPasar(cima)];
   const mitad = await rodar(almacen, { ruta: 'gijon-la-villa', desde: abajo, hasta: arriba - 500, vatios: 200 });

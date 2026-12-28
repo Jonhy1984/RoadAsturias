@@ -18,9 +18,9 @@ body:not(.en-ruta) .solo-ruta, .en-ruta #mundo { display: none; }
 #ruta-desde { min-height: 44px; max-width: 60vw; padding: 4px 10px; font: inherit; color: inherit; background: #fff; border: 3px solid var(--tinta); border-radius: 12px; }
 #ruta-desde:focus-visible { outline: 4px solid var(--amarillo); outline-offset: 2px; }
 #ruta svg { position: static; display: block; width: 100%; height: clamp(60px, 11vh, 110px); }
-#ruta-monte, #mapa-monte { fill: #4da647; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
+#ruta-monte, #mapa-monte { fill: none; stroke: var(--tinta); stroke-width: 2px; vector-effect: non-scaling-stroke; }
 /* Subiendo un puerto, el dibujo es el suyo: cada rampa, del color de lo que pica */
-:is(#ruta-rampas, #mapa-rampas) path { stroke: var(--tinta); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.subida :is(#ruta-rampas, #mapa-rampas) path { stroke: var(--tinta); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 #ruta.subida #ruta-monte, .subida #mapa-monte, #ruta.subida h2 { display: none; }
 #ruta-queda:not(:empty)::before { content: " · "; }
 #ruta-porcentajes, #mapa-porcentajes { position: absolute; inset: auto 0 1px; display: flex; pointer-events: none; }

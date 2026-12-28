@@ -2,6 +2,7 @@
 // No sale nada de este ordenador si no se marca.
 import { enlace, pegaSubir, subirSalida } from '../intervals/subir.js';
 import { formatoTiempo } from '../sesion.js';
+import { PAGINA, pegaGarmin, subirAGarmin } from '../garmin.js';
 import * as almacen from './almacen.js';
 import { descargarFit } from './descargar.js';
 import { ANIMOS, ESFUERZOS } from './modelo.js';
@@ -26,7 +27,8 @@ export class Final {
     this.#escala('animo', ANIMOS.map((texto, i) => [i + 1, texto]));
     this.#escala('esfuerzo', ESFUERZOS.map((n) => [n, n]));
     $('final-intervals').addEventListener('change', () => { this.#duda = false; this.#pintar(); });
-    $('final-descargar').addEventListener('change', () => this.#pintar());
+    for (const id of ['final-descargar', 'final-garmin']) $(id).addEventListener('change', () => this.#pintar());
+    $('final-garmin-mano').addEventListener('click', () => this.#aMano());
     $('final-ficha').addEventListener('submit', (evento) => {
       evento.preventDefault();
       this.#hacer();
@@ -50,8 +52,12 @@ export class Final {
     ].filter(Boolean).join(' · ');
     const pega = pegaSubir(ficha);
     $('final-pega').textContent = pega ?? '';
-    for (const id of ['final-intervals', 'final-descargar']) Object.assign($(id), { checked: false, disabled: false });
+    for (const id of ['final-intervals', 'final-garmin', 'final-descargar']) Object.assign($(id), { checked: false, disabled: false });
     $('final-intervals').disabled = Boolean(pega);
+    const pegaDeGarmin = pegaGarmin(ficha);
+    $('final-garmin-pega').textContent = pegaDeGarmin ?? '';
+    $('final-garmin').disabled = Boolean(pegaDeGarmin);
+    $('final-garmin-mano').hidden = ficha.simulada || !pegaDeGarmin;
     $('final-enlace').hidden = true;
     $('seguro-descartar').hidden = true;
     this.#decir('');
@@ -84,16 +90,20 @@ export class Final {
         boton.disabled = this.#ocupado || subida; // lo que se cambie después ya no llegaría a Intervals
       }
     }
-    const [subir, descargar] = [this.#falta('final-intervals'), this.#falta('final-descargar')];
-    const algoHecho = subida || $('final-descargar').disabled;
+    const [intervals, garmin, descargar] = ['final-intervals', 'final-garmin', 'final-descargar'].map((id) => this.#falta(id));
+    const subir = intervals || garmin;
+    // Marcados los dos, o ya subida a uno y marcado el otro
+    $('final-repetida').hidden = !($('final-intervals').checked && $('final-garmin').checked && subir);
+    const enGarmin = $('final-garmin').checked && $('final-garmin').disabled;
+    const algoHecho = subida || enGarmin || $('final-descargar').disabled;
     $('final-hacer').textContent = this.#ocupado ? 'Subiendo…'
-      : subir && this.#duda ? 'Subirla igualmente'
+      : intervals && this.#duda ? 'Subirla igualmente'
         : subir ? (descargar ? 'Subir y descargar' : 'Subir')
           : descargar ? 'Descargar' : algoHecho ? 'Cerrar' : 'Solo guardarla';
     $('final-hacer').disabled = this.#ocupado;
-    // Una vez en Intervals, borrarla solo de aquí liaría más que otra cosa
-    $('final-descartar').hidden = this.#ocupado || subida;
-    if (this.#ocupado || subida) $('seguro-descartar').hidden = true;
+    // Una vez subida, borrarla solo de aquí liaría más que otra cosa
+    $('final-descartar').hidden = this.#ocupado || subida || enGarmin;
+    if (this.#ocupado || subida || enGarmin) $('seguro-descartar').hidden = true;
   }
 
   #guardarSensacion(ficha) {
@@ -104,8 +114,8 @@ export class Final {
   async #hacer() {
     if (this.#ocupado) return;
     const ficha = this.#ficha;
-    const [subir, descargar] = [this.#falta('final-intervals'), this.#falta('final-descargar')];
-    if (!subir && !descargar) { this.cerrar(); return; }
+    const [subir, garmin, descargar] = ['final-intervals', 'final-garmin', 'final-descargar'].map((id) => this.#falta(id));
+    if (!subir && !garmin && !descargar) { this.cerrar(); return; }
     this.#ocupado = true;
     this.#pintar();
     const frases = [];
@@ -119,10 +129,35 @@ export class Final {
         this.#decir([...frases, 'Subiendo a Intervals…'].join(' '));
         frases.push(await this.#subir(ficha));
       }
+      if (garmin) {
+        this.#decir([...frases, 'Subiendo a Garmin…'].join(' '));
+        frases.push(await this.#aGarmin(ficha));
+      }
     } catch (error) { frases.push(`No ha salido bien: ${error.message}.`); }
     this.#ocupado = false;
     this.#decir(frases.join(' '));
     this.#pintar();
+  }
+
+  /** Devuelve lo que hay que contar. Si no sale, deja a mano el otro camino. */
+  async #aGarmin(ficha) {
+    const { estado, detalle } = await subirAGarmin(await almacen.leer(ficha.id));
+    this.#registrar(`Garmin: ${estado}${detalle ? ` (${detalle})` : ''}`);
+    if (['subida', 'estaba'].includes(estado)) {
+      $('final-garmin').disabled = true;
+      return estado === 'subida' ? 'Subida a Garmin.' : 'Garmin dice que ya la tenía.';
+    }
+    $('final-garmin').checked = false;
+    $('final-garmin-mano').hidden = false;
+    return `No he podido confirmar que Garmin la tenga${detalle ? `: ${detalle}` : ''}. Mira en su página si está. Si no, usa «Descargar el FIT y abrir Garmin».`;
+  }
+
+  /** El camino largo: el archivo a Descargas y la página de Garmin abierta para soltarlo allí. */
+  async #aMano() {
+    open(PAGINA, '_blank', 'noopener');
+    try {
+      this.#decir(`Descargado ${descargarFit(await almacen.leer(this.#ficha.id))}. En la página de Garmin, arrástralo al recuadro y dale a importar.`);
+    } catch (error) { this.#decir(`No he podido descargarla: ${error.message}.`); }
   }
 
   /** Devuelve lo que hay que contar. */

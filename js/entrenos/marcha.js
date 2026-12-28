@@ -5,7 +5,7 @@ import { deSerie, propios } from './almacen.js';
 import { Erg, INTENSIDAD, SUELTO, topeVatios, tramosEnVatios } from './erg.js';
 import { CuentaAtras, queViene } from './cuenta-atras.js';
 import { barras, claseZona, miniatura } from './grafico.js';
-import { CARPETAS, TIPOS, duracion, formatoDuracion, zona } from './modelo.js';
+import { CARPETAS, TIPOS, duracion, formatoDuracion, porZonas, zona } from './modelo.js';
 import { agrupar, donde, porDelante } from './pasos.js';
 import { Seguir } from '../cuestas/seguir.js';
 import { formatoTiempo } from '../sesion.js';
@@ -22,6 +22,7 @@ const nombreTramo = (t) => (t.series > 1 ? `Serie ${t.serie} de ${t.series}` : t
 export class Marcha {
   entreno = null; // el elegido
   erg = null; // solo mientras se hace
+  dibujo = null; // el entreno que se está haciendo, para dibujarlo fuera de aquí: ver #trozos
   #registrar;
   #alCambiar;
   #serie = null;
@@ -124,6 +125,7 @@ export class Marcha {
     this.#ultimo = ahora;
     this.#tramo = null;
     this.#grupos = agrupar(this.erg.fila);
+    this.dibujo = this.#trozos();
     this.#pintados = '';
     this.#registrar(`Entreno «${this.entreno.nombre}», tope ${tope} W`);
   }
@@ -164,9 +166,13 @@ export class Marcha {
     return { vatios: erg.estado === 'esperando' || erg.libre ? null : erg.objetivo, queda: erg.queda / 1000, luego: siguiente && !siguiente.libre ? erg.ajustar(siguiente.desde) : null };
   }
 
+  /** El tramo del entreno en el que se está, si hay entreno y no se ha acabado. */
+  get bloque() { return this.erg && this.erg.estado !== 'terminado' ? this.erg.tramo : undefined; }
+
   acabar() {
     this.#cerrarTramo();
     this.erg = null;
+    this.dibujo = null;
     this.#dibujar();
   }
 
@@ -231,6 +237,39 @@ export class Marcha {
     $('entreno-notas').textContent = entreno.notas ?? '';
   }
 
+  /** Los pasos que caben en esos renglones, desde el de ahora: { grupos: [{ veces, pasos: [{ tiempo, vatios, color, ahora }] }], mas }. */
+  #renglones(cual, paso, caben) {
+    const { erg } = this;
+    const { grupos, mas } = porDelante(this.#grupos, cual, caben);
+    return {
+      mas,
+      grupos: grupos.map((g, i) => ({ veces: g.veces, pasos: g.pasos.map((t, k) => {
+        const [desde, hasta] = [erg.ajustar(t.desde), erg.ajustar(t.hasta)];
+        return {
+          tiempo: formatoDuracion(t.segundos), vatios: t.libre ? 'libre' : desde === hasta ? `${desde} W` : `${desde} a ${hasta} W`,
+          color: claseZona(t.libre ? undefined : zona(Math.max(desde, hasta), 'w', this.#ftp)), ahora: !i && k === paso,
+        };
+      }) })),
+    };
+  }
+
+  /** El entreno para quien lo enseñe fuera de esta página (js/tele.js), o null. */
+  paraLaTele(caben) {
+    const { erg } = this;
+    if (!erg) return null;
+    const fin = erg.estado === 'terminado';
+    const { cual, paso } = donde(this.#grupos, erg.indice);
+    return { ...(fin ? { grupos: [], mas: 0 } : this.#renglones(cual, paso, caben)), hecho: erg.milisegundos / erg.total };
+  }
+
+  /** El entreno entero, en trozos de un color: [[inicio, fin, alto al empezar, alto al acabar, color]], todo de 0 a 1. */
+  #trozos() {
+    const { fila, total } = this.erg;
+    const techo = Math.max(...fila.map((t) => Math.max(t.desde, t.hasta)), this.#ftp ?? 0) * 1.05;
+    const parte = (n) => Math.round(n * 10000) / 10000;
+    return fila.flatMap((t) => porZonas(t, 'w', this.#ftp)).map((t) => [parte(t.inicio * 1000 / total), parte((t.inicio + t.segundos) * 1000 / total), parte(t.desde / techo), parte(t.hasta / techo), claseZona(t.zona)]);
+  }
+
   /** Rodando por una carretera con sitio: el paso de ahora, en el centro, y la lista de los que vienen. */
   #pintarPaso(fin) {
     const { erg } = this;
@@ -247,14 +286,10 @@ export class Marcha {
     const pintados = fin ? '' : [cual, paso, intensidad, caben].join(' ');
     if (pintados === this.#pintados) return;
     this.#pintados = pintados;
-    const { grupos, mas } = fin ? { grupos: [], mas: 0 } : porDelante(this.#grupos, cual, caben);
+    const { grupos, mas } = fin ? { grupos: [], mas: 0 } : this.#renglones(cual, paso, caben);
     const nodo = (etiqueta, clase, ...dentro) => { const n = document.createElement(etiqueta); n.className = clase; n.append(...dentro); return n; };
-    const renglones = grupos.map((g, i) => nodo('li', '', ...(g.veces > 1 ? [Object.assign(nodo('span', 'veces', `${g.veces} ×`), { style: `grid-row: 1 / span ${g.pasos.length}` })] : []), ...g.pasos.map((t, k) => {
-      const [desde, hasta] = [erg.ajustar(t.desde), erg.ajustar(t.hasta)];
-      const color = claseZona(t.libre ? undefined : zona(Math.max(desde, hasta), 'w', this.#ftp));
-      const vatios = t.libre ? 'libre' : desde === hasta ? `${desde} W` : `${desde} a ${hasta} W`;
-      return nodo('div', `${color}${!i && k === paso ? ' ahora' : ''}`, nodo('span', '', formatoDuracion(t.segundos)), nodo('b', '', vatios));
-    })));
+    const renglones = grupos.map((g) => nodo('li', '', ...(g.veces > 1 ? [Object.assign(nodo('span', 'veces', `${g.veces} ×`), { style: `grid-row: 1 / span ${g.pasos.length}` })] : []), ...g.pasos.map(({ tiempo, vatios, color, ahora }) => (
+      nodo('div', `${color}${ahora ? ' ahora' : ''}`, nodo('span', '', tiempo), nodo('b', '', vatios))))));
     if (mas) renglones.push(nodo('li', 'mas', `+${mas} más`));
     $('entreno-pasos').replaceChildren(...renglones);
   }

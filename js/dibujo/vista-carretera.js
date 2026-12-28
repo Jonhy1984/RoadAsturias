@@ -21,7 +21,7 @@ const BORDE = 54; // píxeles del borde al pico de su viñeta
 const DETRAS = { lejos: 4.2, alto: 2.5, mira: 0.87 }; // metros de la cámara de detrás, estando parado, y la altura a la que mira: si se sube, que mire más abajo, o la franja del perfil tapa la rueda
 const SE_VUELVE = { tope: 0.6, borde: 0.2, tarda: 0.7 }; // radianes que gira la vista hacia quien habla, lo que lo mete del borde, y segundos
 const AL_LADO = 14; // metros hasta los que se oye a quien no cabe en la pantalla
-// De más bonito a más ligero. Si el PC no llega se baja un escalón, y cuando va sobrado se vuelve a probar: ver fluidez.js
+// De más bonito a más ligero. Se busca el mejor que aguante el PC y ahí se queda: ver fluidez.js
 const CALIDADES = [
   { nombre: 'máximo', nitidez: 1.5, sombra: true, alcance: 1 },
   { nombre: 'muy bueno', nitidez: 1, sombra: true, alcance: 0.8 },

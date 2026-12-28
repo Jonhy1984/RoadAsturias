@@ -271,7 +271,8 @@ const pruebas = [
     await elegir(p, 'Largo');
     await conectar(p, 'pedales', 'rodillo');
     await p.click('#empezar');
-    await p.waitForFunction(() => Math.abs(Number(document.getElementById('vatios').textContent) - 200) <= 3 && falso.pedido < 194, null, { timeout: 45000 });
+    // En un bloque largo el número es la media de 10 s: la corrección se ve algo más tarde que se manda
+    await p.waitForFunction(() => Math.abs(Number(document.getElementById('vatios').textContent) - 200) <= 3 && falso.pedido < 194, null, { timeout: 70000 });
     paso('Corrige al rodillo para que sean los pedales los que marcan lo pedido');
     await p.close();
   },

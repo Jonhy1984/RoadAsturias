@@ -31,13 +31,30 @@ const dado = (n) => () => { n = (n * 16807) % 2147483647; return n / 2147483647;
 test('el perfil no da un salto en los túneles atajo', () => {
   for (const [nombre, { via }] of Object.entries(vias)) {
     const recorrido = new Recorrido(via);
-    const altos = silueta(recorrido).split('L').slice(1, -1).map((q) => Number(q.split(',')[1]));
+    const altos = silueta(recorrido).monte.split('L').slice(1, -1).map((q) => Number(q.split(',')[1]));
     const reales = Array.from({ length: 901 }, (_, i) => recorrido.punto((i / 900) * recorrido.largo).y);
-    const porMetro = 100 / (Math.max(...reales) - Math.min(...reales) + 25);
+    const porMetro = 100 / Math.max(1000, Math.max(...reales) - Math.min(...reales) + 25);
     // Ni la rampa más dura sube más de un 30 %
     const tope = (recorrido.largo / 900) * 0.3 * porMetro * 1.6 + 1;
     altos.forEach((y, i) => i && assert.ok(Math.abs(y - altos[i - 1]) <= tope, `${nombre}: ${i}, de ${altos[i - 1]} a ${y}`));
   }
+});
+
+test('todas las etapas van a la misma escala, con el color de lo que pican', () => {
+  const alto = (largo, sube) => silueta({ largo, punto: (m) => ({ y: 50 + (m / largo) * sube }) });
+  const cima = ({ monte }) => 100 - Math.min(...monte.split('L').slice(1, -1).map((q) => Number(q.split(',')[1])));
+  assert.ok(Math.abs(cima(alto(10000, 170)) - 18.5) < 0.2);
+  assert.ok(Math.abs(cima(alto(10000, 900)) - 91.5) < 0.2);
+  assert.ok(cima(alto(20000, 1400)) > 95, 'lo que sube más, cabe');
+  assert.deepEqual(alto(10000, 500).colores.map((c) => c.fondo), [colorDe(5).fondo]);
+  assert.equal(alto(10000, -500).colores[0].fondo, colorDe(0).fondo);
+});
+
+test('San Esteban, Buenos Aires y El Infanzón son carretera normal, y La Granda y Barreo solo cuentan por su lado', () => {
+  const todos = Object.values(vias).flatMap(({ via }) => puertosDe(via));
+  assert.ok(!todos.some((p) => /San Esteban|Buenos Aires|Infanzón/.test(p.nombre)));
+  const suyos = puertosDe(vias['vuelta-pravia'].via).filter((p) => /Granda|Barreo/.test(p.nombre)).map(({ nombre, vuelve, pie, cima }) => [nombre, vuelve, pie, cima]);
+  assert.deepEqual(suyos, [['Alto de la Granda', false, 63668, 71048], ['Alto de Barreo', true, 80616, 77252]]);
 });
 
 test('el alto de La Madera se corona en mitad de la primera curva a la izquierda de arriba, donde cambia el desnivel', () => {
