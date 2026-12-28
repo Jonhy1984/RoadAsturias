@@ -1,0 +1,65 @@
+@font-face { font-family: "Lilita One"; src: url("../letras/lilita-one.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "Baloo 2"; src: url("../letras/baloo-2.woff2") format("woff2"); font-weight: 400 800; font-display: swap; }
+:root { --tinta: #17324d; --papel: #fffdf6; --amarillo: #ffd23f; --hueco: 12px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cfe0; color: var(--tinta); font: 500 16px/1.35 "Baloo 2", system-ui, sans-serif; }
+p, h1, h2, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+[hidden] { display: none !important; }
+h1, h2, .grande { font-family: "Lilita One", system-ui, sans-serif; font-weight: 400; }
+#lienzo { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#telon { position: fixed; inset: 0; background: var(--tinta); opacity: 0; transition: opacity .5s; pointer-events: none; }
+#telon.echado { opacity: 1; }
+
+button, select { min-height: 44px; padding: 6px 16px; border: 3px solid var(--tinta); border-radius: 14px; background: var(--papel); color: var(--tinta); font: 700 16px/1.2 "Baloo 2", system-ui, sans-serif; cursor: pointer; }
+button:hover, button[aria-pressed="true"] { background: var(--amarillo); }
+:focus-visible { outline: 3px solid #1b7fd4; outline-offset: 2px; }
+
+#entrada { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); height: fit-content; padding: 24px; border: 4px solid var(--tinta); border-radius: 22px; background: var(--papel); text-align: center; }
+#entrada > * + * { margin-top: 14px; }
+#entrada h1 { font-size: 30px; line-height: 1.1; }
+#barra { width: 100%; height: 16px; accent-color: var(--amarillo); }
+#rodar { min-width: 180px; min-height: 56px; background: var(--amarillo); font: 400 24px "Lilita One", system-ui, sans-serif; }
+body:not(.de-entrada) #entrada, .de-entrada :is(#marcador, #mandos, #panel) { display: none; }
+
+#marcador { position: fixed; top: var(--hueco); left: var(--hueco); max-width: 300px; padding: 8px 14px; border-radius: 14px; background: rgb(23 50 77 / .82); color: var(--papel); font-size: 14px; pointer-events: none; }
+.grande { font-size: 18px; }
+.grande b { font-size: 34px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--amarillo); }
+#aviso { margin-top: 6px; color: var(--amarillo); }
+
+#mandos { position: fixed; left: var(--hueco); bottom: var(--hueco); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100% - 2 * var(--hueco)); }
+#mandos label { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 14px; background: rgb(23 50 77 / .82); color: var(--papel); }
+#velocidad { width: 120px; accent-color: var(--amarillo); }
+#cuanto { min-width: 62px; font-variant-numeric: tabular-nums; }
+
+#panel { position: fixed; top: var(--hueco); right: var(--hueco); bottom: var(--hueco); width: 350px; padding: 14px; overflow-y: auto; border: 3px solid var(--tinta); border-radius: 18px; background: var(--papel); display: none; }
+.con-panel #panel { display: block; }
+.con-panel #mandos { max-width: calc(100% - 350px - 3 * var(--hueco)); }
+#conjuntos, .pie { display: flex; gap: 8px; }
+#conjuntos button, .pie button { flex: 1; padding: 6px 8px; }
+#panel h2 { margin: 16px 0 2px; font-size: 20px; }
+.tope { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; font-weight: 700; }
+#panel li + li { border-top: 1px solid rgb(23 50 77 / .15); }
+#panel li label { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; padding: 7px 0; cursor: pointer; }
+#panel li b, #panel li small { display: block; }
+#panel li small, #peso { font-size: 13px; line-height: 1.3; color: #48627b; }
+#panel li i { flex: none; font-size: 13px; font-style: normal; font-weight: 700; color: #48627b; }
+#panel input[type="checkbox"] { appearance: none; flex: none; position: relative; width: 46px; height: 26px; margin: 0; border: 3px solid var(--tinta); border-radius: 13px; background: #d5dde4; cursor: pointer; }
+#panel input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--tinta); transition: translate .15s; }
+#panel input[type="checkbox"]:checked { background: var(--amarillo); }
+#panel input[type="checkbox"]:checked::after { translate: 20px 0; }
+.pie { margin-top: 14px; }
+
+#prueba { position: fixed; left: 50%; bottom: 24px; translate: -50% 0; display: none; align-items: center; gap: 14px; width: max-content; max-width: calc(100% - 24px); padding: 10px 14px; border: 3px solid var(--tinta); border-radius: 16px; background: var(--papel); font-weight: 700; }
+.midiendo #prueba { display: flex; }
+.midiendo :is(#panel, #mandos, #marcador) { display: none; }
+#informe { width: min(560px, calc(100% - 24px)); padding: 20px; border: 4px solid var(--tinta); border-radius: 20px; background: var(--papel); color: var(--tinta); }
+#texto { width: 100%; margin-top: 10px; padding: 10px; border: 2px solid var(--tinta); border-radius: 10px; font: 14px/1.4 ui-monospace, Consolas, monospace; resize: vertical; }
+
+@media (max-width: 899px) {
+  #marcador { max-width: 230px; font-size: 13px; }
+  #panel { top: 45%; left: 0; right: 0; bottom: 0; width: auto; border-radius: 18px 18px 0 0; }
+  .con-panel #mandos { max-width: calc(100% - 2 * var(--hueco)); bottom: calc(55% + var(--hueco)); }
+  .con-panel #mandos > :not(#abrir, #camara) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

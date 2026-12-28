@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>RoadAsturias, demo gráfica del Sella</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body class="de-entrada">
+<canvas id="lienzo"></canvas>
+<div id="telon"></div>
+
+<main id="entrada">
+  <h1>Demo gráfica del Sella</h1>
+  <p>Dos kilómetros junto al río, entre Ribadesella y Arriondas. Es una prueba aparte: no toca tu juego ni tus datos.</p>
+  <progress id="barra" max="1" value="0"></progress>
+  <p id="que" role="status">Descargando el tramo</p>
+  <button type="button" id="rodar" hidden>Rodar</button>
+</main>
+
+<section id="marcador" aria-label="Rendimiento">
+  <p class="grande"><b id="fps">…</b> FPS</p>
+  <p id="detalle"></p>
+  <p id="cuentas"></p>
+  <p id="tarjeta"></p>
+  <p id="aviso" hidden>El navegador dibuja sin tarjeta gráfica. Activa la aceleración por hardware en los ajustes de Chrome.</p>
+</section>
+
+<nav id="mandos" aria-label="Mandos">
+  <button type="button" id="abrir" aria-expanded="false" aria-controls="panel">Ver mejoras</button>
+  <button type="button" id="camara">Cámara: detrás</button>
+  <button type="button" id="pausa">Pausar</button>
+  <label>Velocidad <input type="range" id="velocidad" min="8" max="60" value="28"><output id="cuanto">28 km/h</output></label>
+</nav>
+
+<aside id="panel" aria-label="Mejoras">
+  <div id="conjuntos" role="group" aria-label="De golpe"></div>
+  <label class="tope">Imágenes por segundo
+    <select id="tope"><option value="auto">Automático</option><option value="60">Tope de 60</option><option value="30">Tope de 30</option></select>
+  </label>
+  <h2>Para ganar FPS</h2>
+  <ul id="lista-fps"></ul>
+  <p id="peso"></p>
+  <h2>Mejoras gráficas</h2>
+  <ul id="lista-graficas"></ul>
+  <div class="pie">
+    <button type="button" id="medir">Medir mi PC</button>
+    <button type="button" id="entera">Pantalla completa</button>
+  </div>
+</aside>
+
+<div id="prueba" role="status"><span id="midiendo">Midiendo</span><button type="button" id="dejar">Dejarlo</button></div>
+
+<dialog id="informe">
+  <h2>Lo que da tu PC</h2>
+  <p>Cópialo y pégaselo a Claude.</p>
+  <textarea id="texto" readonly rows="16"></textarea>
+  <div class="pie"><button type="button" id="copiar">Copiar</button><button type="button" id="cerrar">Cerrar</button></div>
+</dialog>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
