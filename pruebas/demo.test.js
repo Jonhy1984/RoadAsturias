@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { CONJUNTOS, FPS, GRAFICAS, enSombreadores } from '../demo/fuente/mejoras.js';
+import { informe } from '../demo/fuente/medidor.js';
 import { Ritmo } from '../demo/fuente/ritmo.js';
 
 const leer = (ruta) => readFileSync(new URL(`../demo/${ruta}`, import.meta.url), 'utf8');
@@ -67,4 +68,10 @@ test('una parada suelta no baja la calidad; ir a dos por segundo, sí', () => {
   assert.equal(ritmo.escala, 1);
   rodar(ritmo, 20, () => 500);
   assert.deepEqual([ritmo.tope, ritmo.imagenes], [30, 2]);
+});
+
+test('el informe no da por bueno lo que baila más de lo que cambia', () => {
+  const mejora = (nombre, cuesta, baile) => ({ nombre, cuesta, baile });
+  const texto = informe({ conjuntos: [{ nombre: 'Todo', ms: 20, triangulos: 5e5, llamadas: 300 }], mejoras: [mejora('Relieve', -3, 4), mejora('Hierba', 9, 2), mejora('Cámara', -8, 1)] }, { nombre: 'X', larga: 'X' }, 10, 10);
+  assert.match(texto, /Relieve: no se nota[^]*Hierba: cuesta \(\+9,0 ms[^]*Cámara: ahorra \(-8,0 ms/);
 });

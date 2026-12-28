@@ -3,7 +3,7 @@ import * as T from '../../js/terceros/three.module.min.js';
 import { en } from '../../js/dibujo/piezas.js';
 import { dado, suerte } from './azar.js';
 import { HOJA, LISO, Lote, Malla, TRONCO } from './mallas.js';
-import { TOPE } from './materiales.js';
+import { FUNDIDO, TOPE } from './materiales.js';
 
 const color = (c) => new T.Color(c);
 const HOJAS = ['#5fa838', '#4f9a35', '#77b540', '#8fbf45', '#3f8a3a', '#b8b03c'].map(color);
@@ -132,7 +132,6 @@ export function plantar(via, casas, finca) {
   return { ...lista, celdas: [...celdas.values()] };
 }
 
-export const [CERCA, MEDIO] = [36, 105]; // metros hasta los que llega cada detalle
 const CABIDA = [900, 1500]; // copias que caben en cada lote de cerca y a media distancia; en los de lejos, todas
 
 /** Reparte cada árbol en la lista del detalle que le toca, según lo lejos que quede. */
@@ -145,7 +144,7 @@ export class Arboleda {
 
   constructor(lista, materiales, escena) {
     this.lista = lista;
-    const solido = materiales.crear('SOLIDO', { defines: { LOTE: 1 }, side: T.DoubleSide });
+    const solido = materiales.crear('SOLIDO', { defines: { LOTE: 1, FUNDE: 1 }, side: T.DoubleSide });
     this.lotes = CLASES.map((clase) => {
       const { hojas, lisas, lejos } = formas(clase);
       const lote = (m, cabida) => { const l = new Lote(m, solido, cabida); escena.add(l); return l; };
@@ -183,10 +182,16 @@ export class Arboleda {
         const d = Math.hypot(a0[k * 4] - p.x, a0[k * 4 + 1] - p.y, a0[k * 4 + 2] - p.z);
         const l = this.lotes[clase[k]];
         const cerca = pone.frondosos ? l.hojas : l.lisas;
-        let destino;
-        if (!pone.niveles) destino = d < 170 ? cerca[0] : null; else destino = d < CERCA ? cerca[0] : d < MEDIO ? cerca[1] : null;
-        if (destino?.cuantas >= destino?.cabida) destino = null;
-        (destino ?? (pone.impostores ? this.impostores : l.lejos)).meter(lista, k);
+        const lejos = pone.impostores ? this.impostores : l.lejos;
+        const [c0, c1] = FUNDIDO.cerca;
+        const [m0, m1] = FUNDIDO.medio;
+        // En las franjas de cambio va en dos listas y se funde de una a otra. Con metro y medio de más, lo que se mueve la cámara entre repartos
+        if (!pone.niveles) (d < 170 && cerca[0].cuantas < cerca[0].cabida ? cerca[0] : lejos).meter(lista, k);
+        else if (d < c0 - 1.5) cerca[0].meter(lista, k);
+        else if (d < c1 + 1.5) { cerca[0].meter(lista, k, 1); cerca[1].meter(lista, k, 2); }
+        else if (d < m0 - 1.5) cerca[1].meter(lista, k);
+        else if (d < m1 + 1.5) { cerca[1].meter(lista, k, 3); lejos.meter(lista, k, 4); }
+        else lejos.meter(lista, k);
         this.pintados += 1;
       }
     }

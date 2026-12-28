@@ -23,7 +23,6 @@ function mata(hojas, tramos, ancho, abre, semilla) {
   }
   return { p, i };
 }
-/** De cerca, seis pétalos; de lejos, un rombo. */
 function flor(petalos) {
   const [p, i] = [[], []];
   for (const [x, z, y0] of [[0, 0, 1], [0.17, 0.09, 0.86], [-0.12, 0.13, 0.78]]) {
@@ -34,8 +33,7 @@ function flor(petalos) {
     p.push(x, y0 + 0.02, z);
     const vuelta = (k) => (k * 2 * Math.PI) / petalos;
     for (let k = 0; k < petalos; k += 1) p.push(x + Math.cos(vuelta(k)) * 0.055, y0 + 0.02 + 0.05 * Math.sin(vuelta(k)), z + Math.sin(vuelta(k)) * 0.055);
-    if (petalos === 4) i.push(c + 1, c + 2, c + 3, c + 1, c + 3, c + 4);
-    else for (let k = 0; k < petalos; k += 1) i.push(c, c + 1 + k, c + 1 + ((k + 1) % petalos));
+    for (let k = 0; k < petalos; k += 1) i.push(c, c + 1 + k, c + 1 + ((k + 1) % petalos));
   }
   return { p, i };
 }
@@ -58,18 +56,17 @@ function helecho(trozos) {
 }
 
 // clase: 0 hierba, 1 flor, 2 helecho. Las matas de cada anillo salen desde «de» hasta «a» metros
+// entra y sale: en cuántos metros crecen al empezar el anillo y se encogen al acabarlo, para que ninguna aparezca de golpe
 const ANILLOS = [
-  { nombre: 'cerca', clase: 0, forma: () => mata(5, 2, 0.017, 0.26, 3), paso: 0.285, lado: 8, de: 0, a: 21, gorda: 1.05 },
-  { nombre: 'media', clase: 0, forma: () => mata(4, 1, 0.04, 0.34, 4), paso: 0.55, lado: 16, de: 19, a: 60, gorda: 1.55 },
-  { nombre: 'lejos', clase: 0, forma: () => mata(3, 1, 0.1, 0.42, 5), paso: 1.25, lado: 32, de: 56, a: 125, gorda: 2.35 },
-  { nombre: 'flores', clase: 1, forma: () => flor(6), puntos: 10, paso: 0.62, lado: 8, de: 0, a: 15, gorda: 1 },
-  { nombre: 'flores lejos', clase: 1, forma: () => flor(4), puntos: 8, paso: 0.62, lado: 16, de: 13, a: 55, gorda: 1 },
-  { nombre: 'helechos', clase: 2, forma: () => helecho(5), paso: 1.15, lado: 8, de: 0, a: 17, gorda: 1.15 },
-  { nombre: 'helechos lejos', clase: 2, forma: () => helecho(2), paso: 1.15, lado: 16, de: 15, a: 56, gorda: 1.2 },
+  { nombre: 'cerca', clase: 0, forma: () => mata(4, 2, 0.02, 0.26, 3), paso: 0.33, lado: 8, de: 0, a: 17, sale: 8, gorda: 1.2 },
+  { nombre: 'media', clase: 0, forma: () => mata(4, 1, 0.04, 0.34, 4), paso: 0.72, lado: 16, de: 8, a: 48, entra: 8, sale: 16, gorda: 1.9 },
+  { nombre: 'lejos', clase: 0, forma: () => mata(3, 1, 0.1, 0.42, 5), paso: 1.7, lado: 32, de: 32, a: 95, entra: 16, sale: 35, gorda: 2.9 },
+  { nombre: 'flores', clase: 1, forma: () => flor(5), puntos: 9, paso: 1.1, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.1 },
+  { nombre: 'helechos', clase: 2, forma: () => helecho(3), paso: 1.9, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.25 },
 ];
 
 const VERTICE = `
-attribute vec2 sitio; uniform vec2 origen; uniform vec4 anillo; uniform float gorda;
+attribute vec2 sitio; uniform vec2 origen; uniform vec4 anillo; uniform float gorda; uniform vec2 cambio;
 varying vec3 luz; varying float lejos;
 ${HORNO}${VIVA}${LUCES}
 uniform sampler2D manchas;
@@ -77,16 +74,17 @@ float az(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.
 void main() {
   vec2 g = sitio + origen; vec2 p = (g + vec2(az(g), az(g + 71.0))) * anillo.x; vec4 q = enCapa(p); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); luz = vec3(0.0); lejos = 0.0;
   if (q.z < 0.0) return;
-  float d = distance(p, cameraPosition.xz); float t = az(g + 13.0); float borde = (anillo.z - anillo.y) * 0.12 + 1.0;
-  // De un anillo a otro se pasa poco a poco, mata a mata
-  if (d > anillo.z - t * borde * 2.0 || d < anillo.y + t * 4.0 - 2.0 && anillo.y > 0.0) return;
+  float d = distance(p, cameraPosition.xz); float t = az(g + 13.0); if (d > anillo.z || d < anillo.y) return;
+  // Cada mata crece y mengua a su aire, dentro de los metros del cambio
+  float crece = smoothstep(0.0, 0.6, (anillo.z - d) / cambio.y - t * 0.4) * smoothstep(0.0, 0.6, (d - anillo.y) / cambio.x - t * 0.4 + step(anillo.y, 0.01));
+  if (crece < 0.02) return;
   vec4 h = mirarHorno(q); float alto = h.a * ${ALTO_HIERBA.toFixed(2)}; vec4 c = textureLod(tinteSuelo, vec3(alBorde(q.xy, 256.0), q.z), 0.0); c.rgb *= c.rgb; float bosque = step(0.65, c.a) * step(c.a, 0.85);
   if (alto < 0.05) return;
   float m = textureLod(manchas, p / 160.0, 0.0).r, m2 = textureLod(manchas, p.yx / 380.0, 0.0).r; float ancho = gorda; vec3 tono;
   float y = position.y;
   #if CLASE == 0
     if (bosque > 0.5 && t > 0.55) return;
-    alto *= (0.55 + 0.9 * m) * (0.75 + 0.5 * az(g + 5.0)) * (d > 60.0 ? 1.25 : 1.0); ancho *= 0.8 + 0.5 * az(g + 3.0); tono = c.rgb * (0.99 + 0.1 * t) * mix(vec3(0.58, 0.66, 0.55), vec3(1.16, 1.14, 0.95), y);
+    alto *= (0.55 + 0.9 * m) * (0.75 + 0.5 * az(g + 5.0)) * mix(1.0, 1.25, smoothstep(35.0, 60.0, d)); ancho *= 0.8 + 0.5 * az(g + 3.0); tono = c.rgb * (0.99 + 0.1 * t) * mix(vec3(0.58, 0.66, 0.55), vec3(1.16, 1.14, 0.95), y);
     #ifdef RUIDOSO
       tono *= 0.62 + 0.76 * m2; tono = mix(tono, tono * vec3(1.35, 1.1, 0.62), smoothstep(0.55, 0.85, m) * 0.7);
     #endif
@@ -99,6 +97,7 @@ void main() {
     float quiere = bosque > 0.5 ? 0.12 + 0.5 * m : step(0.4, c.a) * step(c.a, 0.6) * 0.4; if (t > quiere) return;
     alto = 0.32 + 0.26 * az(g + 5.0); ancho *= 0.95 + 0.6 * az(g + 3.0); tono = mix(vec3(0.07, 0.29, 0.05), vec3(0.2, 0.4, 0.06), az(g + 9.0)) * (0.65 + 0.5 * y);
   #endif
+  alto *= crece; ancho *= 0.4 + 0.6 * crece;
   float a = az(g + 21.0) * 6.2832; vec2 k2 = vec2(cos(a), sin(a)); vec2 e = vec2(k2.x * position.x + k2.y * position.z, k2.x * position.z - k2.y * position.x) * ancho;
   // Una brisa, que mueve más la punta que el pie
   float brisa = sin(reloj * 1.7 + p.x * 0.21 + p.y * 0.13) * 0.6 + sin(reloj * 3.1 + p.x * 0.9) * 0.25; e += vec2(0.8, 0.45) * brisa * 0.16 * alto * y * y * step(d, 70.0);
@@ -137,7 +136,7 @@ export class Hierba {
       g.setIndex(i);
       g.setAttribute('sitio', new T.InstancedBufferAttribute(Uint8Array.from({ length: n * n * 2 }, (_, k) => (k % 2 ? Math.floor(k / 2 / n) : Math.floor(k / 2) % n)), 2));
       g.instanceCount = n * n;
-      const material = materiales.apuntar(new T.ShaderMaterial({ side: T.DoubleSide, defines: { CLASE: a.clase, POR_FLOR: a.puntos ?? 1 }, uniforms: { ...materiales.u, origen: { value: new T.Vector2() }, anillo: { value: new T.Vector4(paso, a.de, a.a, 0) }, gorda: { value: a.gorda } }, vertexShader: VERTICE, fragmentShader: FRAGMENTO }));
+      const material = materiales.apuntar(new T.ShaderMaterial({ side: T.DoubleSide, defines: { CLASE: a.clase, POR_FLOR: a.puntos ?? 1 }, uniforms: { ...materiales.u, origen: { value: new T.Vector2() }, anillo: { value: new T.Vector4(paso, a.de, a.a, 0) }, gorda: { value: a.gorda }, cambio: { value: new T.Vector2(a.entra ?? 1, a.sale) } }, vertexShader: VERTICE, fragmentShader: FRAGMENTO }));
       const cuadros = [];
       const grupo = this.grupo;
       return { ...a, n, material, cuadros, pedir(k) {
@@ -161,9 +160,9 @@ export class Hierba {
     const { x: ox, z: oz } = ojo.position;
     for (const a of this.#anillos) {
       // Sin niveles de detalle, lo de cerca llega hasta donde lo de media distancia
-      const hasta = !niveles && !a.de ? 56 : a.a;
+      const hasta = !niveles && !a.de ? 48 : a.a;
       a.material.uniforms.anillo.value.z = hasta;
-      const fuera = !niveles && a.de > 0 && a.a < 100;
+      const fuera = !niveles && a.nombre === 'media';
       let k = 0;
       if (!fuera) {
         const r = Math.ceil(hasta / a.lado);
