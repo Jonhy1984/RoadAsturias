@@ -3,6 +3,8 @@ import * as T from '../../js/terceros/three.module.min.js';
 import { HORNO, LUCES, MATERIA, RUIDO, VIVA } from './glsl.js';
 
 export const SOL = { giro: 0.42, alto: 0.56 }; // de dónde viene: casi del sur y bajo, como una mañana de invierno
+/** Metros entre los que un detalle de árbol se funde con el siguiente. */
+export const FUNDIDO = { cerca: [28, 40], medio: [84, 110] };
 export const TOPE = 1.5; // los colores se guardan en 8 bits como raíz de c / TOPE
 
 const lineal = (c, k = 1) => { const t = new T.Color(c); return new T.Vector3(t.r * k, t.g * k, t.b * k); };
@@ -22,12 +24,22 @@ export function uniformes() {
   };
 }
 
+/** Al cambiar un árbol de detalle se pintan los dos a la vez, cada uno en los puntos que el otro deja libres. a1.w: 1 y 2, el que se va y el que llega de cerca; 3 y 4, los de lejos. */
+const FUNDIR = `
+  #ifdef FUNDE
+    float lejania = distance(a0.xyz, cameraPosition); float queda = 1.0 - (a1.w < 2.5 ? smoothstep(${FUNDIDO.cerca.map((m) => m.toFixed(1)).join()}, lejania) : smoothstep(${FUNDIDO.medio.map((m) => m.toFixed(1)).join()}, lejania));
+    funde = a1.w < 0.5 ? 2.0 : mod(a1.w, 2.0) > 0.5 ? queda : 10.0 + queda;
+  #endif`;
+
 const VERTICE = `
 attribute vec4 nor; attribute vec4 tinte;
 #ifdef LOTE
   attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
 #endif
 varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float hueco;
+#ifdef FUNDE
+  varying float funde;
+#endif
 void main() {
   vec4 p = modelMatrix * vec4(position, 1.0); vec3 n = nor.xyz; C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a); hueco = nor.w; uvM = uv;
   #ifdef LOTE
@@ -36,10 +48,14 @@ void main() {
     C.rgb *= a2.rgb * a2.rgb * ${TOPE};
   #endif
   P = p.xyz; N = n; gl_Position = projectionMatrix * viewMatrix * p;
+  ${FUNDIR}
 }`;
 
 const CABEZA = `
 varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float hueco;
+#ifdef FUNDE
+  varying float funde;
+#endif
 uniform highp sampler2DArray laminas; uniform sampler2D dibujo, atlas;
 ${HORNO}${VIVA}${LUCES}${RUIDO}${MATERIA}
 float rug = 0.92;
@@ -186,6 +202,9 @@ const CUERPOS = {
 
 const fragmento = (cual) => `${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}
 void main() {
+  #ifdef FUNDE
+    float salta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (funde > 5.0 ? salta < funde - 10.0 : salta >= funde) discard;
+  #endif
   vec3 n = normalize(N), v = normalize(cameraPosition - P), c;
   ${CUERPOS[cual]}
   #ifdef HOJA_HORNO
@@ -199,6 +218,9 @@ void main() {
 const VERTICE_IMPOSTOR = `
 attribute vec4 a0; attribute vec4 a1; attribute vec4 a2; uniform vec4 fichas[4]; uniform float vistas;
 varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float hueco;
+#ifdef FUNDE
+  varying float funde;
+#endif
 void main() {
   vec4 f = fichas[int(a1.z + 0.5)]; vec2 mira = a0.xz - cameraPosition.xz; float a = atan(mira.x, mira.y); vec2 lado = normalize(vec2(mira.y, -mira.x) + 1e-5);
   // Ancho, alto y pie de la foto, en metros
@@ -206,6 +228,7 @@ void main() {
   float cual = mod(floor(a / 6.2831853 * vistas + 0.5) + vistas, vistas);
   uvM = vec2((cual + position.x + 0.5) / vistas, (f.w + position.y) / 4.0);
   P = p; N = vec3(0, 1, 0); C = vec4(a2.rgb * a2.rgb * ${TOPE}, 0.0); hueco = 1.0; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+  ${FUNDIR}
 }`;
 
 /** Guarda todas las pinturas, para ponerles y quitarles mejoras a la vez. */

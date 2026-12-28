@@ -137,8 +137,8 @@ export class Lote extends T.Mesh {
 
   vaciar() { this.cuantas = 0; }
 
-  /** Mete la copia k de unas listas { a0, a1, a2 }. */
-  meter({ a0, a1, a2 }, k) {
+  /** Mete la copia k de unas listas { a0, a1, a2 }. franja: si está cambiando de detalle, en qué papel va. */
+  meter({ a0, a1, a2 }, k, franja = 0) {
     if (this.cuantas >= this.cabida) return;
     const [d, s] = [this.cuantas * 4, k * 4];
     for (let e = 0; e < 4; e += 1) {
@@ -146,6 +146,7 @@ export class Lote extends T.Mesh {
       this.a1.array[d + e] = a1[s + e];
       this.a2.array[d + e] = a2[s + e];
     }
+    this.a1.array[d + 3] = franja;
     this.cuantas += 1;
   }
 

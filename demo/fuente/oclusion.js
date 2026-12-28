@@ -2,7 +2,7 @@
 // La respuesta llega una o dos imágenes después: por eso lo que está cerca no se descarta nunca.
 import * as T from '../../js/terceros/three.module.min.js';
 
-const POR_TANDA = 90; // preguntas por imagen
+const POR_TANDA = 45; // preguntas por imagen
 const SEGURO = 45; // metros a los que ya no se descarta nada
 const MARGEN = 3;
 

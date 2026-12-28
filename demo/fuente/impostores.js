@@ -43,7 +43,7 @@ export class Impostores {
     materiales.u.atlas.value = this.papel.texture;
     const fichas = [...CLASES.map((c, i) => new T.Vector4(...FICHAS[c], i)), new T.Vector4()];
     const plano = new Malla().tira([0, 1].map((y) => [-0.5, 0.5].map((x) => ({ p: [x, y, 0], uv: [0, 0], normal: [0, 1, 0] }))));
-    const material = materiales.crear('IMPOSTOR', { side: T.DoubleSide, uniforms: { fichas: { value: fichas }, vistas: { value: VISTAS } } });
+    const material = materiales.crear('IMPOSTOR', { defines: { FUNDE: 1 }, side: T.DoubleSide, uniforms: { fichas: { value: fichas }, vistas: { value: VISTAS } } });
     // Esta forma no se encoge ni se mueve: el sombreador la quiere tal cual, de −0,5 a 0,5
     this.lote = new Lote(plano, material, arboleda.lista.cuantos);
     const g = this.lote.geometry;
