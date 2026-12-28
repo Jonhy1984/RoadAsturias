@@ -38,7 +38,7 @@ test('de cada sitio de la lista se puede salir, y dice hacia dónde se va', () =
   const lagos = leer('gijon-los-lagos');
   assert.equal(hacia(lagos, 1000), 'hacia Lago Ercina');
   assert.equal(hacia(lagos, lagos.largo - 1000), 'de vuelta a Gijón');
-  assert.match(silueta(lagos), /^M0,100L0\.0,[\d.]+L.*L1000,100Z$/);
+  assert.match(silueta(lagos).monte, /^M0,100L0\.0,[\d.]+L.*L1000,100Z$/);
 });
 
 test('el rodillo sigue la cuesta sin saltos ni atosigarlo, y sin mando no se le pide nada', () => {

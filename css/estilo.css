@@ -202,7 +202,10 @@ dialog::backdrop { background: rgb(23 50 77 / .6); }
 #final label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 700; cursor: pointer; }
 #final label:has(:disabled) { cursor: default; }
 #final label input { width: 1.6em; height: 1.6em; margin: 0; accent-color: var(--tinta); }
-#final #final-pega { margin-top: -10px; }
+#final :is(#final-pega, #final-garmin-pega) { margin-top: -10px; }
+#final #final-repetida { font-weight: 700; color: var(--rojo); }
+#caja-tele p { margin: 0; font-size: 1.05rem; }
+#caja-tele a { padding: 8px 14px; color: inherit; font-weight: 700; }
 #final-nota { font-weight: 700; }
 #final .mandos { flex-wrap: wrap; width: 100%; }
 #final-descartar { margin-left: auto; }

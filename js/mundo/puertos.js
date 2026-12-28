@@ -1,10 +1,12 @@
 // Los puertos de una carretera, en los dos sentidos: dónde está el pie y dónde la cima. Solo números.
 // La ficha dice en «sitios» cómo se llama cada alto y más o menos dónde está: la cima es lo más alto que haya por allí,
 // salvo que diga en «altos» ([puerto, metro]) dónde se corona de verdad.
+// Si solo se cronometra por un lado, en «solo» ([puerto, vuelve]).
 // El pie, el que diga la ficha, en «pies» ([puerto, metro, vuelve]) o en «sitios», o, si no lo dice, donde empieza la cuesta de verdad.
 import { COGER } from './recorrido.js';
 
-const CIMAS = /^(Alto|Collada|Mirador|Puerto|El Infanzón|El Pedroso|Lago Ercina)/;
+const CIMAS = /^(Alto|Collada|Mirador|Puerto|El Pedroso|Lago Ercina)/;
+const NO_CUENTAN = ['Alto de San Esteban', 'Alto de Buenos Aires']; // Jonathan los quiere como carretera normal, y El Infanzón también: ni salida, ni fantasma, ni cuadro de la subida
 const PIES = /^(Pie|Subida)|pie de/;
 const COMO_SE_LLAMA = { 'Lago Ercina': 'Los Lagos' };
 const MINIMO = 80; // metros de desnivel: lo que suba menos no es un puerto, es un repecho
@@ -66,8 +68,10 @@ export function puertosDe(via) {
   const { sitios, x, y, z } = via.ficha;
   const indice = (s) => Math.min(y.length - 1, Math.round(s / via.paso));
   const lista = [];
-  for (const [nombre, s] of sitios.filter(([n]) => CIMAS.test(n))) {
+  for (const [nombre, s] of sitios.filter(([n]) => CIMAS.test(n) && !NO_CUENTAN.includes(n))) {
+    const solo = via.ficha.solo?.find(([n]) => n === nombre)?.[1];
     for (const vuelve of [false, true]) {
+      if (solo !== undefined && vuelve !== solo) continue;
       const alto = cimaDe(via, indice(s));
       const bajo = masAbajo(via, alto, vuelve ? -1 : 1);
       const dicha = via.ficha.altos?.find(([n]) => n === nombre);

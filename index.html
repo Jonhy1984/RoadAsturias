@@ -48,7 +48,7 @@
   </div>
   <div class="pie">
     <button class="chip completa" type="button"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path/></svg> <span></span></button>
-    <span id="version">Versión 0.46</span>
+    <span id="version">Versión 0.47</span>
   </div>
 </section>
 
@@ -294,7 +294,7 @@
       <div><small>Velocidad</small><output id="ruta-velocidad"></output> km/h</div>
     </div>
     <p id="ruta-pista" role="status"></p>
-    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="ruta-monte"/><g id="ruta-rampas"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
+    <div class="perfil"><svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><g id="ruta-rampas"/><path id="ruta-monte"/></svg><div id="ruta-porcentajes" aria-hidden="true"></div><div id="ruta-hecho"></div></div>
     <p id="ruta-pega" role="alert"></p>
   </section>
   <p id="lado-pista" class="solo-ruta" role="status"></p>
@@ -356,6 +356,11 @@
     <button id="ajustar-marchas" type="button" aria-haspopup="dialog" hidden>Ajustar las marchas</button>
     <label id="caja-dureza">Dureza del rodillo <input id="dureza" type="range" min="0" max="100" step="5" value="100" aria-describedby="dureza-ejemplo"> <output id="dureza-cuanta" for="dureza"></output></label>
     <p id="dureza-ejemplo"></p>
+  </div>
+
+  <div class="caja barra" data-en="conexiones" id="caja-tele">
+    <p><strong>Tus datos encima de la tele</strong> y subir a Garmin. <span id="tele-estado"></span></p>
+    <a id="tele-descargar" href="extension/roadasturias-tele.zip" download>Descargar la extensión</a>
   </div>
 
   <section class="caja crono" aria-label="Cronómetro">
@@ -435,7 +440,7 @@
     <button id="sonido" type="button" aria-pressed="true" aria-label="Sonido" title="Sonido"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 18v12h8l10 9V9l-10 9zM32 17q6 7 0 14M37 11q12 13 0 26"/><path class="tacha" d="M8 8l32 32"/></svg></button>
     <button id="salir-carretera" type="button"><span class="sobra">Volver a los </span>datos</button>
     <div id="minimapa" role="group" aria-label="Minimapa"><canvas aria-hidden="true"></canvas>
-      <div id="mapa-perfil" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><path id="mapa-monte"/><g id="mapa-rampas"/></svg><div id="mapa-porcentajes"></div><div id="mapa-hecho"></div></div>
+      <div id="mapa-perfil" aria-hidden="true"><svg viewBox="0 0 1000 100" preserveAspectRatio="none"><g id="mapa-rampas"/><path id="mapa-monte"/></svg><div id="mapa-porcentajes"></div><div id="mapa-hecho"></div></div>
       <p></p><p></p>
       <p id="mapa-puerto"><span id="mapa-hacia"></span> <span id="mapa-queda"></span></p>
       <p id="mapa-datos"></p>
@@ -467,7 +472,11 @@
     <div id="final-esfuerzo" class="escala" role="group" aria-labelledby="final-esfuerzo-titulo"><strong id="final-esfuerzo-titulo">¿Cuánto te ha costado? <small>1, de paseo. 10, a muerte.</small></strong></div>
     <label><input id="final-intervals" type="checkbox" aria-describedby="final-pega"> Subir a Intervals</label>
     <p id="final-pega"></p>
-    <label><input id="final-descargar" type="checkbox"> Descargar el FIT para Garmin</label>
+    <label><input id="final-garmin" type="checkbox" aria-describedby="final-garmin-pega"> Subir a Garmin</label>
+    <p id="final-garmin-pega"></p>
+    <button id="final-garmin-mano" type="button">Descargar el FIT y abrir Garmin</button>
+    <p id="final-repetida" role="status" hidden>Garmin ya se la pasa a Intervals. Si marcas los dos, saldrá repetida.</p>
+    <label><input id="final-descargar" type="checkbox"> Descargar el FIT</label>
     <p id="final-nota" role="status"></p>
     <div class="mandos">
       <button id="final-hacer" class="principal" type="submit"></button>
@@ -614,7 +623,7 @@
       <label>Piñón <input id="cambio-pinon" type="text" inputmode="numeric" autocomplete="off" maxlength="3"></label>
       <small>Dientes. El Zwift Cog es de 14.</small>
     </div>
-    <p>Rodando se cambia con las flechas del teclado: arriba, más dura; abajo, más blanda. También con + y −, o con los Zwift Play y BikeControl (K sube, I baja).</p>
+    <p>Rodando se cambia con las flechas del teclado: arriba, más dura; abajo, más blanda. También con + y −, o con los Zwift Play y BikeControl (K sube, I baja). Rodando libre, la Z mantenida da media vuelta.</p>
     <p id="cambio-pega" role="alert"></p>
     <button id="cambio-guardar" class="principal" type="submit">Guardar</button>
   </form>

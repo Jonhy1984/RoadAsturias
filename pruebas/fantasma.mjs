@@ -38,15 +38,15 @@ const saltar = (p, metros) => p.evaluate(async (m) => { (await import('./js/app.
 const leerSalidas = (p) => p.evaluate(async () => (await import('./js/salidas/almacen.js')).listar());
 const foto = (p, nombre) => capturas && p.screenshot({ path: join(capturas, `${nombre}.png`) });
 const paso = (nombre) => console.log(`✓ ${nombre}`);
-/** Del pie del Infanzón a la cima, saltándose lo de en medio. */
+/** Del pie del Pedroso a la cima, saltándose lo de en medio. */
 async function subir(p, espera) {
   await p.click('#empezar');
   await texto(p, 'tiempo', '00:0[3-9]', 20000);
   await espera?.();
-  await saltar(p, 2060);
+  await saltar(p, 7410);
   const coronado = () => p.evaluate(async () => (await import('./js/app.js')).ruta.fantasma.resultado?.puerto);
   for (let i = 0; i < 100 && !await coronado(); i += 1) await p.waitForTimeout(300);
-  assert.equal(await coronado(), 'El Infanzón');
+  assert.equal(await coronado(), 'El Pedroso');
 }
 async function guardar(p) {
   await parar(p);
@@ -56,7 +56,7 @@ const elegir = async (p) => {
   await irA(p, 'ruta');
   await p.click('#rutas-posibles button:has(strong:text-is("El Infanzón"))');
   await p.waitForSelector('#ruta:not([hidden])');
-  await p.selectOption('#ruta-desde', { label: 'Subida al Infanzón, km 6,1' });
+  await p.selectOption('#ruta-desde', { label: 'Subida al Pedroso, km 14,8' });
 };
 
 try {
@@ -71,7 +71,7 @@ try {
   await guardar(p);
   const [primera] = await leerSalidas(p);
   assert.equal(primera.subidas.length, 1);
-  assert.equal(primera.subidas[0].puerto, 'El Infanzón');
+  assert.equal(primera.subidas[0].puerto, 'El Pedroso');
   paso('La primera vez se cronometra el puerto y queda en la salida');
 
   await p.click('#ir-carretera');

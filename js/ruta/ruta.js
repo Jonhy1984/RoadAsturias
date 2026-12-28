@@ -336,13 +336,14 @@ export class Ruta {
     if (this.#perfil === clave) return;
     this.#perfil = clave;
     const { recorrido } = this.elegida;
+    const { monte, colores } = cuestas.length ? { colores: cuestas.map((rampa) => ({ d: trazoDe(rampa), fondo: rampa.fondo })) } : silueta({ largo, punto: (m) => recorrido.punto(inicio + m) });
     // En su ficha y, a pantalla completa, dentro del mapa
     for (const [caja, donde] of [['ruta', 'ruta'], ['minimapa', 'mapa']]) {
       $(caja).classList.toggle('subida', cuestas.length > 0);
-      $(`${donde}-rampas`).replaceChildren(...cuestas.map((rampa) => {
+      $(`${donde}-rampas`).replaceChildren(...colores.map(({ d, fondo }) => {
         const trazo = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        trazo.setAttribute('d', trazoDe(rampa));
-        trazo.setAttribute('fill', rampa.fondo);
+        trazo.setAttribute('d', d);
+        trazo.setAttribute('fill', fondo);
         return trazo;
       }));
       $(`${donde}-porcentajes`).replaceChildren(...cuestas.map(({ pendiente, letra }) => {
@@ -351,10 +352,8 @@ export class Ruta {
         numero.style.color = letra;
         return numero;
       }));
+      if (monte) $(`${donde}-monte`).setAttribute('d', monte);
     }
-    if (cuestas.length) return;
-    const monte = silueta({ largo, punto: (m) => recorrido.punto(inicio + m) });
-    for (const donde of ['ruta', 'mapa']) $(`${donde}-monte`).setAttribute('d', monte);
   }
 
   /** datos: { estado, libre, metros, velocidad } */

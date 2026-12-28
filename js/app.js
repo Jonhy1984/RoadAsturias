@@ -21,8 +21,10 @@ import { recuperar } from './salidas/almacen.js';
 import { Final } from './salidas/final.js';
 import { Grabadora } from './salidas/grabadora.js';
 import { Informes } from './informes.js';
+import { latir } from './latido.js';
 import { Sesion, formatoTiempo } from './sesion.js';
 import { Suavizado } from './suavizado.js';
+import { Tele } from './tele.js';
 
 const $ = (id) => document.getElementById(id);
 const sesion = new Sesion();
@@ -44,8 +46,8 @@ const cuestas = new Cuestas({ registrar: anotar, alCambiar: actualizar });
 /** La carretera por la que se va, si se ha elegido una. */
 export const ruta = new Ruta({ registrar: anotar, alCambiar: actualizar });
 /** El cambio, normal o virtual, y cuánto se notan las cuestas. */
-const cambio = new Cambio({ registrar: anotar, alCambiar: actualizar, sirveMantener: () => ruta.rodando && Boolean(ruta.elegida.libre) });
-new DarLaVuelta({ ruta, rodada, cambio, enMarcha: () => sesion.estado === 'en marcha' });
+const cambio = new Cambio({ registrar: anotar, alCambiar: actualizar });
+new DarLaVuelta({ ruta, rodada, enMarcha: () => sesion.estado === 'en marcha' });
 let enPantalla = new Suavizado(); // los vatios que se ven
 let llano = null; // con cambio virtual, sin entreno ni cuestas también hay que mandar: si no, las marchas no pesarían
 const quien = new Quien({ alCambiar: cambiarPersona });
@@ -60,6 +62,7 @@ const final = new Final({
     actualizar();
   },
 });
+const tele = new Tele();
 let persona; // el nombre de quien rueda, si hay perfiles y se ha dicho
 
 const FRASES = {
@@ -389,7 +392,7 @@ function pintar(ahora) {
   const { rodillo, pulso } = aparatos;
   const deCadencia = mandaEnCadencia(ahora);
   const mide = aparatos[manda];
-  pintarDato('vatios', enPantalla.pasar(ahora, mide.valor('vatios', ahora) && mide.empuje(ahora)));
+  pintarDato('vatios', enPantalla.pasar(ahora, mide.valor('vatios', ahora) && mide.empuje(ahora), marcha.bloque));
   $('paso-vatios').textContent = $('vatios').textContent;
   pintarDato('cadencia', aparatos[deCadencia].valor('cadencia', ahora));
   // Solo con un medidor que mire las dos piernas
@@ -470,6 +473,7 @@ function pintar(ahora) {
 
   $('simulado').hidden = !simulando;
   $('simular').hidden = simulando || Object.values(aparatos).some((a) => a.estado !== 'desconectado');
+  tele.contar(sesion.estado, marcha);
 }
 
 /** Al entrar en un sitio, quita lo que era de otro. Rodando no toca nada. */
@@ -673,7 +677,7 @@ addEventListener('pagehide', () => {
 
 let ultimoRepaso = performance.now();
 let ultimoMinuto = performance.now();
-setInterval(() => {
+function repasar() {
   const ahora = performance.now();
   const parada = ahora - ultimoRepaso;
   if (parada > 3000 && document.visibilityState === 'visible') anotar(`La página ha estado ${(parada / 1000).toFixed(1)} s parada`);
@@ -687,7 +691,14 @@ setInterval(() => {
   }
   for (const aparato of Object.values(aparatos)) aparato.vigilar();
   actualizar();
-}, 1000);
+}
+setInterval(repasar, 1000);
+// Con otra página delante, Chrome acaba dejando los relojes en una vez por minuto. Mandando en el rodillo no puede ser
+latir(() => {
+  if (sesion.estado === 'parada') return;
+  if (performance.now() - ultimoRepaso >= 1000) repasar();
+  else actualizar();
+});
 
 crearAparatos(AparatoBluetooth);
 anotar('Página abierta');

@@ -22,23 +22,25 @@ test('Si va sobrado no se toca, y si va a tirones se aligera hasta que va bien',
   assert.equal(justo.escalon, 2);
 });
 
-test('Tras un mal rato largo vuelve a subir solo hasta el mejor', () => {
+test('Tras un mal rato seguido vuelve a subir solo hasta el mejor', () => {
   const fluidez = new Fluidez(6);
-  // Diez minutos con el ordenador ahogado, con algún respiro que le hace probar y volver a caer
-  dibujar(fluidez, 10 * MINUTO, (escalon, t) => (t % MINUTO < 25000 ? 60 : 25));
-  assert.ok(fluidez.escalon >= 3, `se queda en ${fluidez.escalon}`);
-  dibujar(fluidez, 20 * MINUTO, () => 60);
+  dibujar(fluidez, 5 * MINUTO, () => 25);
+  assert.equal(fluidez.escalon, 5);
+  dibujar(fluidez, 10 * MINUTO, () => 60);
   assert.equal(fluidez.escalon, 0);
 });
 
-test('Lo que el ordenador no puede con ello se prueba cada vez menos', () => {
+test('Encuentra lo que aguanta el ordenador y se queda ahí toda la salida', () => {
   const fluidez = new Fluidez(6);
-  const cambios = dibujar(fluidez, 60 * MINUTO, (escalon) => (escalon < 1 ? 30 : 60));
-  const caidas = cambios.filter(([, escalon]) => escalon === 1).map(([t]) => t);
-  assert.ok(caidas.length >= 4 && caidas.length <= 8, `${caidas.length} pruebas en una hora`);
-  const esperas = caidas.slice(2).map((t, i) => t - caidas[i + 1]);
-  assert.ok(esperas.every((e, i) => !i || e > esperas[i - 1] * 0.95), esperas.map(Math.round).join(' '));
-  assert.equal(fluidez.escalon, 1);
+  // Como el PC del gimnasio: en lo despejado puede con todo, y en los pueblos, solo del tercero para abajo
+  const cambios = dibujar(fluidez, 120 * MINUTO, (escalon, t) => (t % (5 * MINUTO) < 2 * MINUTO && escalon < 2 ? 30 : 60));
+  assert.equal(fluidez.escalon, 2);
+  assert.ok(cambios.length <= 8, `${cambios.length} cambios`);
+  assert.ok(cambios.at(-1)[0] < 25 * MINUTO, `el último, a los ${Math.round(cambios.at(-1)[0] / MINUTO)} minutos`);
+});
+
+test('Un tropiezo de un par de segundos no baja el dibujo', () => {
+  assert.deepEqual(dibujar(new Fluidez(6), 10 * MINUTO, (_, t) => (t % MINUTO < 2000 ? 30 : 60)), []);
 });
 
 test('Una parada de cargar algo no cuenta', () => {
