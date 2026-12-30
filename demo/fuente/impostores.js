@@ -43,12 +43,13 @@ export class Impostores {
     materiales.u.atlas.value = this.papel.texture;
     const fichas = [...CLASES.map((c, i) => new T.Vector4(...FICHAS[c], i)), new T.Vector4()];
     const plano = new Malla().tira([0, 1].map((y) => [-0.5, 0.5].map((x) => ({ p: [x, y, 0], uv: [0, 0], normal: [0, 1, 0] }))));
-    const material = materiales.crear('IMPOSTOR', { defines: { FUNDE: 1 }, side: T.DoubleSide, uniforms: { fichas: { value: fichas }, vistas: { value: VISTAS } } });
+    const material = materiales.crear('IMPOSTOR', { alphaToCoverage: true, defines: { FUNDE: 1 }, side: T.DoubleSide, uniforms: { fichas: { value: fichas }, vistas: { value: VISTAS } } });
     // Esta forma no se encoge ni se mueve: el sombreador la quiere tal cual, de −0,5 a 0,5
     this.lote = new Lote(plano, material, arboleda.lista.cuantos);
     const g = this.lote.geometry;
     g.setAttribute('position', new T.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, -0.5, 1, 0, 0.5, 1, 0], 3));
-    this.retrato = materiales.crear('SOLIDO', { side: T.DoubleSide, defines: { LOTE: 1, HOJA_HORNO: 1 } });
+    const deRetrato = (mas) => materiales.crear('SOLIDO', { side: T.DoubleSide, defines: { LOTE: 1, HOJA_HORNO: 1, ...mas } });
+    this.retratos = { lisas: deRetrato({}), hojas: deRetrato({ HOJAS: 1 }) };
     this.chapas = new T.MeshBasicMaterial({ map: chapas(nombres), depthTest: false });
     // La hoja guarda la raíz de la mitad del color, para que en 8 bits no salgan escalones
     this.chapas.onBeforeCompile = (p) => { p.fragmentShader = p.fragmentShader.replace('#include <colorspace_fragment>', 'gl_FragColor.rgb = sqrt(gl_FragColor.rgb * 0.5);'); };
@@ -72,7 +73,7 @@ export class Impostores {
     CLASES.forEach((clase, fila) => {
       const { hojas, lisas } = this.arboleda.lotes[fila];
       const de = (frondosos ? hojas : lisas)[0];
-      const copia = new T.Mesh(de.geometry.clone(), this.retrato);
+      const copia = new T.Mesh(de.geometry.clone(), this.retratos[frondosos ? 'hojas' : 'lisas']);
       Object.assign(copia, { frustumCulled: false, matrixAutoUpdate: false });
       copia.matrix.copy(de.matrix);
       for (const a of ['a0', 'a1', 'a2']) copia.geometry.setAttribute(a, new T.InstancedBufferAttribute(a === 'a2' ? new Uint8Array(uno[a]) : new Float32Array(uno[a]), 4, a === 'a2'));

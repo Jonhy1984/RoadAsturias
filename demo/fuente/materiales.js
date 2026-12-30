@@ -4,7 +4,7 @@ import { HORNO, LUCES, MATERIA, RUIDO, VIVA } from './glsl.js';
 
 export const SOL = { giro: 0.42, alto: 0.56 }; // de dónde viene: casi del sur y bajo, como una mañana de invierno
 /** Metros entre los que un detalle de árbol se funde con el siguiente. */
-export const FUNDIDO = { cerca: [28, 40], medio: [84, 110] };
+export const FUNDIDO = { cerca: [24, 46], medio: [86, 112] };
 export const TOPE = 1.5; // los colores se guardan en 8 bits como raíz de c / TOPE
 
 const lineal = (c, k = 1) => { const t = new T.Color(c); return new T.Vector3(t.r * k, t.g * k, t.b * k); };
@@ -20,15 +20,24 @@ export function uniformes() {
     viva: de(null), aViva: de(new T.Matrix4()), vivaPaso: de(0.001),
     laminas: de(null), manchas: de(null), panorama: de(null),
     espejo: de(null), aEspejo: de(new T.Matrix4()), hayEspejo: de(0), nivel: de(0),
-    atlas: de(null),
+    atlas: de(null), ramas: de(null),
   };
 }
 
-/** Al cambiar un árbol de detalle se pintan los dos a la vez, cada uno en los puntos que el otro deja libres. a1.w: 1 y 2, el que se va y el que llega de cerca; 3 y 4, los de lejos. */
+/** A lo lejos, primero aparece la foto del árbol encima y luego se va el árbol: así no se ve el cambio. a1.w: 3, el árbol; 4, la foto. */
 const FUNDIR = `
   #ifdef FUNDE
-    float lejania = distance(a0.xyz, cameraPosition); float queda = 1.0 - (a1.w < 2.5 ? smoothstep(${FUNDIDO.cerca.map((m) => m.toFixed(1)).join()}, lejania) : smoothstep(${FUNDIDO.medio.map((m) => m.toFixed(1)).join()}, lejania));
-    funde = a1.w < 0.5 ? 2.0 : mod(a1.w, 2.0) > 0.5 ? queda : 10.0 + queda;
+    float lejania = distance(a0.xyz, cameraPosition); funde = a1.w < 2.5 ? 1.0 : a1.w < 3.5 ? 1.0 - smoothstep(${((FUNDIDO.medio[0] + FUNDIDO.medio[1]) / 2).toFixed(1)}, ${FUNDIDO.medio[1].toFixed(1)}, lejania) : smoothstep(${FUNDIDO.medio[0].toFixed(1)}, ${((FUNDIDO.medio[0] + FUNDIDO.medio[1]) / 2).toFixed(1)}, lejania);
+  #endif`;
+
+/** Lo que crece una rama principal cuando las extras no se ven, para que la copa abulte lo mismo. */
+export const CRECE = 1.42;
+/** Las ramas de más encogen hasta desaparecer según se aleja el árbol, y las principales crecen para tapar el hueco. */
+const HOJEAR = `
+  #ifdef HOJAS
+    float lejosR = smoothstep(${FUNDIDO.cerca.map((m) => m.toFixed(1)).join()}, distance(a0.xyz, cameraPosition)); int deR = int(tinte.a * 255.0 / 40.0 + 0.5);
+    if (deR == 2 || deR == 6) { p.xyz = eje + (p.xyz - eje) * (deR == 2 ? mix(1.0, ${CRECE}, lejosR) : 1.0 - lejosR);
+      p.xyz += vec3(sin(reloj * 1.3 + a0.x + eje.y * 2.0), 0.5 * sin(reloj * 1.9 + eje.x * 3.0), sin(reloj * 1.1 + a0.z + eje.x * 2.0)) * 0.035 * length(p.xyz - eje); }
   #endif`;
 
 const VERTICE = `
@@ -36,12 +45,16 @@ attribute vec4 nor; attribute vec4 tinte;
 #ifdef LOTE
   attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
 #endif
+#ifdef HOJAS
+  attribute vec3 eje; uniform float reloj;
+#endif
 varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float hueco;
 #ifdef FUNDE
   varying float funde;
 #endif
 void main() {
-  vec4 p = modelMatrix * vec4(position, 1.0); vec3 n = nor.xyz; C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a); hueco = nor.w; uvM = uv;
+  vec4 p = modelMatrix * vec4(position, 1.0); ${HOJEAR}
+  vec3 n = nor.xyz; C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a); hueco = nor.w; uvM = uv;
   #ifdef LOTE
     float s = sin(a0.w), c = cos(a0.w); vec3 t = a1.xyx;
     p.xyz *= t; n /= t; p.xyz = vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x) + a0.xyz; n = vec3(c * n.x + s * n.z, n.y, c * n.z - s * n.x);
@@ -56,9 +69,9 @@ varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float 
 #ifdef FUNDE
   varying float funde;
 #endif
-uniform highp sampler2DArray laminas; uniform sampler2D dibujo, atlas;
+uniform highp sampler2DArray laminas; uniform sampler2D dibujo, atlas, ramas;
 ${HORNO}${VIVA}${LUCES}${RUIDO}${MATERIA}
-float rug = 0.92;
+float rug = 0.92, tapa = 1.0;
 /** Pega una lámina: relieve en los ejes U y V, rugosidad y tono. */
 vec3 pegar(float capa, vec2 p, vec3 U, vec3 V, float fuerza, float tono, inout vec3 alb) {
   vec4 q = texture(laminas, vec3(p, capa)); rug = q.b; alb *= mix(1.0, q.a * 2.0, tono);
@@ -143,6 +156,12 @@ const CUERPOS = {
     #ifdef HUECOS
       hue = hueco;
     #endif
+    #ifdef HOJAS
+      if (de == 2 || de == 6) {
+        vec4 r = texture2D(ramas, uvM); float mip = max(0.0, log2(max(length(dFdx(uvM)), length(dFdy(uvM))) * 1024.0)); r.a *= 1.0 + mip * 0.14;
+        tapa = clamp((r.a - 0.5) / max(fwidth(r.a), 0.08) + 0.5, 0.0, 1.0); if (tapa < 0.12) discard; alb *= r.rgb * 1.45; de = 2; if (!gl_FrontFacing) n = normalize(mix(-n, n, 0.75));
+      }
+    #endif
     if (de == 2) { hoja = 1.0; rug = 0.75; }
     #ifdef CON_LAMINAS
       else if (de == 1) { vec3 U = normalize(cross(Y, n) + 1e-4); alb *= vec3(0.9, 0.82, 0.75); n = normalize(n + pegar(3.0, vec2(dot(P, U) * 0.9, P.y * 0.5), U, Y, 1.3, 1.0, alb)); }
@@ -196,21 +215,24 @@ const CUERPOS = {
   CHAPA: `
     vec4 t = texture2D(atlas, uvM); c = iluminar(t.rgb * t.rgb * 2.0, n, v, sombraViva(P), 1.0, 0.5, 0.0) + t.rgb * t.rgb * 0.3;`,
   IMPOSTOR: `
-    vec4 t = texture2D(atlas, uvM); if (t.a < 0.42) discard; t.rgb /= t.a;
+    vec4 t = texture2D(atlas, uvM); if (t.a < 0.2) discard; t.rgb /= t.a; tapa = clamp((t.a - 0.42) / max(fwidth(t.a), 0.1) + 0.5, 0.0, 1.0);
     c = t.rgb * t.rgb * 2.0 * C.rgb;`,
 };
 
 const fragmento = (cual) => `${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}
 void main() {
   #ifdef FUNDE
-    float salta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); if (funde > 5.0 ? salta < funde - 10.0 : salta >= funde) discard;
+    if (funde < 0.02) discard;
   #endif
   vec3 n = normalize(N), v = normalize(cameraPosition - P), c;
   ${CUERPOS[cual]}
   #ifdef HOJA_HORNO
     gl_FragColor = vec4(sqrt(clamp(c * 0.5, 0.0, 1.0)), 1.0);
   #else
-    gl_FragColor = vec4(enNiebla(c, distance(P, cameraPosition)), 1.0);
+    #ifdef FUNDE
+      tapa *= funde;
+    #endif
+    gl_FragColor = vec4(enNiebla(c, distance(P, cameraPosition)), tapa);
   #endif
 }`;
 

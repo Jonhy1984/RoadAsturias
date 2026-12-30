@@ -12,6 +12,7 @@ import { alPapel, deSombra, Horno, papelDeSombras } from './horno.js';
 import { huecoDeCartel, Impostores } from './impostores.js';
 import { Imagen, Pase } from './imagen.js';
 import { hacerLaminas } from './laminas.js';
+import { hacerRamas } from './ramas.js';
 import { Lote } from './mallas.js';
 import { Materiales } from './materiales.js';
 import { enSombreadores } from './mejoras.js';
@@ -75,10 +76,11 @@ export class Escena {
     const { laminas, manchas } = await aRatos(hacerLaminas());
     u.laminas.value = laminas;
     u.manchas.value = manchas;
+    u.ramas.value = hacerRamas();
     apuntar('texturas');
     avisar(0.12, 'Pintando texturas');
     const casas = new Casas(via.datos.casas, via.ficha.porMetro);
-    const [oscuro, oscuroLote] = [deSombra(false), deSombra(true)];
+    const [oscuro, oscuroLote, oscuroHojas] = [deSombra(false), deSombra(true), deSombra(true, u.ramas.value)];
     this.horno = new Horno(via, u, [SALIDA - 60, LLEGADA + 260]);
     const solido = materiales.crear('SOLIDO', { side: T.DoubleSide, defines: { LOTE: 1 } });
     const poner = (pieza, clase) => {
@@ -101,7 +103,7 @@ export class Escena {
     // Los árboles que dan sombra van en sus propios lotes: no tienen por qué ser los que se ven
     this.lotesDeSombra = CLASES.map((clase) => {
       const { hojas, lisas } = formas(clase);
-      return [hojas[1], lisas[1]].map((m) => { const l = new Lote(m, oscuroLote, 900); sombras.add(l); return l; });
+      return [hojas[1], lisas[1]].map((m) => { const l = new Lote(m, m.ejes ? oscuroHojas : oscuroLote, 900); sombras.add(l); return l; });
     });
     this.impostores = new Impostores(materiales, this.arboleda, nombresDeCarteles(via));
     escena.add(this.impostores.lote);
