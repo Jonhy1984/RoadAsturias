@@ -13,7 +13,7 @@
 
 <main id="entrada">
   <h1>Demo gráfica del Sella</h1>
-  <p>Dos kilómetros junto al río, entre Ribadesella y Arriondas. Es una prueba aparte: no toca tu juego ni tus datos.</p>
+  <p>Versión top. Dos kilómetros junto al río, entre Ribadesella y Arriondas. Es una prueba aparte: no toca tu juego ni tus datos.</p>
   <progress id="barra" max="1" value="0"></progress>
   <p id="que" role="status">Descargando el tramo</p>
   <button type="button" id="rodar" hidden>Rodar</button>
@@ -30,18 +30,27 @@
 <nav id="mandos" aria-label="Mandos">
   <button type="button" id="abrir" aria-expanded="false" aria-controls="panel">Ver ajustes</button>
   <button type="button" id="camara">Cámara: detrás</button>
-  <button type="button" id="ciclista">Ciclista: madera</button>
+  <button type="button" id="ciclista">Ciclista: top</button>
+  <button type="button" id="entorno">Entorno: top</button>
+  <button type="button" id="luz">Luz: mañana</button>
+  <button type="button" id="lluvia">Lluvia: no</button>
   <button type="button" id="pausa">Pausar</button>
   <label>Velocidad <input type="range" id="velocidad" min="8" max="60" value="28"><output id="cuanto">28 km/h</output></label>
 </nav>
 
 <aside id="panel" aria-label="Ajustes">
   <h2>Ciclista</h2>
-  <div id="estilos" class="tira" role="group" aria-label="Ciclista"></div>
+  <div id="ciclistas" class="tira" role="group" aria-label="Ciclista"></div>
+  <h2>Entorno</h2>
+  <div id="entornos" class="tira" role="group" aria-label="Entorno"></div>
+  <p class="nota">Cada uno va por su lado: cambiar el ciclista no toca el entorno, ni al revés. La media y la cutre son provisionales, hasta tener las medidas de tus equipos.</p>
   <p id="espera" role="status"></p>
-  <p class="nota">Con el realista cambian también el asfalto, la hierba, el cielo y la luz.</p>
-  <h2>Calidad</h2>
-  <div id="calidades" class="tira" role="group" aria-label="Calidad"></div>
+  <h2>Prueba de este equipo</h2>
+  <label class="tope">Buscar
+    <select id="meta"><option value="60">60 FPS</option><option value="30">30 FPS</option></select>
+  </label>
+  <div class="pie"><button type="button" id="notar">Poner notas</button><button type="button" id="rapida">Prueba rápida</button><button type="button" id="completa">Completa</button></div>
+  <p id="cuantas-notas" class="nota"></p>
   <h2>Pedaleo</h2>
   <p class="nota">Aquí no hay rodillo: los datos los pones tú.</p>
   <label class="tope">Vatios <input type="range" id="vatios" min="0" max="500" step="10" value="180"><output id="cuanto-vatios">180 W</output></label>
@@ -50,10 +59,8 @@
     <select id="postura"><option value="auto">Automática</option><option value="sentado">Sentado</option><option value="pie">De pie</option><option value="bajo">Acoplado</option><option value="quieto">Sin pedalear</option></select>
   </label>
   <h2>Colores</h2>
-  <div id="colores" hidden><div id="prendas"></div><button type="button" id="fabrica">Los de fábrica</button></div>
-  <p id="sin-colores" class="nota">El de madera va como en el juego. Los otros dos se pueden pintar.</p>
-  <h2>Mejoras de golpe</h2>
-  <div id="conjuntos" role="group" aria-label="De golpe"></div>
+  <div id="colores"><div id="prendas"></div><button type="button" id="fabrica">Los de fábrica</button></div>
+  <h2>Ritmo</h2>
   <label class="tope">Imágenes por segundo
     <select id="tope"><option value="auto">Automático</option><option value="60">Tope de 60</option><option value="30">Tope de 30</option></select>
   </label>
@@ -62,19 +69,30 @@
   <p id="peso"></p>
   <h2>Mejoras gráficas</h2>
   <ul id="lista-graficas"></ul>
+  <h2>Lo nuevo de la top</h2>
+  <ul id="lista-top"></ul>
   <div class="pie">
-    <button type="button" id="medir">Medir mi PC</button>
     <button type="button" id="entera">Pantalla completa</button>
   </div>
 </aside>
 
 <div id="prueba" role="status"><span id="midiendo">Midiendo</span><button type="button" id="dejar">Dejarlo</button></div>
 
+<section id="notas" aria-label="Poner nota">
+  <p id="cual"></p>
+  <p id="que-hace"></p>
+  <p id="ahora" role="status"></p>
+  <div class="pie"><button type="button" id="sin">Verlo sin él</button></div>
+  <div class="pie"><button type="button" id="nota-1">1. Ni lo noto</button><button type="button" id="nota-2">2. Se agradece</button><button type="button" id="nota-3">3. Que no falte</button></div>
+  <div class="pie"><button type="button" id="saltar">Saltar</button><button type="button" id="acabar">Acabar</button></div>
+</section>
+
 <dialog id="informe">
-  <h2>Lo que da tu PC</h2>
+  <h2>La mejor para este equipo</h2>
+  <p id="veredicto"></p>
   <p>Cópialo y pégaselo a Claude.</p>
   <textarea id="texto" readonly rows="16"></textarea>
-  <div class="pie"><button type="button" id="copiar">Copiar</button><button type="button" id="cerrar">Cerrar</button></div>
+  <div class="pie"><button type="button" id="poner-mejor">Ponerla</button><button type="button" id="copiar">Copiar</button><button type="button" id="cerrar">Cerrar</button></div>
 </dialog>
 <script type="module" src="demo.js"></script>
 </body>

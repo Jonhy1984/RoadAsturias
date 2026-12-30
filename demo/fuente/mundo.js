@@ -2,9 +2,10 @@
 import * as T from '../../js/terceros/three.module.min.js';
 import { en, lamina } from '../../js/dibujo/piezas.js';
 import { CUADRO, MEDIO_ANCHO } from '../../js/mundo/carretera.js';
-import { asiento, cubierta, seLevanta } from '../../js/mundo/casas.js';
+import { seLevanta } from '../../js/mundo/casas.js';
 import { dado, suerte } from './azar.js';
-import { CRISTAL, LISO, Malla, PARED, TEJA } from './mallas.js';
+import { acera, calles, farola, levantar, ROTULOS } from './edificios.js';
+import { Malla } from './mallas.js';
 
 const color = (c) => new T.Color(c);
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -41,26 +42,9 @@ function tonoDelCampo(via, x, z) {
   return mezcla;
 }
 
-// ---------- Los dibujos de ahora: hierba, asfalto y arcén, iguales que en el juego ----------
+// ---------- Los dibujos del asfalto y del agua ----------
 
 const repetido = (t, aniso = 8) => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = aniso; return t; };
-
-function dibujoHierba() {
-  return repetido(lamina(256, 256, (l, w, h) => {
-    l.fillStyle = '#e9e9e9';
-    l.fillRect(0, 0, w, h);
-    const azar = dado(3);
-    for (let i = 0; i < 1500; i += 1) {
-      const [x, y, largo] = [azar() * w, azar() * h, 4 + azar() * 9];
-      l.strokeStyle = azar() < 0.5 ? 'rgba(255,255,255,.55)' : 'rgba(120,140,110,.32)';
-      l.lineWidth = 1.4;
-      l.beginPath();
-      l.moveTo(x, y);
-      l.lineTo(x + (azar() - 0.5) * 5, y - largo);
-      l.stroke();
-    }
-  }), 4);
-}
 
 const RAYAS = 3;
 function gastar(l, w, h, azar) {
@@ -116,21 +100,6 @@ function dibujoAsfalto(raya) {
     l.fillRect(0.045 * w, 0, 0.018 * w, h);
     l.fillRect(0.937 * w, 0, 0.018 * w, h);
     for (let i = 0; i < veces; i += 1) l.fillRect(0.491 * w, (i * h) / veces, 0.018 * w, (0.36 * h) / veces);
-  }), 16);
-}
-
-function dibujoArcen() {
-  return repetido(lamina(512, 512, (l, w, h) => {
-    l.fillStyle = '#e9e9e9';
-    l.fillRect(0, 0, w, h);
-    const azar = dado(23);
-    for (let i = 0; i < 3200; i += 1) {
-      const r = 1.2 + azar() ** 3 * 4.5;
-      l.fillStyle = azar() < 0.55 ? `rgba(60,60,60,${0.16 + azar() * 0.2})` : `rgba(255,255,255,${0.35 + azar() * 0.4})`;
-      l.beginPath();
-      l.ellipse(azar() * w, azar() * h, r, r * (0.5 + azar() * 0.5), azar() * 3, 0, 7);
-      l.fill();
-    }
   }), 16);
 }
 
@@ -287,54 +256,85 @@ function* calzada(via, materiales, poner) {
 
 // ---------- Casas ----------
 
-const PAREDES = ['#fffaf0', '#f8ecd2', '#fbe3bd', '#f5d6c0', '#f3e9dd', '#e9d3a5', '#dfe9ee', '#f0c79b', '#fffdf6'];
-const TEJAS = ['#d8623c', '#c95433', '#e0744a', '#b94f34'];
+/** Metros a los que deja de verse lo menudo de las casas: marcos, barandillas, canalones. */
+export const MENUDO = 130;
+const BARRIO = 90;
+/** Los tramos con calle: desde, hasta y qué parte son bloques de pisos. */
+export const CALLES = [[440, 560, 0.1], [850, 1060, 0.42], [1395, 1610, 0.2], [2440, 2640, 0.12]];
 const caja = (x, y, z) => new T.BoxGeometry(x, y, z);
 
-function levantar(m, casa, i, via) {
-  const { x, z, giro, largo, ancho, alto } = casa;
-  const [l, a] = [largo / 2, ancho / 2];
-  const { suelo, fondo } = asiento(casa, via);
-  const base = en(x, suelo, z, { gy: giro });
-  const pared = PAREDES[Math.floor(suerte(i, 1) * PAREDES.length)];
-  // Pegada al suelo, la pared ve menos cielo: por eso va partida en dos alturas
-  const abajo = Math.min(1.2, alto * 0.4);
-  m.meter(caja(ancho, abajo + fondo, largo), pared, base.clone().multiply(en(0, (abajo - fondo) / 2, 0)), PARED, (px, y) => (y < 0 ? 0.35 : 0.85));
-  m.meter(caja(ancho, alto - abajo, largo), pared, base.clone().multiply(en(0, (alto + abajo) / 2, 0)), PARED, (px, y) => (y < 0 ? 0.85 : 0.8));
-  const { azotea, cumbre, vuelo } = cubierta(casa);
-  if (azotea) m.meter(caja(ancho + 0.5, 0.5, largo + 0.5), '#c8b8a2', base.clone().multiply(en(0, alto + 0.2, 0)), PARED);
-  else {
-    const tejado = new T.ExtrudeGeometry(new T.Shape([[-a - vuelo, 0], [a + vuelo, 0], [0, cumbre]].map(([p, q]) => new T.Vector2(p, q))), { depth: largo + vuelo * 2, bevelEnabled: false });
-    m.meter(tejado, TEJAS[Math.floor(suerte(i, 2) * TEJAS.length)], base.clone().multiply(en(0, alto - 0.05, -l - vuelo)), TEJA);
-  }
-  if (ancho * largo < 45) return;
-  const plantas = limitar(Math.round(alto / 3), 1, 8);
-  const marco = suerte(i, 3) < 0.5 ? '#3d5f7d' : '#4a6b5a';
-  const hueco = new T.PlaneGeometry(1, 1.35);
-  for (const [cara, ancha, fuera] of [[0, ancho, l], [Math.PI, ancho, l], [Math.PI / 2, largo, a], [-Math.PI / 2, largo, a]]) {
-    const cuantas = Math.min(9, Math.floor((ancha - 1) / 2.9));
-    for (let p = 0; p < plantas; p += 1) {
-      for (let k = 0; k < cuantas; k += 1) {
-        const donde = base.clone().multiply(en(0, 0, 0, { gy: cara })).multiply(en((k - (cuantas - 1) / 2) * 2.9, 1.55 + p * 2.9, fuera + 0.03));
-        if (p === 0 && k === 0 && cara === Math.PI / 2) m.meter(new T.PlaneGeometry(1.05, 2.1), '#8a5a34', donde.multiply(en(0, -0.45, 0)), LISO);
-        else m.meter(hueco, marco, donde, CRISTAL);
-      }
-    }
-  }
+/** Los rótulos de los bajos, uno por renglón. */
+function dibujoRotulos() {
+  const t = lamina(1024, 192 * ROTULOS.length, (l, w) => {
+    ROTULOS.forEach((nombre, k) => {
+      const y = k * 192;
+      l.fillStyle = ['#5a1f1a', '#163a2c', '#1c2f4f', '#2a2a2a', '#0f4a2a', '#4a2f18'][k % 6];
+      l.fillRect(0, y, w, 192);
+      Object.assign(l, { fillStyle: '#b8ab8c', font: `${k % 2 ? '700' : 'italic 700'} 112px "Baloo 2", Arial, sans-serif`, textAlign: 'center', textBaseline: 'middle' });
+      l.fillText(nombre, w / 2, y + 102, w - 80);
+    });
+  });
+  return Object.assign(t, { colorSpace: T.NoColorSpace, anisotropy: 8 });
 }
 
-function* casasYPostes(via, casas, materiales, poner) {
+/** Mete la calle inventada: casas de más, que también cuentan para que no nazcan árboles encima. */
+export function poblar(via, casas) {
+  const nuevas = calles(via, casas, CALLES);
+  const antes = casas.tocan.bind(casas);
+  casas.tocan = (x, z, margen) => antes(x, z, margen) || nuevas.some((c) => {
+    const [dx, dz] = [x - c.x, z - c.z];
+    return Math.abs(dx * Math.sin(c.giro) + dz * Math.cos(c.giro)) < c.largo / 2 + margen && Math.abs(dx * Math.cos(c.giro) - dz * Math.sin(c.giro)) < c.ancho / 2 + margen + 1.5;
+  });
+  return nuevas;
+}
+
+function* casasYPostes(via, casas, materiales, poner, salida) {
   const barrios = new Map();
+  const barrio = (x, z) => {
+    const clave = `${Math.floor(x / BARRIO)},${Math.floor(z / BARRIO)}`;
+    if (!barrios.has(clave)) barrios.set(clave, { casas: [], farolas: [], aceras: [] });
+    return barrios.get(clave);
+  };
+  for (const c of casas.lista) if (seLevanta(c, via)) barrio(c.x, c.z).casas.push(c);
+  // La acera y las farolas, solo delante de las casas de la calle
   for (const c of casas.lista) {
-    if (!seLevanta(c, via)) continue;
-    const clave = `${Math.floor(c.x / 200)},${Math.floor(c.z / 200)}`;
-    if (!barrios.has(clave)) barrios.set(clave, []);
-    barrios.get(clave).push(c);
+    if (c.s === undefined) continue;
+    const ancho = c.retiro - 7.4;
+    // Por tramos cortos, para que siga la cuesta: de una pieza asomaba por un lado y se hundía por el otro
+    const tramos = Math.ceil((c.largo + 1) / 2.5);
+    const paso = (c.largo + 1) / tramos;
+    for (let k = 0; k < tramos; k += 1) {
+      const s = c.s + (k + 0.5 - tramos / 2) * paso;
+      const [dentro, fuera] = [7.4, 7.4 + Math.min(ancho, 3)].map((d) => via.junto(s, d * c.lado));
+      const [x, z] = [(dentro[0] + fuera[0]) / 2, (dentro[2] + fuera[2]) / 2];
+      const alto = Math.max(...[dentro, fuera, [x, 0, z]].map((q) => via.suelo(q[0], q[2])));
+      barrio(x, z).aceras.push([en(x, alto + 0.04, z, { gy: via.punto(s).rumbo }), Math.min(ancho, 3), paso + 0.06]);
+    }
   }
-  for (const barrio of barrios.values()) {
-    const m = new Malla();
-    for (const c of barrio) levantar(m, c, c.numero, via);
-    poner(m.pieza(materiales.solido), 'casa');
+  for (const [desde, hasta] of CALLES) for (let s = desde + 8; s < hasta; s += 27) {
+    const lado = Math.floor(s / 27) % 2 ? 7.2 : -7.2;
+    const [x, , z] = via.junto(s, lado);
+    if (casas.tocan(x, z, 0.8) || via.libre(x, z, 24) < 5 || Math.abs(via.suelo(x, z) - via.punto(s).y) > 2) continue;
+    const donde = [x, via.suelo(x, z), z];
+    barrio(x, z).farolas.push(en(...donde, { gy: via.punto(s).rumbo + (lado > 0 ? Math.PI / 2 : -Math.PI / 2) }));
+    salida.farolas.push(donde);
+  }
+  for (const b of barrios.values()) {
+    const [m, d, r] = [new Malla(), new Malla(), new Malla()];
+    for (const c of b.casas) {
+      const { rotulos, tendales, obra } = levantar(m, d, c, via);
+      for (const { M, u, v, z, w, h, cual } of rotulos) {
+        const k = 1 - (cual + 1) / ROTULOS.length;
+        r.tira([0, 1].map((q) => [0, 1].map((e) => ({ p: new T.Vector3(u + (e - 0.5) * w, v + (q - 0.5) * h, z).applyMatrix4(M).toArray(), uv: [e, k + q / ROTULOS.length], normal: new T.Vector3(0, 0, 1).transformDirection(M).toArray() }))));
+      }
+      for (const [cara] of tendales) salida.tendales.push({ M: obra.caras[cara].M, ancha: obra.caras[cara].ancha, suelo: obra.suelo, x: c.x, z: c.z });
+      yield;
+    }
+    for (const [M, ancho, largo] of b.aceras) acera(m, M, ancho, largo, 1.2);
+    for (const M of b.farolas) farola(m, M);
+    if (m.puntos) poner(m.pieza(materiales.casa), 'casa');
+    if (d.puntos) poner(d.pieza(materiales.casa), 'detalle');
+    if (r.puntos) poner(r.pieza(materiales.rotulo), 'detalle');
     yield;
   }
   // Los hitos del arcén, cada 50 metros y más seguidos en las curvas
@@ -381,14 +381,27 @@ function* carteles(via, materiales, poner, hueco) {
 
 export const nombresDeCarteles = (via) => [...new Set([...via.ficha.carteles, ...via.ficha.cartelesVuelta].map(([n]) => n))];
 
+/** El río, en malla menuda: las olas mueven sus puntos. */
 function* rio(via, materiales, poner) {
+  const [ANCHO, CORTES] = [12, 5];
   for (const r of via.rios) {
     let metros = 0;
     const largos = r.p.map(([x, z], i) => (metros += i ? Math.hypot(x - r.p[i - 1][0], z - r.p[i - 1][1]) : 0));
     for (let i = 0; i < r.p.length - 1; i += 12) {
-      const filas = Array.from({ length: Math.min(12, r.p.length - 1 - i) + 1 }, (_, k) => i + k);
       const vuelta = Math.floor(largos[i] / 15);
-      poner(new Malla().tira(filas.map((k) => [-1, 0, 1].map((q) => ({ p: r.junto(k, q * (r.p[k][2] / 2 + 3)), uv: [(q * r.p[k][2]) / 30, vuelta - largos[k] / 15], color: '#3b93c4', normal: [0, 1, 0] })))).pieza(materiales.agua), 'agua');
+      const filas = [];
+      const ultimo = Math.min(12, r.p.length - 1 - i) * CORTES;
+      for (let q = 0; q <= ultimo; q += 1) {
+        const [a, t] = [i + Math.min(Math.floor(q / CORTES), ultimo / CORTES - 1), 0];
+        const f = q / CORTES - (a - i) + t;
+        filas.push(Array.from({ length: ANCHO + 1 }, (_, e) => {
+          const l = (e / ANCHO) * 2 - 1;
+          const [p0, p1] = [a, a + 1].map((k) => r.junto(k, l * (r.p[k][2] / 2 + 3)));
+          const ancho = r.p[a][2] + (r.p[a + 1][2] - r.p[a][2]) * f;
+          return { p: p0.map((v, k) => v + (p1[k] - v) * f), uv: [(l * ancho) / 30, vuelta - (largos[a] + (largos[a + 1] - largos[a]) * f) / 15], color: '#3b93c4', normal: [0, 1, 0] };
+        }));
+      }
+      poner(new Malla().tira(filas).pieza(materiales.agua), 'agua');
       yield;
     }
   }
@@ -397,17 +410,21 @@ function* rio(via, materiales, poner) {
 /**
  * Levanta todo a ratos. poner(pieza, clase) recibe cada una.
  * @param hueco dónde cae en la hoja de texturas el punto (u, v) del cartel número n
+ * @returns { farolas, tendales }: dónde está cada farola y dónde cabe ropa tendida
  */
 export function* levantarMundo(via, casas, mat, poner, hueco) {
+  const deCasa = { side: T.DoubleSide, defines: { ES_CASA: 1 } };
   const materiales = {
     asfalto: mat.crear('ASFALTO', { dibujo: dibujoAsfalto(true), side: T.DoubleSide }), calle: mat.crear('ASFALTO', { dibujo: dibujoAsfalto(false), side: T.DoubleSide }),
-    arcen: mat.crear('ARCEN', { dibujo: dibujoArcen(), side: T.DoubleSide }), solido: mat.crear('SOLIDO', { side: T.DoubleSide }),
+    arcen: mat.crear('ARCEN', { side: T.DoubleSide }), solido: mat.crear('SOLIDO', { side: T.DoubleSide }), casa: mat.crear('SOLIDO', deCasa),
     agua: mat.crear('AGUA', { dibujo: dibujoAgua(), side: T.DoubleSide }), chapa: mat.crear('CHAPA', { side: T.DoubleSide }),
+    rotulo: mat.crear('CHAPA', { side: T.DoubleSide, defines: { LETRERO: 1 }, uniforms: { atlas: { value: dibujoRotulos() } } }),
   };
-  const hierba = dibujoHierba();
-  yield* terreno(via, mat.crear('SUELO', { dibujo: hierba, defines: { CERCANO: 1 } }), mat.crear('SUELO', { dibujo: hierba }), poner);
+  const salida = { farolas: [], tendales: [] };
+  yield* terreno(via, mat.crear('SUELO', { defines: { CERCANO: 1 } }), mat.crear('SUELO'), poner);
   yield* calzada(via, materiales, poner);
-  yield* casasYPostes(via, casas, materiales, poner);
+  yield* casasYPostes(via, casas, materiales, poner, salida);
   yield* carteles(via, materiales, poner, hueco);
   yield* rio(via, materiales, poner);
+  return salida;
 }

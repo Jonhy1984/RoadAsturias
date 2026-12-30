@@ -1,4 +1,4 @@
-// De la escena a la pantalla: el papel donde se pinta (con más o menos puntos), el reflejo del río, la niebla, el resplandor y el color final.
+// De la escena a la pantalla: el papel donde se pinta (con más o menos puntos), el reflejo del río, la niebla, el resplandor, el desenfoque de lo que pasa deprisa y el color final.
 import * as T from '../../js/terceros/three.module.min.js';
 import { HORNO, LUCES } from './glsl.js';
 
@@ -34,6 +34,7 @@ export class Imagen {
   #m = new T.Matrix4();
   #papel = null;
   #hondo = null;
+  #antes = null;
 
   constructor(pintor, pase, materiales) {
     Object.assign(this, { pintor, pase, u: materiales.u });
@@ -52,7 +53,7 @@ export class Imagen {
       void main() {
         gl_FragColor = texture2D(t, u) * 0.227 + (texture2D(t, u + d * 1.385) + texture2D(t, u - d * 1.385)) * 0.316 + (texture2D(t, u + d * 3.231) + texture2D(t, u - d * 3.231)) * 0.0703;
       }`);
-    // La niebla: se anda por el aire desde el ojo hasta lo que se ve y se suma la que hay en cada paso, con sol o sin él
+    // La niebla y los rayos: se anda por el aire desde el ojo hasta lo que se ve y se suma lo que hay en cada paso. Con RAYOS, solo luce el aire al que le da el sol
     this.andar = pase.crear({ ...this.u, fondo: de(null), deVista: de(new T.Matrix4()), ojo: de(new T.Vector3()) }, `
       uniform sampler2D fondo, manchas; uniform mat4 deVista; uniform vec3 ojo; uniform float nivel; ${HORNO}${LUCES}
       void main() {
@@ -63,20 +64,43 @@ export class Imagen {
           // Los pasos, cortos de cerca y largos de lejos
           float t = tope * pow((float(i) + salta) / 14.0, 1.7); float paso = t - antes; antes = t; vec3 p = ojo + d * t;
           float alto = max(p.y - nivel, 0.0); float jirones = texture2D(manchas, p.xz / 900.0 + vec2(reloj * 0.0011, 0.0)).r * 0.65 + texture2D(manchas, (p.xz + p.y * 2.0) / 260.0 - vec2(0.0, reloj * 0.004)).r * 0.35;
-          float densa = 0.005 * exp(-alto * 0.105) * smoothstep(0.3, 0.75, jirones) + 0.0003 * exp(-alto * 0.02);
+          float densa = 0.0003 * exp(-alto * 0.02);
+          #ifdef BRUMA
+            densa += 0.005 * exp(-alto * 0.105) * smoothstep(0.3, 0.75, jirones);
+          #endif
+          #ifdef RAYOS
+            densa += 0.0011 * exp(-alto * 0.03);
+          #endif
           // Si el rayo de sol que pasa por aquí acaba en una sombra del suelo, es que algo lo tapa
-          vec4 c = enCapa(p.xz); float sol = 1.0;
-          if (c.z >= 0.0) { float h = max(p.y - mirarAltura(c), 0.0); if (h < 14.0) { vec4 e = enCapa(p.xz - solDir.xz * h / solDir.y); sol = mix(mirarHorno(e).g, 1.0, smoothstep(9.0, 14.0, h)); } }
+          vec4 c = enCapa(p.xz); float sol = 0.55;
+          #ifdef RAYOS
+          sol = 1.0; if (c.z >= 0.0) { float h = max(p.y - mirarAltura(c), 0.0); if (h < 14.0) { vec4 e = enCapa(p.xz - solDir.xz * h / solDir.y); sol = mix(mirarHorno(e).g, 1.0, smoothstep(9.0, 14.0, h)); } }
+          #endif
           float queda = exp(-densa * paso); luz += pasa * (1.0 - queda) * (cieloLuz * 0.95 + solColor * sol * fase * 0.42); pasa *= queda;
         }
         gl_FragColor = vec4(luz, pasa);
       }`);
-    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), px: de(new T.Vector2()) }, `
-      uniform sampler2D t, aire, b0, b1, b2, b3; uniform vec2 px;
+    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), fondo: de(null), deAntes: de(new T.Matrix4()), alSitio: de(new T.Matrix4()), corre: de(0), sombras: de(new T.Vector3(1, 1, 1)), luces: de(new T.Vector3(1, 1, 1)), contraste: de(1) }, `
+      uniform sampler2D t, aire, b0, b1, b2, b3, fondo; uniform mat4 deAntes, alSitio; uniform float corre, contraste; uniform vec3 sombras, luces;
+      #ifdef CON_MOVIMIENTO
+        /** Cuánto de este punto es ciclista: 1 fuera de él, 0 dentro. alSitio lleva a las medidas de la bici. */
+        float ajeno(vec2 q, float z) { vec4 p = alSitio * vec4(vec3(q, z) * 2.0 - 1.0, 1.0); p.xyz /= p.w; return smoothstep(1.0, 1.25, length((p.xyz - vec3(0.0, 0.95, 0.05)) / vec3(0.55, 1.0, 1.05))); }
+        vec3 corrida(vec2 q) {
+          float z = texture2D(fondo, q).r; vec3 c = texture2D(t, q).rgb; if (corre < 0.01 || ajeno(q, z) < 0.5) return c;
+          vec4 a = deAntes * vec4(vec3(q, z) * 2.0 - 1.0, 1.0); vec2 va = (q - (a.xy / a.w * 0.5 + 0.5)) * corre; float l = length(va); if (l < 0.0006) return c; va *= min(1.0, 0.045 / l);
+          float salta = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5, peso = 1.0;
+          for (int i = 0; i < 9; i++) { vec2 s = clamp(q + va * ((float(i) + 0.5 + salta) / 9.0 - 0.5), 0.001, 0.999); float w = ajeno(s, texture2D(fondo, s).r); c += texture2D(t, s).rgb * w; peso += w; }
+          return c / peso;
+        }
+      #endif
       vec3 aces(vec3 x) { return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       vec3 aPantalla(vec3 c) { return mix(1.055 * pow(max(c, 0.0), vec3(1.0 / 2.4)) - 0.055, c * 12.92, step(c, vec3(0.0031308))); }
       void main() {
-        vec3 c = texture2D(t, u).rgb;
+        #ifdef CON_MOVIMIENTO
+          vec3 c = corrida(u);
+        #else
+          vec3 c = texture2D(t, u).rgb;
+        #endif
         #ifdef CON_AIRE
           vec4 a = texture2D(aire, u); c = c * a.a + a.rgb;
         #endif
@@ -89,14 +113,21 @@ export class Imagen {
         #else
           c = aPantalla(c);
         #endif
+        #ifdef CON_COLOR
+          // Como en el etalonaje de una película: contraste, sombras frías, luces cálidas y esquinas algo más oscuras
+          c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), (contraste - 1.0) * 2.6); float l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(sombras, luces, smoothstep(0.12, 0.72, l)); c = mix(vec3(l), c, 1.05);
+          vec2 e = u - 0.5; c *= 1.0 - 0.26 * smoothstep(0.18, 0.75, dot(e, e) * 1.5);
+        #endif
         gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
       }`);
   }
 
-  /** @param pone { niebla, brillo, aces } */
+  /** @param pone { niebla, rayos, brillo, aces, movimiento, color } */
   poner(pone) {
     this.pone = pone;
-    this.final.defines = { ...(pone.niebla && { CON_AIRE: 1 }), ...(pone.brillo && { CON_BRILLO: 1 }), ...(pone.aces && { CON_ACES: 1 }) };
+    this.final.defines = { ...((pone.niebla || pone.rayos) && { CON_AIRE: 1 }), ...(pone.brillo && { CON_BRILLO: 1 }), ...(pone.aces && { CON_ACES: 1 }), ...(pone.movimiento && { CON_MOVIMIENTO: 1 }), ...(pone.color && { CON_COLOR: 1 }) };
+    this.andar.defines = { ...(pone.niebla && { BRUMA: 1 }), ...(pone.rayos && { RAYOS: 1 }) };
+    this.andar.needsUpdate = true;
     this.final.needsUpdate = true;
     this.#hacerPapel();
   }
@@ -113,10 +144,21 @@ export class Imagen {
     this.papelEspejo.setSize(Math.max(2, w >> 1), Math.max(2, h >> 1));
   }
 
-  /** El papel solo lleva lámina de hondura cuando hace falta para la niebla. */
+  /** Los tonos de la corrección de color. */
+  etalonar({ sombras, luces, contraste }) {
+    const f = this.final.uniforms;
+    f.sombras.value.set(...sombras);
+    f.luces.value.set(...luces);
+    f.contraste.value = contraste;
+  }
+
+  /** Tras un salto no hay movimiento que desenfocar. */
+  olvidar() { this.#antes = null; }
+
+  /** El papel solo lleva lámina de hondura cuando hace falta: para la niebla, los rayos o el desenfoque. */
   #hacerPapel() {
     if (!this.w || !this.pone) return;
-    const hondo = Boolean(this.pone.niebla);
+    const hondo = Boolean(this.pone.niebla || this.pone.rayos || this.pone.movimiento);
     if (this.#papel && this.#hondo === hondo) { this.#papel.setSize(this.w, this.h); return; }
     this.#papel?.dispose();
     this.#papel = new T.WebGLRenderTarget(this.w, this.h, { ...LUZ, samples: 4, ...(hondo && { depthTexture: new T.DepthTexture(this.w, this.h, T.UnsignedIntType) }) });
@@ -151,18 +193,29 @@ export class Imagen {
     u.hayEspejo.value = 1;
   }
 
-  /** Pinta la escena y la lleva a la pantalla. */
-  pintar(escena, ojo) {
+  /** Pinta la escena y la lleva a la pantalla. @param sitio la matriz del ciclista, que no se desenfoca; dentro: si se mira desde sus ojos */
+  pintar(escena, ojo, sitio, dentro = false) {
     const { pintor, pase, pone, final, capas } = this;
     pintor.setRenderTarget(this.#papel);
     pintor.render(escena, ojo);
     this.cuentas = { triangulos: pintor.info.render.triangles, llamadas: pintor.info.render.calls };
     const f = final.uniforms;
     f.t.value = this.#papel.texture;
-    if (pone.niebla) {
+    const deVista = new T.Matrix4().copy(ojo.matrixWorld).multiply(this.#m.copy(ojo.projectionMatrix).invert());
+    if (pone.movimiento) {
+      const ahora = new T.Matrix4().multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse);
+      f.fondo.value = this.#papel.depthTexture;
+      // El obturador, abierto media imagen, como en el cine. Si no hay imagen anterior, nada
+      f.corre.value = this.#antes ? 0.5 : 0;
+      f.deAntes.value.multiplyMatrices(this.#antes ?? ahora, deVista);
+      f.alSitio.value.copy(sitio).invert().multiply(deVista);
+      if (dentro) f.corre.value *= 0.6;
+      this.#antes = ahora;
+    }
+    if (pone.niebla || pone.rayos) {
       const a = this.andar.uniforms;
       a.fondo.value = this.#papel.depthTexture;
-      a.deVista.value.copy(ojo.matrixWorld).multiply(this.#m.copy(ojo.projectionMatrix).invert());
+      a.deVista.value.copy(deVista);
       a.ojo.value.setFromMatrixPosition(ojo.matrixWorld);
       pase.pasar(this.andar, this.aire[0]);
       this.#suavizar(this.aire);

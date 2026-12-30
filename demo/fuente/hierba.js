@@ -68,12 +68,12 @@ const ANILLOS = [
 
 const VERTICE = `
 attribute vec2 sitio; uniform vec2 origen; uniform vec4 anillo; uniform float gorda; uniform vec2 cambio;
-varying vec3 luz; varying float lejos;
+varying vec3 luz, donde;
 ${HORNO}${VIVA}${LUCES}${MATERIA}
 uniform sampler2D manchas;
 float az(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
-  vec2 g = sitio + origen; vec2 p = (g + vec2(az(g), az(g + 71.0))) * anillo.x; vec4 q = enCapa(p); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); luz = vec3(0.0); lejos = 0.0;
+  vec2 g = sitio + origen; vec2 p = (g + vec2(az(g), az(g + 71.0))) * anillo.x; vec4 q = enCapa(p); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); luz = donde = vec3(0.0);
   if (q.z < 0.0) return;
   float d = distance(p, cameraPosition.xz); float t = az(g + 13.0); if (d > anillo.z || d < anillo.y) return;
   // Cada mata crece y mengua a su aire, dentro de los metros del cambio
@@ -98,10 +98,13 @@ void main() {
     float quiere = bosque > 0.5 ? 0.12 + 0.5 * m : step(0.4, c.a) * step(c.a, 0.6) * 0.4; if (t > quiere) return;
     alto = 0.32 + 0.26 * az(g + 5.0); ancho *= 0.95 + 0.6 * az(g + 3.0); tono = mix(vec3(0.07, 0.29, 0.05), vec3(0.2, 0.4, 0.06), az(g + 9.0)) * (0.65 + 0.5 * y);
   #endif
-  #if defined(REAL) && CLASE != 1
+  #if CLASE != 1
     tono = natural(tono) * (0.8 + 0.5 * az(g + 33.0)); tono = mix(tono, dot(tono, vec3(0.4, 0.6, 0.0)) * vec3(1.5, 1.2, 0.62), step(0.86, az(g + 41.0)) * 0.7);
-  #elif defined(REAL)
+  #else
     tono *= 0.7;
+  #endif
+  #ifdef LLUEVE
+    tono *= 0.72;
   #endif
   alto *= crece; ancho *= 0.4 + 0.6 * crece;
   float a = az(g + 21.0) * 6.2832; vec2 k2 = vec2(cos(a), sin(a)); vec2 e = vec2(k2.x * position.x + k2.y * position.z, k2.x * position.z - k2.y * position.x) * ancho;
@@ -120,9 +123,9 @@ void main() {
   #ifdef TRANSLUZ
     luz += tono * vec3(1.25, 1.15, 0.45) * solColor * sol * y * (0.1 + 0.75 * pow(max(dot(-v, solDir), 0.0), 3.0));
   #endif
-  lejos = distance(P, cameraPosition); gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
+  donde = P; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
 }`;
-const FRAGMENTO = `varying vec3 luz; varying float lejos; ${LUCES} void main() { gl_FragColor = vec4(enNiebla(luz, lejos), 1.0); }`;
+const FRAGMENTO = `varying vec3 luz, donde; ${LUCES} void main() { gl_FragColor = vec4(enNiebla(luz, donde), 1.0); }`;
 
 export class Hierba {
   grupo = new T.Group();
