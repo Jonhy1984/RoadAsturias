@@ -2,7 +2,7 @@
 import * as T from '../../js/terceros/three.module.min.js';
 import { TOPE } from './materiales.js';
 
-export const LISO = 0, TRONCO = 1, HOJA = 2, PARED = 3, TEJA = 4, CRISTAL = 5;
+export const LISO = 0, TRONCO = 1, HOJA = 2, PARED = 3, TEJA = 4, CRISTAL = 5, HOJA_EXTRA = 6;
 
 /** Lo que ocupan las formas, con y sin encoger. */
 export const peso = { ahora: 0, sinEncoger: 0 };
@@ -88,6 +88,7 @@ export class Malla {
       peso.ahora += this.p.length * 4;
     }
     if (this.uv.length) poner('uv', new Float32Array(this.uv), 2);
+    if (this.ejes) poner('eje', new Float32Array(this.ejes), 3);
     geometria.setIndex(new T.BufferAttribute(encoger.si && n < 65536 ? new Uint16Array(this.i) : new Uint32Array(this.i), 1));
     for (const nombre of ['nor', 'tinte', 'uv']) peso.ahora += geometria.attributes[nombre]?.array.byteLength ?? 0;
     peso.ahora += geometria.index.array.byteLength;

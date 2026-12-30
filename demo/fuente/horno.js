@@ -2,28 +2,47 @@
 // Queda en láminas de 128 metros, vistas desde arriba. Rodando solo hay que mirarlas.
 import * as T from '../../js/terceros/three.module.min.js';
 import { FINCA, LADO, PRAOS, TIERRA } from './mundo.js';
-import { TOPE } from './materiales.js';
+import { CRECE, TOPE } from './materiales.js';
 
 const [GRANDE, MEDIANA, CHICA] = [512, 256, 128]; // puntos por lado: luz, color y altura
 const ALCANCE = 100; // metros a cada lado de la carretera
 export const ALTO_HIERBA = 0.6; // metros, la más alta que cabe
 const vec = (c) => `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(5)).join()})`;
 
+// Donde la lámina de la rama es transparente no hay hoja ni sombra
+const DE_HOJA = `varying vec4 C;
+#ifdef HOJAS
+  varying vec2 uvR; uniform sampler2D ramas;
+#endif
+`;
+const SOLO_HOJA = `
+#ifdef HOJAS
+  if (int(C.a * 255.0 / 40.0 + 0.5) == 2 && texture2D(ramas, uvR).a < 0.4) discard;
+#endif
+`;
+
 export const SITUAR = `
 attribute vec4 nor; attribute vec4 tinte;
 #ifdef LOTE
   attribute vec4 a0; attribute vec4 a1; attribute vec4 a2;
 #endif
+#ifdef HOJAS
+  attribute vec3 eje; varying vec2 uvR;
+#endif
 varying vec3 P; varying vec4 C;
 void main() {
-  vec4 p = modelMatrix * vec4(position, 1.0); C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a);
+  vec4 p = modelMatrix * vec4(position, 1.0);
+  #ifdef HOJAS
+    if (int(tinte.a * 255.0 / 40.0 + 0.5) == 2) p.xyz = eje + (p.xyz - eje) * ${CRECE}; uvR = uv;
+  #endif
+  C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a);
   #ifdef LOTE
     float s = sin(a0.w), c = cos(a0.w); p.xyz *= a1.xyx; p.xyz = vec3(c * p.x + s * p.z, p.y, c * p.z - s * p.x) + a0.xyz;
   #endif
   P = p.xyz;`;
 
-/** Solo hondura, para los mapas de sombras. */
-export const deSombra = (lote) => new T.ShaderMaterial({ side: T.DoubleSide, defines: lote ? { LOTE: 1 } : {}, vertexShader: `${SITUAR} gl_Position = projectionMatrix * viewMatrix * p; }`, fragmentShader: 'void main() { gl_FragColor = vec4(1.0); }' });
+/** Solo hondura, para los mapas de sombras. ramas: la lámina de las hojas, si las lleva. */
+export const deSombra = (lote, ramas = null) => new T.ShaderMaterial({ side: T.DoubleSide, defines: { ...(lote && { LOTE: 1 }), ...(ramas && { HOJAS: 1 }) }, uniforms: { ramas: { value: ramas } }, vertexShader: `${SITUAR} gl_Position = projectionMatrix * viewMatrix * p; }`, fragmentShader: `${DE_HOJA} void main() { ${SOLO_HOJA} gl_FragColor = vec4(1.0); }` });
 
 /** Un papel para sombras, que la tarjeta sabe comparar sola. */
 export function papelDeSombras(lado) {
@@ -118,15 +137,15 @@ export class Horno {
     const deUsos = Object.assign(new T.DataTexture(via.datos.usos, usos.nx, usos.nz, T.RedIntegerFormat, T.UnsignedByteType), { internalFormat: 'R8UI', needsUpdate: true, unpackAlignment: 1 });
     this.solar = papelDeSombras(2048);
     this.copas = new T.WebGLRenderTarget(384, 384, { format: T.RedFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-    const comunes = { modo: { value: 0 }, base: { value: 0 }, medio: { value: 1 }, centro: { value: new T.Vector2() }, solar: { value: this.solar.depthTexture }, aSolar: { value: new T.Matrix4() }, copas: { value: this.copas.texture }, usos: { value: deUsos }, deUsos: { value: new T.Vector4(usos.x, usos.z, usos.paso, 0) }, manchas: u.manchas };
+    const comunes = { modo: { value: 0 }, base: { value: 0 }, medio: { value: 1 }, centro: { value: new T.Vector2() }, solar: { value: this.solar.depthTexture }, aSolar: { value: new T.Matrix4() }, copas: { value: this.copas.texture }, ramas: u.ramas, usos: { value: deUsos }, deUsos: { value: new T.Vector4(usos.x, usos.z, usos.paso, 0) }, manchas: u.manchas };
     this.comunes = comunes;
     const cabecera = 'uniform float base, medio; uniform vec2 centro;\n';
     const pintura = (de, mas) => new T.ShaderMaterial({ uniforms: comunes, defines: { DE: de }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: FONDO, ...mas });
     this.pinturas = { suelo: pintura(0), asfalto: pintura(1), arcen: pintura(2), agua: pintura(3),
       // De las casas solo cuenta que ahí no nace hierba
       casa: pintura(3, { depthTest: false, transparent: true, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.ZeroFactor }) };
-    const cenital = (lote) => new T.ShaderMaterial({ uniforms: comunes, defines: lote ? { LOTE: 1 } : {}, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: 'varying vec3 P; uniform float base; void main() { gl_FragColor = vec4(P.y - base); }' });
-    this.cenital = [cenital(false), cenital(true)];
+    const cenital = (lote, hojas) => new T.ShaderMaterial({ uniforms: comunes, defines: { ...(lote && { LOTE: 1 }), ...(hojas && { HOJAS: 1 }) }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: `${DE_HOJA} varying vec3 P; uniform float base; void main() { ${SOLO_HOJA} gl_FragColor = vec4(P.y - base); }` });
+    this.cenital = [cenital(false), cenital(true), cenital(true, true)];
     this.fondo = new T.Scene();
     this.fondo.matrixWorldAutoUpdate = false;
     this.camara = new T.OrthographicCamera(-1, 1, 1, -1, 1, 900);
@@ -176,7 +195,7 @@ export class Horno {
       c.centro.value.set(capa.x, capa.z);
       c.medio.value = 72;
       const antes = [];
-      for (const o of sombras.escena.children) { antes.push([o, o.material, o.frustumCulled]); o.material = this.cenital[o.isLote ? 1 : 0]; o.frustumCulled = false; }
+      for (const o of sombras.escena.children) { antes.push([o, o.material, o.frustumCulled]); o.material = this.cenital[o.isLote ? (o.geometry.attributes.eje ? 2 : 1) : 0]; o.frustumCulled = false; }
       const oculto = sombras.escena.children.filter((o) => o.visible && o.userData.caja && (o.userData.caja.min.x > x1 + 8 || o.userData.caja.max.x < x0 - 8 || o.userData.caja.min.z > z1 + 8 || o.userData.caja.max.z < z0 - 8));
       for (const o of oculto) o.visible = false;
       pintor.setRenderTarget(this.copas);

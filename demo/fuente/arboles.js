@@ -1,9 +1,10 @@
-// Los árboles: de cerca, con sus hojas; a media distancia, con menos; de lejos, una foto plana. Dónde nacen lo dicen las reglas del juego.
+// Los árboles: de cerca, con todas sus ramas; a media distancia, con menos; de lejos, una foto plana. Dónde nacen lo dicen las reglas del juego.
 import * as T from '../../js/terceros/three.module.min.js';
 import { en } from '../../js/dibujo/piezas.js';
 import { dado, suerte } from './azar.js';
-import { HOJA, LISO, Lote, Malla, TRONCO } from './mallas.js';
+import { HOJA, HOJA_EXTRA, LISO, Lote, Malla, TRONCO } from './mallas.js';
 import { FUNDIDO, TOPE } from './materiales.js';
+import { cuartoDe } from './ramas.js';
 
 const color = (c) => new T.Color(c);
 const HOJAS = ['#5fa838', '#4f9a35', '#77b540', '#8fbf45', '#3f8a3a', '#b8b03c'].map(color);
@@ -17,7 +18,7 @@ const COPAS = {
 };
 const PIES = { carbayu: [2.6, 0.32, '#8a6242'], ocalito: [8, 0.2, '#cdbfa6'] };
 /** Ancho, alto y pie de la foto de cada clase, en metros. */
-export const FICHAS = { carbayu: [7.4, 7.4, 0], ocalito: [4.6, 11.8, 0], mato: [4.2, 2.4, -0.4] };
+export const FICHAS = { carbayu: [9.4, 8.6, -0.2], ocalito: [6, 12.8, -0.2], mato: [5.4, 3, -0.5] };
 
 const suave = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const blanco = color('#ffffff');
@@ -37,50 +38,109 @@ function lisa(clase, detalle) {
   return m;
 }
 
-/** Con hojas: ramilletes repartidos por cada bola, y un corazón oscuro para que no se vea el cielo a través. */
-function frondosa(clase, porMetro, tamano, hojas) {
-  const m = new Malla();
-  tronco(m, clase, hojas > 2 ? 8 : 5);
-  const azar = dado(41 + clase.length);
-  const [arriba, dir, giro, vuelta, q, nor, c] = [new T.Vector3(0, 1, 0), new T.Vector3(), new T.Quaternion(), new T.Quaternion(), new T.Vector3(), new T.Vector3(), color('#000')];
-  const bolas = COPAS[clase];
-  bolas.forEach(([r, x, y, z, e], b) => {
-    m.meter(new T.IcosahedronGeometry(r * 0.88, hojas > 2 && !b ? 2 : 1), '#a3b596', en(x, y, z, { sy: e }), HOJA, (px, py) => 0.42 + 0.35 * suave(-r, r, py));
-    const n = Math.round(r * r * e * porMetro) + 6;
-    for (let i = 0; i < n; i += 1) {
-      const alto = 1 - (2 * (i + 0.5)) / n;
-      if (alto < -0.8) continue;
-      const f = i * 2.39996 + azar() * 0.7;
-      const w = Math.sqrt(1 - alto * alto);
-      const fuera = 0.94 + 0.14 * azar();
-      const sitio = new T.Vector3(x + Math.cos(f) * w * r * fuera, y + alto * r * e * fuera, z + Math.sin(f) * w * r * fuera);
-      // La que cae dentro de otra bola no se ve
-      if (bolas.some(([r2, x2, y2, z2, e2], b2) => b2 !== b && Math.hypot(sitio.x - x2, (sitio.y - y2) / e2, sitio.z - z2) < r2 * 0.86)) { azar(); azar(); azar(); continue; }
-      nor.set(Math.cos(f) * w, alto / e, Math.sin(f) * w).normalize();
-      dir.copy(nor).add(q.set(azar() - 0.5, azar() - 0.5, azar() - 0.5).multiplyScalar(1.15)).normalize();
-      giro.setFromUnitVectors(arriba, dir).multiply(vuelta.setFromAxisAngle(arriba, azar() * 6.28));
-      const t = tamano * (0.75 + 0.55 * azar()) * (clase === 'mato' ? 0.72 : 1);
-      const hueco = 0.5 + 0.5 * suave(-0.75, 0.5, alto);
-      const luz = 0.86 + 0.3 * azar();
-      for (let h = 0; h < hojas; h += 1) {
-        const a = (h * 6.2832) / hojas + 0.4 * azar();
-        const [s, k, y0] = [Math.sin(a), Math.cos(a), 0.14 + 0.24 * azar()];
-        const [largo, ancho] = [0.62, hojas > 2 ? 0.26 : 0.36];
-        const base = m.puntos;
-        [[-0.05, 0, 0, 0.84], [largo * 0.5, -ancho, y0 * 0.75, 1], [largo * 0.5, ancho, y0 * 0.75, 1], [largo, 0, y0, 1.16]].forEach(([d, l, sube, tono]) => {
-          q.set(k * d - s * l, sube, s * d + k * l).multiplyScalar(t).applyQuaternion(giro).add(sitio);
-          dir.copy(nor).multiplyScalar(0.75).add(arriba.clone().applyQuaternion(giro).multiplyScalar(0.45)).normalize();
-          m.punto([q.x, q.y, q.z], [dir.x, dir.y, dir.z], c.setRGB(tono * luz, tono * luz, tono * luz * 0.94), HOJA, hueco);
-        });
-        m.i.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
-      }
+const V = (x, y, z) => new T.Vector3(x, y, z);
+const ARRIBA = V(0, 1, 0);
+
+/** Un palo que sigue unos puntos, cada vez más fino. */
+function palo(m, puntos, gruesos, lados, corteza) {
+  const [tan, lado, otro, nor] = [V(), V(1, 0, 0), V(), V()];
+  const base = m.puntos;
+  puntos.forEach((p, k) => {
+    tan.subVectors(puntos[Math.min(k + 1, puntos.length - 1)], puntos[Math.max(k - 1, 0)]).normalize();
+    lado.addScaledVector(tan, -lado.dot(tan)).normalize();
+    otro.crossVectors(tan, lado);
+    for (let q = 0; q <= lados; q += 1) {
+      const a = (q / lados) * Math.PI * 2;
+      nor.copy(lado).multiplyScalar(Math.cos(a)).addScaledVector(otro, Math.sin(a));
+      m.punto([p.x + nor.x * gruesos[k], p.y + nor.y * gruesos[k], p.z + nor.z * gruesos[k]], nor.toArray(), corteza, TRONCO, 0.45 + 0.4 * suave(0, 1.2, p.y) - 0.3 * suave(2.2, 5, p.y), [0, 0]);
+      m.ejes.push(p.x, p.y, p.z);
+      if (q < lados && k < puntos.length - 1) { const b = base + k * (lados + 1) + q; m.i.push(b, b + lados + 1, b + 1, b + 1, b + lados + 1, b + lados + 2); }
     }
   });
+}
+
+/** Cómo crece cada clase. palos: ramas gordas; de: a qué altura empiezan; sube: lo tiesas que van; copa: centro y medidas; tamano: lado de cada rama con hojas. */
+const PORTES = {
+  carbayu: { alto: 4.3, grueso: 0.3, tuerce: 0.32, corteza: '#7d6a55', palos: 9, de: 0.36, largo: [2.9, 1.7], sube: [0.42, 1.25], copa: [V(0, 4.35, 0), V(3.15, 2.55, 3.15)], tamano: 1.55, principales: 62, extras: 120 },
+  ocalito: { alto: 9.3, grueso: 0.2, tuerce: 0.22, corteza: '#cfc4b2', palos: 9, de: 0.52, largo: [1.9, 0.9], sube: [0.75, 1.3], copa: [V(0, 8.2, 0), V(1.65, 3.1, 1.65)], tamano: 1.5, principales: 40, extras: 70 },
+  mato: { alto: 0.7, grueso: 0.05, tuerce: 0.2, corteza: '#6d5b49', palos: 5, de: 0.05, largo: [1, 0.7], sube: [0.5, 1.2], copa: [V(0.3, 0.75, 0.05), V(1.65, 1.0, 1.35)], tamano: 1.05, principales: 26, extras: 40 },
+};
+
+/**
+ * Un árbol de verdad: tronco con sus ramas y, en las puntas, ramas con hojas de lámina transparente.
+ * Las principales están siempre; las extras solo se ven de cerca, y crecen poco a poco al llegar (ver HOJAS en materiales.js).
+ */
+function frondosa(clase, deCerca) {
+  const m = new Malla();
+  m.ejes = [];
+  const f = PORTES[clase];
+  const azar = dado(57 + clase.length * 3);
+  const corteza = color(f.corteza);
+  const eje = Array.from({ length: 6 }, (_, k) => V((azar() - 0.5) * f.tuerce * k * 0.55, (f.alto * k) / 5, (azar() - 0.5) * f.tuerce * k * 0.55));
+  eje[0].y = -0.25;
+  if (clase !== 'mato') palo(m, eje, [1.55, 0.92, 0.8, 0.62, 0.42, 0.16].map((g) => g * f.grueso), deCerca ? 8 : 5, corteza);
+  const curva = new T.CatmullRomCurve3(eje);
+  const puntas = [];
+  for (let k = 0; k < f.palos; k += 1) {
+    const t = f.de + ((1 - f.de) * k) / f.palos;
+    const a = k * 2.4 + azar() * 0.7;
+    const largo = f.largo[0] + (f.largo[1] - f.largo[0]) * (k / f.palos);
+    const sube = f.sube[0] + (f.sube[1] - f.sube[0]) * (k / f.palos);
+    const p0 = curva.getPoint(t);
+    const dir = V(Math.cos(a), sube * 0.7, Math.sin(a)).normalize();
+    const p1 = p0.clone().addScaledVector(dir, largo * 0.5).add(V(0, 0.04, 0));
+    const p2 = p1.clone().addScaledVector(dir.clone().add(V(0, 0.35, 0)).normalize(), largo * 0.5);
+    const g = f.grueso * (0.42 - 0.2 * (k / f.palos));
+    if (deCerca || k % 2 === 0) palo(m, [p0, p1, p2], [g, g * 0.62, g * 0.2], deCerca ? 5 : 3, corteza);
+    puntas.push(p1, p2, p2);
+  }
+  puntas.push(eje[5], eje[5]);
+  const [centro, medio] = f.copa;
+  const cual = CLASES.indexOf(clase);
+  const [u0, v0] = cuartoDe(cual);
+  const [x, y, n, q, c] = [V(), V(), V(), V(), color('#000')];
+  const meter = (sitio, tam, extra) => {
+    // Hacia fuera de la copa y algo hacia arriba; en el ocalito, colgando
+    const fuera = q.copy(sitio).sub(centro).divide(medio);
+    const hondo = Math.min(1, fuera.length());
+    n.copy(fuera).normalize();
+    y.copy(n).multiplyScalar(clase === 'ocalito' ? 0.55 : 0.8).add(V((azar() - 0.5) * 1.1, clase === 'ocalito' ? 0.55 : 0.5, (azar() - 0.5) * 1.1)).normalize();
+    x.crossVectors(y, V(azar() - 0.5, azar() - 0.5, azar() - 0.5)).normalize();
+    const cara = V().crossVectors(x, y);
+    if (cara.dot(n) < 0) { x.negate(); cara.negate(); }
+    const luz = (0.82 + 0.32 * azar()) * (0.72 + 0.34 * hondo);
+    const hueco = 0.34 + 0.66 * suave(0.25, 1, hondo) * (0.62 + 0.38 * suave(-0.9, 0.5, fuera.y));
+    const base = m.puntos;
+    // Un poco abombada, para que de canto no sea una línea
+    for (const [a, b, d] of [[-0.5, -0.18, -0.10], [0.5, -0.18, -0.10], [-0.5, 0.82, -0.12], [0.5, 0.82, -0.12], [0, 0.34, 0.12]]) {
+      const p = sitio.clone().addScaledVector(x, a * tam).addScaledVector(y, b * tam).addScaledVector(cara, d * tam);
+      const o = p.clone().sub(centro).divide(medio).normalize().addScaledVector(cara, 0.35).addScaledVector(ARRIBA, 0.15).normalize();
+      m.punto(p.toArray(), o.toArray(), c.setRGB(luz, luz, luz * 0.95), extra ? HOJA_EXTRA : HOJA, hueco, [u0 + 0.5 * (a + 0.5), v0 + 0.5 * (b + 0.18)]);
+      m.ejes.push(sitio.x, sitio.y, sitio.z);
+    }
+    m.i.push(base, base + 1, base + 4, base + 1, base + 3, base + 4, base + 3, base + 2, base + 4, base + 2, base, base + 4);
+  };
+  const nacer = (cuantas, extra) => {
+    for (let k = 0; k < cuantas; k += 1) {
+      // Repartidas por la copa, tirando hacia la rama más cercana, para que hagan matas y no una bola
+      const alto = 1 - (2 * (k + 0.5)) / cuantas;
+      const a = k * 2.39996 + (extra ? 1.1 : 0);
+      const r = (0.62 + 0.38 * Math.sqrt(azar())) * (extra ? 0.98 : 0.88);
+      const w = Math.sqrt(1 - alto * alto);
+      const p = V(Math.cos(a) * w * r, alto * r, Math.sin(a) * w * r).multiply(medio).add(centro);
+      if (clase === 'mato') p.y = Math.max(p.y, 0.12);
+      const rama = puntas.reduce((mejor, o) => (o.distanceToSquared(p) < mejor.distanceToSquared(p) ? o : mejor));
+      p.lerp(rama, 0.16 + 0.22 * azar());
+      meter(p, f.tamano * (extra ? 0.62 + 0.3 * azar() : 0.8 + 0.35 * azar()), extra);
+    }
+  };
+  nacer(f.principales, false);
+  if (deCerca) nacer(f.extras, true);
   return m;
 }
 
 /** Las formas de cada clase, de más a menos detalle. «hojas»: con la receta nueva; si no, las bolas del juego. */
-export const formas = (clase) => ({ hojas: [frondosa(clase, 62, 0.5, 4), frondosa(clase, 27, 0.8, 2)], lisas: [lisa(clase, 1), lisa(clase, 1)], lejos: lisa(clase, 0) });
+export const formas = (clase) => ({ hojas: [frondosa(clase, true), frondosa(clase, false)], lisas: [lisa(clase, 1), lisa(clase, 1)], lejos: lisa(clase, 0) });
 
 const PASO = 9;
 export const CELDA = 32;
@@ -144,10 +204,11 @@ export class Arboleda {
 
   constructor(lista, materiales, escena) {
     this.lista = lista;
-    const solido = materiales.crear('SOLIDO', { defines: { LOTE: 1, FUNDE: 1 }, side: T.DoubleSide });
+    const solido = materiales.crear('SOLIDO', { defines: { LOTE: 1, FUNDE: 1, HOJAS: 1 }, side: T.DoubleSide, alphaToCoverage: true });
+    const liso = materiales.crear('SOLIDO', { defines: { LOTE: 1, FUNDE: 1 }, side: T.DoubleSide, alphaToCoverage: true });
     this.lotes = CLASES.map((clase) => {
       const { hojas, lisas, lejos } = formas(clase);
-      const lote = (m, cabida) => { const l = new Lote(m, solido, cabida); escena.add(l); return l; };
+      const lote = (m, cabida) => { const l = new Lote(m, m.ejes ? solido : liso, cabida); escena.add(l); return l; };
       return { hojas: hojas.map((m, i) => lote(m, CABIDA[i])), lisas: lisas.map((m, i) => lote(m, CABIDA[i])), lejos: lote(lejos, lista.cuantos) };
     });
     this.todos = this.lotes.flatMap((l) => [...l.hojas, ...l.lisas, l.lejos]);
@@ -183,12 +244,11 @@ export class Arboleda {
         const l = this.lotes[clase[k]];
         const cerca = pone.frondosos ? l.hojas : l.lisas;
         const lejos = pone.impostores ? this.impostores : l.lejos;
-        const [c0, c1] = FUNDIDO.cerca;
+        const c1 = FUNDIDO.cerca[1];
         const [m0, m1] = FUNDIDO.medio;
-        // En las franjas de cambio va en dos listas y se funde de una a otra. Con metro y medio de más, lo que se mueve la cámara entre repartos
+        // De cerca a media distancia no hay cambio que se vea: las ramas de más ya han encogido. A lo lejos va en dos listas: primero aparece la foto y luego se va el árbol
         if (!pone.niveles) (d < 170 && cerca[0].cuantas < cerca[0].cabida ? cerca[0] : lejos).meter(lista, k);
-        else if (d < c0 - 1.5) cerca[0].meter(lista, k);
-        else if (d < c1 + 1.5) { cerca[0].meter(lista, k, 1); cerca[1].meter(lista, k, 2); }
+        else if (d < c1 + 1.5) cerca[0].meter(lista, k);
         else if (d < m0 - 1.5) cerca[1].meter(lista, k);
         else if (d < m1 + 1.5) { cerca[1].meter(lista, k, 3); lejos.meter(lista, k, 4); }
         else lejos.meter(lista, k);

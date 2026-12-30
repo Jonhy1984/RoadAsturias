@@ -13,7 +13,7 @@ const juntar = (sacudir, minify, outfile) => build({
   entryPoints: [join(aqui, 'principal.js')], bundle: true, format: 'esm', target: 'chrome120', outfile, minify, treeShaking: sacudir,
   write: Boolean(outfile), charset: 'utf8', legalComments: 'none', metafile: true, ignoreAnnotations: !sacudir,
   banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano. Lleva three.js 0.184.0 (licencia MIT, https://threejs.org).' },
-  plugins: [{ name: 'three', setup(b) { b.onResolve({ filter: /three\.module\.min\.js$/ }, () => ({ path: three, sideEffects: !sacudir })); } }],
+  plugins: [{ name: 'three', setup(b) { b.onResolve({ filter: /(three\.module\.min\.js|^three)$/ }, () => ({ path: three, sideEffects: !sacudir })); b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) })); } }],
 });
 
 const bueno = await juntar(true, true, join(aqui, '../demo.js'));

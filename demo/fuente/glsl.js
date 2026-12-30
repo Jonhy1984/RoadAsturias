@@ -47,6 +47,15 @@ vec3 ambiente(float y) { return mix(sueloLuz, cieloLuz, y * 0.5 + 0.5); }
 `;
 
 export const MATERIA = `
+/** Los verdes del dibujo, llevados a los del campo: menos vivos y más oscuros. */
+vec3 natural(vec3 c) {
+  #ifdef REAL
+    float l = dot(c, vec3(0.3, 0.6, 0.1)); return mix(vec3(l), c, 0.68) * vec3(0.64, 0.55, 0.48);
+  #else
+    return c;
+  #endif
+}
+
 /** alb: color; sol: cuánto le da, de 0 a 1; hueco: oclusión; rug: rugosidad; hoja: cuánta luz deja pasar. */
 vec3 iluminar(vec3 alb, vec3 n, vec3 v, float sol, float hueco, float rug, float hoja) {
   float nl = max(dot(n, solDir), 0.0);

@@ -2,7 +2,8 @@
 import { CAMARAS, Escena, LLEGADA, SALIDA } from './escena.js';
 import { encoger, peso } from './mallas.js';
 import { Cronometro, informe, medirTodo, tarjeta } from './medidor.js';
-import { CONJUNTOS, FPS, GRAFICAS, TODAS } from './mejoras.js';
+import { CALIDADES, CONJUNTOS, ESTILOS, FPS, GRAFICAS, TODAS } from './mejoras.js';
+import { FABRICA } from './pinturas.js';
 import { Ritmo } from './ritmo.js';
 import { Sonido } from './sonido.js';
 
@@ -17,7 +18,14 @@ const sonido = new Sonido();
 let escena;
 let crono;
 let gpu;
-const estado = { rueda: false, pausa: false, midiendo: false, velocidad: 0, quiere: 28 / 3.6, suena: !quitadas.has('audio') };
+const estado = { rueda: false, pausa: false, midiendo: false, velocidad: 0, quiere: 28 / 3.6, suena: !quitadas.has('audio'), vatios: 180, cadencia: 85, postura: 'auto' };
+/** Las prendas que se pueden pintar. */
+const PRENDAS = { maillot: 'Maillot', claro: 'Pecho', franja: 'Franjas', culote: 'Culote', casco: 'Casco', bici: 'Bici', zapato: 'Zapatillas' };
+const jinete = {
+  estilo: pedido.get('ciclista') in ESTILOS ? pedido.get('ciclista') : 'madera',
+  calidad: pedido.get('calidad') in CALIDADES ? pedido.get('calidad') : 'alta',
+  colores: Object.fromEntries((pedido.get('colores') ?? '').split(',').map((c) => c.split('-')).filter(([k, c]) => k in PRENDAS && /^[0-9a-f]{6}$/.test(c)).map(([k, c]) => [k, `#${c}`])),
+};
 
 function enDireccion() {
   const sin = Object.keys(pone).filter((id) => !pone[id]);
@@ -26,6 +34,9 @@ function enDireccion() {
   const q = new URLSearchParams();
   if (sin.length) q.set('sin', sin.join(','));
   if (ritmo.pedido !== 'auto') q.set('fps', ritmo.pedido);
+  if (jinete.estilo !== 'madera') q.set('ciclista', jinete.estilo);
+  if (jinete.calidad !== 'alta') q.set('calidad', jinete.calidad);
+  if (Object.keys(jinete.colores).length) q.set('colores', Object.entries(jinete.colores).map(([k, c]) => `${k}-${c.slice(1)}`).join(','));
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
 }
 
@@ -43,6 +54,68 @@ function aplicar() {
   const igual = (c) => Object.entries(c.pone).every(([id, si]) => pone[id] === si);
   for (const [id, c] of Object.entries(CONJUNTOS)) $(`c-${id}`).setAttribute('aria-pressed', String(igual(c)));
   enDireccion();
+}
+
+/** Los botones y los colores, según el ciclista que se ve. */
+function contarCiclista() {
+  $('ciclista').textContent = `Ciclista: ${ESTILOS[jinete.estilo].toLowerCase()}`;
+  for (const id of Object.keys(ESTILOS)) $(`e-${id}`).setAttribute('aria-pressed', String(id === jinete.estilo));
+  for (const id of Object.keys(CALIDADES)) $(`q-${id}`).setAttribute('aria-pressed', String(id === jinete.calidad));
+  const madera = jinete.estilo === 'madera';
+  $('colores').hidden = madera;
+  $('sin-colores').hidden = !madera;
+  if (!madera) for (const k of Object.keys(PRENDAS)) $(`t-${k}`).value = jinete.colores[k] ?? FABRICA[jinete.estilo][k];
+}
+
+/** Cambia de ciclista o de calidad sin parar de rodar. Hasta que llega lo nuevo, sigue el de antes. */
+async function vestir(estilo, calidad = jinete.calidad) {
+  $('espera').textContent = 'Trayendo al ciclista…';
+  $('ciclista').textContent = 'Ciclista: un momento…';
+  try {
+    if (!await escena.elegir(estilo, calidad)) return;
+    Object.assign(jinete, { estilo, calidad });
+    escena.ciclista.nuevo?.pintarColores(jinete.colores);
+    $('espera').textContent = '';
+    ritmo.olvidar();
+    enDireccion();
+  } catch (error) {
+    console.error(error);
+    $('espera').textContent = 'No ha llegado el ciclista. Mira la conexión y vuelve a pulsar.';
+  }
+  contarCiclista();
+}
+
+function montarCiclista() {
+  const boton = (id, texto, donde, alPulsar) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', id, textContent: texto });
+    b.addEventListener('click', alPulsar);
+    $(donde).append(b);
+  };
+  for (const [id, nombre] of Object.entries(ESTILOS)) boton(`e-${id}`, nombre, 'estilos', () => vestir(id));
+  for (const [id, c] of Object.entries(CALIDADES)) boton(`q-${id}`, c.nombre, 'calidades', async () => { Object.assign(pone, c.pone); await vestir(jinete.estilo, id); aplicar(); });
+  const estilos = Object.keys(ESTILOS);
+  $('ciclista').addEventListener('click', () => vestir(estilos[(estilos.indexOf(jinete.estilo) + 1) % estilos.length]));
+  for (const [id, unidad] of [['vatios', 'W'], ['cadencia', 'rpm']]) {
+    $(id).addEventListener('input', () => { estado[id] = Number($(id).value); $(`cuanto-${id}`).textContent = `${$(id).value} ${unidad}`; });
+  }
+  $('postura').addEventListener('change', () => { estado.postura = $('postura').value; });
+  for (const [k, nombre] of Object.entries(PRENDAS)) {
+    const rotulo = document.createElement('label');
+    const color = Object.assign(document.createElement('input'), { type: 'color', id: `t-${k}` });
+    color.addEventListener('input', () => { jinete.colores[k] = color.value; escena.ciclista.nuevo.pintarColores(jinete.colores); });
+    color.addEventListener('change', enDireccion);
+    rotulo.append(color, nombre);
+    $('prendas').append(rotulo);
+  }
+  $('fabrica').addEventListener('click', () => { jinete.colores = {}; escena.ciclista.nuevo.pintarColores({}); enDireccion(); contarCiclista(); });
+  contarCiclista();
+}
+
+/** Cómo va encima de la bici. En automático lo deciden los vatios, la cadencia y la velocidad. */
+function postura() {
+  const { vatios, cadencia, velocidad, postura: cual } = estado;
+  if (cual !== 'auto') return { dePie: cual === 'pie', bajo: cual === 'bajo' };
+  return { dePie: vatios >= 320 || (vatios >= 230 && cadencia < 62), bajo: velocidad > 45 / 3.6 && vatios < 60 };
 }
 
 function fila(m) {
@@ -73,6 +146,7 @@ function fila(m) {
 }
 
 function montarBotones() {
+  montarCiclista();
   $('lista-fps').append(...FPS.map(fila));
   $('lista-graficas').append(...GRAFICAS.map(fila));
   $('m-audio').checked = estado.suena;
@@ -90,7 +164,7 @@ function montarBotones() {
   $('tope').addEventListener('change', () => { ritmo.pedir($('tope').value === 'auto' ? 'auto' : Number($('tope').value)); escena.imagen.medir(ritmo.escala); enDireccion(); });
   $('abrir').addEventListener('click', () => {
     const abierto = document.body.classList.toggle('con-panel');
-    $('abrir').textContent = abierto ? 'Ocultar mejoras' : 'Ver mejoras';
+    $('abrir').textContent = abierto ? 'Ocultar ajustes' : 'Ver ajustes';
     $('abrir').setAttribute('aria-expanded', String(abierto));
   });
   $('entera').addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.(); });
@@ -111,11 +185,16 @@ async function medir() {
   const [s, camara] = [escena.s, escena.camara];
   escena.cambiarCamara(0);
   const lienzo = $('lienzo');
-  const sale = await medirTodo(escena, { sigue: () => estado.midiendo, avisar: (parte, nombre) => { $('midiendo').textContent = `Midiendo: ${nombre} (${Math.round(parte * 100)} %)`; } });
+  await escena.elegir('madera', 'alta');
+  let sale = null;
+  try {
+    sale = await medirTodo(escena, { sigue: () => estado.midiendo, avisar: (parte, nombre) => { $('midiendo').textContent = `Midiendo: ${nombre} (${Math.round(parte * 100)} %)`; } });
+  } catch (error) { console.error(error); $('espera').textContent = `La medida no ha acabado: ${error.message}`; }
   const [ancho, alto] = [lienzo.width, lienzo.height];
   estado.midiendo = false;
   document.body.classList.remove('midiendo');
   escena.cambiarCamara(camara);
+  await vestir(jinete.estilo, jinete.calidad);
   escena.saltar(s);
   escena.imagen.medir(ritmo.escala);
   aplicar();
@@ -135,8 +214,8 @@ function rodar(dt) {
   const quiere = estado.pausa ? 0 : estado.quiere;
   // Al pausar se deja rodar hasta parar, con la rueda libre sonando
   estado.velocidad += Math.max(-dt * 2.5, Math.min(dt * 2, quiere - estado.velocidad));
-  const pedalea = !estado.pausa && estado.velocidad > 0.2;
-  escena.mover(dt, { velocidad: estado.velocidad, pedalea });
+  const pedalea = !estado.pausa && estado.velocidad > 0.2 && estado.postura !== 'quieto' && estado.vatios > 0 && estado.cadencia > 0;
+  escena.mover(dt, { velocidad: estado.velocidad, pedalea, cadencia: estado.cadencia, vatios: estado.vatios, ...postura() });
   sonido.mover({ velocidad: estado.velocidad, pedalea, rio: escena.aguaCerca?.d ?? 200 });
   $('telon').classList.toggle('echado', escena.s > LLEGADA - estado.velocidad * 0.6);
   if (escena.s > LLEGADA) escena.saltar(SALIDA);
@@ -178,6 +257,7 @@ async function arrancar() {
   $('peso').textContent = `Formas: ${cifra(peso.ahora / 1048576)} MB${encoger.si ? `, en vez de ${cifra(peso.sinEncoger / 1048576)}` : ''}`;
   medirLienzo();
   aplicar();
+  if (jinete.estilo !== 'madera' || jinete.calidad !== 'alta') { $('que').textContent = 'Trayendo al ciclista'; await vestir(jinete.estilo); }
   $('que').textContent = 'Preparando la primera imagen';
   escena.mover(0, { velocidad: 0, pedalea: false });
   escena.pintar();
