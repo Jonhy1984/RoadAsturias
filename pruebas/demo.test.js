@@ -3,8 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { colocar, HUESOS, PIEZAS_BICI } from '../demo/fuente/esqueleto.js';
-import { CALIDADES, CONJUNTOS, FPS, GRAFICAS, enSombreadores } from '../demo/fuente/mejoras.js';
-import { informe } from '../demo/fuente/medidor.js';
+import { CICLISTAS, CONJUNTOS, ENTORNOS, FPS, GRAFICAS, LUCIDAS, TOP, enSombreadores } from '../demo/fuente/mejoras.js';
+import { clasificar, informe, ordenDeQuitar } from '../demo/fuente/medidor.js';
 import { Ritmo } from '../demo/fuente/ritmo.js';
 
 const leer = (ruta) => readFileSync(new URL(`../demo/${ruta}`, import.meta.url), 'utf8');
@@ -18,14 +18,13 @@ function rodar(ritmo, segundos, cuesta, conTarjeta = false) {
   }
 }
 
-test('la demo lleva las dos listas enteras, de doce cada una', () => {
-  assert.equal(FPS.length, 12);
-  assert.equal(GRAFICAS.length, 12);
-  assert.equal(new Set([...FPS, ...GRAFICAS].map((m) => m.id)).size, 24);
+test('la demo lleva las dos listas de doce y lo nuevo de la top, sin repetir', () => {
+  assert.deepEqual([FPS.length, GRAFICAS.length, TOP.length], [12, 12, 15]);
+  assert.equal(new Set([...FPS, ...GRAFICAS, ...TOP].map((m) => m.id)).size, 39);
 });
 
 test('«Ligero» no lleva maquillaje ni campo lleno, y «Todo» lo lleva todo', () => {
-  assert.ok(GRAFICAS.every((m) => !CONJUNTOS.fps.pone[m.id] && CONJUNTOS.todo.pone[m.id]));
+  assert.ok([...GRAFICAS, ...TOP].every((m) => !CONJUNTOS.fps.pone[m.id] && CONJUNTOS.todo.pone[m.id]));
   assert.equal(CONJUNTOS.fps.pone.genera, false);
   assert.deepEqual(enSombreadores(CONJUNTOS.fps.pone), { HORNEADA: 1 });
 });
@@ -72,10 +71,30 @@ test('una parada suelta no baja la calidad; ir a dos por segundo, sí', () => {
   assert.deepEqual([ritmo.tope, ritmo.imagenes], [30, 2]);
 });
 
-test('el informe no da por bueno lo que baila más de lo que cambia', () => {
-  const mejora = (nombre, cuesta, baile) => ({ nombre, cuesta, baile });
-  const texto = informe({ conjuntos: [{ nombre: 'Todo', ms: 20, triangulos: 5e5, llamadas: 300 }], mejoras: [mejora('Relieve', -3, 4), mejora('Hierba', 9, 2), mejora('Cámara', -8, 1)] }, { nombre: 'X', larga: 'X' }, 10, 10);
-  assert.match(texto, /Relieve: no se nota[^]*Hierba: cuesta \(\+9,0 ms[^]*Cámara: ahorra \(-8,0 ms/);
+const medida = (nombre, cuesta, baile, mas = {}) => ({ id: nombre, nombre, cuesta, baile, cambia: 1, ...mas });
+
+test('cada efecto cae en su sitio: lo que pesa, lo que baila la medida y lo que vale', () => {
+  assert.equal(clasificar(medida('a', 3, 4)), 'gratis'); // baila más de lo que pesa
+  assert.equal(clasificar(medida('a', 9, 1, { nota: 3 })), 'compensa');
+  assert.equal(clasificar(medida('a', 9, 1, { nota: 1 })), 'sobra');
+  assert.equal(clasificar(medida('a', 9, 1, { cambia: 4 })), 'compensa'); // sin nota, por lo que cambia la imagen
+  assert.equal(clasificar(medida('a', 9, 1, { cambia: 4, nota: 1 })), 'sobra'); // manda la nota
+});
+
+test('primero se quita lo que pesa y no luce, y lo que no pesa no se quita', () => {
+  const orden = ordenDeQuitar([medida('bonito', 8, 0.5, { nota: 3 }), medida('regalado', 0.1, 0.5), medida('soso', 3, 0.5, { nota: 1 }), medida('ahorra', -4, 0.5)]);
+  assert.deepEqual(orden.map((m) => m.nombre), ['soso', 'bonito']);
+});
+
+test('el informe no da por bueno lo que baila más de lo que cambia, y dice qué ha quitado', () => {
+  const vista = { ms: 20, triangulos: 5e5, llamadas: 300, porSitio: [{ nombre: 'pueblo', ms: 20 }] };
+  const sale = { rapida: false, meta: 60, tiempo: 'manana', todo: vista, pelado: vista, grupos: [], ciclistas: [], quitadas: [], llega: true,
+    mejoras: [medida('Relieve', -3, 4), medida('Hierba', 9, 2, { nota: 3 })], ayudas: [medida('Cámara', -8, 1)], elegida: { ms: 14, ciclista: 'media', pone: { niebla: false, genera: true } }, rodando: [{ nombre: 'río', fps: 60, escala: 0.7 }] };
+  const texto = informe(sale, { nombre: 'X', larga: 'X' }, 10, 10, 'https://demo');
+  assert.match(texto, /Hierba: cuesta \(\+9,0 ms[^]*nota 3[^]*Relieve: no se nota[^]*Cámara: ahorra \(-8,0 ms/);
+  assert.match(texto, /Pesa, pero aporta mucho: Hierba\n/);
+  assert.match(texto, /buscando 60 FPS: llega\nCiclista: media\nQuitado: Niebla volumétrica\n/);
+  assert.match(texto, /Rodando por el río: 60 FPS, puntos al 70 %\nhttps:\/\/demo$/);
 });
 
 /** La ficha del archivo del ciclista nuevo. */
@@ -110,7 +129,15 @@ test('el ciclista nuevo trae tres detalles, cada uno mucho más ligero que el an
   assert.ok(triangulos('cerca') < 130000 && triangulos('medio') < 30000 && triangulos('lejos') < 7000 && triangulos('lejos') > 1000);
 });
 
-test('la calidad baja conserva la hierba, y la alta es «Todo»', () => {
-  assert.equal(CALIDADES.baja.pone.genera, true);
-  assert.deepEqual(CALIDADES.alta.pone, CONJUNTOS.todo.pone);
+test('los tres acabados del entorno dicen qué hacer con todo, y ninguno toca al ciclista', () => {
+  const todos = Object.keys(CONJUNTOS.todo.pone).sort();
+  for (const { pone } of Object.values(ENTORNOS)) assert.deepEqual(Object.keys(pone).sort(), todos);
+  assert.deepEqual(ENTORNOS.top.pone, CONJUNTOS.todo.pone);
+  assert.equal(ENTORNOS.cutre.pone.genera, true);
+  assert.ok(Object.values(CICLISTAS).every((c) => !c.pone));
+});
+
+test('todo lo que da imagen se puntúa y se mide una sola vez', () => {
+  const quePinta = [...GRAFICAS, ...TOP].map((m) => m.id).concat('genera').sort();
+  assert.deepEqual([...LUCIDAS].sort(), quePinta);
 });

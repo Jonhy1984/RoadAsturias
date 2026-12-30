@@ -1,4 +1,4 @@
-// Las pinturas del ciclista nuevo, en sus dos estilos: realista y semirrealista. Todo por cuentas, a partir del sitio de cada punto en el cuerpo en reposo.
+// Las pinturas del ciclista: piel, ropa del TriGijón, casco, bici. Todo por cuentas, a partir del sitio de cada punto en el cuerpo en reposo.
 // En esas cuentas vR es ese sitio (cuerpo: z arriba, y hacia la espalda; bici: y arriba, z delante) y vC, los metros que faltan hasta el borde de la prenda.
 import * as T from '../../js/terceros/three.module.min.js';
 
@@ -20,9 +20,9 @@ float linea(float d, float w) { float a = fwidth(d) * 0.8; return 1.0 - smoothst
 float hasta(float d) { float a = max(fwidth(d), 1e-5) * 0.7; return smoothstep(a, -a, d); }
 vec4 letrero(vec2 q) { return q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture2D(letras, q) : vec4(0.0); }
 `;
-const COLORES = 'uniform vec3 uMaillot, uClaro, uFranja, uCulote, uCasco, uBici, uZapato; uniform float sudor, dentro; uniform sampler2D letras;';
+const COLORES = 'uniform vec3 uMaillot, uClaro, uFranja, uCulote, uCasco, uBici, uZapato; uniform float sudor, dentro; uniform sampler2D letras, logo;';
 
-/** Las letras del maillot y del cuadro. */
+/** Las letras del cuadro y de las llantas. */
 function rotulo() {
   const c = document.createElement('canvas');
   [c.width, c.height] = [1024, 128];
@@ -36,15 +36,12 @@ function rotulo() {
   return t;
 }
 
-/** Los colores de fábrica de cada estilo. */
-export const FABRICA = {
-  realista: { maillot: '#1d4063', claro: '#e7e6e1', franja: '#f0b92e', culote: '#171c28', casco: '#e5e5e2', bici: '#10314f', zapato: '#e2e2df' },
-  semi: { maillot: '#1a4473', claro: '#f3f1ea', franja: '#ffc62a', culote: '#20283a', casco: '#f3f1ea', bici: '#1c5d86', zapato: '#f2f0ea' },
-};
+/** Los colores de fábrica: la equipación del TriGijón, el casco champán y la bici negra. */
+export const FABRICA = { maillot: '#1b1e24', claro: '#74dccb', franja: '#ef303d', culote: '#0e0f12', casco: '#cbb68f', bici: '#15171b', zapato: '#e2e2df' };
 
 export function uniformesCiclista() {
   const de = (value) => ({ value });
-  return { uMaillot: de(C('#fff')), uClaro: de(C('#fff')), uFranja: de(C('#fff')), uCulote: de(C('#fff')), uCasco: de(C('#fff')), uBici: de(C('#fff')), uZapato: de(C('#fff')), sudor: de(0), dentro: de(0), letras: de(rotulo()) };
+  return { uMaillot: de(C('#fff')), uClaro: de(C('#fff')), uFranja: de(C('#fff')), uCulote: de(C('#fff')), uCasco: de(C('#fff')), uBici: de(C('#fff')), uZapato: de(C('#fff')), sudor: de(0), dentro: de(0), aire_: de(0), letras: de(rotulo()), logo: de(null) };
 }
 
 /**
@@ -59,7 +56,7 @@ function pintura(u, detalle, { bici = false, vert = '', ...op }, { color = '', a
   const relieve = detalle > 0 && alto;
   m.onBeforeCompile = (p) => {
     Object.assign(p.uniforms, u);
-    p.vertexShader = `attribute vec3 reposo; attribute vec2 datos; varying float vAo, vC; varying vec3 vR;\n${p.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo = datos.x; vC = datos.y * 0.3; vR = ${bici ? 'reposo' : 'vec3(reposo.x, -reposo.z, reposo.y)'}; ${vert}`)}`;
+    p.vertexShader = `attribute vec3 reposo; attribute vec2 datos; varying float vAo, vC; varying vec3 vR; uniform float reloj, aire_;\n${p.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvAo = datos.x; vC = datos.y * 0.3; vR = ${bici ? 'reposo' : 'vec3(reposo.x, -reposo.z, reposo.y)'}; ${vert}`)}`;
     p.fragmentShader = `varying float vAo, vC; varying vec3 vR; float brillo_ = 0.0;\n${COLORES}\n${RUIDO}\n${antes}\n${p.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>\nfloat H = 0.0, R_ = roughness;\n{ ${color} }`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = R_; { ${detalle > 0 ? rug : ''} }`)
@@ -77,20 +74,28 @@ function pintura(u, detalle, { bici = false, vert = '', ...op }, { color = '', a
   return m;
 }
 
-// La sierra del maillot: las cumbres salen del propio color, cada vez más claras
-const SIERRA = `
-float cresta(float a, float s, float e, float rota) { float k = 0.0, am = 0.5, f = e; for (int i = 0; i < 4; i++) { float x = a * f + s, t = abs(fract(x) * 2.0 - 1.0); k += am * mix(t, ru(vec3(x * 2.0, s, 1.0)), rota); am *= 0.46; f *= 2.13; } return k; }
-vec3 sierra(vec3 p, float rota) {
-  float an = atan(p.x, -p.y) / 6.2832; vec3 c = uClaro;
-  c = mix(c, pow(uMaillot, vec3(0.28)), hasta(p.z - 0.462 - 0.085 * cresta(an, 0.13, 7.0, rota))); c = mix(c, pow(uMaillot, vec3(0.5)), hasta(p.z - 0.402 - 0.085 * cresta(an, 0.57, 8.0, rota)));
-  return mix(c, uMaillot, hasta(p.z - 0.335 - 0.085 * cresta(an, 0.91, 9.0, rota)));
+// El maillot del TriGijón: oscuro arriba y turquesa abajo, con los lunares creciendo de uno a otro, y el logotipo delante y detrás
+const TRIGIJON = `
+vec3 trigijon(vec3 p) {
+  float an = atan(p.x, -p.y) / 6.2832, t = (0.475 - p.z) / 0.165; vec2 q = vec2(an * 58.0, p.z / 0.0165); q.x += 0.5 * mod(floor(q.y), 2.0); float r = length(fract(q) - 0.5), a = max(length(fwidth(q)) * 0.6, 0.02);
+  float cubre = clamp(t, 0.0, 1.0), lunar = cubre < 0.5 ? smoothstep(a, -a, r - 0.56 * sqrt(cubre)) : 1.0 - smoothstep(a, -a, r - 0.56 * sqrt(1.0 - cubre)); float k = mix(lunar, cubre, smoothstep(0.35, 0.9, a));
+  return mix(uMaillot, uClaro, k);
+}
+vec3 conLogo(vec3 c, vec3 p) {
+  vec2 q = p.y > 0.0 ? vec2(-p.x / 0.250 + 0.5, (p.z - 0.462) / 0.0972) : vec2(p.x / 0.225 + 0.5, (p.z - 0.478) / 0.0875); if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) return c;
+  vec4 t = texture2D(logo, q); return mix(c, t.rgb, t.a);
 }`;
 const CEJA = 'float cej = smoothstep(0.007, 0.003, abs(vR.z - (0.892 - 0.25 * abs(abs(vR.x) - 0.032)))) * smoothstep(0.05, 0.044, abs(vR.x)) * smoothstep(0.012, 0.018, abs(vR.x)) * step(vR.y, -0.12);';
-const FUERA_CABEZA = 'if (dentro > 0.5 && vR.z > 0.55 && abs(vR.x) < 0.22) discard;';
-const CASCO = 'vec3 q = vR - vec3(0.0, -0.06, 0.884); vec3 c = uCasco; float f = q.z - 0.012 - 0.22 * q.y; c = mix(c, uMaillot, hasta(f + 0.018));';
+// La tela que sobra en costados, espalda y mangas aletea con el aire de la marcha
+const ALETEO = `
+#ifdef TELA
+  { float va = min(aire_ / 11.0, 1.6), zona = smoothstep(-0.02, 0.10, vR.y) * smoothstep(0.62, 0.40, vR.z) + smoothstep(0.24, 0.30, abs(vR.x)) * 0.8; float o = sin(reloj * 31.0 + vR.z * 46.0 + vR.x * 21.0) * sin(reloj * 19.0 - vR.x * 38.0 + vR.y * 30.0); transformed += objectNormal * (o * 0.0032 + 0.0012) * va * zona * smoothstep(0.004, 0.03, vC); }
+#endif`;
+// Ni la cara de dentro de la cabeza ni el muslo que ya tapa el culote: al doblar la pierna asomaba
+const FUERA_CABEZA = 'if ((dentro > 0.5 && vR.z > 0.55 && abs(vR.x) < 0.22) || (vR.z > -0.128 && vR.z < 0.1)) discard;';
 const EN_CUADRO = `
   vec3 a = vec3(0.0, 0.355, 0.080), b = vec3(0.0, 0.675, 0.379), dr = normalize(b - a), q = p - a; float t = dot(q, dr) / length(b - a), v = dot(cross(dr, vec3(1, 0, 0)), q);
-  if (abs(v) < 0.0275 && abs(p.x) > 0.008) c = mix(c, uClaro, letrero(p.x > 0.0 ? vec2(1.0 - t, 0.5 + v / 0.055) : vec2(t, 0.5 - v / 0.055)).r);
+  if (abs(v) < 0.0275 && abs(p.x) > 0.008) c = mix(c, vec3(0.80), letrero(p.x > 0.0 ? vec2(1.0 - t, 0.5 + v / 0.055) : vec2(t, 0.5 - v / 0.055)).r);
   c = mix(c, uFranja, hasta(abs(p.y - 0.455 - 0.18 * (p.z - 0.5) * step(0.3, p.z)) - 0.004) * (step(0.44, p.z) + step(p.z, -0.2)));`;
 const TELA = 'float px = length(fwidth(vR)); float cer = smoothstep(0.0011, 0.0003, px), cos_ = clamp(0.0016 / px, 0.0, 1.0); cos_ *= cos_;';
 // Lo que se moja primero: el centro de la espalda, el pecho y las axilas
@@ -116,13 +121,12 @@ function realista(u, k, piel) {
         #endif
         reflectedLight.indirectDiffuse *= mix(vec3(1.16, 0.96, 0.90), vec3(1.0), a);`,
     }),
-    maillot: P({ roughness: 0.66, sheen: 0.55, sheenRoughness: 0.45, sheenColor: C('#8fb4d8'), ...dos }, {
-      antes: SIERRA,
-      color: `if (vC < 0.0 || dentro > 0.5) discard; vec3 p = vR; float br = smoothstep(0.198, 0.202, abs(p.x)), man = step(0.2, abs(p.x)); vec3 c = mix(sierra(p, 0.45), uMaillot, br);
-        c = mix(c, uFranja, man * hasta(abs(vC - 0.034) - 0.0045)); c = mix(c, uMaillot * 0.7, (1.0 - man) * step(vC, 0.016) * step(p.z, 0.3)); c = mix(c, uMaillot, (1.0 - man) * step(vC, 0.024) * step(0.5, p.z));
-        float en = step(abs(p.x), 0.128) * step(0.03, p.y); c = mix(c, uFranja, en * hasta(abs(p.z - 0.318) - 0.0022)); c *= 1.0 - 0.35 * en * step(p.z, 0.318) * max(linea(abs(p.x) - 0.044, 0.0007), linea(abs(p.x) - 0.128, 0.0009));
-        if (p.y > 0.0) { c = mix(c, uMaillot, letrero(vec2(-p.x / 0.225 + 0.5, (p.z - 0.585) / 0.0281 + 0.5)).r); c = mix(c, uClaro, letrero(vec2(-p.x / 0.15 + 0.5, (p.z - 0.268) / 0.0188 + 0.5)).r); }
-        float del = step(p.y, -0.02) * (1.0 - man); c = mix(c, uMaillot * 0.5, del * linea(p.x, 0.0036)); c *= 0.93 + 0.14 * ru(p * vec3(260.0, 260.0, 120.0));
+    maillot: P({ roughness: 0.66, sheen: 0.55, sheenRoughness: 0.45, sheenColor: C('#6f8f94'), ...dos, vert: ALETEO }, {
+      antes: TRIGIJON,
+      color: `if (vC < 0.0 || dentro > 0.5) discard; vec3 p = vR; float br = smoothstep(0.198, 0.202, abs(p.x)), man = step(0.2, abs(p.x)); vec3 c = mix(conLogo(trigijon(p), p), uMaillot, br);
+        c = mix(c, uClaro, man * hasta(abs(vC - 0.034) - 0.0030)); c = mix(c, uClaro * 0.75, (1.0 - man) * step(vC, 0.016) * step(p.z, 0.3)); c = mix(c, uMaillot, (1.0 - man) * step(vC, 0.024) * step(0.5, p.z));
+        float en = step(abs(p.x), 0.128) * step(0.03, p.y); c = mix(c, uMaillot, en * hasta(abs(p.z - 0.318) - 0.0016)); c *= 1.0 - 0.35 * en * step(p.z, 0.318) * max(linea(abs(p.x) - 0.044, 0.0007), linea(abs(p.x) - 0.128, 0.0009));
+        float del = step(p.y, -0.02) * (1.0 - man); c = mix(c, uMaillot * 0.5, del * linea(p.x, 0.0024)); c *= 0.93 + 0.14 * ru(p * vec3(260.0, 260.0, 120.0));
         ${MOJADO} c *= 1.0 - 0.42 * moja; brillo_ = moja; diffuseColor.rgb = c;`,
       alto: `${TELA} vec3 p = vR; float man = step(0.2, abs(p.x)), en = step(abs(p.x), 0.128) * step(0.03, p.y); H = 0.00010 * cer * sin(p.x * 3600.0 + p.y * 2600.0) * sin(p.z * 3000.0);
         H += cos_ * (0.0011 * smoothstep(0.0, 0.0012, vC) * smoothstep(0.0175, 0.0155, vC) * (1.0 - man) * step(p.z, 0.3) + 0.0009 * smoothstep(0.030, 0.029, vC) * man * smoothstep(0.0, 0.001, vC)
@@ -131,14 +135,14 @@ function realista(u, k, piel) {
       rug: 'roughnessFactor = mix(roughnessFactor, 0.42, brillo_);',
     }),
     culote: P({ roughness: 0.52, sheen: 0.8, sheenRoughness: 0.35, sheenColor: C('#6c7c95'), ...dos }, {
-      color: 'if (vC < 0.0) discard; vec3 c = uCulote * (0.85 + 0.3 * ru(vR * 300.0)); c = mix(c, uFranja, hasta(abs(vC - 0.052) - 0.0028)); c = mix(c, c * 1.8 + 0.006, step(vC, 0.045)); diffuseColor.rgb = c;',
+      color: 'if (vC < 0.0) discard; vec3 c = uCulote * (0.85 + 0.3 * ru(vR * 300.0)); c = mix(c, c * 1.8 + 0.006, step(vC, 0.045)); diffuseColor.rgb = c;',
       alto: `${TELA} H = 0.00009 * cer * sin(vR.x * 3400.0 + vR.y * 2400.0) * sin(vR.z * 3600.0) + 0.0010 * cos_ * smoothstep(0.047, 0.045, vC) * smoothstep(0.0, 0.0012, vC);
         H -= 0.0011 * cos_ * smoothstep(0.0020, 0.0, abs(vR.y - 0.02 - 0.25 * vR.z)) * step(0.1, abs(vR.x)) + 0.0009 * cos_ * smoothstep(0.0018, 0.0, abs(abs(vR.x) - 0.135)) * step(vR.y, 0.0);`,
     }),
-    calcetin: P({ roughness: 0.82, ...dos }, { color: 'if (vC < 0.0) discard; diffuseColor.rgb = mix(uClaro * 0.93, uMaillot, hasta(abs(vC - 0.030) - 0.007)) * (0.86 + 0.2 * ru(vR * 400.0));',
+    calcetin: P({ roughness: 0.82, ...dos }, { color: 'if (vC < 0.0) discard; diffuseColor.rgb = mix(vec3(0.80), uMaillot, hasta(abs(vC - 0.030) - 0.005)) * (0.86 + 0.2 * ru(vR * 400.0));',
       alto: `${TELA} H = 0.00032 * sin(atan(vR.y + 0.01, abs(vR.x) - 0.19) * 92.0) * cos_ + 0.0006 * smoothstep(0.016, 0.014, vC) * smoothstep(0.0, 0.001, vC) + fb(vR * vec3(40.0, 40.0, 130.0)) * 0.0022;` }),
     guante: P({ roughness: 0.7, ...dos }, { color: 'if (vC < 0.0) discard; diffuseColor.rgb = mix(uCulote * 1.2, uMaillot, step(vC, 0.0025)) * (0.8 + 0.4 * ru(vR * 500.0));', alto: `${TELA} H = 0.0001 * cer * sin(vR.x * 3200.0) * sin(vR.y * 3200.0) + fb(vR * 110.0) * 0.0009;` }),
-    casco: P({ roughness: 0.30, clearcoat: 1, clearcoatRoughness: 0.06 }, { color: `${CASCO} c = mix(c, uFranja, hasta(abs(f + 0.0165) - 0.0016)); float den = smoothstep(0.93, 0.90, length(q / vec3(0.1085, 0.142, 0.122))); diffuseColor.rgb = mix(c, vec3(0.018), den); R_ = mix(0.3, 0.9, den);` }),
+    casco: P({ roughness: 0.34, metalness: 0.35, clearcoat: 1, clearcoatRoughness: 0.05 }, { color: 'diffuseColor.rgb = uCasco * (0.94 + 0.12 * ru(vR * 2600.0));' }),
     lente: P({ color: '#0a0d12', roughness: 0.045, clearcoat: 1, clearcoatRoughness: 0.02, iridescence: 1, iridescenceIOR: 2.1, iridescenceThicknessRange: [330, 330] }),
     zapato: P({ roughness: 0.34, clearcoat: 0.35, clearcoatRoughness: 0.25 }, {
       color: `vec3 p = vR; vec3 c = mix(uZapato, uMaillot, hasta(0.030 - p.y + 0.35 * (p.z + 0.05))); float per = step(length(fract(vec2(p.x * 160.0, p.y * 160.0 + step(1.0, mod(p.x * 160.0, 2.0)) * 0.5)) - 0.5), 0.20) * step(p.y, -0.115) * step(-0.165, p.y) * step(-0.045, p.z);
@@ -153,7 +157,7 @@ function realista(u, k, piel) {
       color: `vec3 p = vR; vec2 q = vec2(atan(p.z, p.y) * 140.0, length(p.yz) * 900.0); if (p.y > 0.42 || abs(p.z) < 0.001) q = p.yz * 900.0; float ve = smoothstep(0.0012, 0.0004, length(fwidth(p))), k = mix(0.5, mod(floor(q.x / 2.0) + floor(q.y / 2.0), 2.0), ve); vec3 c = mix(vec3(0.010), vec3(0.024), k);
         float r = length(p.yz); if (r < 0.33 && r > 0.2 && abs(p.x) < 0.02) { float w = (fract(atan(p.z, p.y) / 6.2832 * 2.0) - 0.5) * 3.35 + 0.5; c = mix(c, vec3(0.72), letrero(vec2(p.x > 0.0 ? 1.0 - w : w, (r - 0.274) / 0.034)).r); } diffuseColor.rgb = c; R_ = mix(0.36, 0.5, k);` }),
     goma: P({ bici: true, roughness: 0.88 }, { color: 'diffuseColor.rgb = vec3(0.030) * (0.8 + 0.4 * ru(vR * 300.0));' }),
-    bidon: P({ bici: true, roughness: 0.42 }, { color: 'diffuseColor.rgb = mix(uClaro * 0.92, uMaillot * 2.0, step(0.72, sin(vR.y * 38.0 + vR.z * 22.0)));' }),
+    bidon: P({ bici: true, roughness: 0.42 }, { color: 'diffuseColor.rgb = mix(vec3(0.82), uClaro, step(0.72, sin(vR.y * 38.0 + vR.z * 22.0)));' }),
     interior: P({ color: '#0a0b0d', roughness: 0.95 }), correa: P({ color: '#0c0d10', roughness: 0.8 }), suela: P({ color: '#0b0c0e', roughness: 0.32 }), cala: P({ color: '#8c1f16', roughness: 0.6 }),
     goma_maneta: P({ bici: true, color: '#0d0e10', roughness: 0.62 }, { alto: 'H = 0.00025 * step(0.5, fract(vR.y * 330.0 + vR.z * 330.0)) * step(0.5, fract(vR.y * 330.0 - vR.z * 330.0));' }),
     montura: P({ color: '#101114', roughness: 0.36 }), cinta: P({ bici: true, color: '#0b0c0f', roughness: 0.68 }), sillin: P({ bici: true, color: '#0b0c0e', roughness: 0.5 }), negro: P({ bici: true, color: '#101114', roughness: 0.36 }),
@@ -161,40 +165,16 @@ function realista(u, k, piel) {
   };
 }
 
-/** Colores limpios, piel lisa y poca arruga: el mismo ciclista, a juego con el dibujo del juego. */
-function semi(u, k, piel) {
-  const P = (op, color = '', antes = '') => pintura(u, Math.min(k, 0), op, { color, antes });
-  const dos = { side: T.DoubleSide };
-  return {
-    piel: P({ map: piel, roughness: 0.62 }, `${FUERA_CABEZA} vec3 c = mix(vec3(0.80, 0.43, 0.26), diffuseColor.rgb, 0.30); c *= vec3(1.02, 0.92, 0.86) * (0.93 + 0.10 * ru(vR * 24.0)); c = mix(c, c * vec3(1.12, 0.82, 0.76), 0.6 * sudor * step(0.75, vR.z)); ${CEJA} diffuseColor.rgb = mix(c, vec3(0.06, 0.035, 0.02), cej); R_ = mix(0.62, 0.38, sudor);`),
-    maillot: P({ roughness: 0.8, ...dos }, `if (vC < 0.0 || dentro > 0.5) discard; vec3 p = vR; float man = step(0.2, abs(p.x)); vec3 c = mix(sierra(p, 0.0), uMaillot, smoothstep(0.198, 0.202, abs(p.x))); c = mix(c, uFranja, man * hasta(abs(vC - 0.030) - 0.0075)); c = mix(c, uMaillot, (1.0 - man) * step(vC, 0.024) * step(0.5, p.z));
-      c = mix(c, uFranja, step(abs(p.x), 0.128) * step(0.03, p.y) * hasta(abs(p.z - 0.318) - 0.0034)); if (p.y > 0.0) c = mix(c, uMaillot, letrero(vec2(-p.x / 0.225 + 0.5, (p.z - 0.585) / 0.0281 + 0.5)).r); ${MOJADO} diffuseColor.rgb = c * (1.0 - 0.25 * moja);`, SIERRA),
-    culote: P({ roughness: 0.75, ...dos }, 'if (vC < 0.0) discard; diffuseColor.rgb = mix(uCulote, uFranja, hasta(abs(vC - 0.030) - 0.0045));'),
-    calcetin: P({ roughness: 0.9, ...dos }, 'if (vC < 0.0) discard; diffuseColor.rgb = mix(uClaro, uMaillot, hasta(abs(vC - 0.030) - 0.010));'),
-    guante: P({ roughness: 0.85, ...dos }, 'if (vC < 0.0) discard; diffuseColor.rgb = uCulote * 1.2;'),
-    casco: P({ roughness: 0.35 }, `${CASCO} c = mix(c, uFranja, hasta(abs(f + 0.0165) - 0.0026)); diffuseColor.rgb = mix(c, vec3(0.03), smoothstep(0.93, 0.90, length(q / vec3(0.1085, 0.142, 0.122))));`),
-    lente: P({ roughness: 0.12 }, 'diffuseColor.rgb = mix(vec3(0.02, 0.05, 0.12), vec3(0.95, 0.30, 0.04), smoothstep(0.852, 0.900, vR.z));'),
-    zapato: P({ roughness: 0.5 }, 'diffuseColor.rgb = mix(uZapato, uMaillot, hasta(0.030 - vR.y + 0.35 * (vR.z + 0.05)));'),
-    carbono: P({ bici: true, roughness: 0.30 }, `vec3 p = vR, c = uBici; ${EN_CUADRO} diffuseColor.rgb = c;`),
-    bidon: P({ bici: true, roughness: 0.6 }, 'diffuseColor.rgb = mix(uClaro, uMaillot * 2.0, step(0.4, sin(vR.y * 38.0 + vR.z * 22.0)));'),
-    pelo: [P({ roughness: 0.9, ...dos, vert: 'transformed += objectNormal * 0.0035;' }, 'if (dentro > 0.5 || vR.z < mix(0.800, 0.872, smoothstep(0.030, -0.040, vR.y)) || vR.y < -0.055 || (abs(vR.x) > 0.0765 && vR.y < -0.002 && vR.y > -0.072 && vR.z < 0.903)) discard; diffuseColor.rgb = vec3(0.085, 0.048, 0.026);')],
-    carbono_mate: P({ bici: true, color: '#2d3037', roughness: 0.55 }), interior: P({ color: '#0a0b0d', roughness: 0.95 }), correa: P({ color: '#14161c', roughness: 0.8 }), goma: P({ bici: true, color: '#1d1f25', roughness: 0.9 }), goma_maneta: P({ bici: true, color: '#15171c', roughness: 0.7 }), cinta: P({ bici: true, color: '#15171c', roughness: 0.7 }),
-    montura: P({ color: '#1a1d25', roughness: 0.45 }), sillin: P({ bici: true, color: '#14161c', roughness: 0.6 }), negro: P({ bici: true, color: '#1a1d25', roughness: 0.45 }), acero: P({ bici: true, color: '#c3ccd6', metalness: 0.6, roughness: 0.4 }), aluminio: P({ bici: true, color: '#a4acb8', metalness: 0.6, roughness: 0.45 }), cadena: P({ bici: true, color: '#a39c8d', metalness: 0.6, roughness: 0.45 }),
-    cable: P({ bici: true, color: '#101114', roughness: 0.6 }), suela: P({ color: '#14161c', roughness: 0.4 }), cala: P({ color: '#c43325', roughness: 0.6 }),
-  };
-}
-
 /** El de lejos: una sola pintura para todo, que mira de qué es cada punto. */
-function deLejos(u, estilo, clases) {
+function deLejos(u, clases) {
   const n = (c) => clases.indexOf(c);
   const es = (...c) => c.map((x) => `k == ${n(x)}`).join(' || ');
-  const pinta = estilo === 'semi' ? 'vec3(0.80, 0.45, 0.28)' : 'vec3(0.50, 0.27, 0.17)';
   const m = pintura(u, 0, { roughness: 0.55, side: T.DoubleSide, vert: 'vClase = clase.x; vP = reposo;' }, {
-    antes: `varying float vClase; varying vec3 vP; ${SIERRA}`,
-    color: `int k = int(vClase + 0.5); vec3 c = vec3(0.012); if (vC < 0.0 || (dentro > 0.5 && (${es('maillot', 'casco', 'pelo', 'lente', 'correa', 'montura')} || (k == ${n('piel')} && vR.z > 0.55 && abs(vR.x) < 0.22)))) discard;
-      if (${es('piel')}) c = ${pinta}; else if (${es('maillot')}) { c = abs(vR.x) > 0.2 ? uMaillot : sierra(vR, ${estilo === 'semi' ? '0.0' : '0.45'}); if (abs(vR.x) > 0.2 && abs(vC - 0.032) < 0.006) c = uFranja; }
-      else if (${es('culote', 'guante')}) c = uCulote; else if (${es('calcetin')}) c = abs(vC - 0.030) < 0.008 ? uMaillot : uClaro; else if (${es('casco')}) c = vR.z - 0.884 - 0.22 * (vR.y + 0.06) < -0.006 ? uMaillot : uCasco; else if (${es('zapato')}) c = vR.y > 0.03 ? uMaillot : uZapato;
-      else if (${es('carbono')}) { vec3 p = vP; c = uBici; ${EN_CUADRO} } else if (${es('acero', 'aluminio', 'cadena')}) c = vec3(0.30); else if (${es('bidon')}) c = uClaro; else if (${es('pelo')}) c = vec3(0.06, 0.036, 0.022);
+    antes: `varying float vClase; varying vec3 vP; ${TRIGIJON}`,
+    color: `int k = int(vClase + 0.5); vec3 c = vec3(0.012); if (vC < 0.0 || (dentro > 0.5 && (${es('maillot', 'casco', 'pelo', 'lente', 'correa', 'montura')} || (k == ${n('piel')} && vR.z > 0.55 && abs(vR.x) < 0.22))) || (k == ${n('piel')} && vR.z > -0.128 && vR.z < 0.1)) discard;
+      if (${es('piel')}) c = vec3(0.50, 0.27, 0.17); else if (${es('maillot')}) { c = abs(vR.x) > 0.2 ? uMaillot : conLogo(trigijon(vR), vR); if (abs(vR.x) > 0.2 && abs(vC - 0.034) < 0.004) c = uClaro; }
+      else if (${es('culote', 'guante')}) c = uCulote; else if (${es('calcetin')}) c = abs(vC - 0.030) < 0.006 ? uMaillot : vec3(0.80); else if (${es('casco')}) c = uCasco; else if (${es('zapato')}) c = vR.y > 0.03 ? uMaillot : uZapato;
+      else if (${es('carbono')}) { vec3 p = vP; c = uBici; ${EN_CUADRO} } else if (${es('acero', 'aluminio', 'cadena')}) c = vec3(0.30); else if (${es('bidon')}) c = vec3(0.8); else if (${es('pelo')}) c = vec3(0.06, 0.036, 0.022);
       diffuseColor.rgb = c;`,
   });
   const antes = m.onBeforeCompile;
@@ -203,4 +183,4 @@ function deLejos(u, estilo, clases) {
 }
 
 /** @param detalle 0 sin relieve; 1 con relieve; 2 con barnices y brillo de tela */
-export const pintar = (estilo, u, detalle, piel, clases) => ({ ...(estilo === 'semi' ? semi : realista)(u, detalle, piel), lejos: deLejos(u, estilo, clases) });
+export const pintar = (u, detalle, piel, clases) => ({ ...realista(u, detalle, piel), lejos: deLejos(u, clases) });

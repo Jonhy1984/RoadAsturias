@@ -81,7 +81,7 @@ def adelgaza(P,F_,cara,plano=0):   # menos triangulos sin perder la forma
     m=ob.data; Q=np.array([v.co for v in m.vertices]).reshape(-1,3); G=[list(p.vertices) for p in m.polygons]; bpy.data.objects.remove(ob); return Q,G
 ver.limpiar(); bvh=BVHTree.FromPolygons([tuple(v) for v in V],[tuple(map(int,f)) for f in F])
 a,i_=casco()
-for ob,mt,k in((a,'casco',6500),(i_,'interior',900)):
+for ob,mt,k in((a,'casco',8500),(i_,'interior',900)):
     m=ob.data; P=np.array([v.co for v in m.vertices]); Fc=[list(p.vertices) for p in m.polygons]; bpy.data.objects.remove(ob); P,Fc=adelgaza(P,Fc,k); pieza(mt,aj(P),Fc,rigido(len(P),'head'),ang=.6)
 for v,f in cintas(bvh): v,f=adelgaza(v,f,70); pieza('correa',aj(v),f,rigido(len(v),'head'),ang=.6)
 l_,mo=gafas(); v,f=adelgaza(*l_,900); pieza('lente',aj(v),f,rigido(len(v),'head'),ang=.8)

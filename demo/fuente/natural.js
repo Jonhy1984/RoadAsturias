@@ -1,11 +1,18 @@
-// El paisaje del modo realista: fotos de asfalto, hierba, grava y corteza, un cielo de verdad y su luz. Se descarga la primera vez que se pide.
+// Las luces del día: mañana, tarde dorada y lluvia. Cada una con su sol, sus colores y su foto de cielo, que se descarga la primera vez que se pide.
 import * as T from '../../js/terceros/three.module.min.js';
 
-const CAPAS = 4;
-/** Las dos luces, en los colores de siempre y en los de una mañana de verdad. */
-const LUZ = {
-  dibujo: { sol: ['#ffdfae', 4.3], cielo: ['#d3e8ff', 1.75], suelo: ['#a4b676', 1.5], niebla: '#cfe4ea', bruma: 0.000075 },
-  natural: { sol: ['#fff0d8', 5.6], cielo: ['#bfd6f4', 2.1], suelo: ['#8a8c66', 1.25], niebla: '#c3d2de', bruma: 0.00014 },
+const CAPAS = 9;
+/** De dónde viene el sol: por la mañana, casi del sur; por la tarde, bajo y del suroeste. Los mismos números van en modelo/paisaje.py. */
+const [MANANA, TARDE] = [{ giro: 0.42, alto: 0.56 }, { giro: -0.72, alto: 0.17 }];
+
+/**
+ * sol, cielo y suelo: color y fuerza. aire: el color de lo lejano a la sombra y hacia el sol. turbio: cuánto se pierde por metro. bruma: densidad de la niebla del valle.
+ * nubes: cuánto cielo tapan, de 0 a 1. encendido: lo que lucen ventanas y farolas. color: levantar negros, tinte de sombras y de luces, y contraste
+ */
+export const LUCES = {
+  manana: { nombre: 'Mañana', foto: 'cielo', de: MANANA, sol: ['#fff0d8', 5.6], cielo: ['#bfd6f4', 2.1], suelo: ['#8a8c66', 1.25], niebla: '#c3d2de', fuerza: 0.00014, aire: [[0.42, 0.56, 0.74], [0.55, 0.48, 0.36]], turbio: 0.000075, bruma: 0.0009, nubes: 0.46, encendido: 0.10, color: { sombras: [0.99, 1.0, 1.025], luces: [1.03, 1.005, 0.96], contraste: 1.05 } },
+  tarde: { nombre: 'Tarde dorada', foto: 'cielo_tarde', de: TARDE, sol: ['#ffab5c', 5.4], cielo: ['#acb8d8', 1.75], suelo: ['#8d7255', 0.95], niebla: '#d9b394', fuerza: 0.00016, aire: [[0.42, 0.42, 0.52], [1.25, 0.62, 0.24]], turbio: 0.00011, bruma: 0.0017, nubes: 0.52, encendido: 1, color: { sombras: [0.95, 0.985, 1.08], luces: [1.07, 1.0, 0.90], contraste: 1.08 } },
+  lluvia: { nombre: 'Lluvia', foto: 'cielo_lluvia', sol: ['#dfe6ee', 0.45], cielo: ['#c0cad6', 1.75], suelo: ['#6f7465', 0.95], niebla: '#98a3ad', fuerza: 0.0005, aire: [[0.33, 0.37, 0.42], [0.02, 0.02, 0.02]], turbio: 0.00032, bruma: 0.0034, nubes: 1, encendido: 0.8, color: { sombras: [0.96, 1.0, 1.05], luces: [0.98, 1.0, 1.015], contraste: 1.1 } },
 };
 
 const traer = async (ruta) => {
@@ -14,42 +21,64 @@ const traer = async (ruta) => {
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
 };
 
-/** Una tira de fotos, una debajo de otra, a una pila de láminas. */
+/** Una tira de fotos, una debajo de otra, a una pila de láminas. De una en una, que el lienzo entero no cabe en todos los móviles. */
 function apilar(foto) {
   const n = foto.width;
-  const lienzo = Object.assign(document.createElement('canvas'), { width: n, height: n * CAPAS });
+  const lienzo = Object.assign(document.createElement('canvas'), { width: n, height: n });
   const l = lienzo.getContext('2d', { willReadFrequently: true });
-  l.drawImage(foto, 0, 0);
-  const t = new T.DataArrayTexture(new Uint8Array(l.getImageData(0, 0, n, n * CAPAS).data.buffer), n, n, CAPAS);
+  const datos = new Uint8Array(n * n * 4 * CAPAS);
+  for (let k = 0; k < CAPAS; k += 1) {
+    l.drawImage(foto, 0, k * n, n, n, 0, 0, n, n);
+    datos.set(l.getImageData(0, 0, n, n).data, k * n * n * 4);
+  }
+  const t = new T.DataArrayTexture(datos, n, n, CAPAS);
   return Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
 }
 
 export class Natural {
-  puesto = false;
-  #llega = null;
+  cielos = {};
+  #llegan = {};
 
   constructor(materiales, luces) { Object.assign(this, { u: materiales.u, luces }); }
 
-  traer(carpeta = 'modelos/') {
-    this.#llega ??= Promise.all(['paisaje_color', 'paisaje_relieve', 'cielo'].map((n) => traer(`${carpeta}${n}.jpg`))).then(([color, relieve, cielo]) => {
-      this.u.fotos.value = apilar(color);
-      this.u.fotosR.value = apilar(relieve);
-      const t = new T.Texture(cielo);
-      this.cielo = Object.assign(t, { flipY: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, needsUpdate: true });
-    }).catch((e) => { this.#llega = null; throw e; });
-    return this.#llega;
+  /** Las fotos del suelo, los muros y las tejas. */
+  async traerFotos(carpeta = 'modelos/') {
+    const [color, relieve] = await Promise.all(['paisaje_color', 'paisaje_relieve'].map((n) => traer(`${carpeta}${n}.jpg`)));
+    this.u.fotos.value = apilar(color);
+    this.u.fotosR.value = apilar(relieve);
   }
 
-  poner(si) {
-    this.puesto = si;
+  /** La foto del cielo de una luz. */
+  traerCielo(luz, carpeta = 'modelos/') {
+    this.#llegan[luz] ??= traer(`${carpeta}${LUCES[luz].foto}.jpg`).then((foto) => {
+      this.cielos[luz] = Object.assign(new T.Texture(foto), { flipY: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, needsUpdate: true });
+    }).catch((e) => { delete this.#llegan[luz]; throw e; });
+    return this.#llegan[luz];
+  }
+
+  /** Dónde está el sol. @returns si ha cambiado, y entonces hay que volver a hornear */
+  ponerSol(hora) {
+    const { giro, alto } = LUCES[hora].de;
+    const d = new T.Vector3(Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto));
+    if (d.distanceTo(this.u.solDir.value) < 1e-4) return false;
+    this.u.solDir.value.copy(d);
+    this.luces.sol.position.copy(d);
+    return true;
+  }
+
+  /** Los colores de una luz. @param nivel la altura del río, donde se posa la niebla */
+  poner(luz, nivel) {
     const { u, luces } = this;
-    this.pintado ??= u.panorama.value;
-    u.panorama.value = si ? this.cielo : this.pintado;
-    const { sol, cielo, suelo, niebla, bruma } = LUZ[si ? 'natural' : 'dibujo'];
+    const { sol, cielo, suelo, niebla, fuerza, aire, turbio, bruma, encendido } = LUCES[luz];
     for (const [cual, [c, k]] of [['solColor', sol], ['cieloLuz', cielo], ['sueloLuz', suelo]]) { const t = new T.Color(c).multiplyScalar(k / Math.PI); u[cual].value.set(t.r, t.g, t.b); }
     const t = new T.Color(niebla);
     u.nieblaColor.value.set(t.r, t.g, t.b);
-    u.nieblaFuerza.value = bruma;
+    u.nieblaFuerza.value = fuerza;
+    u.aireAzul.value.set(...aire[0]);
+    u.aireSol.value.set(...aire[1]);
+    u.turbio.value = turbio;
+    u.deBruma.value.set(bruma, nivel);
+    u.encendido.value = encendido;
     luces.sol.color.set(sol[0]);
     luces.sol.intensity = sol[1];
     luces.cielo.color.set(cielo[0]);

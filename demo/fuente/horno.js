@@ -17,7 +17,7 @@ const DE_HOJA = `varying vec4 C;
 `;
 const SOLO_HOJA = `
 #ifdef HOJAS
-  if (int(C.a * 255.0 / 40.0 + 0.5) == 2 && texture2D(ramas, uvR).a < 0.4) discard;
+  if (int(C.a * 255.0 / 20.0 + 0.5) == 2 && texture2D(ramas, uvR).a < 0.4) discard;
 #endif
 `;
 
@@ -33,7 +33,7 @@ varying vec3 P; varying vec4 C;
 void main() {
   vec4 p = modelMatrix * vec4(position, 1.0);
   #ifdef HOJAS
-    if (int(tinte.a * 255.0 / 40.0 + 0.5) == 2) p.xyz = eje + (p.xyz - eje) * ${CRECE}; uvR = uv;
+    if (int(tinte.a * 255.0 / 20.0 + 0.5) == 2) p.xyz = eje + (p.xyz - eje) * ${CRECE}; uvR = uv;
   #endif
   C = vec4(tinte.rgb * tinte.rgb * ${TOPE}, tinte.a);
   #ifdef LOTE
@@ -96,7 +96,7 @@ void main() {
     else if (u == 3) { c = mix(c, ${vec(TIERRA.matorral)}, 0.35); alto = 0.42; } else if (u == 4) { c = mix(c, ${vec(TIERRA.cultivo)}, 0.6); alto = 0.24; }
     if (u != 1 && linde > 0.3) { alto = max(alto, 0.5 * linde); clase = 0.5; c *= 1.0 - 0.14 * linde; }
   #elif DE == 2
-    c = C.rgb; float verde = C.a; alto = smoothstep(0.25, 0.8, verde) * 0.36; clase = alto > 0.05 ? 1.0 : 0.0;
+    float verde = C.a; c = mix(C.rgb, PRAOS[int(finca(P.xz).x)], smoothstep(0.15, 0.6, verde)); alto = smoothstep(0.25, 0.8, verde) * 0.36; clase = alto > 0.05 ? 1.0 : 0.0;
   #elif DE == 1
     c = vec3(0.21, 0.22, 0.25);
   #endif
@@ -164,7 +164,7 @@ export class Horno {
   }
 
   /**
-   * Hornea todas las capas, una por descanso.
+   * Hornea todas las capas, una por descanso. Se repite si cambia el sol.
    * @param sombras { escena, lotes, elegir(x0, x1, z0, z1) }: lo que da sombra, y cómo meter en los lotes los árboles de un trozo
    */
   * cocer(pintor, sombras, enSombra) {
@@ -218,10 +218,5 @@ export class Horno {
       enSombra?.();
       yield (k + 1) / this.capas.length;
     }
-    // Lo que solo servía para hornear se devuelve
-    this.solar.dispose();
-    this.copas.dispose();
-    this.fondo.clear();
-    for (const m of [...Object.values(this.pinturas), ...this.cenital]) m.dispose();
   }
 }

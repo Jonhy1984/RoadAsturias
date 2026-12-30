@@ -40,21 +40,32 @@ float sombraViva(vec3 p) {
 }
 `;
 
+/** aireAzul y aireSol: el color del aire, a la sombra y mirando al sol. deBruma: densidad y nivel de la niebla del valle; deNube: tamaño, paso y fuerza de las sombras de las nubes. */
 export const LUCES = `
-uniform vec3 solDir, solColor, cieloLuz, sueloLuz, nieblaColor; uniform float nieblaFuerza, reloj;
-vec3 enNiebla(vec3 c, float d) { float f = d * nieblaFuerza; return mix(nieblaColor, c, exp(-f * f)); }
+uniform vec3 solDir, solColor, cieloLuz, sueloLuz, nieblaColor, aireAzul, aireSol; uniform float nieblaFuerza, reloj, turbio; uniform vec2 deBruma;
+vec3 aireHacia(float mira) { return aireAzul + aireSol * (0.10 + 0.9 * pow(max(mira, 0.0), 7.0)); }
+/** Lo que se pierde y lo que se suma de aquí al punto p. */
+vec3 enNiebla(vec3 c, vec3 p) {
+  vec3 r = p - cameraPosition; float d = max(length(r), 0.01), mira = dot(r, solDir) / d;
+  #ifdef DISPERSA
+    // El azul se pierde antes que el rojo: lo lejano se va al color del aire
+    vec3 pasa = exp(-d * turbio * vec3(0.62, 0.9, 1.35)); c = c * pasa + (1.0 - pasa) * aireHacia(mira);
+  #else
+    float f = d * nieblaFuerza; c = mix(nieblaColor, c, exp(-f * f));
+  #endif
+  #ifdef ALTURA
+    // La niebla se posa en lo bajo del valle
+    float t = clamp(r.y * 0.034, -5.0, 60.0); float g = abs(t) < 1e-3 ? 1.0 : (1.0 - exp(-t)) / t;
+    float n = 1.0 - exp(-deBruma.x * exp(-0.034 * max(cameraPosition.y - deBruma.y, -4.0)) * max(d - 14.0, 0.0) * g); c = mix(c, nieblaColor + aireSol * 0.55 * pow(max(mira, 0.0), 5.0), min(n, 0.94));
+  #endif
+  return c;
+}
 vec3 ambiente(float y) { return mix(sueloLuz, cieloLuz, y * 0.5 + 0.5); }
 `;
 
 export const MATERIA = `
 /** Los verdes del dibujo, llevados a los del campo: menos vivos y más oscuros. */
-vec3 natural(vec3 c) {
-  #ifdef REAL
-    float l = dot(c, vec3(0.3, 0.6, 0.1)); return mix(vec3(l), c, 0.68) * vec3(0.64, 0.55, 0.48);
-  #else
-    return c;
-  #endif
-}
+vec3 natural(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); return mix(vec3(l), c, 0.60) * vec3(0.60, 0.545, 0.47); }
 
 /** alb: color; sol: cuánto le da, de 0 a 1; hueco: oclusión; rug: rugosidad; hoja: cuánta luz deja pasar. */
 vec3 iluminar(vec3 alb, vec3 n, vec3 v, float sol, float hueco, float rug, float hoja) {

@@ -2,7 +2,7 @@
 import * as T from '../../js/terceros/three.module.min.js';
 import { TOPE } from './materiales.js';
 
-export const LISO = 0, TRONCO = 1, HOJA = 2, PARED = 3, TEJA = 4, CRISTAL = 5, HOJA_EXTRA = 6;
+export const LISO = 0, TRONCO = 1, HOJA = 2, PARED = 3, TEJA = 4, CRISTAL = 5, HOJA_EXTRA = 6, PIEDRA = 7, MADERA = 8, LADRILLO = 9, CHAPA = 10, ROTULO = 11, VIDRIERA = 12;
 
 /** Lo que ocupan las formas, con y sin encoger. */
 export const peso = { ahora: 0, sinEncoger: 0 };
@@ -19,7 +19,7 @@ export class Malla {
   punto(p, n, color, clase = LISO, hueco = 1, uv = null) {
     this.p.push(p[0], p[1], p[2]);
     this.n.push(n[0], n[1], n[2], hueco);
-    this.c.push(Math.sqrt(Math.min(1, color.r / TOPE)), Math.sqrt(Math.min(1, color.g / TOPE)), Math.sqrt(Math.min(1, color.b / TOPE)), (clase * 40) / 255);
+    this.c.push(Math.sqrt(Math.min(1, color.r / TOPE)), Math.sqrt(Math.min(1, color.g / TOPE)), Math.sqrt(Math.min(1, color.b / TOPE)), (clase * 20) / 255);
     if (uv) this.uv.push(uv[0], uv[1]);
     return this.puntos - 1;
   }

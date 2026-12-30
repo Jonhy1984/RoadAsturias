@@ -9,12 +9,14 @@ const [CERCA, MEDIO] = [16, 55]; // metros hasta los que se usa cada detalle
 /** Trae el modelo y la piel. Va comprimido: lo abre el propio navegador. */
 export async function cargarJinete(carpeta = 'modelos/') {
   const pedir = async (ruta) => { const r = await fetch(ruta); if (!r.ok) throw new Error(`No se pudo descargar ${ruta} (${r.status})`); return r; };
-  const [datos, piel] = await Promise.all([
+  const [datos, piel, logo] = await Promise.all([
     pedir(`${carpeta}ciclista.glb.gz`).then((r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
     new T.TextureLoader().loadAsync(`${carpeta}piel.jpg`),
+    new T.TextureLoader().loadAsync('../modelos/trigijon.png'),
   ]);
   const { scene } = await new GLTFLoader().parseAsync(datos, '');
   Object.assign(piel, { colorSpace: T.SRGBColorSpace, flipY: true, anisotropy: 4 });
+  Object.assign(logo, { colorSpace: T.SRGBColorSpace, anisotropy: 8 });
   const mallas = {};
   let huesos = null;
   scene.traverse((o) => {
@@ -24,7 +26,7 @@ export async function cargarJinete(carpeta = 'modelos/') {
     mallas[o.name] = { g, pesos: o.morphTargetInfluences?.length ?? 0 };
     huesos = o.skeleton;
   });
-  return { mallas, inversas: huesos.boneInverses, nombres: huesos.bones.map((b) => b.name), piel, ...scene.userData };
+  return { mallas, inversas: huesos.boneInverses, nombres: huesos.bones.map((b) => b.name), piel, logo, ...scene.userData };
 }
 
 /** El orden de los huesos en el archivo. three.js quita los puntos de los nombres, así que se va por el orden y no por el nombre. */
@@ -35,6 +37,7 @@ export class Jinete {
   estado = { fase: 0.6, cadencia: 0, esfuerzo: 0, alzado: 0, bajo: 0, reloj: 0, aire: 0, rodado: 0, sudor: 0, volante: 0, giro: 0 };
   u = uniformesCiclista();
   colores = {};
+  mojado = 0; // con lluvia, por mucho que no sude
   #vestidos = new Map();
   #influencias = [];
   #cabeza = [];
@@ -58,18 +61,19 @@ export class Jinete {
   }
 
   /**
-   * Lo viste con un estilo y un detalle. Lo ya hecho se guarda, para cambiar sin esperas.
-   * @param estilo 'realista' o 'semi'; calidad: 'baja', 'media' o 'alta'; preparar(material): para sumarle la luz de la escena
+   * Lo viste con un detalle. Lo ya hecho se guarda, para cambiar sin esperas.
+   * @param calidad 'cutre', 'media' o 'top'; preparar(material): para sumarle la luz de la escena
    */
-  vestir(estilo, calidad, preparar) {
-    const clave = `${estilo} ${calidad}`;
+  vestir(calidad, preparar) {
+    const clave = calidad;
     if (!this.#vestidos.has(clave)) {
-      const { mallas, piel, clases } = this.modelo;
-      const pinta = pintar(estilo, this.u, { baja: 0, media: 1, alta: 2 }[calidad], piel, clases);
+      const { mallas, piel, clases, logo } = this.modelo;
+      this.u.logo.value = logo;
+      const pinta = pintar(this.u, { cutre: 0, media: 1, top: 2 }[calidad], piel, clases);
       const grupos = { cerca: new T.Group(), medio: new T.Group(), lejos: new T.Group() };
       for (const [nombre, { g }] of Object.entries(mallas)) {
         const [cual, de] = nombre.split(/_(.*)/);
-        if (cual === 'cerca' && calidad === 'baja') continue;
+        if (cual === 'cerca' && calidad === 'cutre') continue;
         for (const m of [de ? pinta[de] : pinta.lejos].flat()) {
           preparar(m);
           const malla = this.#piel(g, m);
@@ -82,14 +86,14 @@ export class Jinete {
       this.grupo.add(...Object.values(grupos));
     }
     for (const [otra, grupos] of this.#vestidos) if (otra !== clave) for (const g of Object.values(grupos)) g.visible = false;
-    Object.assign(this, { estilo, calidad, partes: this.#vestidos.get(clave) });
+    Object.assign(this, { calidad, partes: this.#vestidos.get(clave) });
     this.pintarColores();
   }
 
   /** @param colores { maillot, claro, franja, culote, casco, bici, zapato }: los que falten, de fábrica */
   pintarColores(colores = this.colores) {
     this.colores = colores;
-    for (const [k, c] of Object.entries({ ...FABRICA[this.estilo], ...colores })) this.u[`u${k[0].toUpperCase()}${k.slice(1)}`]?.value.set(c);
+    for (const [k, c] of Object.entries({ ...FABRICA, ...colores })) this.u[`u${k[0].toUpperCase()}${k.slice(1)}`]?.value.set(c);
   }
 
   /** Para mirar desde sus ojos. El gran angular encoge lo cercano: se ensancha todo un poco. */
@@ -107,7 +111,7 @@ export class Jinete {
 
   /** Elige el detalle según lo lejos que quede. */
   alejar(d) {
-    const cual = this.calidad === 'baja' ? (d < MEDIO * 0.6 ? 'medio' : 'lejos') : d < CERCA ? 'cerca' : d < MEDIO ? 'medio' : 'lejos';
+    const cual = this.calidad === 'cutre' ? (d < MEDIO * 0.6 ? 'medio' : 'lejos') : d < CERCA ? 'cerca' : d < MEDIO ? 'medio' : 'lejos';
     for (const [k, g] of Object.entries(this.partes)) g.visible = k === cual;
     this.nivel = cual;
   }
@@ -139,7 +143,8 @@ export class Jinete {
     e.aire += dt * Math.PI * 2 * mezclar(0.28, 0.85, limitar(e.esfuerzo, 0, 1));
     const hondo = mezclar(0.35, 1, limitar(e.esfuerzo * 1.2, 0, 1));
     acercar('sudor', limitar((vatios - 110) / 190, 0, 1), vatios > 110 ? 25 : 60);
-    this.u.sudor.value = e.sudor;
+    this.u.sudor.value = Math.max(e.sudor, this.mojado);
+    this.u.aire_.value = metros / Math.max(dt, 1e-3);
     this.#posar({ fase: e.fase, dando, alzado: suave(0, 1, e.alzado), bajo: suave(0, 1, e.bajo), esfuerzo: e.esfuerzo, respira: Math.sin(e.aire) * hondo, giro: e.giro, volante: e.volante, rodado: e.rodado });
   }
 
@@ -147,10 +152,9 @@ export class Jinete {
     const sitios = colocar(this.modelo.reposo, postura);
     ORDEN.forEach((n, k) => { const { R, Q } = sitios[n]; this.huesos[k].matrixWorld.set(R[0], R[1], R[2], Q[0], R[3], R[4], R[5], Q[1], R[6], R[7], R[8], Q[2], 0, 0, 0, 1); });
     const e = this.huesos;
-    // El pecho se hincha un poco al respirar, y el semirrealista lleva la cabeza algo mayor
+    // El pecho se hincha un poco al respirar
     const hincha = 1 + 0.018 * (postura.respira + 1) * (0.4 + postura.esfuerzo);
     for (const n of ['spine02', 'spine01']) e[ORDEN.indexOf(n)].matrixWorld.scale(new T.Vector3(mezclar(1, hincha, 0.5), 1, hincha));
-    if (this.estilo === 'semi') e[ORDEN.indexOf('head')].matrixWorld.scale(new T.Vector3(1.13, 1.13, 1.13));
     // Los pliegues de cada momento de la pedalada, mezclados. Los trozos vienen ya calculados
     const w = pesos(postura);
     const { pliegues } = this.modelo;

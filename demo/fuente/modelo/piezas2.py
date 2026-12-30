@@ -12,7 +12,7 @@ def concha(ax,na=144,nt=60,baja=0.,p=2.25):
     al=np.linspace(0,2*np.pi,na,endpoint=False); V=[]
     # borde: delante alto, encima de la oreja sube, nuca baja
     fr=np.cos(al) # 1 = delante (-y)
-    rim=np.interp(fr,[-1,-.75,-.35,.1,.6,1],[-.030,-.026,.010,.016,.026,.037])-baja
+    rim=np.interp(fr,[-1,-.75,-.35,.1,.6,1],[-.034,-.032,-.002,.008,.024,.036])-baja
     for t in np.linspace(.03,1,nt):
         lo=np.full(na,-.6);hi=np.full(na,np.pi/2)
         for _ in range(28):
@@ -30,31 +30,31 @@ def solido(ext,inn,na,nt):
     F+=[list(range(na)),[n+j for j in range(na)][::-1]]
     for j in range(na): a=(nt-1)*na+j;b=(nt-1)*na+(j+1)%na; F.append([a,a+n,b+n,b])
     return V,F
+def aero(V):   # de la concha lisa al casco: cola corta cortada en seco, lomo central y dos quillas que llevan el aire hacia atras
+    V=V.copy(); r=np.linalg.norm(V/AX,axis=1); t=np.clip(V[:,1]/.15,0,1); su=t*t*(3-2*t)
+    V[:,1]+=.040*su*np.clip(1-(V[:,2]-.035)**2/.0095,.15,1); V[:,0]*=1-.10*su; V[:,2]-=.010*su*np.clip(V[:,2]/.1,0,1)
+    V[:,1]=np.where(V[:,1]>.158,.158+.32*(V[:,1]-.158),V[:,1])
+    arriba=np.clip((V[:,2]-.045)/.04,0,1); x=np.abs(V[:,0]); q=.043-.10*np.clip(V[:,1],0,.16)
+    alto=.0042*np.exp(-((x-q)/.0065)**2)-.0030*np.exp(-((x-q-.016)/.0095)**2)+.0022*np.exp(-(x/.012)**2)*np.clip((V[:,1]+.02)/.06,0,1)
+    d=V/np.linalg.norm(V,axis=1,keepdims=True); return V+d*(alto*arriba)[:,None]
 def casco():
-    na,nt=144,60; ext,_=concha(AX,na,nt); inn,_=concha(AX-.021,na,nt,baja=-.004)
-    V,F=solido(ext,inn,na,nt); o=obj('casco',V+CC,F)
-    # tomas de aire: huecos alargados siguiendo la forma
-    def corte(phi,t0,t1,w0,w1,giro=0.):
-        th=np.linspace(t0,t1,22); k=np.linspace(0,1,22); ph=phi+giro*k; w=np.interp(k,[0,.5,1],[w0,max(w0,w1)*1.08,w1])
-        w=w*np.sqrt(np.clip(1-np.abs(2*k-1)**5,0.004,1)); L=[]
+    na,nt=192,84; ext,_=concha(AX,na,nt); inn,_=concha(AX-.021,na,nt,baja=-.004)
+    V,F=solido(aero(ext),aero(inn),na,nt); o=obj('casco',V+CC,F)
+    # pocas tomas: tres delante, dos ranuras a los lados y la salida de atras
+    def corte(phi,t0,t1,w0,w1,giro=0.,ex=5):
+        th=np.linspace(t0,t1,22); k=np.linspace(0,1,22); ph=phi+giro*k; w=np.interp(k,[0,.5,1],[w0,max(w0,w1)*1.05,w1])
+        w=w*np.sqrt(np.clip(1-np.abs(2*k-1)**ex,0.004,1)); L=[]
         for t,p_,ww in zip(th,ph,w):
-            for s,rr in((-1,.80),(1,.80),(1,1.12),(-1,1.12)):
-                pass
             c=[]
             for a in np.linspace(0,2*np.pi,14,endpoint=False):
-                x=np.sign(np.cos(a))*abs(np.cos(a))**.7*ww; q=p_+x*(1 if np.sin(a)<0 else 1.12); r=.74 if np.sin(a)<0 else 1.13
-                r=.94+.20*np.sign(np.sin(a))*abs(np.sin(a))**.5
+                x=np.sign(np.cos(a))*abs(np.cos(a))**.7*ww; q=p_+x*(1 if np.sin(a)<0 else 1.12); r=1.02+.30*np.sign(np.sin(a))*abs(np.sin(a))**.5
                 c.append((np.sin(q)*np.sin(t),-np.cos(t),np.cos(q)*np.sin(t),r))
             L.append(c)
         L=np.array(L).reshape(-1,4); d=L[:,:3]; P=d*(radio(d)*L[:,3])[:,None]; m=14; n=22
         F=[[i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j] for i in range(n-1) for j in range(m)]+[list(range(m))[::-1],[(n-1)*m+j for j in range(m)]]
         return P+CC,F
-    D=np.pi/180; cs=[]
-    cs+= [corte(0,34*D,72*D,.085,.10),corte(0,82*D,118*D,.10,.075),corte(0,128*D,162*D,.075,.06)]
-    for s in(-1,1):
-        cs+=[corte(s*21*D,33*D,64*D,.10,.115,s*.03),corte(s*22*D,75*D,112*D,.115,.105),corte(s*20*D,121*D,158*D,.10,.07,-s*.05),
-             corte(s*44*D,36*D,70*D,.095,.115,s*.04),corte(s*46*D,80*D,118*D,.115,.10),corte(s*44*D,127*D,160*D,.10,.055,-s*.06),
-             corte(s*67*D,46*D,82*D,.070,.095,s*.03),corte(s*69*D,92*D,130*D,.095,.075)]
+    D=np.pi/180; cs=[corte(0,33*D,56*D,.12,.075,ex=3)]
+    for s in(-1,1): cs+=[corte(s*27*D,35*D,58*D,.115,.05,-s*.05,3),corte(s*56*D,44*D,66*D,.06,.045,-s*.04,3),corte(s*17*D,132*D,153*D,.05,.085,0,4),corte(s*63*D,96*D,122*D,.026,.034,0,3)]
     VV=[];FF=[];k=0
     for P,f in cs: VV.append(P); FF+=[[i+k for i in q] for q in f]; k+=len(P)
     cu=obj('cortes',np.vstack(VV),FF)
@@ -63,7 +63,7 @@ def casco():
     v=o.modifiers.new('v','BEVEL'); v.width=.0019; v.segments=3; v.limit_method='ANGLE'; v.angle_limit=.75; v.harden_normals=False
     aplicar(o)
     # interior oscuro, aro de ajuste
-    ext,_=concha(AX-.0135,na,nt,baja=-.006); inn,_=concha(AX-.0200,na,nt,baja=-.006); V,F=solido(ext,inn,na,nt); i=obj('interior',V+CC,F)
+    ext,_=concha(AX-.0135,na,nt,baja=-.006); inn,_=concha(AX-.0200,na,nt,baja=-.006); V,F=solido(aero(ext),aero(inn),na,nt); i=obj('interior',V+CC,F)
     return o,i
 def pega(bvh,P,off):
     out=[]
