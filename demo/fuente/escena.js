@@ -5,7 +5,7 @@ import { cargarCarretera } from '../../js/mundo/carretera.js';
 import { Casas } from '../../js/mundo/casas.js';
 import { enCarril } from '../../js/mundo/recorrido.js';
 import { Arboleda, CLASES, formas, plantar } from './arboles.js';
-import { crearCiclista } from './ciclista.js';
+import { Ciclistas } from './ciclista.js';
 import { crearCielo, hornearCielo } from './cielo.js';
 import { cunetasDeHoy, Hierba } from './hierba.js';
 import { alPapel, deSombra, Horno, papelDeSombras } from './horno.js';
@@ -121,10 +121,8 @@ export class Escena {
     apuntar('horno');
     this.cielo = crearCielo(materiales);
     escena.add(this.cielo);
-    const { ciclista, sombras: suyas, pie } = crearCiclista(modelo, pintor, materiales);
-    Object.assign(this, { ciclista, pie, suyas });
-    sombras.add(...suyas);
-    escena.add(ciclista.grupo);
+    this.ciclista = new Ciclistas(modelo, pintor, materiales, sombras);
+    escena.add(this.ciclista.grupo);
     const cielo = new T.HemisphereLight('#d3e8ff', new T.Color('#a4b676').multiplyScalar(1.5 / 1.75), 1.75);
     const sol = new T.DirectionalLight('#ffdfae', 4.3);
     sol.position.copy(u.solDir.value);
@@ -175,8 +173,8 @@ export class Escena {
     for (const l of this.lotesDeSombra.flat()) l.subir();
   }
 
-  /** Avanza y coloca todo. @param velocidad en m/s; pedalea: si mueve las piernas */
-  mover(dt, { velocidad, pedalea }) {
+  /** Avanza y coloca todo. @param velocidad en m/s; pedalea: si mueve las piernas; cadencia, vatios, dePie y bajo: para los gestos del ciclista */
+  mover(dt, { velocidad, pedalea, cadencia = 60 + Math.min(35, velocidad * 4), vatios = 180, dePie = false, bajo = false }) {
     const { via, ciclista, ojo, materiales: { u } } = this;
     const metros = velocidad * dt;
     this.s += metros;
@@ -187,10 +185,11 @@ export class Escena {
     this.#inclina += (meta - this.#inclina) * Math.min(1, dt * 4);
     ciclista.grupo.position.set(p.x, p.y, p.z);
     ciclista.grupo.rotation.set(-Math.atan(p.pendiente / 100), p.rumbo, -this.#inclina);
-    ciclista.mover(dt, { metros, cadencia: pedalea ? 60 + Math.min(35, velocidad * 4) : 0, vatios: pedalea ? 180 : 0, giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1) });
+    ciclista.mover(dt, { metros, cadencia: pedalea ? cadencia : 0, vatios: pedalea ? vatios : 0, dePie, bajo, giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1), volante: Math.atan(p.curvatura) });
     ciclista.grupo.updateMatrixWorld(true);
-    this.pie.value = p.y;
+    ciclista.pie.value = p.y;
     this.#colocar(dt, p);
+    ciclista.alejar(ojo.position.distanceTo(ciclista.grupo.position));
     this.aguaCerca = via.lagoCerca(p.x, p.z);
   }
 
@@ -257,7 +256,7 @@ export class Escena {
       c.updateMatrixWorld();
       this.#darSombra(pone.genera, (x, z) => Math.hypot(x - p.x, z - p.z) < radio * 1.45);
     }
-    for (const o of sombras.children) if (!this.suyas.includes(o)) o.visible = grande && (o.isLote ? o.cuantas > 0 : o.userData.clase !== 'monte');
+    for (const o of sombras.children) if (!this.ciclista.sombras.includes(o)) o.visible = grande && (o.isLote ? o.cuantas > 0 : o.userData.clase !== 'monte');
     pintor.setRenderTarget(papel);
     pintor.render(sombras, c);
     u.viva.value = papel.depthTexture;
