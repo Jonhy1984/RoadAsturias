@@ -18,10 +18,13 @@ vec3 cielo(vec3 d) {
 
 export function crearCielo(materiales) {
   const vertexShader = 'varying vec3 v; void main() { v = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
-  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: materiales.u, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform vec3 solDir; uniform sampler2D panorama; ${NUBES}
+  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: materiales.u, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform vec3 solDir, nieblaColor; uniform sampler2D panorama; ${NUBES}
     void main() {
       vec3 d = normalize(v);
-      #ifdef HORNEADA
+      #ifdef REAL
+        // La foto guarda la raíz de un cuarto de la luz. Pegado al horizonte, bruma
+        float y = max(d.y, 0.0); vec3 c = textureLod(panorama, d.xz / (1.0 + max(y, 0.02)) * 0.5 + 0.5, 0.0).rgb; c = c * c * 4.0 * 1.15; c = mix(nieblaColor, c, smoothstep(0.0, 0.16, y)); c += vec3(1.0, 0.85, 0.6) * 0.12 * pow(max(dot(d, solDir), 0.0), 8.0);
+      #elif defined(HORNEADA)
         vec3 c = d.y < 0.0 ? cielo(vec3(d.x, 0.0, d.z)) : textureLod(panorama, d.xz / (1.0 + d.y) * 0.5 + 0.5, 0.0).rgb;
       #else
         vec3 c = cielo(d);

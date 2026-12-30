@@ -1,5 +1,5 @@
 // Lo que se mide: cuánto trabaja la tarjeta gráfica rodando y cuánto cuesta o ahorra cada mejora, una a una.
-import { CONJUNTOS, FPS, GRAFICAS } from './mejoras.js';
+import { CALIDADES, CONJUNTOS, ESTILOS, FPS, GRAFICAS } from './mejoras.js';
 
 /** Qué tarjeta gráfica dice el navegador que hay. */
 export function tarjeta(gl) {
@@ -52,11 +52,11 @@ const media = (l) => l.reduce((a, b) => a + b, 0) / l.length;
 export const SITIOS = [620, 1400, 2300];
 
 /**
- * Mide los tres conjuntos y, después, cada mejora: con ella, sin ella, sin ella y con ella, seguido y en el mismo sitio.
+ * Mide los tres conjuntos con el ciclista de madera, los ciclistas con cada calidad y, después, cada mejora: con ella, sin ella, sin ella y con ella, seguido y en el mismo sitio.
  * Así, si el PC se calienta o cambia de marcha, le toca a las dos por igual. Lo que cambia de una pareja a la otra es lo que baila la medida.
  * @param cuantas imágenes por tanda; avisar(parte de 0 a 1, texto); sigue(): false para dejarlo a medias
  */
-export async function medirTodo(escena, { sitios = SITIOS, cuantas = 7, avisar = () => {}, sigue = () => true, solo = null } = {}) {
+export async function medirTodo(escena, { sitios = SITIOS, cuantas = 7, avisar = () => {}, sigue = () => true, solo = null, conCiclistas = !solo } = {}) {
   const gl = escena.pintor.getContext();
   const punto = new Uint8Array(4);
   const una = () => {
@@ -94,6 +94,20 @@ export async function medirTodo(escena, { sitios = SITIOS, cuantas = 7, avisar =
       }
     }
   }
+  // Cada ciclista con cada calidad. El «realista» lleva también su paisaje
+  const ciclistas = [];
+  if (conCiclistas) {
+    for (const estilo of Object.keys(ESTILOS)) {
+      for (const [calidad, { nombre, pone }] of Object.entries(CALIDADES)) {
+        avisar(0, `ciclista ${ESTILOS[estilo].toLowerCase()}, calidad ${nombre.toLowerCase()}`);
+        await escena.elegir(estilo, calidad);
+        const tiempos = [];
+        for (const s of [...sitios, ...sitios]) { if (!sigue()) return null; tiempos.push(await tanda(pone, s)); }
+        ciclistas.push({ nombre: `${ESTILOS[estilo]}, calidad ${nombre.toLowerCase()}`, ms: media(tiempos) });
+      }
+    }
+    await escena.elegir('madera', 'alta');
+  }
   const mejoras = [];
   for (const [i, m] of vivas.entries()) {
     const [difs, bailes] = [[], []];
@@ -107,15 +121,16 @@ export async function medirTodo(escena, { sitios = SITIOS, cuantas = 7, avisar =
     }
     mejoras.push({ id: m.id, nombre: m.nombre, cuesta: media(difs), baile: media(bailes) });
   }
-  return { conjuntos: conjuntos.map((c) => ({ ...c, ms: media(c.tiempos) })), mejoras };
+  return { conjuntos: conjuntos.map((c) => ({ ...c, ms: media(c.tiempos) })), ciclistas, mejoras };
 }
 
 const ms = (n) => n.toFixed(1).replace('.', ',');
 
 /** El informe para copiar y pegar. */
-export function informe({ conjuntos, mejoras }, { nombre, larga }, ancho, alto) {
+export function informe({ conjuntos, ciclistas = [], mejoras }, { nombre, larga }, ancho, alto) {
   const enTexto = (m) => `${m.nombre}: ${Math.abs(m.cuesta) <= m.baile ? 'no se nota' : m.cuesta > 0 ? 'cuesta' : 'ahorra'} (${m.cuesta > 0 ? '+' : ''}${ms(m.cuesta)} ms, baila ${ms(m.baile)})`;
-  return ['Demo del Sella, segunda versión, medida', `Tarjeta: ${nombre} (${larga})`, `Pantalla: ${ancho} x ${alto}`, '',
+  return ['Demo del Sella, tercera versión, medida', `Tarjeta: ${nombre} (${larga})`, `Pantalla: ${ancho} x ${alto}`, '',
     ...conjuntos.map((c) => `${c.nombre}: ${ms(c.ms)} ms por imagen (${Math.round(1000 / c.ms)} FPS), ${Math.round(c.triangulos / 1000)} mil triángulos, ${Math.round(c.llamadas)} pedidos`), '',
+    ...ciclistas.map((c) => `${c.nombre}: ${ms(c.ms)} ms (${Math.round(1000 / c.ms)} FPS)`), '',
     ...mejoras.map(enTexto)].join('\n');
 }

@@ -17,6 +17,7 @@ import { Lote } from './mallas.js';
 import { Materiales } from './materiales.js';
 import { enSombreadores } from './mejoras.js';
 import { finca, levantarMundo, nombresDeCarteles, PRAOS } from './mundo.js';
+import { Natural } from './natural.js';
 import { Oclusion } from './oclusion.js';
 
 /** Metros del tramo por los que se rueda. */
@@ -46,6 +47,8 @@ export class Escena {
   #saltado = true;
   #inclina = 0;
   #sucio = true;
+  #retrato = null;
+  #turno = 0;
 
   constructor(lienzo) {
     const pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
@@ -129,6 +132,7 @@ export class Escena {
     const sol = new T.DirectionalLight('#ffdfae', 4.3);
     sol.position.copy(u.solDir.value);
     escena.add(cielo, sol, sol.target);
+    this.natural = new Natural(materiales, { cielo, sol });
     escena.updateMatrixWorld(true);
     const { celdas } = this.arboleda.lista;
     this.tapables = this.piezas.filter((p) => ['suelo', 'casa', 'agua', 'arcen', 'asfalto'].includes(p.userData.clase)).map((pieza) => ({ caja: pieza.userData.caja, pieza }));
@@ -145,7 +149,8 @@ export class Escena {
     const antes = this.pone ?? {};
     this.pone = { ...pone };
     const { materiales, imagen, oclusion, arboleda, ojo } = this;
-    materiales.poner(enSombreadores(pone));
+    const real = this.natural.puesto;
+    materiales.poner({ ...enSombreadores(pone), ...(real && { REAL: 1 }) });
     imagen.poner(pone);
     for (const l of [...arboleda.todos, ...this.cunetas.children]) l.juntas(pone.lotes);
     for (const l of this.cunetas.children) l.subir();
@@ -154,9 +159,30 @@ export class Escena {
     if (pone.oclusion) ojo.layers.enable(2); else { ojo.layers.disable(2); oclusion.olvidar(); }
     for (const p of this.piezas) p.frustumCulled = pone.camara;
     // Las fotos de los árboles llevan su luz puesta: si cambia, se repiten
-    if (['normales', 'ruido', 'rugosidad', 'hueco', 'translucida', 'filo', 'genera'].some((id) => antes[id] !== pone[id])) this.impostores.retratar(this.pintor, pone.genera);
+    if (['normales', 'ruido', 'rugosidad', 'hueco', 'translucida', 'filo', 'genera'].some((id) => antes[id] !== pone[id]) || this.#retrato !== real) this.impostores.retratar(this.pintor, pone.genera);
+    this.#retrato = real;
     this.materiales.u.hayEspejo.value = 0;
     this.#sucio = true;
+  }
+
+  /**
+   * Cambia de ciclista y, con el realista, también de asfalto, hierba, cielo y luz. Lo nuevo se descarga la primera vez.
+   * @returns una promesa: false si mientras llegaba se ha pedido otro
+   */
+  async elegir(estilo, calidad) {
+    this.#turno += 1;
+    const turno = this.#turno;
+    const real = estilo === 'realista';
+    await Promise.all([estilo !== 'madera' && this.ciclista.traer(), real && this.natural.traer()]);
+    if (turno !== this.#turno) return false;
+    this.ciclista.elegir(estilo, calidad);
+    if (real !== this.natural.puesto) {
+      this.natural.poner(real);
+      this.poner(this.pone);
+      this.ciclista.reflejar(real ? this.cielo : null);
+    }
+    this.ciclista.alejar(this.ojo.position.distanceTo(this.ciclista.grupo.position));
+    return true;
   }
 
   medir(ancho, alto) {
@@ -211,9 +237,11 @@ export class Escena {
       sitio = [p.x - dx * 4.2, p.y + 2.5 - cuesta * 4.2, p.z - dz * 4.2];
       mira = [p.x + dx * 4, p.y + 0.87 + cuesta * 4, p.z + dz * 4];
     } else if (this.camara === 1) {
-      sitio = [p.x + dx * 0.04, p.y + 1.55, p.z + dz * 0.04];
+      // En el nuevo, el ojo va donde lleva la cabeza: sube al ponerse de pie y baja acoplado
+      const madera = this.ciclista.estilo === 'madera';
+      sitio = madera ? [p.x + dx * 0.04, p.y + 1.55, p.z + dz * 0.04] : this.ciclista.quien.ojos(new T.Vector3()).toArray();
       const q = enCarril(via, s + 14);
-      mira = [q.x, q.y + 0.2, q.z];
+      mira = [q.x, q.y + (madera ? 0.2 : -2.4), q.z];
       campo = 80;
     } else if (this.camara === 2) {
       // Desde el otro carril, con el río detrás
@@ -274,7 +302,7 @@ export class Escena {
     for (const { pieza, tapada } of this.tapables) pieza.visible = !tapada;
     arboleda.repartir(ojo, { ...pone, frondosos: pone.genera }, this.#sucio);
     this.#sucio = false;
-    if (pone.genera) this.hierba.mover(ojo, pone, p.y);
+    if (pone.genera) this.hierba.mover(ojo, pone, p.y, this.ciclista.calidad === 'baja');
     else for (const l of this.cunetas.children) l.visible = !pone.camara || l.userData.centro.distanceTo(ojo.position) < 145;
     this.#sombrear();
     const agua = this.aguaCerca ?? this.via.lagoCerca(ojo.position.x, ojo.position.z);

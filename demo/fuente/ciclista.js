@@ -5,10 +5,8 @@ import { HORNO, LUCES, VIVA } from './glsl.js';
 import { deSombra } from './horno.js';
 import { cargarJinete, Jinete } from './jinete.js';
 
-export const ESTILOS = { madera: 'Madera', semi: 'Semirrealista', realista: 'Realista' };
-
 /** Lo que se refleja en el barniz: cielo arriba y prau abajo. */
-function crearReflejos(pintor) {
+function crearReflejos(pintor, cielo = null) {
   const sala = new T.Scene();
   const bola = new T.SphereGeometry(10, 24, 16);
   const [arriba, abajo, colores] = [new T.Color('#a9cfee'), new T.Color('#5d7a35'), []];
@@ -16,6 +14,12 @@ function crearReflejos(pintor) {
   for (let i = 0; i < position.count; i += 1) colores.push(...abajo.clone().lerp(arriba, T.MathUtils.smoothstep(position.getY(i), -2, 2)));
   bola.setAttribute('color', new T.Float32BufferAttribute(colores, 3));
   sala.add(new T.Mesh(bola, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide })));
+  if (cielo) {
+    // El cielo que se ve, y debajo asfalto y prau
+    const { uniforms } = cielo;
+    sala.clear();
+    sala.add(new T.Mesh(bola, new T.ShaderMaterial({ uniforms, side: T.BackSide, vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: `varying vec3 v; uniform sampler2D panorama; void main() { vec3 d = normalize(v); float y = max(d.y, 0.03); vec3 c = textureLod(panorama, d.xz / (1.0 + y) * 0.5 + 0.5, 0.0).rgb; c = min(c * c * 4.6, 2.5); gl_FragColor = vec4(mix(vec3(0.11, 0.12, 0.075), c, smoothstep(-0.05, 0.08, d.y)), 1.0); }` })));
+  }
   const taller = new T.PMREMGenerator(pintor);
   const { texture } = taller.fromScene(sala, 0.03);
   taller.dispose();
@@ -30,10 +34,11 @@ export class Ciclistas {
   pie = { value: 0 };
   sombras = [];
   #vestidos = new Set();
-  #pedido = null;
+  #llega = null;
+  #nuevos = new Set();
 
   constructor(modelo, pintor, materiales, escenaSombras) {
-    Object.assign(this, { materiales, escenaSombras, reflejos: crearReflejos(pintor) });
+    Object.assign(this, { materiales, escenaSombras, pintor, reflejos: crearReflejos(pintor) });
     this.grupo.rotation.order = 'YXZ';
     const madera = crearMuneco(modelo, 1);
     madera.barnizar(this.reflejos);
@@ -96,20 +101,26 @@ export class Ciclistas {
     this.escenaSombras.add(...lista);
   }
 
-  /** @returns una promesa: el nuevo tarda en llegar la primera vez, y hasta entonces sigue el de antes */
-  async elegir(estilo, calidad = this.calidad) {
-    this.#pedido = estilo;
-    if (estilo !== 'madera' && !this.nuevo) {
-      this.llega ??= cargarJinete('modelos/').catch((e) => { this.llega = null; throw e; });
-      const modelo = await this.llega;
-      this.nuevo ??= new Jinete(modelo);
-      if (this.#pedido !== estilo) return;
-    }
+  /** El nuevo se descarga la primera vez que hace falta. */
+  traer() {
+    this.#llega ??= cargarJinete('modelos/').then((modelo) => { this.nuevo = new Jinete(modelo); }).catch((e) => { this.#llega = null; throw e; });
+    return this.#llega;
+  }
+
+  /** Lo que se refleja en gafas, casco y bici. @param cielo la bola del cielo de verdad, o null para el de siempre */
+  reflejar(cielo) {
+    if (cielo && !this.reflejosReales) this.reflejosReales = crearReflejos(this.pintor, cielo.material);
+    for (const m of this.#nuevos) { m.envMap = cielo ? this.reflejosReales : this.reflejos; m.needsUpdate = true; }
+  }
+
+  /** Para los que no son el de madera, antes hay que esperar a traer(). */
+  elegir(estilo, calidad = this.calidad) {
     Object.assign(this, { estilo, calidad });
     if (estilo !== 'madera') {
       this.nuevo.vestir(estilo, calidad, (m) => {
         Object.assign(m.userData, { margen: '0.035', filo: estilo === 'semi' ? '0.8' : '0.25' });
         Object.assign(m, { envMap: this.reflejos, envMapIntensity: estilo === 'semi' ? 0.55 : 0.6 });
+        this.#nuevos.add(m);
         this.#alumbrar(m);
       });
       const { sombra } = this.nuevo;

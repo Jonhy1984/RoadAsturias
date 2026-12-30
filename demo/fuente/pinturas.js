@@ -156,7 +156,7 @@ function realista(u, k, piel) {
     bidon: P({ bici: true, roughness: 0.42 }, { color: 'diffuseColor.rgb = mix(uClaro * 0.92, uMaillot * 2.0, step(0.72, sin(vR.y * 38.0 + vR.z * 22.0)));' }),
     interior: P({ color: '#0a0b0d', roughness: 0.95 }), correa: P({ color: '#0c0d10', roughness: 0.8 }), suela: P({ color: '#0b0c0e', roughness: 0.32 }), cala: P({ color: '#8c1f16', roughness: 0.6 }),
     goma_maneta: P({ bici: true, color: '#0d0e10', roughness: 0.62 }, { alto: 'H = 0.00025 * step(0.5, fract(vR.y * 330.0 + vR.z * 330.0)) * step(0.5, fract(vR.y * 330.0 - vR.z * 330.0));' }),
-    cinta: P({ bici: true, color: '#0b0c0f', roughness: 0.68 }), sillin: P({ bici: true, color: '#0b0c0e', roughness: 0.5 }), negro: P({ bici: true, color: '#101114', roughness: 0.36 }),
+    montura: P({ color: '#101114', roughness: 0.36 }), cinta: P({ bici: true, color: '#0b0c0f', roughness: 0.68 }), sillin: P({ bici: true, color: '#0b0c0e', roughness: 0.5 }), negro: P({ bici: true, color: '#101114', roughness: 0.36 }),
     acero: P({ bici: true, color: '#b4b6b8', metalness: 1, roughness: 0.27 }), aluminio: P({ bici: true, color: '#8c8f94', metalness: 1, roughness: 0.36 }), cadena: P({ bici: true, color: '#8b8579', metalness: 1, roughness: 0.33 }), cable: P({ bici: true, color: '#0a0a0b', roughness: 0.5 }),
   };
 }
@@ -179,7 +179,7 @@ function semi(u, k, piel) {
     bidon: P({ bici: true, roughness: 0.6 }, 'diffuseColor.rgb = mix(uClaro, uMaillot * 2.0, step(0.4, sin(vR.y * 38.0 + vR.z * 22.0)));'),
     pelo: [P({ roughness: 0.9, ...dos, vert: 'transformed += objectNormal * 0.0035;' }, 'if (dentro > 0.5 || vR.z < mix(0.800, 0.872, smoothstep(0.030, -0.040, vR.y)) || vR.y < -0.055 || (abs(vR.x) > 0.0765 && vR.y < -0.002 && vR.y > -0.072 && vR.z < 0.903)) discard; diffuseColor.rgb = vec3(0.085, 0.048, 0.026);')],
     carbono_mate: P({ bici: true, color: '#2d3037', roughness: 0.55 }), interior: P({ color: '#0a0b0d', roughness: 0.95 }), correa: P({ color: '#14161c', roughness: 0.8 }), goma: P({ bici: true, color: '#1d1f25', roughness: 0.9 }), goma_maneta: P({ bici: true, color: '#15171c', roughness: 0.7 }), cinta: P({ bici: true, color: '#15171c', roughness: 0.7 }),
-    sillin: P({ bici: true, color: '#14161c', roughness: 0.6 }), negro: P({ bici: true, color: '#1a1d25', roughness: 0.45 }), acero: P({ bici: true, color: '#c3ccd6', metalness: 0.6, roughness: 0.4 }), aluminio: P({ bici: true, color: '#a4acb8', metalness: 0.6, roughness: 0.45 }), cadena: P({ bici: true, color: '#a39c8d', metalness: 0.6, roughness: 0.45 }),
+    montura: P({ color: '#1a1d25', roughness: 0.45 }), sillin: P({ bici: true, color: '#14161c', roughness: 0.6 }), negro: P({ bici: true, color: '#1a1d25', roughness: 0.45 }), acero: P({ bici: true, color: '#c3ccd6', metalness: 0.6, roughness: 0.4 }), aluminio: P({ bici: true, color: '#a4acb8', metalness: 0.6, roughness: 0.45 }), cadena: P({ bici: true, color: '#a39c8d', metalness: 0.6, roughness: 0.45 }),
     cable: P({ bici: true, color: '#101114', roughness: 0.6 }), suela: P({ color: '#14161c', roughness: 0.4 }), cala: P({ color: '#c43325', roughness: 0.6 }),
   };
 }
@@ -191,7 +191,7 @@ function deLejos(u, estilo, clases) {
   const pinta = estilo === 'semi' ? 'vec3(0.80, 0.45, 0.28)' : 'vec3(0.50, 0.27, 0.17)';
   const m = pintura(u, 0, { roughness: 0.55, side: T.DoubleSide, vert: 'vClase = clase.x; vP = reposo;' }, {
     antes: `varying float vClase; varying vec3 vP; ${SIERRA}`,
-    color: `int k = int(vClase + 0.5); vec3 c = vec3(0.012); if (vC < 0.0 || (dentro > 0.5 && (${es('maillot', 'casco', 'pelo', 'lente', 'correa')} || (k == ${n('piel')} && vR.z > 0.55 && abs(vR.x) < 0.22)))) discard;
+    color: `int k = int(vClase + 0.5); vec3 c = vec3(0.012); if (vC < 0.0 || (dentro > 0.5 && (${es('maillot', 'casco', 'pelo', 'lente', 'correa', 'montura')} || (k == ${n('piel')} && vR.z > 0.55 && abs(vR.x) < 0.22)))) discard;
       if (${es('piel')}) c = ${pinta}; else if (${es('maillot')}) { c = abs(vR.x) > 0.2 ? uMaillot : sierra(vR, ${estilo === 'semi' ? '0.0' : '0.45'}); if (abs(vR.x) > 0.2 && abs(vC - 0.032) < 0.006) c = uFranja; }
       else if (${es('culote', 'guante')}) c = uCulote; else if (${es('calcetin')}) c = abs(vC - 0.030) < 0.008 ? uMaillot : uClaro; else if (${es('casco')}) c = vR.z - 0.884 - 0.22 * (vR.y + 0.06) < -0.006 ? uMaillot : uCasco; else if (${es('zapato')}) c = vR.y > 0.03 ? uMaillot : uZapato;
       else if (${es('carbono')}) { vec3 p = vP; c = uBici; ${EN_CUADRO} } else if (${es('acero', 'aluminio', 'cadena')}) c = vec3(0.30); else if (${es('bidon')}) c = uClaro; else if (${es('pelo')}) c = vec3(0.06, 0.036, 0.022);

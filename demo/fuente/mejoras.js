@@ -44,5 +44,14 @@ export const CONJUNTOS = {
   hoy: { nombre: 'Como hoy', texto: 'Parecido al juego 0.46', pone: conjunto((m) => Boolean(m.hoy)) },
 };
 
+export const ESTILOS = { madera: 'Madera', semi: 'Semirrealista', realista: 'Realista' };
+
+/** La calidad de golpe: el ciclista y el paisaje. En la baja, la hierba llega menos lejos y el ciclista usa la versión ligera. */
+export const CALIDADES = {
+  baja: { nombre: 'Baja', pone: { ...CONJUNTOS.fps.pone, oclusion: false, genera: true, aces: true } },
+  media: { nombre: 'Media', pone: { ...CONJUNTOS.todo.pone, oclusion: false, brillo: false, niebla: false } },
+  alta: { nombre: 'Alta', pone: CONJUNTOS.todo.pone },
+};
+
 /** Los #define que llevan los sombreadores con esas mejoras puestas. */
 export const enSombreadores = (pone) => Object.fromEntries(TODAS.filter((m) => m.pon && pone[m.id]).map((m) => [m.pon, 1]));

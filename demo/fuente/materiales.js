@@ -20,7 +20,7 @@ export function uniformes() {
     viva: de(null), aViva: de(new T.Matrix4()), vivaPaso: de(0.001),
     laminas: de(null), manchas: de(null), panorama: de(null),
     espejo: de(null), aEspejo: de(new T.Matrix4()), hayEspejo: de(0), nivel: de(0),
-    atlas: de(null), ramas: de(null),
+    atlas: de(null), ramas: de(null), fotos: de(null), fotosR: de(null),
   };
 }
 
@@ -81,6 +81,19 @@ vec3 pegar(float capa, vec2 p, vec3 U, vec3 V, float fuerza, float tono, inout v
     return vec3(0.0);
   #endif
 }
+#ifdef REAL
+  uniform highp sampler2DArray fotos, fotosR;
+  /** Pega una foto: su dibujo respecto a su color medio, para teñirla con el color de cada sitio, y su relieve. */
+  vec3 foto(int capa, vec2 p, vec3 U, vec3 V, float fuerza, inout vec3 alb) {
+    vec3 media = capa == 0 ? vec3(0.277, 0.26, 0.247) : capa == 1 ? vec3(0.36, 0.272, 0.128) : capa == 2 ? vec3(0.187, 0.082, 0.031) : vec3(0.152, 0.126, 0.076);
+    vec3 q = texture(fotos, vec3(p, float(capa))).rgb; alb *= q * q / media; vec4 r = texture(fotosR, vec3(p, float(capa))); rug = r.b;
+    #ifdef RELIEVE
+      vec2 g = (r.rg * 2.0 - 1.0) * fuerza; return U * g.x - V * g.y;
+    #else
+      return vec3(0.0);
+    #endif
+  }
+#endif
 #if defined(RELIEVE) || defined(RUGOSO) || defined(RUIDOSO)
   #define CON_LAMINAS
 #endif
@@ -98,7 +111,10 @@ const CUERPOS = {
     #ifdef RUIDOSO
       float m = mancha(P.xz, 9.0) * 0.55 + mancha(P.zx, 41.0) * 0.45; alb *= 0.6 + 0.8 * m; alb = mix(alb, alb * vec3(1.18, 1.02, 0.7), smoothstep(0.52, 0.8, mancha(P.xz + 70.0, 23.0)) * 0.7);
     #endif
-    #ifdef CON_LAMINAS
+    #ifdef REAL
+      alb = natural(alb); vec3 llana = alb; vec3 g = foto(1, P.xz / 2.3, X, Z, 1.1, alb); float junto = smoothstep(120.0, 15.0, lejos);
+      alb = mix(llana, alb, 0.35 + 0.55 * junto); n = normalize(n + g * junto); rug = 0.96;
+    #elif defined(CON_LAMINAS)
       if (lejos < 260.0) n = normalize(n + pegar(2.0, P.xz / 3.1, X, Z, 0.8, 0.4, alb) * smoothstep(260.0, 60.0, lejos));
       rug = 0.96;
     #endif
@@ -118,7 +134,10 @@ const CUERPOS = {
     #ifdef RUIDOSO
       alb *= mix(vec3(1.0), vec3(0.72, 0.705, 0.68) + 0.5 * mancha(P.xz, 5.0) , 1.0 - pinta * 0.7);
     #endif
-    #ifdef CON_LAMINAS
+    #ifdef REAL
+      float lejos = distance(P, cameraPosition); float gris = dot(alb, vec3(0.3, 0.6, 0.1)); vec3 a = mix(vec3(1.0, 0.985, 0.95) * gris * 0.62, vec3(0.62, 0.61, 0.58), pinta); vec3 llana = a;
+      vec3 g = foto(0, P.xz / 3.1, X, Z, 1.2, a); alb = mix(a, mix(llana, a, 0.35), pinta); n = normalize(n + g * smoothstep(60.0, 12.0, lejos) * (1.0 - 0.6 * pinta)); rug = mix(rug, 0.6, pinta);
+    #elif defined(CON_LAMINAS)
       float lejos = distance(P, cameraPosition);
       n = normalize(n + pegar(0.0, P.xz / 0.85, X, Z, mix(1.25, 0.4, pinta) * smoothstep(90.0, 20.0, lejos), mix(0.6, 0.15, pinta), alb)); rug = mix(rug * 0.9, 0.55, pinta);
     #endif
@@ -133,7 +152,9 @@ const CUERPOS = {
     c = iluminar(alb, n, v, sol, hue, rug, 0.0);`,
   ARCEN: `
     vec4 h = mirarHorno(enCapa(P.xz)); vec3 alb = C.rgb; float verde = C.a;
-    #ifdef CON_LAMINAS
+    #ifdef REAL
+      vec3 a = vec3(0.27, 0.245, 0.205); vec3 r = foto(2, P.xz / 1.9, X, Z, 1.2, a); a = mix(vec3(dot(a, vec3(0.3, 0.6, 0.1))), a, 0.5); vec3 b = natural(alb); vec3 r2 = foto(1, P.xz / 2.3, X, Z, 1.1, b); alb = mix(a, b, verde); n = normalize(n + mix(r, r2, verde));
+    #elif defined(CON_LAMINAS)
       vec3 g = alb; vec3 r = pegar(1.0, P.xz / 1.7, X, Z, 1.0, 1.0, g); alb = mix(g * 1.05, alb * texture2D(dibujo, uvM).rgb, verde); n = normalize(n + r * (1.0 - verde));
     #else
       alb *= texture2D(dibujo, uvM).rgb;
@@ -162,7 +183,18 @@ const CUERPOS = {
         tapa = clamp((r.a - 0.5) / max(fwidth(r.a), 0.08) + 0.5, 0.0, 1.0); if (tapa < 0.12) discard; alb *= r.rgb * 1.45; de = 2; if (!gl_FrontFacing) n = normalize(mix(-n, n, 0.75));
       }
     #endif
-    if (de == 2) { hoja = 1.0; rug = 0.75; }
+    if (de == 2) { hoja = 1.0; rug = 0.9;
+      // En la foto de los árboles lejanos el tinte de cada uno se pone después: ahí se apaga entonces
+      #ifndef HOJA_HORNO
+        alb = natural(alb);
+        #ifdef REAL
+          alb *= 0.9;
+        #endif
+      #endif
+    }
+    #ifdef REAL
+      else if (de == 1) { vec3 U = normalize(cross(Y, n) + 1e-4); alb = mix(vec3(dot(alb, vec3(0.3, 0.6, 0.1))), alb, 0.6) * 0.8; n = normalize(n + foto(3, vec2(dot(P, U), P.y) / 1.1, U, -Y, 1.4, alb)); }
+    #endif
     #ifdef CON_LAMINAS
       else if (de == 1) { vec3 U = normalize(cross(Y, n) + 1e-4); alb *= vec3(0.9, 0.82, 0.75); n = normalize(n + pegar(3.0, vec2(dot(P, U) * 0.9, P.y * 0.5), U, Y, 1.3, 1.0, alb)); }
       else if (de >= 3) {
@@ -216,7 +248,7 @@ const CUERPOS = {
     vec4 t = texture2D(atlas, uvM); c = iluminar(t.rgb * t.rgb * 2.0, n, v, sombraViva(P), 1.0, 0.5, 0.0) + t.rgb * t.rgb * 0.3;`,
   IMPOSTOR: `
     vec4 t = texture2D(atlas, uvM); if (t.a < 0.2) discard; t.rgb /= t.a; tapa = clamp((t.a - 0.42) / max(fwidth(t.a), 0.1) + 0.5, 0.0, 1.0);
-    c = t.rgb * t.rgb * 2.0 * C.rgb;`,
+    c = t.rgb * t.rgb * 2.0 * natural(C.rgb);`,
 };
 
 const fragmento = (cual) => `${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}

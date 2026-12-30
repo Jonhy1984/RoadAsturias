@@ -3,7 +3,7 @@
 import * as T from '../../js/terceros/three.module.min.js';
 import { en } from '../../js/dibujo/piezas.js';
 import { dado } from './azar.js';
-import { HORNO, LUCES, VIVA } from './glsl.js';
+import { HORNO, LUCES, MATERIA, VIVA } from './glsl.js';
 import { ALTO_HIERBA } from './horno.js';
 import { Lote, Malla } from './mallas.js';
 import { TOPE } from './materiales.js';
@@ -43,8 +43,9 @@ function helecho(trozos) {
     const a = f * 0.9 + 0.3 * azar();
     const [s, k, largo] = [Math.sin(a), Math.cos(a), 0.55 + 0.25 * azar()];
     for (let q = 0; q < trozos; q += 1) {
-      const [t, t2] = [0.14 + (q * 0.85) / trozos, 0.14 + (q * 0.85 + 0.8) / trozos];
-      const [y, y2, w] = [Math.sin(t * 2.3), Math.sin(Math.min(1.25, t2) * 2.3), 0.24 * (1 - t) + 0.03];
+      // Hojas estrechas y con hueco entre ellas, como una pluma
+      const [t, t2] = [0.14 + (q * 0.85) / trozos, 0.14 + (q * 0.85 + 0.5) / trozos];
+      const [y, y2, w] = [Math.sin(t * 2.3), Math.sin(Math.min(1.25, t2) * 2.3), 0.2 * (1 - t) ** 0.8 + 0.015];
       for (const l of [-1, 1]) {
         const b = p.length / 3;
         p.push(k * largo * t, y, s * largo * t, k * largo * t2, y2, s * largo * t2, k * (largo * t2 + 0.05) - s * w * l, y2 - 0.08, s * (largo * t2 + 0.05) + k * w * l);
@@ -62,13 +63,13 @@ const ANILLOS = [
   { nombre: 'media', clase: 0, forma: () => mata(4, 1, 0.04, 0.34, 4), paso: 0.72, lado: 16, de: 8, a: 48, entra: 8, sale: 16, gorda: 1.9 },
   { nombre: 'lejos', clase: 0, forma: () => mata(3, 1, 0.1, 0.42, 5), paso: 1.7, lado: 32, de: 32, a: 95, entra: 16, sale: 35, gorda: 2.9 },
   { nombre: 'flores', clase: 1, forma: () => flor(5), puntos: 9, paso: 1.1, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.1 },
-  { nombre: 'helechos', clase: 2, forma: () => helecho(3), paso: 1.9, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.25 },
+  { nombre: 'helechos', clase: 2, forma: () => helecho(8), paso: 1.9, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.25 },
 ];
 
 const VERTICE = `
 attribute vec2 sitio; uniform vec2 origen; uniform vec4 anillo; uniform float gorda; uniform vec2 cambio;
 varying vec3 luz; varying float lejos;
-${HORNO}${VIVA}${LUCES}
+${HORNO}${VIVA}${LUCES}${MATERIA}
 uniform sampler2D manchas;
 float az(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void main() {
@@ -96,6 +97,11 @@ void main() {
   #else
     float quiere = bosque > 0.5 ? 0.12 + 0.5 * m : step(0.4, c.a) * step(c.a, 0.6) * 0.4; if (t > quiere) return;
     alto = 0.32 + 0.26 * az(g + 5.0); ancho *= 0.95 + 0.6 * az(g + 3.0); tono = mix(vec3(0.07, 0.29, 0.05), vec3(0.2, 0.4, 0.06), az(g + 9.0)) * (0.65 + 0.5 * y);
+  #endif
+  #if defined(REAL) && CLASE != 1
+    tono = natural(tono) * (0.8 + 0.5 * az(g + 33.0)); tono = mix(tono, dot(tono, vec3(0.4, 0.6, 0.0)) * vec3(1.5, 1.2, 0.62), step(0.86, az(g + 41.0)) * 0.7);
+  #elif defined(REAL)
+    tono *= 0.7;
   #endif
   alto *= crece; ancho *= 0.4 + 0.6 * crece;
   float a = az(g + 21.0) * 6.2832; vec2 k2 = vec2(cos(a), sin(a)); vec2 e = vec2(k2.x * position.x + k2.y * position.z, k2.x * position.z - k2.y * position.x) * ancho;
@@ -154,13 +160,14 @@ export class Hierba {
     });
   }
 
-  /** Coloca los cuadros alrededor del ojo; con «camara», solo los que se ven. «niveles»: matas más sencillas a lo lejos. */
-  mover(ojo, { camara, niveles }, y) {
+  /** Coloca los cuadros alrededor del ojo. corta: la hierba, solo cerca, para la calidad baja; con «camara», solo los que se ven. «niveles»: matas más sencillas a lo lejos. */
+  mover(ojo, { camara, niveles }, y, corta = false) {
     this.#tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
     const { x: ox, z: oz } = ojo.position;
     for (const a of this.#anillos) {
       // Sin niveles de detalle, lo de cerca llega hasta donde lo de media distancia
-      const hasta = !niveles && !a.de ? 48 : a.a;
+      const hasta = (!niveles && !a.de ? 48 : a.a) * (corta ? 0.6 : 1);
+      if (corta && a.nombre === 'lejos') { for (const c of a.cuadros) if (c) c.visible = false; continue; }
       a.material.uniforms.anillo.value.z = hasta;
       const fuera = !niveles && a.nombre === 'media';
       let k = 0;

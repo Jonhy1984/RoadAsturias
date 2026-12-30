@@ -37,6 +37,7 @@ export class Jinete {
   colores = {};
   #vestidos = new Map();
   #influencias = [];
+  #cabeza = [];
 
   constructor(modelo) {
     this.modelo = modelo;
@@ -73,6 +74,7 @@ export class Jinete {
           preparar(m);
           const malla = this.#piel(g, m);
           if (malla.morphTargetInfluences) this.#influencias.push(malla.morphTargetInfluences);
+          if (['casco', 'interior', 'correa', 'lente', 'montura', 'pelo'].includes(de)) this.#cabeza.push(malla);
           grupos[cual].add(malla);
         }
       }
@@ -93,7 +95,14 @@ export class Jinete {
   /** Para mirar desde sus ojos. El gran angular encoge lo cercano: se ensancha todo un poco. */
   verDesdeDentro(si) {
     this.u.dentro.value = si ? 1 : 0;
+    for (const m of this.#cabeza) m.visible = !si;
     this.grupo.scale.x = si ? 1.3 : 1;
+  }
+
+  /** Desde dónde se mira en «en tus ojos»: algo por detrás de los de verdad, para que se vean manillar y manos. @param v el vector donde se apunta */
+  ojos(v) {
+    const { elements: e } = this.huesos[ORDEN.indexOf('head')].matrixWorld;
+    return v.set(e[12] * 0.3, e[13] + 0.17, e[14] - 0.22).applyMatrix4(this.grupo.matrixWorld);
   }
 
   /** Elige el detalle según lo lejos que quede. */

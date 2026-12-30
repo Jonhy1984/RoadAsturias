@@ -85,7 +85,7 @@ for ob,mt,k in((a,'casco',6500),(i_,'interior',900)):
     m=ob.data; P=np.array([v.co for v in m.vertices]); Fc=[list(p.vertices) for p in m.polygons]; bpy.data.objects.remove(ob); P,Fc=adelgaza(P,Fc,k); pieza(mt,aj(P),Fc,rigido(len(P),'head'),ang=.6)
 for v,f in cintas(bvh): v,f=adelgaza(v,f,70); pieza('correa',aj(v),f,rigido(len(v),'head'),ang=.6)
 l_,mo=gafas(); v,f=adelgaza(*l_,900); pieza('lente',aj(v),f,rigido(len(v),'head'),ang=.8)
-for v,f in mo: v,f=adelgaza(v,f,260); pieza('negro',aj(v),f,rigido(len(v),'head'),ang=.6)
+for v,f in mo: v,f=adelgaza(v,f,260); pieza('montura',aj(v),f,rigido(len(v),'head'),ang=.6)
 zo=(V[:,2]>.78)&(peso_(lambda k:k in('head','neck03','neck02') or k.startswith(('temporalis','occ')))>.5)&(V[:,1]>-.075)&(V[:,2]<.935)
 us,fr=recorta([f for f in F if all(zo[v] for v in f)],n); pieza('pelo',aj(V[us]),fr,rigido(len(us),'head'))
 # --- zapatillas
@@ -158,7 +158,7 @@ def funde(L):
     r['I']=np.concatenate(I_); return r
 ver.limpiar(); SU=[suelta(p) for p in PZ]; MATS=sorted({p['mat'] for p in SU}); CERCA=[funde([p for p in SU if p['mat']==m]) for m in MATS]
 # ---------- De lejos: una sola malla, con el material apuntado en cada punto ----------
-CLASES=['piel','maillot','culote','calcetin','guante','casco','interior','correa','lente','zapato','suela','cala','pelo','carbono','carbono_mate','goma','goma_maneta','cinta','sillin','negro','acero','aluminio','cadena','cable','bidon']
+CLASES=['piel','maillot','culote','calcetin','guante','casco','interior','correa','lente','zapato','suela','cala','pelo','carbono','carbono_mate','goma','goma_maneta','cinta','sillin','negro','acero','aluminio','cadena','cable','bidon','montura']
 assert set(MATS)<=set(CLASES),set(MATS)-set(CLASES)
 def nivel(cuotas,fuera):
     L=[]
