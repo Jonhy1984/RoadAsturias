@@ -24,6 +24,11 @@ import { cargarVecinos, Vecinos } from './vecinos.js';
 /** Metros del tramo por los que se rueda. */
 export const [SALIDA, LLEGADA] = [400, 2650];
 export const CAMARAS = ['detrás', 'en tus ojos', 'mirando al río', 'dron'];
+/** De dónde sale todo: la carretera, los modelos y el trozo que se monta. Con otro, la misma escena vale para otra carretera. */
+const SELLA = {
+  traer: () => cargarCarretera('sella', ''), modelos: 'modelos/', escudo: '../modelos/trigijon.png', calles: CALLES, desde: SALIDA, hasta: LLEGADA, fino: 512, extra: null,
+  punto: enCarril,
+};
 const ORDEN = { asfalto: 1, arcen: 1, suelo: 2, agua: 3, monte: 4 };
 const [CERCA, LEJOS] = [2.6, 35]; // metros de sombra alrededor de la bici: solo la suya, o la de todo
 
@@ -39,10 +44,21 @@ async function aRatos(obra, avisar = () => {}, ms = 24) {
   }
 }
 
+/** Espera a que la tarjeta acabe lo que se le ha mandado, sin parar el programa. */
+async function acabe(gl) {
+  const marca = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let k = 0; k < 4000; k += 1) {
+    await new Promise((listo) => { setTimeout(listo, 4); });
+    if (gl.isContextLost() || gl.getSyncParameter(marca, gl.SYNC_STATUS) === gl.SIGNALED) break;
+  }
+  gl.deleteSync(marca);
+}
+
 export class Escena {
   camara = 0;
-  s = SALIDA;
-  #tronco = new T.Frustum();
+  s = 0;
+  tronco = new T.Frustum();
   #m = new T.Matrix4();
   #mira = new T.Vector3();
   #saltado = true;
@@ -53,7 +69,9 @@ export class Escena {
   llueve = false;
   luz = 'manana';
 
-  constructor(lienzo) {
+  constructor(lienzo, lugar = SELLA) {
+    this.lugar = lugar;
+    this.s = lugar.desde;
     const pintor = new T.WebGLRenderer({ canvas: lienzo, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance' });
     pintor.info.autoReset = false;
     pintor.setPixelRatio(1);
@@ -76,17 +94,20 @@ export class Escena {
     const tiempos = {};
     let antes = performance.now();
     const apuntar = (que) => { tiempos[que] = Math.round(performance.now() - antes); antes = performance.now(); };
-    const [via, modelo] = await Promise.all([cargarCarretera('sella', ''), cargarJinete('modelos/'), document.fonts.load('40px "Lilita One"'), document.fonts.load('700 40px "Baloo 2"')]);
+    const { lugar } = this;
+    const { modelos } = lugar;
+    const [via, modelo] = await Promise.all([lugar.traer(), cargarJinete(modelos, lugar.escudo), document.fonts.load('40px "Lilita One"'), document.fonts.load('700 40px "Baloo 2"')]);
     this.via = via;
-    const gente = cargarVecinos('modelos/vecinos/').catch((error) => { console.error(error); return null; });
+    const gente = cargarVecinos(`${modelos}vecinos/`).catch((error) => { console.error(error); return null; });
     const cielo = new T.HemisphereLight();
     const sol = new T.DirectionalLight();
     escena.add(cielo, sol, sol.target);
     this.natural = new Natural(materiales, { cielo, sol });
-    await Promise.all([this.natural.traerFotos(), this.natural.traerCielo(this.luz)]);
+    this.modelo = modelo;
+    await Promise.all([this.natural.traerFotos(modelos), this.natural.traerCielo(this.luz, modelos)]);
     u.viento.value = 4;
     this.natural.ponerSol(this.hora);
-    this.natural.poner(this.luz, via.lagoCerca(...[0, 2].map((k) => via.junto(SALIDA, 0)[k]))?.y ?? 5);
+    this.natural.poner(this.luz, via.lagoCerca(...[0, 2].map((k) => via.junto(lugar.desde, 0)[k]))?.y ?? 5);
     apuntar('descarga');
     const { laminas, manchas } = await aRatos(hacerLaminas());
     u.laminas.value = laminas;
@@ -96,8 +117,8 @@ export class Escena {
     avisar(0.12, 'Pintando texturas');
     const casas = new Casas(via.datos.casas, via.ficha.porMetro);
     const [oscuro, oscuroLote, oscuroHojas] = [deSombra(false), deSombra(true), deSombra(true, u.ramas.value)];
-    poblar(via, casas);
-    this.horno = new Horno(via, u, [SALIDA - 60, LLEGADA + 260]);
+    poblar(via, casas, lugar.calles);
+    this.horno = new Horno(via, u, [Math.max(0, lugar.desde - 60), Math.min(via.largo, lugar.hasta + 260)], lugar.fino);
     const solido = materiales.crear('SOLIDO', { side: T.DoubleSide, defines: { LOTE: 1 } });
     const poner = (pieza, clase) => {
       pieza.userData.clase = clase;
@@ -113,9 +134,9 @@ export class Escena {
       Object.assign(s.userData, { caja: pieza.userData.caja, clase });
       sombras.add(s);
     };
-    const { tendales } = await aRatos(levantarMundo(via, casas, materiales, poner, huecoDeCartel));
+    const { tendales } = await aRatos(levantarMundo(via, casas, materiales, poner, huecoDeCartel, lugar.calles, lugar.extra && ((...a) => lugar.extra(this, ...a))));
     // Una bandera a la entrada de cada calle
-    const mastiles = CALLES.flatMap(([s]) => [7.6, -7.6].map((lado) => via.junto(s - 4, lado)).filter(([x, , z]) => via.libre(x, z, 24) > 5 && !casas.tocan(x, z, 1)).slice(0, 1).map(([x, , z]) => [x, via.suelo(x, z), z]));
+    const mastiles = lugar.calles.flatMap(([s]) => [7.6, -7.6].map((lado) => via.junto(s - 4, lado)).filter(([x, , z]) => via.libre(x, z, 24) > 5 && !casas.tocan(x, z, 1)).slice(0, 1).map(([x, , z]) => [x, via.suelo(x, z), z]));
     const postes = new Malla();
     this.telas = new Telas(materiales, tendales, mastiles, (M, ancho, alto, largo, color) => postes.meter(new T.BoxGeometry(ancho, alto, largo), color, M, LISO, 1));
     escena.add(this.telas.grupo);
@@ -134,7 +155,8 @@ export class Escena {
     apuntar('arboles');
     this.hierba = new Hierba(materiales, via);
     escena.add(this.hierba.grupo);
-    this.cunetas = await aRatos(cunetasDeHoy(via, casas, solido, PRAOS, [SALIDA - 96, LLEGADA + 200]));
+    // Las del dibujo de antes solo las usa la demo
+    this.cunetas = lugar.extra ? new T.Group() : await aRatos(cunetasDeHoy(via, casas, solido, PRAOS, [lugar.desde - 96, lugar.hasta + 200]));
     escena.add(this.cunetas);
     apuntar('hierba');
     avisar(0.4, 'Horneando la luz');
@@ -191,7 +213,7 @@ export class Escena {
       return Math.max(...[a, b, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]].map((q) => via.suelo(q[0], q[2]))) + 0.12;
     };
     const estorba = (x, z) => via.libre(x, z, 24) < 9 || casas.tocan(x, z, 1.2) || arboles(x, z) < 1.1;
-    return { via, casas, solido, arboles, acera, alto, estorba, tramo: [SALIDA + 10, LLEGADA + 120] };
+    return { via, casas, solido, arboles, acera, alto, estorba, calles: this.lugar.calles, tramo: [this.lugar.desde + 10, Math.min(via.largo - 60, this.lugar.hasta + 120)] };
   }
 
   /** Calcula las sombras quietas de todo el tramo, con el sol donde esté. */
@@ -199,7 +221,12 @@ export class Escena {
     const { sombras } = this;
     for (const o of sombras.children) o.visible = !this.ciclista?.sombras.includes(o);
     const elegir = (x0, x1, z0, z1) => this.#darSombra(true, (x, z) => x > x0 && x < x1 && z > z0 && z < z1);
-    await aRatos(this.horno.cocer(this.pintor, { escena: sombras, elegir }), avisar, 40);
+    // De lámina en lámina. Si se le manda todo de golpe, lo primero que se le pregunte a la tarjeta deja clavado el programa hasta que termine, y el rodillo se da por perdido
+    const gl = this.pintor.getContext();
+    for (const parte of this.horno.cocer(this.pintor, { escena: sombras, elegir })) {
+      await acabe(gl);
+      avisar(parte);
+    }
   }
 
   /** Los cielos por cuentas de esta luz. La foto llega aparte. */
@@ -256,7 +283,7 @@ export class Escena {
   /** Cambia la hora y el tiempo. Si se mueve el sol hay que volver a hornear: mientras, no se puede pintar. */
   async ponerTiempo(hora, llueve, avisar = () => {}) {
     const luz = llueve ? 'lluvia' : hora;
-    await this.natural.traerCielo(luz);
+    await this.natural.traerCielo(luz, this.lugar.modelos);
     this.horneando = true;
     try {
       Object.assign(this, { hora, llueve, luz });
@@ -287,11 +314,10 @@ export class Escena {
   }
 
   /** Avanza y coloca todo. @param velocidad en m/s; pedalea: si mueve las piernas; cadencia, vatios, dePie y bajo: para los gestos del ciclista */
-  mover(dt, { velocidad, pedalea, cadencia = 60 + Math.min(35, velocidad * 4), vatios = 180, dePie = false, bajo = false }) {
+  mover(dt, { velocidad, pedalea, cadencia = 60 + Math.min(35, velocidad * 4), vatios = 180, dePie = false, bajo = false, s = null, metros = velocidad * dt }) {
     const { via, ciclista, ojo, materiales: { u } } = this;
-    const metros = velocidad * dt;
-    this.s += metros;
-    const p = enCarril(via, this.s);
+    this.s = s ?? this.s + metros;
+    const p = this.punto(this.s);
     this.p = p;
     u.reloj.value = (u.reloj.value + dt) % 3600;
     const meta = T.MathUtils.clamp(Math.atan((velocidad ** 2 * p.curvatura) / 9.81), -0.5, 0.5);
@@ -301,7 +327,7 @@ export class Escena {
     ciclista.mover(dt, { metros, cadencia: pedalea ? cadencia : 0, vatios: pedalea ? vatios : 0, dePie, bajo, giro: T.MathUtils.clamp(p.curvatura * 21, -1, 1), volante: Math.atan(p.curvatura) });
     ciclista.grupo.updateMatrixWorld(true);
     ciclista.pie.value = p.y;
-    this.#colocar(dt, p);
+    this.colocar(dt, p, velocidad);
     this.#dt += dt;
     ciclista.alejar(ojo.position.distanceTo(ciclista.grupo.position));
     this.aguaCerca = via.lagoCerca(p.x, p.z);
@@ -318,7 +344,13 @@ export class Escena {
     return CAMARAS[cual];
   }
 
-  #colocar(dt, p) {
+  punto(s) { return this.lugar.punto(this.via, s); }
+
+  /** Si se mira desde los ojos del ciclista. */
+  get dentro() { return this.camara === 1; }
+
+  /** Dónde va la cámara. */
+  colocar(dt, p) {
     const { via, ojo, s } = this;
     const [dx, dz, cuesta] = [Math.sin(p.rumbo), Math.cos(p.rumbo), p.pendiente / 100];
     let [sitio, mira, campo] = [null, null, 60];
@@ -328,7 +360,7 @@ export class Escena {
     } else if (this.camara === 1) {
       // El ojo va donde lleva la cabeza: sube al ponerse de pie y baja acoplado
       sitio = this.ciclista.quien.ojos(new T.Vector3()).toArray();
-      const q = enCarril(via, s + 14);
+      const q = this.punto(s + 14);
       mira = [q.x, q.y - 2.4, q.z];
       campo = 80;
     } else if (this.camara === 2) {
@@ -338,7 +370,7 @@ export class Escena {
       mira = [p.x - cx * 2 + dx * 1.5, p.y + 0.8, p.z - cz * 2 + dz * 1.5];
     } else {
       sitio = [p.x - dx * 26, p.y + 17, p.z - dz * 26];
-      const q = enCarril(via, s + 26);
+      const q = this.punto(s + 26);
       mira = [q.x, q.y, q.z];
       campo = 52;
     }
@@ -385,13 +417,15 @@ export class Escena {
   pintar() {
     const { pintor, ojo, escena, pone, arboleda, p } = this;
     pintor.info.reset();
-    this.#tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
+    this.tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
+    const lejania = this.lugar.lejania?.(pone);
+    if (lejania) for (const o of this.piezas) if (o.userData.clase in lejania) o.visible = o.userData.caja.distanceToPoint(ojo.position) < lejania[o.userData.clase];
     for (const m of this.menudas) m.visible = pone.detalle && m.userData.caja.distanceToPoint(ojo.position) < MENUDO;
     arboleda.repartir(ojo, { ...pone, frondosos: pone.genera }, this.#sucio);
     this.#sucio = false;
     if (pone.genera) this.hierba.mover(ojo, pone, p.y);
     else for (const l of this.cunetas.children) l.visible = !pone.camara || l.userData.centro.distanceTo(ojo.position) < 145;
-    if (this.vecinos && pone.vecinos) this.vecinos.mover(this.#dt, ojo, this.#tronco, p, { llueve: this.llueve, alcance: pone.pradera ? 120 : 80 });
+    if (this.vecinos && pone.vecinos) this.vecinos.mover(this.#dt, ojo, this.tronco, p, { llueve: this.llueve, alcance: this.lugar.alcance?.(pone) ?? (pone.pradera ? 250 : 170) });
     this.#dt = 0;
     this.#sombrear();
     const agua = this.aguaCerca ?? this.via.lagoCerca(ojo.position.x, ojo.position.z);
@@ -400,7 +434,7 @@ export class Escena {
     this.materiales.u.nivel.value = this.nivel ?? p.y - 4;
     // El espejo, solo si hay río a la vista
     if (pone.reflejo) {
-      const seVe = this.aguas.some((a) => a.visible && a.userData.caja.distanceToPoint(ojo.position) < 500 && this.#tronco.intersectsBox(a.userData.caja));
+      const seVe = this.aguas.some((a) => a.visible && a.userData.caja.distanceToPoint(ojo.position) < 500 && this.tronco.intersectsBox(a.userData.caja));
       if (seVe) {
         const vistas = this.aguas.filter((a) => a.visible);
         for (const a of vistas) a.visible = false;
@@ -409,7 +443,7 @@ export class Escena {
       }
       this.seRefleja = seVe;
     }
-    this.imagen.pintar(escena, ojo, this.ciclista.grupo.matrixWorld, this.camara === 1);
+    this.imagen.pintar(escena, ojo, this.ciclista.grupo.matrixWorld, this.dentro);
     this.cuentas = { triangulos: pintor.info.render.triangles, llamadas: pintor.info.render.calls };
   }
 }

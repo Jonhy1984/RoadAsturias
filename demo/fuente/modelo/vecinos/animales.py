@@ -70,6 +70,33 @@ def pastar(v,F,Ws,mapa,pies,nombre='pasta',meta=.03,**k):
     print('   cuello',nombre,round(a,1));v.meter(nombre,con(a),pies=pies,post=post,**k)
 def foto_animal(v,mano=None,tam=768):
     im,_=v.g.color(v.partes[0]);im=im.convert('RGB').resize((tam,tam),Image.LANCZOS);im=mano(im) if mano else im;v.U=np.clip(v.U,.001,.999);return im
+def al_paso(v,n=20,T=1.18,vel=1.32,pisa=.62):
+    """El paso de un caballo, con sus cuatro tiempos: pata, mano del mismo lado, la otra pata y la otra mano. Cada casco sigue su camino y la pata se dobla para llegar"""
+    g=v.g;R0=sin_escala(v.W0);pre=next(q for q in g.nombre if q.endswith(' Pelvis')).rsplit(' ',1)[0];ix=lambda q:g.nombre.index(f'{pre} {q}')
+    an=lambda d:np.arctan2(d[2],d[1]);curva=lambda f,xs,ys:np.interp(f%1,xs,ys);sua=lambda t:t*t*(3-2*t);med=vel*T*pisa/2;out=[];corto=0
+    ph=(lambda M,q:M[ix(q)][:3,3])
+    for j in range(n):
+        t=j/n;b=np.cos(4*np.pi*(t-.04));cab=4.*np.cos(4*np.pi*(t-.1))
+        suma={f'{pre} {q}':m for q,m in {'Pelvis':rz(rad(1.6*np.sin(2*np.pi*t)))@ry(rad(2.*np.cos(2*np.pi*t))),'Spine1':ry(rad(-1.6*np.cos(2*np.pi*t))),'Neck':rx(rad(5+cab)),'Neck1':rx(rad(3+cab*.5)),'Head':rx(rad(-5-cab*.6))}.items()}
+        M=cadena(g,*v.ref,suma=suma,yaw=v.yaw);M[:,1,3]-=.03;fija={q:R0[g.nombre.index(q)] for q in g.nombre if ' Tail' in q}
+        for lado,o in (('L',0.),('R',.5)):
+            for (A,B,C,D),des,tras in ((('Thigh','Calf','Foot','Toe0'),0.,True),(('UpperArm','Forearm','Hand','Finger0'),.25,False)):
+                a,b_,c,d=(f'{lado} {q}' for q in (A,B,C,D));f=(t-o-des)%1;W0=v.W0
+                if f<pisa:z=med*(1-2*f/pisa);y=0.;u=0.
+                else:
+                    u=(f-pisa)/(1-pisa);z=med*(2*sua(u)-1);y=(.10 if tras else .13)*np.sin(np.pi*u**.8)
+                # Lo que se inclina la caña, y lo que se dobla el casco
+                if tras:gi=curva(f,[0,.3,pisa,.72,.85,.95,1],[-10,4,34,50,30,-2,-10]);ca=curva(f,[0,.08,.5,pisa,.74,.9,1],[-6,0,0,34,62,8,-6])
+                else:gi=curva(f,[0,.3,pisa,.74,.86,.96,1],[-19,2,27,74,42,-12,-19]);ca=curva(f,[0,.08,.5,pisa,.74,.9,1],[-6,0,0,34,88,12,-6])
+                gi,ca=rad(gi),rad(ca);h0=W0[ix(d)][:3,3];cad=W0[ix(a)][:3,3]
+                pie=h0+np.array([0,y,z+(.0 if tras else .02)]);
+                # Al levantar el talón, el menudillo sube
+                pie=pie+np.array([0,.10*np.sin(max(0,ca))*(f>=.5),0]);corv=pie-rx(gi)@(h0-W0[ix(c)][:3,3])
+                P=M[ix(a)][:3,3];va=W0[ix(b_)][:3,3]-cad;vb=W0[ix(c)][:3,3]-W0[ix(b_)][:3,3];la,lb=np.hypot(*va[1:]),np.hypot(*vb[1:]);e=corv-P;L=np.hypot(*e[1:]);corto=max(corto,L-(la+lb)*.999);L=min(L,(la+lb)*.999)
+                sig=np.sign(va[1]*vb[2]-va[2]*vb[1]);al=np.arccos(np.clip((la*la+L*L-lb*lb)/(2*la*L),-1,1));ra=an(e)-sig*al-an(va);cod=np.array([0,*(P[1:]+(rx(ra)@va)[1:])]);rb=an(corv-cod)-an(vb)
+                R=lambda q:R0[ix(q)];fija.update({f'{pre} {a}':rx(ra)@R(a),f'{pre} {b_}':rx(rb)@R(b_),f'{pre} {c}':rx(gi)@R(c),f'{pre} {d}':rx(ca)@R(d)})
+        W=cadena(g,*v.ref,suma=suma,fija=fija,yaw=v.yaw);W[:,1,3]-=.03;out.append(W)
+    print('   paso propio: a la pata más estirada le faltan',round(float(corto),3));return out
 def granja(nombre,ruta,cuello,escala=1.,mano=None,canino=False,tam=768,F=None):
     g=Glb(f'{O}{ruta}.glb');pre=next(n for n in g.nombre if n.endswith(' Pelvis')).rsplit(' ',1)[0];F=F or (LOBO if canino else BURRO);mapa=rocket(pre,cuello,1,not canino);mapa={k:v for k,v in mapa.items() if k in g.nombre}
     J=[g.nombre[j] for j in g.d['skins'][0]['joints']];Q=[n for n in J if n in mapa or n.endswith(('Clavicle','Toe01','Finger01','Ear L','Ear R','Tail4'))];Q.sort(key=lambda n:not n.endswith('Pelvis'))
@@ -82,7 +109,8 @@ def granja(nombre,ruta,cuello,escala=1.,mano=None,canino=False,tam=768,F=None):
         v.meter('tumbada',traspasar(v,F,T('07_Lie',4,0,5),mapa),fps=4,bucle=3);an=(T('02_Walk',16,0,PASO_LOBO,True),1)
     else:
         copiar(v,'quieta',F,T('H_Idle03_Look',5),mapa,mas=ore,fps=5,pies=pies,bucle=3);pastar(v,F,T('H_Eat',5,1.0,2.9),mapa,pies,fps=5,bucle=3);an=(T('H_Walk',15,marcha=True),0)
-    copiar(v,'anda',F,an[0],mapa,cola=an[1],fps=16 if canino else 15,pies=[n for n in pies if n.endswith(('Toe0','Finger0'))],por_paso=True,anda=True)
+    if nombre_baja(v):v.meter('anda',al_paso(v),fps=round(20/1.18),pies=pies,anda=True)
+    else:copiar(v,'anda',F,an[0],mapa,cola=an[1],fps=16 if canino else 15,pies=[n for n in pies if n.endswith(('Toe0','Finger0'))],por_paso=True,anda=True)
     v.guardar(foto_animal(v,mano,tam),None,dict(tipo='animal'));return v
 def periodo(F,n,rol,fps=20):
     W=F['tomar'](n,fps,marcha=True);x=np.array([w[F['ix'][rol]][2,3]-w[F['ix']['pelvis']][2,3] for w in W]);x-=x.mean();c=[(x[:-k]*x[k:]).mean() for k in range(8,len(x)-8)];return (8+int(np.argmax(c)))/fps

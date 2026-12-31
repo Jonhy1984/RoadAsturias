@@ -1,7 +1,7 @@
 // Subir una salida a Garmin con la extensión de Chrome: ella abre la página de importar, con la sesión que ya haya en ese Chrome, y pone el archivo.
 // Garmin no lo ofrece para programas de fuera, así que puede dejar de ir. Para eso está el camino largo: descargar el archivo y abrir esa página.
 import { alDecir, decirle, versionExtension } from './extension.js';
-import { sello } from './salidas/descargar.js';
+import { nombreFit } from './salidas/descargar.js';
 import { crearFit } from './salidas/fit.js';
 
 export const PAGINA = 'https://connect.garmin.com/modern/import-data';
@@ -27,6 +27,6 @@ export function subirAGarmin(salida) {
   return new Promise((listo) => {
     const plazo = setTimeout(() => alAcabar({ estado: 'no', detalle: 'la página de Garmin no ha contestado' }), PLAZO);
     alAcabar = (resultado) => { clearTimeout(plazo); alAcabar = null; listo(resultado); };
-    decirle({ garmin: { nombre: `RoadAsturias_${sello(salida.ficha.inicio)}.fit`, datos: enTexto(new Uint8Array(crearFit(salida))) } });
+    decirle({ garmin: { nombre: nombreFit(salida.ficha), datos: enTexto(new Uint8Array(crearFit(salida))) } });
   });
 }

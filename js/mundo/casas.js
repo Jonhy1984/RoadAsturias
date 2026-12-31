@@ -1,5 +1,7 @@
 // Las casas de una carretera, solo con números: dónde están, cómo se asientan en el terreno y qué tejado llevan. Las dibuja paisaje.js.
 
+import { MEDIO_ANCHO } from './carretera.js';
+
 export class Casas {
   lista = [];
   #rejilla = new Map();
@@ -32,10 +34,26 @@ export class Casas {
   }
 }
 
+/** Si alguna de sus cuatro paredes llega al asfalto. Una nave larga puede tener el medio bien lejos y la punta en la carretera. */
+function pisaLaCalzada({ x, z, giro, largo, ancho }, via) {
+  const lejos = (px, pz, radio) => via.linea.mirar(px, pz, radio, via.alturas).d;
+  const alcance = Math.hypot(largo, ancho) / 2 + MEDIO_ANCHO;
+  if (lejos(x, z, alcance) >= alcance) return false;
+  const [n, m] = [Math.ceil(largo / 2), Math.ceil(ancho / 2)];
+  const toca = (i, j) => {
+    const [u, v] = [(i / n - 0.5) * largo, (j / m - 0.5) * ancho];
+    return lejos(x + u * Math.sin(giro) + v * Math.cos(giro), z + u * Math.cos(giro) - v * Math.sin(giro), 12) < MEDIO_ANCHO;
+  };
+  for (let i = 0; i <= n; i += 1) if (toca(i, 0) || toca(i, m)) return true;
+  for (let j = 1; j < m; j += 1) if (toca(0, j) || toca(n, j)) return true;
+  return false;
+}
+
 /** Las que no estorban a ninguna carretera: las demás no se levantan. */
-export function seLevanta({ x, z, largo, ancho }, via) {
+export function seLevanta(casa, via) {
+  const { x, z, largo, ancho } = casa;
   const medio = Math.min(ancho, largo) / 2;
-  return via.distancia(x, z, 40) >= medio + 3.9 && via.libre(x, z, 40) >= medio + 2.3 && via.distanciaAutovia(x, z) >= 14;
+  return via.distancia(x, z, 40) >= medio + 3.9 && via.libre(x, z, 40) >= medio + 2.3 && via.distanciaAutovia(x, z) >= 14 && !pisaLaCalzada(casa, via);
 }
 
 /** A qué altura queda el suelo de la casa y cuánto baja la pared para llegar a la esquina más honda. */

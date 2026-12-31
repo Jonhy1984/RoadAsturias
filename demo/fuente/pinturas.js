@@ -20,7 +20,7 @@ float linea(float d, float w) { float a = fwidth(d) * 0.8; return 1.0 - smoothst
 float hasta(float d) { float a = max(fwidth(d), 1e-5) * 0.7; return smoothstep(a, -a, d); }
 vec4 letrero(vec2 q) { return q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 ? texture2D(letras, q) : vec4(0.0); }
 `;
-const COLORES = 'uniform vec3 uMaillot, uClaro, uFranja, uCulote, uCasco, uBici, uZapato; uniform float sudor, dentro; uniform sampler2D letras, logo;';
+const COLORES = 'uniform vec3 uMaillot, uClaro, uFranja, uCulote, uCasco, uBici, uZapato; uniform float sudor, dentro, uDibujo, uBarba; uniform sampler2D letras, logo;';
 
 /** Las letras del cuadro y de las llantas. */
 function rotulo() {
@@ -41,7 +41,7 @@ export const FABRICA = { maillot: '#1b1e24', claro: '#74dccb', franja: '#ef303d'
 
 export function uniformesCiclista() {
   const de = (value) => ({ value });
-  return { uMaillot: de(C('#fff')), uClaro: de(C('#fff')), uFranja: de(C('#fff')), uCulote: de(C('#fff')), uCasco: de(C('#fff')), uBici: de(C('#fff')), uZapato: de(C('#fff')), sudor: de(0), dentro: de(0), aire_: de(0), letras: de(rotulo()), logo: de(null) };
+  return { uMaillot: de(C('#fff')), uClaro: de(C('#fff')), uFranja: de(C('#fff')), uCulote: de(C('#fff')), uCasco: de(C('#fff')), uBici: de(C('#fff')), uZapato: de(C('#fff')), sudor: de(0), dentro: de(0), aire_: de(0), letras: de(rotulo()), logo: de(null), uDibujo: de(0), uBarba: de(1) };
 }
 
 /**
@@ -77,6 +77,11 @@ function pintura(u, detalle, { bici = false, vert = '', ...op }, { color = '', a
 // El maillot del TriGijón: oscuro arriba y turquesa abajo, con los lunares creciendo de uno a otro, y el logotipo delante y detrás
 const TRIGIJON = `
 vec3 trigijon(vec3 p) {
+  // Los de los demás: aros, banda, mitades, cuadros, rayas y pico
+  if (uDibujo > 0.5) { float w = max(fwidth(p.z), 0.001), q = 0.0; int d = int(uDibujo + 0.5);
+    if (d == 1) q = smoothstep(-w, w, sin(p.z * 62.0) / 62.0); else if (d == 2) q = smoothstep(w, -w, abs(p.z - 0.42) - 0.045); else if (d == 3) q = smoothstep(-w, w, p.x);
+    else if (d == 4) q = step(0.0, sin(p.x * 58.0) * sin(p.z * 58.0)); else if (d == 5) q = smoothstep(-w, w, sin(p.x * 70.0) / 70.0); else q = smoothstep(w, -w, abs(p.z - 0.36 - abs(p.x) * 0.9) - 0.035);
+    return mix(uMaillot, uClaro, q); }
   float an = atan(p.x, -p.y) / 6.2832, t = (0.475 - p.z) / 0.165; vec2 q = vec2(an * 58.0, p.z / 0.0165); q.x += 0.5 * mod(floor(q.y), 2.0); float r = length(fract(q) - 0.5), a = max(length(fwidth(q)) * 0.6, 0.02);
   float cubre = clamp(t, 0.0, 1.0), lunar = cubre < 0.5 ? smoothstep(a, -a, r - 0.56 * sqrt(cubre)) : 1.0 - smoothstep(a, -a, r - 0.56 * sqrt(1.0 - cubre)); float k = mix(lunar, cubre, smoothstep(0.35, 0.9, a));
   return mix(uMaillot, uClaro, k);
@@ -108,7 +113,7 @@ function realista(u, k, piel) {
     piel: P({ map: piel, roughness: 0.47, specularIntensity: 0.9, clearcoat: 0.22, clearcoatRoughness: 0.34, sheen: 0.22, sheenRoughness: 0.5, sheenColor: C('#ffb79a') }, {
       color: `${FUERA_CABEZA} vec3 c = diffuseColor.rgb; float g = dot(c, vec3(0.3, 0.59, 0.11)); c = mix(vec3(g), c, 0.86) * vec3(0.80, 0.755, 0.715); c *= 0.86 + 0.30 * fb(vR * 38.0) + 0.06 * (ru(vR * 420.0) - 0.5);
         c *= mix(vec3(1.0), vec3(1.10, 0.90, 0.86), smoothstep(0.45, 0.7, fb(vR * 14.0 + 3.0)) * 0.5 + 0.35 * sudor * step(0.75, vR.z));
-        float barba = smoothstep(0.0, 0.03, 0.835 - vR.z - 0.35 * max(0.0, abs(vR.x) - 0.035)) * smoothstep(-0.02, -0.06, vR.y) * smoothstep(0.752, 0.765, vR.z); c = mix(c, c * vec3(0.60, 0.62, 0.68), barba * (0.45 + 0.55 * ru(vR * 1500.0)));
+        float barba = smoothstep(0.0, 0.03, 0.835 - vR.z - 0.35 * max(0.0, abs(vR.x) - 0.035)) * smoothstep(-0.02, -0.06, vR.y) * smoothstep(0.752, 0.765, vR.z); c = mix(c, c * vec3(0.60, 0.62, 0.68), uBarba * barba * (0.45 + 0.55 * ru(vR * 1500.0)));
         ${CEJA} c = mix(c, vec3(0.05, 0.032, 0.022), cej * 0.8 * (0.5 + 0.5 * ru(vR * vec3(900.0, 900.0, 300.0)))); diffuseColor.rgb = c;`,
       alto: `H = (ru(vR * 950.0) + 0.6 * ru(vR * 1700.0)) * 0.00011 + fb(vR * vec3(95.0, 95.0, 60.0)) * 0.0009;
         float ven = abs(fb(vR * vec3(20.0, 20.0, 9.0) + 7.0) - 0.47), zona = smoothstep(-0.32, -0.5, vR.z) + smoothstep(0.36, 0.42, abs(vR.x)); H += 0.00055 * smoothstep(0.030, 0.0, ven) * zona;

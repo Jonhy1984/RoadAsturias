@@ -155,6 +155,14 @@ export class Imagen {
   /** Tras un salto no hay movimiento que desenfocar. */
   olvidar() { this.#antes = null; }
 
+  /** Deja hechos los sombreadores sin parar el programa: si se hacen al pintar la primera imagen, se queda clavado hasta que acaban. */
+  async estrenar(escena, ojo) {
+    this.pintor.setRenderTarget(this.#papel);
+    const listo = this.pintor.compileAsync(escena, ojo);
+    this.pintor.setRenderTarget(null);
+    await listo;
+  }
+
   /** El papel solo lleva lámina de hondura cuando hace falta: para la niebla, los rayos o el desenfoque. */
   #hacerPapel() {
     if (!this.w || !this.pone) return;

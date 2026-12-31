@@ -183,3 +183,16 @@ test('cada flecha de rotonda está en la hierba y al lado de una carretera', () 
     }
   }
 });
+
+test('Arriondas – Cangas se puede rodar en redondo: al cerrar la vuelta no hay salto', () => {
+  const recorrido = new Recorrido(leer('realista/arriondas-cangas'));
+  let antes = recorrido.punto(0);
+  for (let m = 1; m < recorrido.largo; m += 1) {
+    const p = recorrido.punto(m);
+    assert.ok(Math.hypot(p.x - antes.x, p.z - antes.z) < 1.3, `salto en el ${m}`);
+    antes = p;
+  }
+  const [a, b] = [recorrido.punto(0), recorrido.punto(recorrido.largo - 0.01)];
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 0.1);
+  assert.ok(Math.abs(Math.sin((a.rumbo - b.rumbo) / 2)) < 0.05);
+});

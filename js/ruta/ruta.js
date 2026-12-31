@@ -87,7 +87,7 @@ export class Ruta {
     if (!$('lista-rutas').open) $('lista-rutas').showModal();
   }
 
-  #elegir({ nombre, archivo }) {
+  #elegir({ nombre, archivo, realista = false }) {
     return this.#traer(nombre, archivo, async () => {
       const [via, red] = await Promise.all([cargarCarretera(archivo), this.#traerRed().catch((error) => {
         // Sin ella se rueda igual: solo faltan los nombres de las salidas en el minimapa
@@ -98,6 +98,7 @@ export class Ruta {
       this.elegida = { nombre, archivo, via, recorrido: new Recorrido(via) };
       this.inicio = 0;
       this.#parado = null;
+      $('ruta-graficos').hidden = !realista;
       this.#dibujar();
     });
   }
@@ -125,6 +126,7 @@ export class Ruta {
     this.elegida = { nombre: LIBRE, libre, get recorrido() { return libre.camino; } };
     this.inicio = 0;
     this.#parado = null;
+    $('ruta-graficos').hidden = true;
     escribir('ruta-nombre', LIBRE);
   }
 
@@ -242,6 +244,12 @@ export class Ruta {
     this.#ultimo = ahora;
     const desde = this.elegida.libre ? SALIDAS[this.#salida][0] : `el km ${conComa(this.inicio / 1000)}`;
     this.#registrar(`Ruta «${this.elegida.nombre}», desde ${desde}${conEntreno ? ', con entreno' : ''}`);
+  }
+
+  /** Se ha acabado el entreno y se sigue rodando: desde aquí manda la cuesta, y entra poco a poco, igual que al salir sin entreno. */
+  mandar() {
+    this.#seguir = new Seguir();
+    this.#registrar('Entreno acabado: ahora manda la cuesta');
   }
 
   /** datos: los mismos que las cuestas de prueba, y el tiempo del cronómetro */

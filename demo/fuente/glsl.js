@@ -12,7 +12,7 @@ vec4 enCapa(vec2 p) {
 }
 vec2 alBorde(vec2 u, float n) { return (u * (n - 1.0) + 0.5) / n; }
 /** Sol duro, sol suave, hueco (oclusión) y alto de la hierba. */
-vec4 mirarHorno(vec4 q) { return q.z < 0.0 ? vec4(1.0, 1.0, 1.0, 0.0) : textureLod(horno, vec3(alBorde(q.xy, 512.0), q.z), 0.0); }
+vec4 mirarHorno(vec4 q) { return q.z < 0.0 ? vec4(1.0, 1.0, 1.0, 0.0) : textureLod(horno, vec3(alBorde(q.xy, float(textureSize(horno, 0).x)), q.z), 0.0); }
 float mirarAltura(vec4 q) { return q.w + textureLod(alturas, vec3(alBorde(q.xy, 128.0), q.z), 0.0).r; }
 #ifdef SUAVE
   #define SOL_HORNEADO(h) (h).g

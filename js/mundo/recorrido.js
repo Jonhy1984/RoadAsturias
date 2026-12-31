@@ -135,13 +135,19 @@ export class Recorrido {
     }
     const final = rotondas.find((r) => r.s[1] >= via.largo - 1);
     const tope = final ? final.s[1] - COGER : via.largo - 12;
-    this.#poner({ tipo: 'ida', desde: 0, largo: tope });
+    // Con «bucle», al volver se da la vuelta en la primera rotonda y se sale otra vez por donde se empezó, sin cortes
+    const primera = via.ficha.bucle ? rotondas[0] : null;
+    const desde = primera ? primera.s[0] + COGER : 0;
+    this.#poner({ tipo: 'ida', desde, largo: tope - desde });
     this.mitad = this.largo;
     if (!final) return;
     const giro = new Vuelta(final, this.#ida(tope), this.#regreso(tope), tope);
     this.mitad = this.largo + giro.largo / 2;
     this.#poner({ tipo: 'giro', giro, largo: giro.largo });
-    this.#volver(tope, rotondas.filter((r) => r !== final));
+    this.#volver(tope, rotondas.filter((r) => r !== final && r !== primera), primera ? desde : 12);
+    if (!primera) return;
+    const cierre = new Vuelta(primera, this.#regreso(desde), this.#ida(desde), desde);
+    this.#poner({ tipo: 'giro', giro: cierre, largo: cierre.largo });
   }
 
   /** De vuelta por el otro carril del metro «s» al metro «hasta», pasando por esas rotondas. */
