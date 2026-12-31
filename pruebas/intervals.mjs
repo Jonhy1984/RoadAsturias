@@ -229,7 +229,7 @@ try {
   await foto(p, 'final-marcado');
   falso.roto = true;
   const [descarga] = await Promise.all([p.waitForEvent('download'), p.click('#final-hacer:text-is("Subir y descargar")')]);
-  assert.match(descarga.suggestedFilename(), /^RoadAsturias_.*\.fit$/);
+  assert.match(descarga.suggestedFilename(), /^Esprints de prueba_.*\.fit$/);
   await texto(p, 'final-nota', '^Descargado .*No ha subido: No consigo hablar con Intervals.*sigue guardada');
   falso.roto = false;
   p.on('download', () => errores.push('ha descargado dos veces'));

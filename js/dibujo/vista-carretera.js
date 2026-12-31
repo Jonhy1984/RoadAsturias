@@ -114,11 +114,12 @@ export class VistaCarretera {
     this.ciclista.cabeza.add(parada.setas);
     this.escena.add(parada.grupo, rodando.grupo);
     const antes = [];
+    this.ciclista.grupo.visible = true; // lo que lleva pegado también se estrena
     for (const raiz of [parada.grupo, rodando.grupo, ...rodando.puesto, parada.setas]) raiz.traverse((o) => { antes.push([o, o.visible, o.frustumCulled]); Object.assign(o, { visible: true, frustumCulled: false }); });
     this.pintor.render(this.escena, this.ojo);
     for (const [o, visible, frustumCulled] of antes) Object.assign(o, { visible, frustumCulled });
     Object.assign(this, { parada, rodando });
-    this.ciclista.verDesdeDentro(this.#desdeDentro);
+    this.#esconderse();
   }
 
   /** Dónde está en la pantalla la cabeza de quien habla en una broma, o null si no se le ve. */
@@ -173,7 +174,7 @@ export class VistaCarretera {
       nuevo.estado = this.ciclista.estado;
       this.escena.remove(this.ciclista.grupo);
     }
-    nuevo.verDesdeDentro(this.camara === OJOS);
+    nuevo.grupo.visible = this.camara !== OJOS;
     Object.assign(this, { ciclista: nuevo, muneco: cual });
     this.pintor.domElement.dataset.muneco = cual;
     this.escena.add(nuevo.grupo);
@@ -361,11 +362,14 @@ export class VistaCarretera {
 
   cambiarCamara(cual = (this.camara + 1) % CAMARAS.length) {
     this.camara = cual;
-    this.ciclista.verDesdeDentro(this.#desdeDentro);
+    this.#esconderse();
     this.#colocada = false;
     this.#abrirOjo();
     return CAMARAS[cual];
   }
+
+  /** Desde sus ojos no se ve nada suyo: ni manos, ni manillar, ni sombra. Solo la carretera. */
+  #esconderse() { this.ciclista.grupo.visible = !this.#desdeDentro; }
 
   get #desdeDentro() { return this.camara === OJOS && !this.parada?.cuanto; }
 
@@ -373,7 +377,7 @@ export class VistaCarretera {
     this.#colocada = false;
     if (!this.parada?.cuanto) return;
     this.parada.recoger();
-    this.ciclista.verDesdeDentro(this.#desdeDentro);
+    this.#esconderse();
     this.#abrirOjo();
   }
 
@@ -426,7 +430,7 @@ export class VistaCarretera {
       ojo = recorrido.junto(rodado + 5, -0.7, 1.4);
       mira = [c.x, c.y + 0.95, c.z];
     } else if (this.camara === OJOS) {
-      ojo = [c.x + dx * 0.04, c.y + 1.55, c.z + dz * 0.04];
+      ojo = [c.x + dx * 0.7, c.y + 1.6 + cuesta * 0.7, c.z + dz * 0.7];
       mira = recorrido.junto(rodado + 14, 0, 0.2);
     } else {
       ojo = [c.x - dx * 26, c.y + 17, c.z - dz * 26];
@@ -471,7 +475,7 @@ export class VistaCarretera {
     rodando.mover(dt, ciclista, { ...datos, bromas, recorrido: this.recorrido });
     // Fuera de la bici se le ve entero, aunque se fuera en sus ojos
     if (this.camara === OJOS && antes !== parada.cuanto > 0) {
-      ciclista.verDesdeDentro(!parada.cuanto);
+      this.#esconderse();
       this.#abrirOjo();
       this.#colocada = false;
     }

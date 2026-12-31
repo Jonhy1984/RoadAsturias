@@ -97,6 +97,13 @@ try {
   await p.click('#camara-carretera');
   await p.waitForTimeout(800);
   await foto('de-lado');
+  await p.evaluate(async () => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(3); });
+  assert.deepEqual(await vista('[v.escena.ciclista.grupo, ...v.escena.ciclista.sombras].map((o) => o.visible)'), [false, false]);
+  await p.waitForTimeout(800);
+  await foto('en-tus-ojos');
+  await p.evaluate(async () => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(0); });
+  assert.equal(await vista('v.escena.ciclista.grupo.visible'), true);
+  paso('Desde sus ojos solo se ve la carretera');
   // De media a Pro y a baja, sin volver a montar
   for (const acabado of ['pro', 'baja']) {
     await p.click('#salir-carretera');
@@ -116,7 +123,13 @@ try {
   assert.ok(await vista('rodada.metros') >= metros);
   await p.waitForTimeout(1000);
   await foto('como-hoy');
-  paso('Se vuelve a «como hoy» sin perder la salida');
+  await p.evaluate(async () => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(3); });
+  assert.equal(await vista('v.ciclista.grupo.visible'), false);
+  await p.waitForTimeout(1000);
+  await foto('como-hoy-ojos');
+  await p.evaluate(async () => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(0); });
+  assert.equal(await vista('v.ciclista.grupo.visible'), true);
+  paso('Se vuelve a «como hoy» sin perder la salida, y desde sus ojos tampoco se le ve');
 
   await p.click('#salir-carretera');
   await parar(p);

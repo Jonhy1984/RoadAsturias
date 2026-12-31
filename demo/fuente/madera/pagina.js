@@ -6,8 +6,6 @@ import { arreglarCasas, cargarReal, plantarReal } from './via.js';
 
 const $ = (id) => document.getElementById(id);
 const pide = new URLSearchParams(location.search);
-/** La luz corregida: poco aire por medio, el sol más flojo y las esquinas sin oscurecer. */
-const MANANA = { sol: ['#fff0d8', 5.0], cielo: ['#b4cff2', 1.9], fuerza: 0.00004, turbio: 0.000024, bruma: 0, nubes: 0.3, aire: [[0.33, 0.48, 0.70], [0.16, 0.13, 0.08]], color: { esquinas: 0, contraste: 1.07 } };
 const ORDEN = ['pro', 'media', 'baja'];
 
 const via = await cargarReal('madera.json');
@@ -15,9 +13,9 @@ const [ABAJO, ARRIBA] = via.ficha.rodar;
 const recorrido = new Recorrido(via);
 let acabado = ORDEN.includes(pide.get('graficos')) ? pide.get('graficos') : 'media';
 const vista = await VistaRealista.crear($('lienzo'), via, (parte) => { $('barra').value = parte; $('que').textContent = parte < 0.4 ? 'Levantando el monte' : 'Calculando las sombras'; }, {
-  recorrido, inicio: ABAJO, acabado, archivo: 'madera.json', cargar: cargarReal, quita: ['niebla', 'altura', 'rayos', 'brillo'],
+  recorrido, inicio: ABAJO, acabado, archivo: 'madera.json', cargar: cargarReal,
   lugar: {
-    calles: [], desde: ABAJO - 40, hasta: ARRIBA, ojosLimpios: true, tinte: 'madera/', luces: { manana: MANANA }, plantar: plantarReal, monte: [['corzo', 'corzo'], ['corzo']], arreglar: arreglarCasas, orillas,
+    calles: [], desde: ABAJO - 40, hasta: ARRIBA, tinte: 'madera/', plantar: plantarReal, monte: [['corzo', 'corzo'], ['corzo']], arreglar: arreglarCasas, orillas,
   },
 });
 let [rodado, corre, kmh, antes] = [Number(pide.get('m') ?? 0) + ABAJO, false, Number(pide.get('kmh') ?? 22), 0];

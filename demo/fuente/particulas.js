@@ -22,17 +22,18 @@ const AIRE = { transparent: true, depthWrite: false, side: T.DoubleSide };
 /** La caja va con el ojo y da la vuelta por los bordes: nunca se acaba. */
 const VUELTA = 'vec3 vuelta(vec3 p, vec3 caja) { return mod(p - cameraPosition + caja * 0.5, caja) - caja * 0.5 + cameraPosition; }';
 
-export function crearParticulas(materiales, cuantas = 2600) {
+/** Solo bajo los árboles y a su lado: a cielo abierto, ninguna. El hueco horneado dice cuánto tapa lo que hay encima. */
+export function crearParticulas(materiales, cuantas = 1600) {
   const material = materiales.apuntar(new T.ShaderMaterial({ ...AIRE, uniforms: materiales.u, vertexShader: `attribute vec4 semilla; varying vec2 q; varying vec4 color; varying float hoja; ${HORNO}${VIVA}${LUCES}${VUELTA}
     void main() {
       hoja = step(0.93, semilla.w); vec3 caja = mix(vec3(22.0, 9.0, 22.0), vec3(44.0, 14.0, 44.0), hoja); float t = reloj;
       vec3 p = semilla.xyz * caja + vec3(0.9, mix(0.03, -0.55, hoja), 0.5) * t * (0.6 + 0.8 * semilla.w); p += vec3(sin(t * 0.7 + semilla.x * 40.0), 0.5 * sin(t * 0.9 + semilla.y * 40.0), cos(t * 0.6 + semilla.z * 40.0)) * mix(0.35, 0.8, hoja); p = vuelta(p, caja);
-      vec4 c = enCapa(p.xz); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); q = position.xy; color = vec4(0.0); if (c.z < 0.0) return; float alto = p.y - mirarAltura(c); if (alto < 0.05) return;
+      vec4 c = enCapa(p.xz); gl_Position = vec4(0.0, 0.0, 2.0, 1.0); q = position.xy; color = vec4(0.0); if (c.z < 0.0) return; float alto = p.y - mirarAltura(c); if (alto < 0.05) return; float tapado = smoothstep(0.88, 0.66, mirarHorno(c).b); if (tapado <= 0.0) return;
       float sol = 1.0;
       #ifdef HORNEADA
         sol = mix(mirarHorno(enCapa(p.xz - solDir.xz * min(alto, 14.0) / solDir.y)).g, 1.0, smoothstep(9.0, 14.0, alto));
       #endif
-      vec3 v = p - cameraPosition; float d = length(v), contra = pow(max(dot(v / d, solDir), 0.0), 4.0); vec4 m = viewMatrix * vec4(p, 1.0); float funde = smoothstep(0.7, 2.2, d) * smoothstep(caja.x * 0.5, caja.x * 0.32, d);
+      vec3 v = p - cameraPosition; float d = length(v), contra = pow(max(dot(v / d, solDir), 0.0), 4.0); vec4 m = viewMatrix * vec4(p, 1.0); float funde = smoothstep(0.7, 2.2, d) * smoothstep(caja.x * 0.5, caja.x * 0.32, d) * tapado;
       if (hoja > 0.5) {
         float a = t * (1.5 + 2.0 * semilla.x) + semilla.y * 9.0; vec2 g = vec2(position.x * 0.032, position.y * 0.05 * cos(a * 1.3)); m.xy += vec2(cos(a) * g.x - sin(a) * g.y, sin(a) * g.x + cos(a) * g.y);
         color = vec4(mix(vec3(0.30, 0.17, 0.04), vec3(0.34, 0.27, 0.05), semilla.x) * (ambiente(0.4) + solColor * sol * (0.35 + 0.6 * contra)), funde);

@@ -25,7 +25,7 @@ for (let s = 0; s < 3600; s += 60) {
     }),
   });
 }
-const ficha = { version: 1, id: 'inventada', inicio: INICIO, estado: 'terminada', duracion: 3600000, cortes: 0, entreno: 'S1 · Las 12 campanadas, en Peñamellera' };
+const ficha = { version: 1, id: 'inventada', inicio: INICIO, estado: 'terminada', duracion: 3600000, cortes: 0, entreno: 'S1 · Las 12 campanadas, en Peñamellera', sensacion: { animo: 2, esfuerzo: 7 } };
 const bytes = crearFit({ ficha, trozos }, 60);
 if (process.argv[2]) await writeFile(process.argv[2], bytes);
 
@@ -56,8 +56,10 @@ for (const [resumen, clave] of [[m.sessionMesgs[0], 'session'], [m.lapMesgs[0], 
   assert.equal(+resumen.startTime, INICIO);
   assert.equal(resumen.maxPower, Math.max(...vatios));
   assert.equal(resumen.totalWork, vatios.reduce((a, b) => a + b));
+  assert.equal(resumen.totalCalories, Math.round(resumen.totalWork / 1000));
   for (const dato of ['avgPower', 'avgCadence', 'maxCadence', 'avgHeartRate', 'maxHeartRate']) assert.ok(resumen[dato] > 0, dato);
 }
+assert.deepEqual([m.sessionMesgs[0].workoutFeel, m.sessionMesgs[0].workoutRpe], [75, 70]);
 assert.equal(m.lapMesgs[0].lapTrigger, 'sessionEnd');
 assert.equal(m.sessionMesgs[0].trigger, 'activityEnd');
 assert.equal(m.activityMesgs[0].event, 'activity');

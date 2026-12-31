@@ -87,6 +87,11 @@ export function desnivel(alturas) {
   }
   return Math.round(total + (alto - bajo >= UMBRAL ? alto - bajo : 0));
 }
+/**
+ * Las kilocalorías que gasta el cuerpo para hacer ese trabajo. Salen casi las mismas que kilojulios: una kcal son 4,18 kJ,
+ * pero de cada cuatro que se queman solo llega una a los pedales. Es la cuenta de siempre en ciclismo, no una medida.
+ */
+export const calorias = (julios) => (julios === null ? null : Math.round(julios / 1000));
 const maximo = (valores) => valores.reduce((a, b) => Math.max(a, b), -Infinity);
 
 /** Medias, máximos y trabajo. La media de cadencia no cuenta los ratos sin dar pedales. */
