@@ -402,6 +402,8 @@ export class Escena {
     const { pintor, ojo, escena, pone, arboleda, p } = this;
     pintor.info.reset();
     this.tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
+    const lejania = this.lugar.lejania?.(pone);
+    if (lejania) for (const o of this.piezas) if (o.userData.clase in lejania) o.visible = o.userData.caja.distanceToPoint(ojo.position) < lejania[o.userData.clase];
     for (const m of this.menudas) m.visible = pone.detalle && m.userData.caja.distanceToPoint(ojo.position) < MENUDO;
     arboleda.repartir(ojo, { ...pone, frondosos: pone.genera }, this.#sucio);
     this.#sucio = false;

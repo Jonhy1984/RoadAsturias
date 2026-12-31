@@ -21,6 +21,9 @@ export const ACABADOS = {
   media: { nombre: 'Media', de: 'media', alcance: 200 },
   baja: { nombre: 'Baja', de: 'cutre', alcance: 150 },
 };
+/** Hasta cuántos metros se pinta cada cosa: más allá no mide ni un punto, o se la come la bruma. En una recta larga se vería la carretera entera. */
+const lejos = (k) => ({ suelo: 2600 * k, casa: 1500 * k, asfalto: 900 * k, raya: 600 * k, arcen: 380 * k, hito: 350 * k });
+const LEJANIA = { pro: lejos(1.25), media: lejos(1), baja: lejos(0.75) };
 /** Las calles de cada carretera: [desde, hasta, qué parte son bloques]. */
 const CALLES = { 'arriondas-cangas': [[24, 168, 0.5], [275, 600, 0.35], [2110, 2440, 0.04], [3460, 3800, 0.06], [5100, 5200, 0], [6930, 7345, 0.4]] };
 
@@ -131,6 +134,7 @@ export class VistaRealista {
         vista.senales = new Senales(copia, casas, mat, e.escena);
       },
       alcance: () => ACABADOS[vista.acabado].alcance,
+      lejania: () => LEJANIA[vista.acabado],
     });
     Object.assign(vista, { escena, via, recorrido, lienzo });
     await escena.montar((parte) => avisar(parte));
