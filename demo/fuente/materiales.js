@@ -298,13 +298,11 @@ const CUERPOS = {
       { vec2 on = gotas(P.xz * 0.8) * smoothstep(60.0, 10.0, lejos); n = normalize(n + vec3(on.x, 0.0, on.y) * 0.25); r += on * 0.8; }
     #endif
     c = alb * (ambiente(n.y) + solColor * max(dot(n, solDir), 0.0) * sol);
-    #if defined(CAUSTICAS) || defined(REFLEJO)
-      // Lo que se ve dentro del agua: verde oscuro en lo hondo
-      #ifdef LLUEVE
-        c = mix(c, vec3(0.045, 0.075, 0.065), 0.88);
-      #else
-        c = mix(c, vec3(0.018, 0.085, 0.082) * (0.35 * dot(cieloLuz, vec3(0.6)) + 0.8 * sol), 0.72);
-      #endif
+    // Lo que se ve dentro del agua: verde oscuro en lo hondo
+    #ifdef LLUEVE
+      c = mix(c, vec3(0.045, 0.075, 0.065), 0.88);
+    #else
+      c = mix(c, vec3(0.018, 0.085, 0.082) * (0.35 * dot(cieloLuz, vec3(0.6)) + 0.8 * sol), 0.72);
     #endif
     #ifdef CAUSTICAS
       float hondo = q.z < 0.0 ? 9.0 : P.y - mirarAltura(q);
@@ -318,12 +316,13 @@ const CUERPOS = {
         c = mix(c, fondo * vec3(0.72, 1.0, 0.86), exp(-max(hondo, 0.0) * 1.5));
       }
     #endif
+    // Sin el espejo de la orilla queda, al menos, el del cielo
+    float nv = max(dot(n, v), 0.0); float F = 0.03 + 0.97 * pow(1.0 - nv, 4.0);
+    vec3 refl = delCielo(reflect(-v, n), 1.0);
     #ifdef REFLEJO
-      float nv = max(dot(n, v), 0.0); float F = 0.03 + 0.97 * pow(1.0 - nv, 4.0);
-      vec3 refl = delCielo(reflect(-v, n), 1.0);
       if (hayEspejo > 0.5) { vec4 e = aEspejo * vec4(P.x, nivel, P.z, 1.0); refl = texture2D(espejo, clamp(e.xy / e.w + r * vec2(0.014, 0.04) * min(1.0, 30.0 / lejos), 0.002, 0.998)).rgb; }
-      c = mix(c, refl, F);
     #endif
+    c = mix(c, refl, F);
     #ifdef RUGOSO
       vec3 hh = normalize(solDir + v); vec2 br = texture(laminas, vec3(uvM * vec2(9.0, 5.0) + vec2(reloj * 0.05, -reloj * 0.2), 2.0)).rg - 0.5;
       vec3 nb = normalize(vec3(br.x * 0.5 + r.x * 0.1, 1.0, br.y * 0.5 + r.y * 0.1)); c += solColor * sol * pow(max(dot(nb, hh), 0.0), 420.0) * 7.0;
@@ -334,12 +333,34 @@ const CUERPOS = {
     #if defined(LETRERO) && defined(EMISIVO)
       c += t.rgb * t.rgb * encendido * 3.0;
     #endif`,
+  // La máscara dice qué es camisa (r), qué es pantalón (g) y qué se recorta (b). C y abajo: el color nuevo de cada prenda y cuánto tapa al viejo
+  VECINO: `
+    vec4 m = texture2D(mascara, uvM); if (corta > 0.5 && m.b < 0.42) discard;
+    vec3 alb = texture2D(dibujo, uvM).rgb; alb *= alb; float l = dot(alb, vec3(0.3, 0.6, 0.1));
+    alb = mix(alb, C.rgb * C.rgb * clamp(l / medias.x, 0.25, 2.2), m.r * C.a); alb = mix(alb, abajo.rgb * abajo.rgb * clamp(l / medias.y, 0.25, 2.2), m.g * abajo.a);
+    if (!gl_FrontFacing) n = -n; rug = 0.78; vec4 h = mirarHorno(enCapa(P.xz - solDir.xz * max(hueco, 0.0) / max(solDir.y, 0.2))); float hue = 1.0, sol = sombraViva(P);
+    #ifdef HUECOS
+      hue = mix(h.b * 0.75, 1.0, clamp(hueco / 1.1, 0.0, 1.0));
+    #endif
+    #ifdef HORNEADA
+      sol *= SOL_HORNEADO(h);
+    #endif
+    #ifdef LLUEVE
+      alb *= 0.8; rug = 0.5;
+    #endif
+    c = iluminar(alb, n, v, sol, hue, rug, 0.0); c = filo(c, n, v, hue, alb * 1.1 + 0.03);`,
+  SOMBRA: `
+    float lejos = distance(P, cameraPosition), sol = 1.0;
+    #ifdef HORNEADA
+      sol = SOL_HORNEADO(mirarHorno(enCapa(P.xz)));
+    #endif
+    c = vec3(0.0); tapa = fuerza * sol * smoothstep(60.0, 40.0, lejos); if (tapa < 0.02) discard;`,
   IMPOSTOR: `
     vec4 t = texture2D(atlas, uvM); if (t.a < 0.2) discard; t.rgb /= t.a; tapa = clamp((t.a - 0.42) / max(fwidth(t.a), 0.1) + 0.5, 0.0, 1.0);
     c = t.rgb * t.rgb * 2.0 * natural(C.rgb);`,
 };
 
-const fragmento = (cual) => `${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? EROSION : ''}
+const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? EROSION : ''}
 void main() {
   #ifdef FUNDE
     if (funde < 0.02) discard;
@@ -371,6 +392,34 @@ void main() {
   uvM = vec2((cual + position.x + 0.5) / vistas, (f.w + position.y) / 4.0);
   P = p; N = vec3(0, 1, 0); C = vec4(a2.rgb * a2.rgb * ${TOPE}, 0.0); hueco = 1.0; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
   ${FUNDIR}
+}`;
+
+/** Personas y animales: cada uno lleva en una fila de «poses» lo que ha girado cada hueso. Con SOMBRA_SUELO, el cuerpo se aplasta contra el suelo siguiendo al sol. */
+export const VERTICE_VECINO = `
+attribute vec4 nor; attribute vec4 huesos; attribute vec4 pesos; attribute vec4 a0; attribute vec4 a1; attribute vec4 a2; attribute vec4 a3;
+#ifdef COLGADO
+  attribute vec3 cuelga;
+#endif
+uniform highp sampler2D poses; uniform vec3 solDir;
+varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float hueco; varying vec4 abajo; varying float corta;
+void fila(int hueso, float peso, inout vec4 x, inout vec4 y, inout vec4 z) {
+  int c = hueso * 3, f = int(a1.x + 0.5); x += texelFetch(poses, ivec2(c, f), 0) * peso; y += texelFetch(poses, ivec2(c + 1, f), 0) * peso; z += texelFetch(poses, ivec2(c + 2, f), 0) * peso;
+}
+void main() {
+  vec4 p = modelMatrix * vec4(position, 1.0), x = vec4(0.0), y = vec4(0.0), z = vec4(0.0);
+  #ifdef COLGADO
+    p.xyz += cuelga;
+  #endif
+  fila(int(huesos.x), pesos.x, x, y, z);
+  if (pesos.y > 0.0) fila(int(huesos.y), pesos.y, x, y, z);
+  if (pesos.z > 0.0) fila(int(huesos.z), pesos.z, x, y, z);
+  vec3 q = vec3(dot(x, p), dot(y, p), dot(z, p)) * a1.y, n = vec3(dot(x.xyz, nor.xyz), dot(y.xyz, nor.xyz), dot(z.xyz, nor.xyz));
+  float s = sin(a0.w), c = cos(a0.w); q = vec3(c * q.x + s * q.z, q.y, c * q.z - s * q.x); n = vec3(c * n.x + s * n.z, n.y, c * n.z - s * n.x);
+  // a1.zw: la cuesta del suelo que pisa
+  #ifdef SOMBRA_SUELO
+    vec3 g = normalize(vec3(-a1.z, 1.0, -a1.w)); float h = max(dot(q, g), 0.0); q += g * (0.035 - dot(q, g)) - (solDir - g * dot(solDir, g)) * h / max(dot(solDir, g), 0.12);
+  #endif
+  P = q + a0.xyz; N = n; C = a2; abajo = a3; uvM = uv; hueco = q.y; corta = nor.w; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
 }`;
 
 /** Guarda todas las pinturas, para ponerles y quitarles mejoras a la vez. */

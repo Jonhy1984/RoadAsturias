@@ -13,7 +13,7 @@
 
 <main id="entrada">
   <h1>Demo gráfica del Sella</h1>
-  <p>Versión top. Dos kilómetros junto al río, entre Ribadesella y Arriondas. Es una prueba aparte: no toca tu juego ni tus datos.</p>
+  <p>Versión con gente y animales. Dos kilómetros junto al río, entre Ribadesella y Arriondas. Es una prueba aparte: no toca tu juego ni tus datos.</p>
   <progress id="barra" max="1" value="0"></progress>
   <p id="que" role="status">Descargando el tramo</p>
   <button type="button" id="rodar" hidden>Rodar</button>
@@ -43,11 +43,11 @@
   <div id="ciclistas" class="tira" role="group" aria-label="Ciclista"></div>
   <h2>Entorno</h2>
   <div id="entornos" class="tira" role="group" aria-label="Entorno"></div>
-  <p class="nota">Cada uno va por su lado: cambiar el ciclista no toca el entorno, ni al revés. La media y la cutre son provisionales, hasta tener las medidas de tus equipos.</p>
+  <p class="nota">Cada uno va por su lado: cambiar el ciclista no toca el entorno, ni al revés. La media busca ir a 30 en tus PC sin quitar la hierba.</p>
   <p id="espera" role="status"></p>
   <h2>Prueba de este equipo</h2>
   <label class="tope">Buscar
-    <select id="meta"><option value="60">60 FPS</option><option value="30">30 FPS</option></select>
+    <select id="meta"><option value="30">30 FPS</option><option value="60">60 FPS</option></select>
   </label>
   <div class="pie"><button type="button" id="notar">Poner notas</button><button type="button" id="rapida">Prueba rápida</button><button type="button" id="completa">Completa</button></div>
   <p id="cuantas-notas" class="nota"></p>
@@ -74,6 +74,8 @@
   <div class="pie">
     <button type="button" id="entera">Pantalla completa</button>
   </div>
+  <h2>De quién son los modelos</h2>
+  <p class="nota">Gente y casi todos los animales: Microsoft Rocketbox, licencia MIT, © 2020 Microsoft. Con licencia CC BY 4.0 y modificados: oso y burro, de WildMesh 3D; lobo, de Animal Animator (AnimalAnimator.com); mastín, de Abrazafarolas; jabalí, de Polynudj. Los cinco están en sketchfab.com. <a href="modelos/vecinos/LICENCIAS.txt">Licencias completas</a></p>
 </aside>
 
 <div id="prueba" role="status"><span id="midiendo">Midiendo</span><button type="button" id="dejar">Dejarlo</button></div>

@@ -17,9 +17,9 @@ import { Materiales } from './materiales.js';
 import { enSombreadores } from './mejoras.js';
 import { CALLES, finca, levantarMundo, MENUDO, nombresDeCarteles, poblar, PRAOS } from './mundo.js';
 import { LUCES, Natural } from './natural.js';
-import { Oclusion } from './oclusion.js';
 import { crearLluvia, crearParticulas } from './particulas.js';
 import { Telas } from './tela.js';
+import { cargarVecinos, Vecinos } from './vecinos.js';
 
 /** Metros del tramo por los que se rueda. */
 export const [SALIDA, LLEGADA] = [400, 2650];
@@ -78,6 +78,7 @@ export class Escena {
     const apuntar = (que) => { tiempos[que] = Math.round(performance.now() - antes); antes = performance.now(); };
     const [via, modelo] = await Promise.all([cargarCarretera('sella', ''), cargarJinete('modelos/'), document.fonts.load('40px "Lilita One"'), document.fonts.load('700 40px "Baloo 2"')]);
     this.via = via;
+    const gente = cargarVecinos('modelos/vecinos/').catch((error) => { console.error(error); return null; });
     const cielo = new T.HemisphereLight();
     const sol = new T.DirectionalLight();
     escena.add(cielo, sol, sol.target);
@@ -152,15 +153,45 @@ export class Escena {
     this.lluvia = crearLluvia(materiales);
     escena.add(this.particulas, this.lluvia.grupo);
     escena.updateMatrixWorld(true);
-    const { celdas } = this.arboleda.lista;
-    this.tapables = this.piezas.filter((p) => ['suelo', 'casa', 'agua', 'arcen', 'asfalto'].includes(p.userData.clase)).map((pieza) => ({ caja: pieza.userData.caja, pieza }));
-    this.oclusion = new Oclusion(pintor, [...celdas, ...this.tapables], materiales);
-    this.arboleda.oclusion = this.oclusion;
-    escena.add(this.oclusion.malla);
+    // Si la gente no llega, la demo rueda igual sin ella
+    const cargada = await gente;
+    if (cargada) { this.vecinos = new Vecinos(cargada, materiales, this.#sitio(casas, solido)); escena.add(this.vecinos.grupo); }
     this.aguas = this.piezas.filter((p) => p.userData.clase === 'agua');
     this.menudas = this.piezas.filter((p) => p.userData.clase === 'detalle');
     apuntar('ciclista');
     this.tiempos = tiempos;
+  }
+
+  /** Lo que tienen que saber del sitio las personas y los animales: por dónde se pisa y qué estorba. */
+  #sitio(casas, solido) {
+    const { via, arboleda: { lista } } = this;
+    const [LADO, rejilla] = [8, new Map()];
+    for (let k = 0; k < lista.cuantos; k += 1) {
+      const [x, z] = [lista.a0[k * 4], lista.a0[k * 4 + 2]];
+      const clave = `${Math.floor(x / LADO)},${Math.floor(z / LADO)}`;
+      if (!rejilla.has(clave)) rejilla.set(clave, []);
+      rejilla.get(clave).push([x, z]);
+    }
+    const arboles = (x, z) => {
+      let d = LADO;
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const [a, b] of rejilla.get(`${Math.floor(x / LADO) + i},${Math.floor(z / LADO) + j}`) ?? []) d = Math.min(d, Math.hypot(a - x, b - z));
+      return d;
+    };
+    const conAcera = casas.lista.filter((c) => c.s !== undefined);
+    const acera = (s, lado) => conAcera.find((c) => c.lado === Math.sign(lado) && Math.abs(s - c.s) < (c.largo + 1) / 2 && Math.abs(lado) > 7.4 && Math.abs(lado) < 7.4 + Math.min(c.retiro - 7.4, 3));
+    /** A qué altura se pisa a tantos metros de la raya: acera, arcén o prau. */
+    const alto = (s, lado) => {
+      const c = acera(s, lado);
+      const [x, y, z] = via.junto(s, lado);
+      if (!c) return Math.max(via.suelo(x, z), Math.abs(lado) < 8.6 ? y - 0.14 - (Math.max(0, Math.abs(lado) - 5.1) / 3.5) * 0.61 : -99);
+      const [ancho, tramos] = [Math.min(c.retiro - 7.4, 3), Math.ceil((c.largo + 1) / 2.5)];
+      const paso = (c.largo + 1) / tramos;
+      const m = c.s + (Math.min(tramos - 1, Math.floor((s - c.s) / paso + tramos / 2)) + 0.5 - tramos / 2) * paso;
+      const [a, b] = [7.4, 7.4 + ancho].map((d) => via.junto(m, d * c.lado));
+      return Math.max(...[a, b, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]].map((q) => via.suelo(q[0], q[2]))) + 0.12;
+    };
+    const estorba = (x, z) => via.libre(x, z, 24) < 9 || casas.tocan(x, z, 1.2) || arboles(x, z) < 1.1;
+    return { via, casas, solido, arboles, acera, alto, estorba, tramo: [SALIDA + 10, LLEGADA + 120] };
   }
 
   /** Calcula las sombras quietas de todo el tramo, con el sol donde esté. */
@@ -193,7 +224,7 @@ export class Escena {
   poner(pone) {
     const antes = this.pone ?? {};
     this.pone = { ...pone };
-    const { materiales, imagen, oclusion, arboleda, ojo } = this;
+    const { materiales, imagen, arboleda } = this;
     materiales.poner({ ...enSombreadores(pone), ...(this.llueve && { LLUEVE: 1 }) });
     imagen.poner(pone);
     this.#elegirCielo();
@@ -201,9 +232,9 @@ export class Escena {
     for (const l of this.cunetas.children) l.subir();
     this.hierba.grupo.visible = pone.genera;
     this.cunetas.visible = !pone.genera;
+    if (this.vecinos) this.vecinos.grupo.visible = pone.vecinos;
     this.particulas.visible = pone.particulas && !this.llueve;
     this.lluvia.grupo.visible = this.llueve;
-    if (pone.oclusion) ojo.layers.enable(2); else { ojo.layers.disable(2); oclusion.olvidar(); }
     for (const p of this.piezas) p.frustumCulled = pone.camara;
     // Las fotos de los árboles llevan su luz puesta: si cambia, se repiten
     const foto = `${this.hora} ${this.luz}`;
@@ -214,6 +245,7 @@ export class Escena {
   }
 
   #retrato = '';
+  #dt = 0;
 
   /** Cambia de ciclista. No toca nada del entorno. @param calidad 'top', 'media' o 'cutre' */
   elegirCiclista(calidad) {
@@ -244,7 +276,7 @@ export class Escena {
     this.#sucio = true;
   }
 
-  saltar(s) { this.s = s; this.#saltado = true; this.oclusion.olvidar(); this.imagen.olvidar(); }
+  saltar(s) { this.s = s; this.#saltado = true; this.imagen.olvidar(); }
 
   /** Mete en los lotes de sombra los árboles que valgan. */
   #darSombra(frondosos, vale) {
@@ -270,6 +302,7 @@ export class Escena {
     ciclista.grupo.updateMatrixWorld(true);
     ciclista.pie.value = p.y;
     this.#colocar(dt, p);
+    this.#dt += dt;
     ciclista.alejar(ojo.position.distanceTo(ciclista.grupo.position));
     this.aguaCerca = via.lagoCerca(p.x, p.z);
     this.telas.mover(dt, ojo.position, u.viento.value, this.pone?.tela);
@@ -281,7 +314,6 @@ export class Escena {
     this.camara = cual;
     this.ciclista.verDesdeDentro(cual === 1);
     this.#saltado = true;
-    this.oclusion.olvidar();
     this.imagen.olvidar();
     return CAMARAS[cual];
   }
@@ -351,16 +383,16 @@ export class Escena {
   }
 
   pintar() {
-    const { pintor, ojo, escena, pone, oclusion, arboleda, p } = this;
+    const { pintor, ojo, escena, pone, arboleda, p } = this;
     pintor.info.reset();
     this.#tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
-    if (pone.oclusion) oclusion.recoger(this.#tronco);
-    for (const { pieza, tapada } of this.tapables) pieza.visible = !tapada;
     for (const m of this.menudas) m.visible = pone.detalle && m.userData.caja.distanceToPoint(ojo.position) < MENUDO;
     arboleda.repartir(ojo, { ...pone, frondosos: pone.genera }, this.#sucio);
     this.#sucio = false;
-    if (pone.genera) this.hierba.mover(ojo, pone, p.y, !pone.pradera);
+    if (pone.genera) this.hierba.mover(ojo, pone, p.y);
     else for (const l of this.cunetas.children) l.visible = !pone.camara || l.userData.centro.distanceTo(ojo.position) < 145;
+    if (this.vecinos && pone.vecinos) this.vecinos.mover(this.#dt, ojo, this.#tronco, p, { llueve: this.llueve, alcance: pone.pradera ? 120 : 80 });
+    this.#dt = 0;
     this.#sombrear();
     const agua = this.aguaCerca ?? this.via.lagoCerca(ojo.position.x, ojo.position.z);
     if (agua) this.nivel = agua.y;

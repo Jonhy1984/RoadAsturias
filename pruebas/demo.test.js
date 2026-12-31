@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { colocar, HUESOS, PIEZAS_BICI } from '../demo/fuente/esqueleto.js';
 import { CICLISTAS, CONJUNTOS, ENTORNOS, FPS, GRAFICAS, LUCIDAS, TOP, enSombreadores } from '../demo/fuente/mejoras.js';
-import { clasificar, informe, ordenDeQuitar } from '../demo/fuente/medidor.js';
+import { buscarMejor, clasificar, informe, ordenDeQuitar } from '../demo/fuente/medidor.js';
 import { Ritmo } from '../demo/fuente/ritmo.js';
 
 const leer = (ruta) => readFileSync(new URL(`../demo/${ruta}`, import.meta.url), 'utf8');
@@ -18,9 +18,9 @@ function rodar(ritmo, segundos, cuesta, conTarjeta = false) {
   }
 }
 
-test('la demo lleva las dos listas de doce y lo nuevo de la top, sin repetir', () => {
-  assert.deepEqual([FPS.length, GRAFICAS.length, TOP.length], [12, 12, 15]);
-  assert.equal(new Set([...FPS, ...GRAFICAS, ...TOP].map((m) => m.id)).size, 39);
+test('la demo lleva las dos listas, sin el descarte por oclusión, y lo nuevo de la top, sin repetir', () => {
+  assert.deepEqual([FPS.length, GRAFICAS.length, TOP.length], [11, 12, 17]);
+  assert.equal(new Set([...FPS, ...GRAFICAS, ...TOP].map((m) => m.id)).size, 40);
 });
 
 test('«Ligero» no lleva maquillaje ni campo lleno, y «Todo» lo lleva todo', () => {
@@ -133,11 +133,64 @@ test('los tres acabados del entorno dicen qué hacer con todo, y ninguno toca al
   const todos = Object.keys(CONJUNTOS.todo.pone).sort();
   for (const { pone } of Object.values(ENTORNOS)) assert.deepEqual(Object.keys(pone).sort(), todos);
   assert.deepEqual(ENTORNOS.top.pone, CONJUNTOS.todo.pone);
-  assert.equal(ENTORNOS.cutre.pone.genera, true);
+  for (const cual of ['media', 'cutre']) assert.ok(ENTORNOS[cual].pone.genera && ENTORNOS[cual].pone.vecinos && !ENTORNOS[cual].pone.tupida); // la hierba y la gente no se quitan nunca
   assert.ok(Object.values(CICLISTAS).every((c) => !c.pone));
 });
 
 test('todo lo que da imagen se puntúa y se mide una sola vez', () => {
   const quePinta = [...GRAFICAS, ...TOP].map((m) => m.id).concat('genera').sort();
   assert.deepEqual([...LUCIDAS].sort(), quePinta);
+});
+
+/** Un PC de mentira: lo que tarda es lo suyo más lo que pesa cada cosa puesta. */
+async function buscar(suyo, pesos, meta = 30) {
+  const cola = Object.entries(pesos).map(([nombre, cuesta]) => ({ nombre, cuesta }));
+  const fuera = [];
+  let veces = 0;
+  const rodar = (q) => {
+    veces += 1;
+    const ms = suyo + q.mas + cola.reduce((t, m) => t + m.cuesta, 0);
+    // Como el ritmo: antes de perder imágenes, baja los puntos
+    const escala = Math.max(0.5, Math.min(1, Math.sqrt(1000 / meta / ms)));
+    return { fps: Math.min(meta, Math.round(1000 / (ms * escala ** 2))), escala };
+  };
+  const rodando = await buscarMejor({ sitios: [{ mas: 0 }, { mas: 6 }], cola, meta, rodar, sacar: () => fuera.push(cola.shift().nombre) });
+  return { fuera, rodando, veces };
+}
+
+test('la prueba no quita nada si rodando ya llega, aunque los efectos pesen', async () => {
+  assert.deepEqual((await buscar(20, { a: 5, b: 5 })).fuera, []);
+});
+
+test('si no llega, quita lo justo, se guía por el sitio que peor va y no da por bueno lo borroso', async () => {
+  const { fuera, rodando } = await buscar(40, { a: 30, b: 20, c: 10, d: 10 });
+  assert.ok(fuera.length >= 1 && fuera.length < 4, fuera.join());
+  assert.ok(rodando.every((r) => r.fps >= 28 && r.escala >= 0.65));
+});
+
+test('si no llega ni quitándolo todo, acaba y lo dice con lo que ha rodado', async () => {
+  const { fuera, rodando } = await buscar(200, { a: 5, b: 5 });
+  assert.deepEqual([fuera.length, rodando.length], [2, 2]);
+  assert.ok(rodando.every((r) => r.fps < 28));
+});
+
+/** Las fichas de la gente y los animales. */
+function vecinos() {
+  const todo = gunzipSync(readFileSync(new URL('../demo/modelos/vecinos/vecinos.bin.gz', import.meta.url)));
+  return JSON.parse(todo.subarray(4, 4 + todo.readUInt32LE(0)).toString());
+}
+
+test('cada vecino trae tres detalles, sus fotos y lo que tiene que saber hacer', () => {
+  const fichas = Object.entries(vecinos());
+  assert.ok(fichas.length >= 28);
+  for (const [nombre, f] of fichas) {
+    assert.ok(f.niveles.length === 3 && f.niveles[0][1] / 3 <= 6300 && f.niveles[2][1] / 3 <= 700, `${nombre} ${f.niveles.map((n) => n[1] / 3)}`);
+    assert.ok(existsSync(new URL(`../demo/modelos/vecinos/${nombre}.webp`, import.meta.url)), nombre);
+    assert.ok(f.alto > 0.2 && f.alto < 2.5 && f.clips.anda?.anda > 0.05 && f.clips.quieta, nombre);
+    for (const clip of f.tipo === 'persona' ? ['charla', 'mira', 'aplaude', 'anima', 'sentada', 'paraguas', 'andaParaguas'] : ['pasta']) assert.ok(f.clips[clip], `${nombre} ${clip}`);
+  }
+});
+
+test('los autores de los modelos con licencia CC BY están nombrados en la página', () => {
+  for (const autor of ['Microsoft Rocketbox', 'WildMesh 3D', 'Animal Animator', 'Abrazafarolas', 'Polynudj']) assert.ok(leer('index.html').includes(autor) && leer('modelos/vecinos/LICENCIAS.txt').includes(autor.replace('Microsoft Rocketbox', 'Rocketbox')), autor);
 });

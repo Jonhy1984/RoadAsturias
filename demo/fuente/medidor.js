@@ -1,5 +1,5 @@
 // La prueba: cuánto pesa cada cosa suelta, por grupos y toda junta, cuánto cambia la imagen, y con eso, la mejor configuración para este PC.
-import { CICLISTAS, CONJUNTOS, GRUPOS, LUCIDAS, TODAS } from './mejoras.js';
+import { CICLISTAS, CONJUNTOS, ENTORNOS, GRUPOS, LUCIDAS, TODAS } from './mejoras.js';
 
 /** Qué tarjeta gráfica dice el navegador que hay. */
 export function tarjeta(gl) {
@@ -52,9 +52,9 @@ const media = (l) => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 /** Dónde se mide: no pesan igual las casas, los árboles y el río. */
 export const SITIOS = [{ nombre: 'pueblo', s: 930 }, { nombre: 'bosque', s: 1900 }, { nombre: 'río', s: 2300 }];
 /** Lo que se apaga si en ese PC estorba en vez de ayudar: no cambia lo que se ve, o casi nada. */
-const AYUDAS = ['oclusion', 'reserva', 'camara', 'lotes', 'niveles', 'impostores', 'horneada'];
-const QUITABLES = ['oclusion', 'reserva'];
-const NITIDEZ = 0.75; // con qué parte de los puntos se busca la mejor configuración: la demo los baja sola al rodar
+const AYUDAS = ['reserva', 'camara', 'lotes', 'niveles', 'impostores', 'horneada'];
+const QUITABLES = ['reserva'];
+const NITIDEZ = 0.65; // por debajo se ve borroso: ir a los FPS pedidos con menos puntos no cuenta como llegar
 const nombreDe = (id) => TODAS.find((m) => m.id === id)?.nombre ?? id;
 
 /** Lo que vale una cosa, de 1 a 3: la nota de quien mira y, si no la ha puesto, según lo que cambia la imagen. */
@@ -73,13 +73,40 @@ export function clasificar(m) {
 /** En qué orden conviene quitar: primero, lo que más pesa para lo poco que vale. Lo que no pesa no se quita. */
 export const ordenDeQuitar = (medidas) => medidas.filter((m) => m.cuesta > Math.max(m.baile * 0.7, 0.25)).sort((a, b) => b.cuesta / valorDe(b) ** 2 - a.cuesta / valorDe(a) ** 2);
 
+const cumple = (r, meta) => r.fps >= meta * 0.95 && r.escala >= NITIDEZ;
+
+/**
+ * Rueda de verdad y va quitando lo que peor compensa hasta que todos los sitios van a la meta sin verse borrosos. Solo quita si rodando no llega: los milisegundos de la prueba salen inflados.
+ * @param op sitios; cola: lo que se puede quitar, por orden; sacar(): quita lo primero de la cola; rodar(sitio): { fps, escala }; primero: lo rodado con todo puesto
+ */
+export async function buscarMejor({ sitios, cola, meta, sacar, rodar, avisar = () => {}, primero = null }) {
+  let rodando = primero;
+  if (!rodando) { rodando = []; for (const q of sitios) rodando.push(await rodar(q)); }
+  while (cola.length && !rodando.every((r) => cumple(r, meta))) {
+    // Se afina en el sitio que peor va, y luego se comprueban todos
+    const apuro = (r) => (r.fps >= meta * 0.95 ? r.escala : (r.fps / meta) * 0.5);
+    const peor = rodando.reduce((m, r, i) => (apuro(r) < apuro(rodando[m]) ? i : m), 0);
+    let r = rodando[peor];
+    while (cola.length && !cumple(r, meta)) {
+      const falta = r.fps < meta * 0.95 ? 1000 / Math.max(1, r.fps) - 1000 / meta : (1000 / meta) * 0.12;
+      let quita = 0;
+      do { quita += cola[0].cuesta * 0.5; sacar(); } while (cola.length && quita < falta * 0.7);
+      avisar();
+      r = await rodar(sitios[peor]);
+    }
+    rodando = [];
+    for (const [i, q] of sitios.entries()) rodando.push(i === peor ? r : await rodar(q));
+  }
+  return rodando;
+}
+
 /**
  * La prueba entera. Con cada cosa se hacen dos parejas seguidas en el mismo sitio, con y sin ella: si el PC se calienta, le toca a las dos por igual.
  * Lo que cambia de una pareja a la otra es lo que baila la medida.
  * @param op rapida: solo por grupos; meta: 60 o 30; notas: { id: 1 a 3 }; avisar(parte, texto); sigue(): false para dejarlo a medias;
  *   rodar(s, segundos): rueda de verdad y devuelve { fps, escala }; cuantas: imágenes por tanda
  */
-export async function medirTodo(escena, { rapida = false, meta = 60, notas = {}, cuantas = rapida ? 5 : 7, sitios = SITIOS, avisar = () => {}, sigue = () => true, rodar = null } = {}) {
+export async function medirTodo(escena, { rapida = false, meta = 30, notas = {}, cuantas = rapida ? 5 : 7, sitios = SITIOS, avisar = () => {}, sigue = () => true, rodar = null } = {}) {
   const gl = escena.pintor.getContext();
   const punto = new Uint8Array(4);
   const reloj = escena.materiales.u.reloj;
@@ -98,7 +125,9 @@ export async function medirTodo(escena, { rapida = false, meta = 60, notas = {},
     if (!sigue()) throw new Parada();
     poner(config);
     escena.saltar(s);
-    una(); una();
+    // Recién cambiado un efecto, la tarjeta tarda unas imágenes en cogerle el paso: no se mide hasta que dos seguidas salen iguales
+    let previo = una();
+    for (let k = 0; k < 8; k += 1) { const t = una(); const igual = Math.abs(t - previo) < previo * 0.12; previo = t; if (igual && k) break; }
     const tiempos = [];
     // En un PC lento bastan tres: si no, se haría eterno
     for (let gastado = 0; tiempos.length < 3 || (tiempos.length < cuantas && gastado < 450); gastado += tiempos.at(-1)) tiempos.push(una());
@@ -142,15 +171,15 @@ export async function medirTodo(escena, { rapida = false, meta = 60, notas = {},
   const sale = { rapida, meta, tiempo: escena.luz, grupos: [], mejoras: [], ayudas: [], ciclistas: [], quitadas: [] };
   const empieza = performance.now();
   // Cuántas parejas hay que hacer, para decir por dónde va
-  const total = Object.keys(GRUPOS).length + (rapida ? 1 : LUCIDAS.length + AYUDAS.length) + 2;
+  const total = Object.keys(GRUPOS).length + (rapida ? 0 : LUCIDAS.length + AYUDAS.length) + 2;
   let hechas = 0;
-  const paso = (texto) => { avisar(Math.min(0.99, (hechas / total) * 0.85), texto); hechas += 1; };
+  const paso = (texto) => { avisar(Math.min(0.99, (hechas / total) * 0.68), texto); hechas += 1; };
   try {
     escena.imagen.medir(1);
     avisar(0, 'calentando motores');
     await conjunto(todo);
     sale.todo = await conjunto(todo, 2);
-    sale.pelado = await conjunto({ pone: { ...CONJUNTOS.fps.pone, oclusion: false }, ciclista: 'cutre' }, 2);
+    sale.pelado = await conjunto({ pone: CONJUNTOS.fps.pone, ciclista: 'cutre' }, 2);
     for (const [id, g] of Object.entries(GRUPOS)) {
       paso(`grupo ${g.nombre.toLowerCase()}`);
       sale.grupos.push({ id, nombre: g.nombre, de: g.de, ...await pareja(todo, quitando(g.de)) });
@@ -160,10 +189,8 @@ export async function medirTodo(escena, { rapida = false, meta = 60, notas = {},
       sale.ciclistas.push({ calidad, ...await pareja(todo, { ...todo, ciclista: calidad }), cambia: cambio(todo, { ...todo, ciclista: calidad }) });
     }
     if (rapida) {
-      paso('descarte por oclusión');
-      sale.ayudas.push({ id: 'oclusion', nombre: nombreDe('oclusion'), ...await pareja(todo, quitando(['oclusion'])) });
       // Sin medir cada cosa, el peso del grupo se reparte entre lo que lleva dentro
-      for (const g of sale.grupos) for (const id of g.de) sale.mejoras.push({ id, nombre: nombreDe(id), cuesta: g.cuesta / g.de.length, baile: g.baile / g.de.length, cambia: cambio(todo, quitando([id])), nota: notas[id], repartida: true });
+      for (const g of sale.grupos) for (const id of g.de) { avisar(0.67, `cuánto luce ${nombreDe(id).toLowerCase()}`); sale.mejoras.push({ id, nombre: nombreDe(id), cuesta: g.cuesta / g.de.length, baile: g.baile / g.de.length, cambia: cambio(todo, quitando([id])), nota: notas[id], repartida: true }); }
     } else {
       for (const id of LUCIDAS) {
         paso(nombreDe(id));
@@ -187,30 +214,26 @@ export async function medirTodo(escena, { rapida = false, meta = 60, notas = {},
       sale.quitadas.push(q.nombre);
       return true;
     };
-    escena.imagen.medir(NITIDEZ);
-    avisar(0.87, 'buscando la mejor para este PC');
-    let ahora = await conjunto(elegida);
-    while (ahora.ms > tope && cola.length) {
-      // De golpe, lo que según lo medido hace falta; luego se vuelve a comprobar
-      let sobra = (ahora.ms - tope) * 0.8;
-      do { sobra -= cola[0].cuesta * NITIDEZ ** 2; sacar(); } while (sobra > 0 && cola.length);
-      avisar(0.9, `buscando la mejor, ${sale.quitadas.length} cosas fuera`);
-      ahora = await conjunto(elegida);
-    }
-    sale.elegida = { ...elegida, ms: ahora.ms };
-    // Y se comprueba rodando de verdad
     if (rodar) {
-      for (let vez = 0; vez < 4; vez += 1) {
-        poner(elegida);
-        sale.rodando = [];
-        for (const q of sitios) { if (!sigue()) throw new Parada(); avisar(0.93 + 0.015 * vez, `rodando por el ${q.nombre}`); sale.rodando.push({ nombre: q.nombre, ...await rodar(q.s, rapida ? 5 : 8, meta) }); }
-        if (sale.rodando.every((r) => r.fps >= meta * 0.95) || !cola.length) break;
-        sacar();
-        sacar();
+      const dar = async (config, sitio, segundos) => { if (!sigue()) throw new Parada(); poner(config); return { nombre: sitio.nombre, ...await rodar(sitio.s, segundos, meta) }; };
+      sale.acabados = [];
+      for (const [id, { nombre, pone }] of Object.entries(ENTORNOS)) {
+        avisar(0.68 + sale.acabados.length * 0.04, `rodando con todo en ${nombre.toLowerCase()}`);
+        const rodando = [];
+        for (const q of sitios) rodando.push(await dar({ pone, ciclista: id }, q, 3));
+        sale.acabados.push({ id, nombre, rodando });
       }
+      let vez = 0;
+      sale.rodando = await buscarMejor({ sitios, cola, meta, sacar, avisar: () => { vez += 1; avisar(Math.min(0.98, 0.8 + vez * 0.015), `buscando la mejor para este PC, ${sale.quitadas.length} cosas fuera`); }, rodar: (q) => dar(elegida, q, 4), primero: sale.acabados[0].rodando });
+      sale.llega = sale.rodando.every((r) => cumple(r, meta));
+      escena.imagen.medir(1);
       sale.elegida = { ...elegida, ms: (await conjunto(elegida)).ms };
+    } else {
+      let ahora = await conjunto(elegida);
+      while (ahora.ms > tope && cola.length) { sacar(); ahora = await conjunto(elegida); }
+      sale.elegida = { ...elegida, ms: ahora.ms };
+      sale.llega = ahora.ms <= tope;
     }
-    sale.llega = (sale.rodando ?? []).length ? sale.rodando.every((r) => r.fps >= meta * 0.95) : sale.elegida.ms <= tope;
     sale.minutos = (performance.now() - empieza) / 60000;
     return sale;
   } catch (error) {
@@ -230,13 +253,14 @@ export function informe(sale, { nombre, larga }, ancho, alto, enlace = '') {
   const fila = (que, c) => `${que}: ${ms(c.ms)} ms por imagen (${Math.round(1000 / c.ms)} FPS), ${Math.round(c.triangulos / 1000)} mil triángulos, ${Math.round(c.llamadas)} pedidos. ${c.porSitio.map((q) => `${q.nombre} ${ms(q.ms)}`).join(', ')}`;
   const { elegida } = sale;
   const fuera = Object.keys(elegida.pone).filter((id) => !elegida.pone[id]).map(nombreDe);
-  return [`Demo del Sella, versión top, prueba ${sale.rapida ? 'rápida' : 'completa'}`, `Tarjeta: ${nombre} (${larga})`, `Pantalla: ${ancho} x ${alto}`, `Luz: ${{ manana: 'mañana', tarde: 'tarde dorada', lluvia: 'lluvia' }[sale.tiempo] ?? sale.tiempo}${sale.minutos ? `. Ha tardado ${Math.round(sale.minutos)} min` : ''}`, '',
+  return [`Demo del Sella, con gente y animales, prueba ${sale.rapida ? 'rápida' : 'completa'}`, `Tarjeta: ${nombre} (${larga})`, `Pantalla: ${ancho} x ${alto}`, `Luz: ${{ manana: 'mañana', tarde: 'tarde dorada', lluvia: 'lluvia' }[sale.tiempo] ?? sale.tiempo}${sale.minutos ? `. Ha tardado ${Math.round(sale.minutos)} min` : ''}`, '',
     fila('Todo puesto', sale.todo), fila('Lo mínimo', sale.pelado), '',
     'POR GRUPOS', ...sale.grupos.map(enTexto), '',
     'CICLISTA, frente al top (ocupa poca pantalla: lo que cambia, mejor a ojo)', ...sale.ciclistas.map((c) => `${CICLISTAS[c.calidad].nombre}: ${signo(-c.cuesta)} ms (baila ${ms(c.baile)}), cambia la imagen un ${ms(c.cambia)} %`), '',
     'UNO A UNO', ...[...sale.mejoras].sort((a, b) => b.cuesta - a.cuesta).map(conValor), '',
-    'LO QUE DEBERÍA AHORRAR', ...sale.ayudas.map(enTexto), '',
+    ...(sale.ayudas.length ? ['LO QUE DEBERÍA AHORRAR', ...sale.ayudas.map(enTexto), ''] : []),
+    ...(sale.acabados?.length ? ['LOS TRES ACABADOS, RODANDO (entorno y ciclista iguales)', ...sale.acabados.map((a) => `${a.nombre}: ${a.rodando.map((r) => `${r.nombre} ${r.fps} FPS con puntos al ${Math.round(r.escala * 100)} %`).join(', ')}`), ''] : []),
     `Pesa, pero aporta mucho: ${lista('compensa')}`, `Pesa y aporta algo: ${lista('justo')}`, `Pesa y aporta poco: ${lista('sobra')}`, `Casi no pesa: ${lista('gratis')}`, '',
-    `LA MEJOR PARA ESTE PC, buscando ${sale.meta} FPS: ${sale.llega ? 'llega' : 'no llega'}`, `Ciclista: ${CICLISTAS[elegida.ciclista].nombre.toLowerCase()}`, `Quitado: ${fuera.join(', ') || 'nada'}`, `Con la nitidez al ${NITIDEZ * 100} %: ${ms(elegida.ms)} ms por imagen`,
+    `LA MEJOR PARA ESTE PC, buscando ${sale.meta} FPS: ${sale.llega ? 'llega' : 'no llega'}`, `Ciclista: ${CICLISTAS[elegida.ciclista].nombre.toLowerCase()}`, `Quitado: ${fuera.join(', ') || 'nada'}`, `Con todos los puntos: ${ms(elegida.ms)} ms por imagen`,
     ...(sale.rodando ?? []).map((r) => `Rodando por el ${r.nombre}: ${r.fps} FPS, puntos al ${Math.round(r.escala * 100)} %`), ...(enlace ? [enlace] : [])].join('\n');
 }
