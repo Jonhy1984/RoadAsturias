@@ -223,7 +223,7 @@ function rodarDeVerdad(s, segundos, meta) {
       crono.acabar();
       if (suyo.imagen(ms, crono.leer())) escena.imagen.medir(suyo.escala);
       // Los primeros segundos se ajusta la nitidez y no cuentan
-      if (desde === null && ahora - principio > 6000) desde = ahora;
+      if (desde === null && ahora - principio > 5000) desde = ahora;
       else if (desde !== null) cuantas += 1;
     };
     requestAnimationFrame(paso);

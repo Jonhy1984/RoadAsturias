@@ -66,6 +66,9 @@ const ANILLOS = [
   { nombre: 'helechos', clase: 2, forma: () => helecho(8), paso: 1.9, lado: 16, de: 0, a: 36, sale: 14, gorda: 1.25 },
 ];
 
+// La rala: menos de la mitad de matas, más anchas y algo más altas. Las flores y los helechos valen para las dos
+for (const a of ANILLOS.slice(0, 3)) ANILLOS.push({ ...a, rala: true, paso: a.paso * 1.5, gorda: a.gorda * 1.4, a: a.a * (a.nombre === 'cerca' ? 0.9 : 0.85) });
+
 const VERTICE = `
 attribute vec2 sitio; uniform vec2 origen; uniform vec4 anillo; uniform float gorda; uniform vec2 cambio;
 varying vec3 luz, donde;
@@ -163,14 +166,14 @@ export class Hierba {
     });
   }
 
-  /** Coloca los cuadros alrededor del ojo. corta: la hierba, solo cerca, para la calidad baja; con «camara», solo los que se ven. «niveles»: matas más sencillas a lo lejos. */
-  mover(ojo, { camara, niveles }, y, corta = false) {
+  /** Coloca los cuadros alrededor del ojo. Con «camara», solo los que se ven. «niveles»: matas más sencillas a lo lejos. «pradera»: hasta lejos. «tupida»: con todas las matas. */
+  mover(ojo, { camara, niveles, pradera, tupida }, y) {
     this.#tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
     const { x: ox, z: oz } = ojo.position;
     for (const a of this.#anillos) {
       // Sin niveles de detalle, lo de cerca llega hasta donde lo de media distancia
-      const hasta = (!niveles && !a.de ? 48 : a.a) * (corta ? 0.6 : 1);
-      if (corta && a.nombre === 'lejos') { for (const c of a.cuadros) if (c) c.visible = false; continue; }
+      const hasta = (!niveles && !a.de ? 48 : a.a) * (pradera ? 1 : 0.6);
+      if ((!pradera && a.nombre === 'lejos') || (!a.clase && tupida === Boolean(a.rala))) { for (const c of a.cuadros) if (c) c.visible = false; continue; }
       a.material.uniforms.anillo.value.z = hasta;
       const fuera = !niveles && a.nombre === 'media';
       let k = 0;

@@ -31,7 +31,8 @@ Página aparte, en `/demo/`: dos kilómetros de la ruta Colunga, Ribadesella, Ar
 | `horno.js` | La luz calculada una vez, al cargar |
 | `glsl.js`, `materiales.js`, `laminas.js` | Pinturas y texturas. Cada mejora es un `#define`: apagada, ni se compila |
 | `mallas.js` | Formas encogidas y dibujado por lotes |
-| `oclusion.js`, `impostores.js` | Descarte por oclusión y árboles planos |
+| `impostores.js` | Árboles planos |
+| `vecinos.js`, `reparto.js` | Gente y animales: cómo se mueven y dónde vive cada uno |
 | `imagen.js` | Reflejo, niebla, rayos, resplandor, desenfoque y color final |
 | `ritmo.js` | Resolución que se ajusta sola y tope de FPS |
 | `medidor.js` | La prueba: cada cosa suelta, por grupos y junta, y la mejor configuración para ese equipo |
@@ -50,6 +51,17 @@ Solo hace falta si cambia el cuerpo, la ropa, la bici o los pliegues. Los guione
 
 Es un cuerpo de una pieza con 28 huesos, más 7 de la bici. Las arrugas no son tela de verdad: son 18 momentos calculados antes y mezclados al pedalear.
 
+## Rehacer la gente y los animales
+
+Los guiones están en `modelo/vecinos/` y trabajan en `/tmp/vec`, con los modelos originales en `/tmp/cast/obj` y los gestos en `/tmp/cast/mov`. Los originales que no están en Hugging Face (`codepawl/rocketbox-avatars-glb` y `codepawl/rocketbox-motions-glb`) se bajan de Sketchfab con cuenta.
+
+    python3 -I flaco.py mastin.glb mastin_f.npz 9000    # adelgaza los que vienen quietos (pide bpy)
+    python3 gente.py                                    # diez personas: huesos, gestos y máscara de la ropa
+    python3 animales.py                                 # dieciocho animales
+    node empaquetar.mjs /tmp/vec/sale/ demo/modelos/vecinos/
+
+Cada uno lleva tres detalles, y sus movimientos van ya calculados. La ropa se tiñe al pintar, persona a persona.
+
 ## De dónde sale lo que no es propio
 
 | Qué | De dónde | Licencia |
@@ -58,5 +70,6 @@ Es un cuerpo de una pieza con 28 huesos, más 7 de la bici. Las arrugas no son t
 | `piel.jpg` | Piel de MakeHuman, reducida | CC0 |
 | `paisaje_color.jpg`, `paisaje_relieve.jpg` | Poly Haven: asphalt_04, leafy_grass, rocky_gravel, bark_brown_02, castle_wall_slates, white_stucco_02, clay_roof_tiles_02, weathered_planks y rock_face_03 | CC0 |
 | `cielo.jpg`, `cielo_tarde.jpg`, `cielo_lluvia.jpg` | Poly Haven: rural_asphalt_road, rolling_hills y stuttgart_hillside | CC0 |
+| Gente y animales | Microsoft Rocketbox (MIT) y cinco animales de Sketchfab (CC BY 4.0): autores y enlaces en `modelos/vecinos/LICENCIAS.txt` | MIT y CC BY 4.0 |
 
 Bici, ropa, casco, gafas y zapatillas están hechos aquí, sin marcas reales. El maillot lleva el logotipo del TriGijón, el mismo del ciclista del juego.

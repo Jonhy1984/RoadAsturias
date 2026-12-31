@@ -1,0 +1,22 @@
+GENTE Y ANIMALES DE LA DEMO: DE DÓNDE SALEN
+
+Las personas, sus gestos, la vaca, el toro, el caballo, la cabra, la oveja, el cerdo, el corzo, los perros pastor y beagle, la gallina, el gallo y la oca:
+Microsoft Rocketbox Avatar Library. Licencia MIT:
+
+  MIT License. Copyright (c) 2020 Microsoft
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Con licencia Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/), todos en Sketchfab:
+
+  Oso: «Realistic Animated Bear 3D Model», de WildMesh 3D. https://sketchfab.com/3d-models/realistic-animated-bear-3d-model-bffc3c87d2d148ff8533e1cc8a11c9f1
+  Burro: «Realistic Animated Donkey 3D Model», de WildMesh 3D. https://sketchfab.com/3d-models/realistic-animated-donkey-3d-model-2b4086035df94d9e88fd0f18d34b3872
+  Lobo: de Animal Animator (AnimalAnimator.com). https://sketchfab.com/3d-models/747ff8f2e4ca4a4c8df2ae315db97c7b
+  Mastín: «Spanish Mastiff», de Abrazafarolas. https://sketchfab.com/3d-models/spanish-mastiff-d9c1644ffd8b4272af84f8045f59a0c5
+  Jabalí: «Boar», de Polynudj.
+
+CAMBIOS: a todos se les han quitado caras, encogido las fotos y recalculado los movimientos. Al oso, a la vaca y al jabalí, además, se les ha cambiado el color. Al mastín y al jabalí, que venían quietos, se les ha puesto esqueleto, con los andares del lobo. Los andares del burro llevan a la vaca, el toro, el caballo, la cabra, la oveja, el cerdo y el corzo.

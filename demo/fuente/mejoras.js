@@ -4,9 +4,9 @@
  * vivo: se enciende y se apaga rodando. cargar: hay que volver a cargar la página. siempre: va dentro, sin interruptor.
  * pon: el #define que lleva en los sombreadores, si lleva.
  */
+// El descarte por oclusión estuvo aquí hasta el 31-12-2026: en sus tres equipos no ahorraba, y en uno estorbaba 10,8 ms.
 export const FPS = [
   { id: 'camara', nombre: 'Descarte por cámara', texto: 'No pinta lo que queda detrás o fuera de la pantalla.', como: 'vivo' },
-  { id: 'oclusion', nombre: 'Descarte por oclusión', texto: 'No pinta lo que tapa un monte o una casa.', como: 'vivo' },
   { id: 'lotes', nombre: 'Dibujado por lotes', texto: 'Pide todos los árboles iguales de una vez, no uno a uno.', como: 'vivo' },
   { id: 'niveles', nombre: 'Nivel de detalle', texto: 'De cerca, árbol y hierba con todo; de lejos, más sencillos.', como: 'vivo' },
   { id: 'impostores', nombre: 'Impostores planos', texto: 'El árbol lejano es una foto plana que te mira siempre.', como: 'vivo' },
@@ -37,6 +37,8 @@ export const GRAFICAS = [
 /** Lo nuevo de la versión top. La hora dorada y la lluvia no están aquí: son botones aparte. */
 export const TOP = [
   { id: 'detalle', nombre: 'Geometría detallada', texto: 'Lo menudo de las casas, de cerca: marcos, balcones, canalones, macetas.' },
+  { id: 'vecinos', nombre: 'Gente y animales', texto: 'Vecinos por los pueblos, ganado en los praos y algún bicho en el monte. Todos andan y se mueven.' },
+  { id: 'tupida', nombre: 'Hierba tupida', texto: 'Una mata cada palmo. Apagada, hay menos matas y más anchas: el prao se ve igual de lleno y pesa menos.' },
   { id: 'pradera', nombre: 'Hierba hasta lejos', texto: 'La hierba llega a 95 metros. Apagada, a menos de 30.' },
   { id: 'erosion', nombre: 'Ruido de erosión', texto: 'Regueros y peñas en los montes, como los que abre el agua.', pon: 'EROSION' },
   { id: 'olas', nombre: 'Olas procedurales', texto: 'El río se mueve, con olas de varios tamaños y algo de espuma.', pon: 'OLAS' },
@@ -62,22 +64,22 @@ export const CONJUNTOS = {
   fps: { nombre: 'Ligero', texto: 'Lo que ahorra trabajo, sin maquillaje ni campo lleno', pone: conjunto((m) => FPS.includes(m) && m.id !== 'genera') },
 };
 
-/** Los tres acabados del entorno. La media y la cutre son un apaño: se afinan con las medidas de sus equipos. */
+/** Los tres acabados del entorno. A la media le falta lo que más pesó y menos lucía al medir sus tres equipos el 30-12-2026; buscan 30 FPS sin quitar la hierba. */
 export const ENTORNOS = {
   top: { nombre: 'Top', pone: CONJUNTOS.todo.pone },
-  media: { nombre: 'Media', pone: { ...CONJUNTOS.todo.pone, oclusion: false, brillo: false, niebla: false, rayos: false, movimiento: false, causticas: false } },
-  cutre: { nombre: 'Cutre', pone: { ...CONJUNTOS.fps.pone, oclusion: false, genera: true, hdri: true, dispersion: true, aces: true, color: true } },
+  media: { nombre: 'Media', pone: { ...CONJUNTOS.todo.pone, tupida: false, reflejo: false, tela: false, movimiento: false, brillo: false, niebla: false, causticas: false } },
+  cutre: { nombre: 'Cutre', pone: { ...CONJUNTOS.fps.pone, genera: true, vecinos: true, hdri: true, dispersion: true, aces: true, color: true } },
 };
 /** Los tres acabados del ciclista. No tocan nada del entorno. */
 export const CICLISTAS = { top: { nombre: 'Top' }, media: { nombre: 'Media' }, cutre: { nombre: 'Cutre' } };
 
 /** Para medir por familias lo que da imagen: lo que ahorra trabajo va aparte, que no hay nada que quitar. */
 export const GRUPOS = {
-  suelo: { nombre: 'Hierba y casas menudas', de: ['genera', 'pradera', 'detalle'] },
+  suelo: { nombre: 'Hierba y casas menudas', de: ['genera', 'tupida', 'pradera', 'detalle'] },
   materiales: { nombre: 'Materiales', de: ['ruido', 'normales', 'rugosidad', 'hueco', 'translucida', 'filo', 'capas', 'emisivo', 'erosion'] },
   agua: { nombre: 'Agua', de: ['reflejo', 'causticas', 'olas'] },
   aire: { nombre: 'Cielo y aire', de: ['niebla', 'rayos', 'altura', 'dispersion', 'nubes', 'hdri'] },
-  mueve: { nombre: 'Lo que se mueve', de: ['tela', 'particulas'] },
+  mueve: { nombre: 'Lo que se mueve', de: ['vecinos', 'tela', 'particulas'] },
   acabado: { nombre: 'Acabado de imagen', de: ['suaves', 'brillo', 'aces', 'color', 'movimiento'] },
 };
 /** Lo que da imagen: lo que se puntúa y lo que se puede quitar para ir más ligero. */

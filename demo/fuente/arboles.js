@@ -219,14 +219,14 @@ export class Arboleda {
 
   /**
    * @param ojo la cámara
-   * @param pone { camara, oclusion, niveles, impostores, frondosos, reserva }: qué mejoras están puestas
+   * @param pone { camara, niveles, impostores, frondosos, reserva }: qué mejoras están puestas
    */
   repartir(ojo, pone, forzar = false) {
     const { position: p, quaternion: q } = ojo;
     const a = this.#antes;
     // Si la cámara casi no se ha movido, vale el reparto de antes: por eso se mira con margen
-    if (!forzar && a && a.p.distanceToSquared(p) < 1 && Math.abs(a.q.dot(q)) > 0.99997 && a.fov === ojo.fov && a.vista === this.oclusion?.vuelta) return false;
-    this.#antes = pone.reserva && a ? Object.assign(a, { fov: ojo.fov, vista: this.oclusion?.vuelta }) : { p: p.clone(), q: q.clone(), fov: ojo.fov, vista: this.oclusion?.vuelta };
+    if (!forzar && a && a.p.distanceToSquared(p) < 1 && Math.abs(a.q.dot(q)) > 0.99997 && a.fov === ojo.fov) return false;
+    this.#antes = pone.reserva && a ? Object.assign(a, { fov: ojo.fov }) : { p: p.clone(), q: q.clone(), fov: ojo.fov };
     this.#antes.p.copy(p);
     this.#antes.q.copy(q);
     this.#tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
@@ -238,7 +238,6 @@ export class Arboleda {
     this.pintados = 0;
     for (const celda of lista.celdas) {
       if (pone.camara && !this.#tronco.intersectsBox(this.#ancha.copy(celda.caja).expandByScalar(2.5))) continue;
-      if (pone.oclusion && celda.tapada) continue;
       for (const k of celda.arboles) {
         const d = Math.hypot(a0[k * 4] - p.x, a0[k * 4 + 1] - p.y, a0[k * 4 + 2] - p.z);
         const l = this.lotes[clase[k]];

@@ -73,7 +73,7 @@ export class Jinete {
       const grupos = { cerca: new T.Group(), medio: new T.Group(), lejos: new T.Group() };
       for (const [nombre, { g }] of Object.entries(mallas)) {
         const [cual, de] = nombre.split(/_(.*)/);
-        if (cual === 'cerca' && calidad === 'cutre') continue;
+        if (cual === 'cerca' && calidad !== 'top') continue; // 127 mil triángulos: solo para el top
         for (const m of [de ? pinta[de] : pinta.lejos].flat()) {
           preparar(m);
           const malla = this.#piel(g, m);
@@ -86,6 +86,7 @@ export class Jinete {
       this.grupo.add(...Object.values(grupos));
     }
     for (const [otra, grupos] of this.#vestidos) if (otra !== clave) for (const g of Object.values(grupos)) g.visible = false;
+    this.sombra.geometry = this.modelo.mallas[calidad === 'top' ? 'medio' : 'lejos'].g;
     Object.assign(this, { calidad, partes: this.#vestidos.get(clave) });
     this.pintarColores();
   }
@@ -111,7 +112,7 @@ export class Jinete {
 
   /** Elige el detalle según lo lejos que quede. */
   alejar(d) {
-    const cual = this.calidad === 'cutre' ? (d < MEDIO * 0.6 ? 'medio' : 'lejos') : d < CERCA ? 'cerca' : d < MEDIO ? 'medio' : 'lejos';
+    const cual = this.calidad !== 'top' ? (d < MEDIO * 0.6 ? 'medio' : 'lejos') : d < CERCA ? 'cerca' : d < MEDIO ? 'medio' : 'lejos';
     for (const [k, g] of Object.entries(this.partes)) g.visible = k === cual;
     this.nivel = cual;
   }
