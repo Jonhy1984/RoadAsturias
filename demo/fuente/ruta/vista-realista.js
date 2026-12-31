@@ -5,6 +5,7 @@ import { cargarCarretera } from '../../../js/mundo/carretera.js';
 import { Recorrido } from '../../../js/mundo/recorrido.js';
 import { Escena } from '../escena.js';
 import { ENTORNOS } from '../mejoras.js';
+import { Cronometro } from '../medidor.js';
 import { Ritmo } from '../ritmo.js';
 import { levantarObras, Senales } from './obras.js';
 import { Peloton, seDibuja } from './peloton.js';
@@ -138,15 +139,16 @@ export class VistaRealista {
     });
     Object.assign(vista, { escena, via, recorrido, lienzo });
     await escena.montar((parte) => avisar(parte));
+    vista.crono = new Cronometro(escena.pintor.getContext());
     vista.peloton = new Peloton(escena);
-    vista.ponerAcabado(acabado);
+    await vista.ponerAcabado(acabado);
     await vista.ponerMuneco(muneco);
     escena.saltar(inicio);
     return vista;
   }
 
   /** Cambia de acabado sin volver a montar nada. */
-  ponerAcabado(acabado) {
+  async ponerAcabado(acabado) {
     this.acabado = acabado in ACABADOS ? acabado : 'media';
     const { de } = ACABADOS[this.acabado];
     this.escena.poner(ENTORNOS[de].pone);
@@ -155,6 +157,7 @@ export class VistaRealista {
     if (this.escena.vecinos) this.escena.vecinos.finura = de === 'top' ? 0.75 : de === 'media' ? 1 : 1.4;
     this.#ritmo.pedir('auto');
     if (this.ancho) this.medir(this.ancho, this.alto);
+    await this.escena.imagen.estrenar(this.escena.escena, this.ojo);
   }
 
   /** 1, Jonathan; 2, Aida: más menuda y sin barba. El cuerpo, de momento, es el mismo. */
@@ -241,10 +244,13 @@ export class VistaRealista {
 
   pintar() {
     if (!this.#toca) return;
+    this.crono.empezar();
     this.escena.pintar();
+    this.crono.acabar();
+    const trabajo = this.crono.leer();
     // Tras cambiar la nitidez, las primeras imágenes no cuentan
     if (this.#cambiando > 0) { this.#cambiando -= 1; return; }
-    if (!this.#ritmo.imagen(this.pasan)) return;
+    if (!this.#ritmo.imagen(this.pasan, trabajo)) return;
     this.escena.imagen.medir(this.#ritmo.escala);
     this.#cambiando = 3;
     this.alCambiarDibujo?.(`Dibujo realista: ${this.resumen}`);

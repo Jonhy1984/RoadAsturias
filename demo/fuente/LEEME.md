@@ -2,7 +2,7 @@
 
 Página aparte, en `/demo/`: dos kilómetros de la ruta Colunga, Ribadesella, Arriondas, pegados al río, en un solo mundo realista, con 39 mejoras (12 para ganar FPS, 12 gráficas y 15 de la top), casi todas con su interruptor. Ciclista y entorno van por separado, cada uno en tres acabados: top, media y cutre. La media y la cutre son provisionales, hasta tener medidas de los equipos. Rueda sola, sin rodillo: los vatios y la cadencia se ponen a mano.
 
-- **No toca el juego.** Copia dentro de `demo.js` las piezas que usa de `js/`. Si el juego cambia, la demo no se entera hasta que se vuelve a construir. Fuera de su carpeta solo pide `modelos/` y `letras/`.
+- **La página de la demo no toca el juego.** Copia dentro de `demo.js` las piezas que usa de `js/`. Si el juego cambia, la demo no se entera hasta que se vuelve a construir. Fuera de su carpeta solo pide `modelos/` y `letras/`.
 - **No guarda nada en el navegador.** Lo apagado va en la dirección: `?sin=niebla,encoger&fps=30`. Igual con lo demás: `?ciclista=media&luz=tarde&lluvia=si&colores=maillot-b3202a&notas=3120…` (una cifra por efecto, en el orden de `LUCIDAS`).
 - **Volver atrás:** la tercera versión, con el de madera, el semirrealista y el paisaje de dibujo, es el commit `2cb3742`.
 - **Los cielos de la tarde y de la lluvia** solo se descargan si se piden. Al cambiar la luz se hornean otra vez las sombras.
@@ -37,6 +37,15 @@ Página aparte, en `/demo/`: dos kilómetros de la ruta Colunga, Ribadesella, Ar
 | `ritmo.js` | Resolución que se ajusta sola y tope de FPS |
 | `medidor.js` | La prueba: cada cosa suelta, por grupos y junta, y la mejor configuración para ese equipo |
 | `sonido.js` | Viento, río, rueda libre, cadena, ruedas, pájaros y lluvia, sin archivos |
+
+## La carretera realista del juego
+`construir.mjs` saca también `js/realista/realista.js`, que es esta misma escena montada sobre una carretera del juego. La usa `js/en-ruta.js` cuando se elige Pro, Media o Baja en «Gráficos».
+
+- `ruta/vista-realista.js`: la ventana, con los mismos mandos que `js/dibujo/vista-carretera.js`. Ahí están los acabados, hasta dónde se pinta cada cosa y las calles de cada carretera.
+- `ruta/obras.js`: rotondas, puente y señales. `ruta/peloton.js`: los demás ciclistas, y a quién se puede dibujar.
+- La ficha de la carretera sale de `herramientas/tramo-realista.mjs` y va en `carreteras/realista/`. En `js/mundo/rutas.js` lleva `realista: true`.
+- Lo que aún no está en realista no sale en ese tramo. Con «como hoy» sale todo.
+- Prueba: `node pruebas/realista.mjs [carpeta para capturas]`.
 
 ## Rehacer el ciclista nuevo
 

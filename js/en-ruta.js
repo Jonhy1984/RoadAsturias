@@ -244,7 +244,7 @@ async function abrirVista(via, datos) {
   if (acabado) {
     if (vista?.via === via) {
       vista.recorrido = datos.recorrido;
-      if (vista.acabado !== acabado) vista.ponerAcabado(acabado);
+      if (vista.acabado !== acabado) await vista.ponerAcabado(acabado);
       return;
     }
     if (vista) cerrarVista();

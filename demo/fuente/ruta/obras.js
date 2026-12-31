@@ -99,7 +99,11 @@ function* puentes(via, mat, poner) {
     largo((s) => [[-fuera, 0.16, CLARO], [-fuera - 0.1, -canto(s), OXIDO], [-2.4, -canto(s) - 0.35, OSCURO], [2.4, -canto(s) - 0.35, OSCURO], [fuera + 0.1, -canto(s), OXIDO], [fuera, 0.16, CLARO]]);
     for (const k of [-1, 1]) {
       largo(() => [[k * MEDIO_ANCHO, -0.03, '#8f8b82', PIEDRA], [k * dentro, -0.03, '#8f8b82', PIEDRA]]);
-      largo(() => [[k * dentro, -0.05, '#9b978d', PIEDRA], [k * dentro, 0.17, '#b3afa5', PIEDRA], [k * fuera, 0.17, '#a5a197', PIEDRA]]);
+      // Bordillo y suelo por separado: en una tira sola el canto sale redondo como un tronco
+      const deLado = (filas) => largo(() => (k > 0 ? filas : filas.toReversed()));
+      deLado([[k * dentro, -0.05, '#8f8b82', LISO], [k * dentro, 0.17, '#a9a59b', LISO]]);
+      deLado([[k * dentro, 0.17, '#a9a59b', LISO], [k * (dentro + 0.16), 0.17, '#a9a59b', LISO]]);
+      deLado([[k * (dentro + 0.16), 0.168, '#8b877e', LISO], [k * fuera, 0.168, '#8b877e', LISO]]);
       largo(() => [[k * (fuera - 0.05), 1.2, CLARO], [k * (fuera + 0.06), 1.2, CLARO], [k * (fuera + 0.06), 1.26, CLARO]]);
       v.tira(cortes.map((s) => [0.24, 1.18].map((y) => ({ p: via.junto(s, k * fuera, y), color: '#9fc4c4' }))));
       for (let s = a; s <= b; s += 3) { const [x, y, z] = via.junto(s, k * fuera, 0.7); m.meter(caja(0.07, 1.08, 0.12), OXIDO, en(x, y, z, { gy: via.punto(s).rumbo }), CHAPA); }

@@ -44,6 +44,17 @@ async function aRatos(obra, avisar = () => {}, ms = 24) {
   }
 }
 
+/** Espera a que la tarjeta acabe lo que se le ha mandado, sin parar el programa. */
+async function acabe(gl) {
+  const marca = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  for (let k = 0; k < 4000; k += 1) {
+    await new Promise((listo) => { setTimeout(listo, 4); });
+    if (gl.isContextLost() || gl.getSyncParameter(marca, gl.SYNC_STATUS) === gl.SIGNALED) break;
+  }
+  gl.deleteSync(marca);
+}
+
 export class Escena {
   camara = 0;
   s = 0;
@@ -210,7 +221,12 @@ export class Escena {
     const { sombras } = this;
     for (const o of sombras.children) o.visible = !this.ciclista?.sombras.includes(o);
     const elegir = (x0, x1, z0, z1) => this.#darSombra(true, (x, z) => x > x0 && x < x1 && z > z0 && z < z1);
-    await aRatos(this.horno.cocer(this.pintor, { escena: sombras, elegir }), avisar, 40);
+    // De lámina en lámina. Si se le manda todo de golpe, lo primero que se le pregunte a la tarjeta deja clavado el programa hasta que termine, y el rodillo se da por perdido
+    const gl = this.pintor.getContext();
+    for (const parte of this.horno.cocer(this.pintor, { escena: sombras, elegir })) {
+      await acabe(gl);
+      avisar(parte);
+    }
   }
 
   /** Los cielos por cuentas de esta luz. La foto llega aparte. */
