@@ -17,6 +17,7 @@ export function uniformes() {
     viva: de(null), aViva: de(new T.Matrix4()), vivaPaso: de(0.001),
     laminas: de(null), manchas: de(null), panorama: de(null),
     espejo: de(null), aEspejo: de(new T.Matrix4()), hayEspejo: de(0), nivel: de(0),
+    fotoCerca: de(null), fotoLejos: de(null), deCerca: de(new T.Vector4()), deLejos: de(new T.Vector4()), // la foto aérea, de cerca y de lejos: esquina y medidas
     atlas: de(null), ramas: de(null), fotos: de(null), fotosR: de(null),
   };
 }
@@ -126,15 +127,29 @@ const SOL_Y_HUECO = `
 const CUERPOS = {
   SUELO: `
     vec4 q = enCapa(P.xz); vec4 h = mirarHorno(q); vec3 alb = C.rgb; float nieve = C.a, lejos = distance(P, cameraPosition);
+    #ifdef FOTO
+      vec2 fl = (P.xz - deLejos.xy) / deLejos.zw, fb = min(fl, 1.0 - fl); vec3 fa = texture2D(fotoLejos, fl).rgb;
+      #ifdef CERCANO
+        fa = texture2D(fotoCerca, (P.xz - deCerca.xy) / deCerca.zw).rgb;
+      #endif
+      alb = mix(alb, fa * fa * 1.5, smoothstep(0.0, 0.06, min(fb.x, fb.y)));
+    #endif
     #ifdef CERCANO
       if (q.z >= 0.0) { alb = texture(tinteSuelo, vec3(alBorde(q.xy, 256.0), q.z)).rgb; alb *= alb; }
     #endif
-    #ifdef RUIDOSO
+    #if defined(RUIDOSO) && defined(FOTO)
+      alb *= 0.84 + 0.32 * mancha(P.xz, 9.0);
+    #elif defined(RUIDOSO)
       float m = mancha(P.xz, 9.0) * 0.55 + mancha(P.zx, 41.0) * 0.45; alb *= 0.6 + 0.8 * m; alb = mix(alb, alb * vec3(1.18, 1.02, 0.7), smoothstep(0.52, 0.8, mancha(P.xz + 70.0, 23.0)) * 0.7);
     #endif
     alb = natural(alb); vec3 llana = alb; vec3 g = foto(1, P.xz / 2.3, X, Z, 1.1, alb); float junto = smoothstep(120.0, 15.0, lejos);
+    
+    #ifdef FOTO
+      // El dibujo de la hierba tiñe: donde la foto es gris (tierra, grava, cemento), solo su claro y oscuro
+      alb = mix(llana * dot(alb, vec3(0.3, 0.6, 0.1)) / max(dot(llana, vec3(0.3, 0.6, 0.1)), 1e-3), alb, smoothstep(1.1, 1.45, llana.g / max(max(llana.r, llana.b), 1e-3)));
+    #endif
     alb = mix(llana, alb, 0.35 + 0.55 * junto); vec3 liso = n; n = normalize(n + g * junto); rug = 0.96; float hondon = 1.0;
-    #if defined(EROSION) && !defined(CERCANO)
+    #if defined(EROSION) && !defined(CERCANO) && !defined(FOTO)
       float emp = length(liso.xz) / liso.y; vec2 baja = liso.xz / max(length(liso.xz), 1e-3), dir = vec2(-baja.y, baja.x) * 1.25;
       vec3 e = vec3(0.0); float tam = 210.0, f = 0.6;
       for (int k = 0; k < 4; k++) { vec3 s = surcos(P.xz / tam, dir + vec2(-e.z, e.y) * 0.22) * f; e += s * smoothstep(0.55, 0.15, lejos * 0.0022 / tam * 4.0); tam *= 0.46; f *= 0.62; }
@@ -363,7 +378,11 @@ const CUERPOS = {
     c = t.rgb * t.rgb * 2.0 * natural(C.rgb);`,
 };
 
-const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; uniform float alcance; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? EROSION : ''}
+const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; uniform float alcance; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? `${EROSION}
+#ifdef FOTO
+  uniform sampler2D fotoCerca, fotoLejos; uniform vec4 deCerca, deLejos;
+#endif
+` : ''}
 void main() {
   #ifdef FUNDE
     if (funde < 0.02) discard;

@@ -47,6 +47,19 @@ Página aparte, en `/demo/`: dos kilómetros de la ruta Colunga, Ribadesella, Ar
 - Lo que aún no está en realista no sale en ese tramo. Con «como hoy» sale todo.
 - Prueba: `node pruebas/realista.mjs [carpeta para capturas]`.
 
+## La Madera (prueba con foto aérea)
+Página aparte, en `/madera/`: los 2 últimos kilómetros de la subida desde Gijón (metros 8.984 a 10.984 de `gijon-la-pola`), con lo que hay de verdad en su sitio. No toca el juego ni la demo del Sella: `madera/madera.js` se construye aparte.
+
+    node demo/fuente/construir.mjs /tmp/cons madera      # solo la página
+    python3 herramientas/madera/preparar.py              # los datos: madera.json, madera.bin, suelo.jpg y monte.jpg
+
+- `demo/fuente/madera/`: `pagina.js` (la página y su luz), `via.js` (el terreno a 5 m) y `orillas.js` (muros, cierres, coches, carteles y la autovía de debajo) y `negocios.js` (parrilla, casa de comidas y taller: hechos aquí a ojo, con el nombre cambiado y sin logotipos).
+- `herramientas/madera/lectura.py`: lo leído a ojo en la foto. Ahí se corrige una casa, un muro o un cartel.
+- `preparar.py` pide en `/tmp/ign/`: `orto.png` (0,25 m) y `lejos.png` (4 m), que baja `foto.py` del servicio WMS `pnoa-ma` de www.ign.es, y `mdt5.txt` y `mdt25.txt`, del WCS `mdt` de servicios.idee.es (`Elevacion25830_2` y `Elevacion25830_25`, `format=application/asc`, que trae decimales).
+- **Real:** trazado, relieve, sitio y tamaño de las casas, tono de los tejados, árboles, setos, praos, patios, naves con sus coches, autovía y bocas del túnel.
+- **A ojo:** fachadas, clase y altura de los árboles, cierres y quitamiedos, gente y animales. Los árboles que tapaban la autovía están rebajados. Los nombres de los negocios están cambiados a propósito.
+- Las piezas comunes de la demo tienen ganchos nuevos (`FOTO`, `lugar.plantar`, `lugar.luces`, `ojosLimpios`…), apagados si no se piden. `demo.js` y `realista.js` no se han vuelto a construir.
+
 ## Rehacer el ciclista nuevo
 
 Solo hace falta si cambia el cuerpo, la ropa, la bici o los pliegues. Los guiones están en `modelo/` y piden Python con `bpy` (Blender), `numpy`, `scipy` y `Pillow`, y el repositorio de MPFB2 en `/tmp/mh/mpfb2` (la ruta está en `cuerpo.py`).
@@ -80,5 +93,7 @@ Cada uno lleva tres detalles, y sus movimientos van ya calculados. La ropa se ti
 | `paisaje_color.jpg`, `paisaje_relieve.jpg` | Poly Haven: asphalt_04, leafy_grass, rocky_gravel, bark_brown_02, castle_wall_slates, white_stucco_02, clay_roof_tiles_02, weathered_planks y rock_face_03 | CC0 |
 | `cielo.jpg`, `cielo_tarde.jpg`, `cielo_lluvia.jpg` | Poly Haven: rural_asphalt_road, rolling_hills y stuttgart_hillside | CC0 |
 | Gente y animales | Microsoft Rocketbox (MIT) y cinco animales de Sketchfab (CC BY 4.0): autores y enlaces en `modelos/vecinos/LICENCIAS.txt` | MIT y CC BY 4.0 |
+| `madera/suelo.jpg`, `madera/monte.jpg` y el relieve de `madera.bin` | PNOA y modelo del terreno, © Instituto Geográfico Nacional de España, modificados | CC BY 4.0 |
+| Casas y calles de `madera/` | © colaboradores de OpenStreetMap | ODbL |
 
 Bici, ropa, casco, gafas y zapatillas están hechos aquí, sin marcas reales. El maillot lleva el logotipo del TriGijón, el mismo del ciclista del juego.

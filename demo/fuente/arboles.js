@@ -177,6 +177,11 @@ export function plantar(via, casas, finca) {
       else poner(0, px, pz, tam, giro, HOJAS[Math.floor(azar * HOJAS.length)]);
     }
   }
+  return enCeldas(a0, a1, a2, clase);
+}
+
+/** La lista de árboles, repartida por celdas. */
+export function enCeldas(a0, a1, a2, clase) {
   const lista = { a0: new Float32Array(a0), a1: new Float32Array(a1), a2: new Uint8Array(a2), clase: new Uint8Array(clase), cuantos: clase.length };
   // Por celdas de 32 metros, para descartar de golpe las que no se ven
   const celdas = new Map();

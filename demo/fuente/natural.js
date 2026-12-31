@@ -48,6 +48,15 @@ export class Natural {
     this.u.fotosR.value = apilar(relieve);
   }
 
+  /** La foto aérea del sitio, si la hay: { cerca, lejos }, cada una [archivo, x, z, ancho, largo]. */
+  async traerTinte(tinte, carpeta = '') {
+    await Promise.all([['cerca', 'fotoCerca', 'deCerca'], ['lejos', 'fotoLejos', 'deLejos']].map(async ([cual, foto, donde]) => {
+      const [archivo, ...caja] = tinte[cual];
+      this.u[foto].value = Object.assign(new T.Texture(await traer(carpeta + archivo)), { flipY: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, anisotropy: 4, needsUpdate: true });
+      this.u[donde].value.set(...caja);
+    }));
+  }
+
   /** La foto del cielo de una luz. */
   traerCielo(luz, carpeta = 'modelos/') {
     this.#llegan[luz] ??= traer(`${carpeta}${LUCES[luz].foto}.jpg`).then((foto) => {
@@ -66,10 +75,10 @@ export class Natural {
     return true;
   }
 
-  /** Los colores de una luz. @param nivel la altura del río, donde se posa la niebla */
-  poner(luz, nivel) {
+  /** Los colores de una luz. @param nivel la altura del río, donde se posa la niebla; mas: lo que cambia en este sitio */
+  poner(luz, nivel, mas = {}) {
     const { u, luces } = this;
-    const { sol, cielo, suelo, niebla, fuerza, aire, turbio, bruma, encendido } = LUCES[luz];
+    const { sol, cielo, suelo, niebla, fuerza, aire, turbio, bruma, encendido } = { ...LUCES[luz], ...mas };
     for (const [cual, [c, k]] of [['solColor', sol], ['cieloLuz', cielo], ['sueloLuz', suelo]]) { const t = new T.Color(c).multiplyScalar(k / Math.PI); u[cual].value.set(t.r, t.g, t.b); }
     const t = new T.Color(niebla);
     u.nieblaColor.value.set(t.r, t.g, t.b);

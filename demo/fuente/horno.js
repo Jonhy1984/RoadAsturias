@@ -59,7 +59,13 @@ const SUELO = `
 uniform highp usampler2D usos; uniform vec4 deUsos; uniform sampler2D manchas;
 float dado(int i, int j, int k) { uint n = (uint(i) * 73856093u) ^ (uint(j) * 19349663u) ^ (uint(k) * 83492791u); n += 0x6d2b79f5u; uint t = (n ^ (n >> 15)) * (1u | n); t = (t + (t ^ (t >> 7)) * (61u | t)) ^ t; return float(t ^ (t >> 14)) / 4294967296.0; }
 float mancha(vec2 p, float tam) { return textureLod(manchas, p / (tam * 32.0), 0.0).r; }
-int uso(vec2 p) { vec2 q = p + (vec2(mancha(p, 7.0), mancha(p.yx + 31.0, 7.0)) - 0.5) * 34.0; return int(texelFetch(usos, clamp(ivec2(floor((q - deUsos.xy) / deUsos.z + 0.5)), ivec2(0), textureSize(usos, 0) - 1), 0).r); }
+#ifdef FOTO
+  #define BAILA 6.0
+  uniform sampler2D fotoCerca; uniform vec4 deCerca; vec3 deFoto(vec2 p) { vec3 c = textureLod(fotoCerca, (p - deCerca.xy) / deCerca.zw, 0.0).rgb; return c * c * 1.5; }
+#else
+  #define BAILA 34.0
+#endif
+int uso(vec2 p) { vec2 q = p + (vec2(mancha(p, 7.0), mancha(p.yx + 31.0, 7.0)) - 0.5) * BAILA; return int(texelFetch(usos, clamp(ivec2(floor((q - deUsos.xy) / deUsos.z + 0.5)), ivec2(0), textureSize(usos, 0) - 1), 0).r); }
 /** Cuál es la finca y lo cerca que queda la linde. */
 vec2 finca(vec2 p) {
   ivec2 a = ivec2(floor(p / ${FINCA}.0)); float d1 = 1e9, d2 = 1e9, cual = 0.0;
@@ -88,7 +94,11 @@ float hueco(vec3 p) {
 void main() {
   if (modo == 2) { gl_FragColor = vec4(P.y - base); return; }
   float alto = 0.0, clase = 0.0; vec3 c = vec3(0.2);
-  #if DE == 0
+  #if DE == 0 && defined(FOTO)
+    // El color y lo que hay salen de la foto aérea: 4, al pie de un seto; 5, sin hierba
+    int u = uso(P.xz); c = deFoto(P.xz); float ma = mancha(P.xz, 13.0); alto = 0.15 + 0.16 * ma; clase = 0.25;
+    if (u == 1) { alto = 0.2; clase = 0.75; } else if (u == 2) alto = 0.09; else if (u == 3) alto = 0.28 + 0.2 * ma; else if (u == 4) { alto = 0.4; clase = 0.5; } else if (u == 5) { alto = 0.0; clase = 0.1; }
+  #elif DE == 0
     int u = uso(P.xz); vec2 f = finca(P.xz); c = PRAOS[int(f.x)]; float linde = smoothstep(3.5, 0.5, f.y);
     // La siega va por fincas; en las lindes y bajo los árboles nadie corta
     float siega[6] = float[6](0.16, 0.32, 0.18, 0.38, 0.21, 0.27); alto = siega[int(f.x)]; clase = 0.25;
@@ -96,7 +106,13 @@ void main() {
     else if (u == 3) { c = mix(c, ${vec(TIERRA.matorral)}, 0.35); alto = 0.42; } else if (u == 4) { c = mix(c, ${vec(TIERRA.cultivo)}, 0.6); alto = 0.24; }
     if (u != 1 && linde > 0.3) { alto = max(alto, 0.5 * linde); clase = 0.5; c *= 1.0 - 0.14 * linde; }
   #elif DE == 2
-    float verde = C.a; c = mix(C.rgb, PRAOS[int(finca(P.xz).x)], smoothstep(0.15, 0.6, verde)); alto = smoothstep(0.25, 0.8, verde) * 0.36; clase = alto > 0.05 ? 1.0 : 0.0;
+    float verde = C.a;
+    #ifdef FOTO
+      c = mix(C.rgb, deFoto(P.xz), smoothstep(0.15, 0.6, verde));
+    #else
+      c = mix(C.rgb, PRAOS[int(finca(P.xz).x)], smoothstep(0.15, 0.6, verde));
+    #endif
+    alto = smoothstep(0.25, 0.8, verde) * 0.36; clase = alto > 0.05 ? 1.0 : 0.0;
   #elif DE == 1
     c = vec3(0.21, 0.22, 0.25);
   #endif
@@ -137,10 +153,11 @@ export class Horno {
     const deUsos = Object.assign(new T.DataTexture(via.datos.usos, usos.nx, usos.nz, T.RedIntegerFormat, T.UnsignedByteType), { internalFormat: 'R8UI', needsUpdate: true, unpackAlignment: 1 });
     this.solar = papelDeSombras(2048);
     this.copas = new T.WebGLRenderTarget(384, 384, { format: T.RedFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
-    const comunes = { modo: { value: 0 }, base: { value: 0 }, medio: { value: 1 }, centro: { value: new T.Vector2() }, solar: { value: this.solar.depthTexture }, aSolar: { value: new T.Matrix4() }, copas: { value: this.copas.texture }, ramas: u.ramas, usos: { value: deUsos }, deUsos: { value: new T.Vector4(usos.x, usos.z, usos.paso, 0) }, manchas: u.manchas };
+    const comunes = { modo: { value: 0 }, base: { value: 0 }, medio: { value: 1 }, centro: { value: new T.Vector2() }, solar: { value: this.solar.depthTexture }, aSolar: { value: new T.Matrix4() }, copas: { value: this.copas.texture }, ramas: u.ramas, usos: { value: deUsos }, deUsos: { value: new T.Vector4(usos.x, usos.z, usos.paso, 0) }, manchas: u.manchas, fotoCerca: u.fotoCerca, deCerca: u.deCerca };
+    const foto = via.ficha.tinte ? { FOTO: 1 } : {};
     this.comunes = comunes;
     const cabecera = 'uniform float base, medio; uniform vec2 centro;\n';
-    const pintura = (de, mas) => new T.ShaderMaterial({ uniforms: comunes, defines: { DE: de }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: FONDO, ...mas });
+    const pintura = (de, mas) => new T.ShaderMaterial({ uniforms: comunes, defines: { DE: de, ...foto }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: FONDO, ...mas });
     this.pinturas = { suelo: pintura(0), asfalto: pintura(1), arcen: pintura(2), agua: pintura(3),
       // De las casas solo cuenta que ahí no nace hierba
       casa: pintura(3, { depthTest: false, transparent: true, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.ZeroFactor }) };
