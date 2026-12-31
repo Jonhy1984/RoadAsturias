@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BICHOS, GRANDES, repartirCampo } from '../js/mundo/campo/reparto.js';
 import { Carretera, MEDIO_ANCHO } from '../js/mundo/carretera.js';
-import { Casas } from '../js/mundo/casas.js';
+import { Casas, seLevanta } from '../js/mundo/casas.js';
 import { crearLugar } from '../js/mundo/lugar/lugar.js';
 import { punto } from '../js/mundo/lugar/sitios.js';
 import { puertosDe } from '../js/mundo/puertos.js';
@@ -82,4 +82,19 @@ test('sale de todo, y subiendo al Fito hay vacas y mastines de sobra', () => {
   const fito = puertosDe(via).find((p) => /Fito/.test(p.nombre) && !p.vuelve);
   const suyos = (que) => animales.filter((a) => a.que === que && a.s > fito.pie - 500 && a.s < fito.cima + 9000).length;
   assert.ok(suyos('vaca') >= 6 && suyos('mastin') >= 4, `${suyos('vaca')} y ${suyos('mastin')}`);
+});
+
+test('ninguna casa llega al asfalto, ni con una punta', () => {
+  for (const nombre of ['vuelta-el-angliru', 'vuelta-la-campa', 'realista/arriondas-cangas']) {
+    const via = leer(nombre);
+    for (const c of new Casas(via.datos.casas, via.ficha.porMetro).lista.filter((casa) => seLevanta(casa, via))) {
+      for (let k = 0; k <= 40; k += 1) {
+        for (const [u, v] of [[k / 40 - 0.5, -0.5], [k / 40 - 0.5, 0.5], [-0.5, k / 40 - 0.5], [0.5, k / 40 - 0.5]]) {
+          const [l, a] = [u * c.largo, v * c.ancho];
+          const d = via.linea.mirar(c.x + l * Math.sin(c.giro) + a * Math.cos(c.giro), c.z + l * Math.cos(c.giro) - a * Math.sin(c.giro), 12, via.alturas).d;
+          assert.ok(d > 3.3, `${nombre}: una de ${c.largo} x ${c.ancho} m, a ${d.toFixed(1)} m del eje`);
+        }
+      }
+    }
+  }
 });
