@@ -14,9 +14,15 @@ export function descargar(archivo, nombre) {
   setTimeout(() => URL.revokeObjectURL(direccion), 60000);
 }
 
+/** El del archivo de una salida: con el entreno delante, si se hizo uno, y sin lo que Windows no deja poner. */
+export function nombreFit({ entreno, inicio, simulada }) {
+  const limpio = (entreno ?? '').replace(/[\\/:*?"<>|·\p{Cc}]+/gu, '-').replace(/\s+/g, ' ').slice(0, 80).replace(/^[\s.-]+|[\s.-]+$/g, '');
+  return `${limpio || 'RoadAsturias'}_${sello(inicio)}${simulada ? '_simulador' : ''}.fit`;
+}
+
 /** Devuelve el nombre del archivo. */
 export function descargarFit(salida) {
-  const nombre = `RoadAsturias_${sello(salida.ficha.inicio)}${salida.ficha.simulada ? '_simulador' : ''}.fit`;
+  const nombre = nombreFit(salida.ficha);
   descargar(new Blob([crearFit(salida)], { type: 'application/octet-stream' }), nombre);
   return nombre;
 }

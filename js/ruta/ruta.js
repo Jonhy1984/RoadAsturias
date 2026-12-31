@@ -246,6 +246,12 @@ export class Ruta {
     this.#registrar(`Ruta «${this.elegida.nombre}», desde ${desde}${conEntreno ? ', con entreno' : ''}`);
   }
 
+  /** Se ha acabado el entreno y se sigue rodando: desde aquí manda la cuesta, y entra poco a poco, igual que al salir sin entreno. */
+  mandar() {
+    this.#seguir = new Seguir();
+    this.#registrar('Entreno acabado: ahora manda la cuesta');
+  }
+
   /** datos: los mismos que las cuestas de prueba, y el tiempo del cronómetro */
   actualizar(ahora, datos) {
     if (!this.#rodando) return;

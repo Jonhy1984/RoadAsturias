@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { nombreFit } from '../js/salidas/descargar.js';
 import { crearFit } from '../js/salidas/fit.js';
 import { escribirCopia, leerCopia } from '../js/salidas/copia.js';
 import { Grabadora } from '../js/salidas/grabadora.js';
@@ -200,6 +201,18 @@ test('Rodando por una carretera, el FIT lleva por dónde se fue, y sin ella no',
 // ---------- Copia ----------
 
 const entreno = { version: 1, nombre: 'Uno', carpeta: 'otros', unidad: 'ftp', bloques: [{ tipo: 'constante', segundos: 600, valor: 70 }], id: 'e1' };
+
+test('Con entreno, el archivo y lo de dentro llevan su nombre', () => {
+  const inicio = +new Date(2026, 0, 15, 18, 30);
+  const nombre = (entreno, simulada) => nombreFit({ entreno, inicio, simulada });
+  assert.equal(nombre('S1 · Las 12 campanadas: 45min'), 'S1 - Las 12 campanadas- 45min_2026-01-15_18-30.fit');
+  assert.equal(nombre('Umbral 2x10\'', true), 'Umbral 2x10\'_2026-01-15_18-30_simulador.fit');
+  for (const sin of [undefined, null, '', '···', '..']) assert.equal(nombre(sin), 'RoadAsturias_2026-01-15_18-30.fit');
+  const dentro = (entreno) => new TextDecoder().decode(crearFit({ ficha: { ...ficha, entreno }, trozos }, 60));
+  assert.ok(dentro('S1 · Añadir ritmo').includes('S1 · Añadir ritmo\0'));
+  assert.ok(dentro('ñ'.repeat(100)).includes(`${'ñ'.repeat(39)}\0`));
+  assert.equal(leerFit(crearFit({ ficha, trozos }, 60)).some((m) => m.numero === 26), false);
+});
 
 test('La copia va y vuelve igual', () => {
   const completa = { ficha: { ...ficha, persona: 'Alguien', simulada: false, ftp: 250, interrumpida: true, resumen: resumir(trozos) }, trozos };

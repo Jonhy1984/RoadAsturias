@@ -25,7 +25,7 @@ for (let s = 0; s < 3600; s += 60) {
     }),
   });
 }
-const ficha = { version: 1, id: 'inventada', inicio: INICIO, estado: 'terminada', duracion: 3600000, cortes: 0 };
+const ficha = { version: 1, id: 'inventada', inicio: INICIO, estado: 'terminada', duracion: 3600000, cortes: 0, entreno: 'S1 · Las 12 campanadas, en Peñamellera' };
 const bytes = crearFit({ ficha, trozos }, 60);
 if (process.argv[2]) await writeFile(process.argv[2], bytes);
 
@@ -37,6 +37,7 @@ assert.deepEqual(errors, []);
 assert.equal(m.fileIdMesgs[0].type, 'activity');
 assert.equal(m.fileIdMesgs[0].manufacturer, 'development');
 assert.equal(m.fileIdMesgs[0].productName, 'RoadAsturias');
+assert.deepEqual([m.workoutMesgs.length, m.workoutMesgs[0].wktName, m.workoutMesgs[0].sport], [1, ficha.entreno, 'cycling']);
 assert.equal(m.recordMesgs.length, 3600);
 assert.deepEqual(m.recordMesgs[0], { timestamp: new Date(INICIO), heartRate: 140, cadence: 88, distance: 0, speed: 9, enhancedSpeed: 9, power: 180 });
 assert.equal(m.recordMesgs[620].heartRate, undefined);

@@ -124,10 +124,63 @@ const pruebas = [
     paso('La carretera se ve y se rueda, también en el móvil');
     await p.close();
   },
+  // Al acabar el entreno, solo o saltando lo que queda, se sigue rodando sin él. La segunda, viendo la carretera, rodando libre y con el cambio virtual
+  ...[[false, 6], [true, 3600]].map(([saltando, ultimo]) => async () => {
+    const p = await abrir();
+    await p.evaluate((segundos) => localStorage.setItem('roadasturias.entrenos', JSON.stringify([{ id: 'corto', version: 1, nombre: 'Corto', carpeta: 'otros', unidad: 'w', bloques: [
+      { tipo: 'constante', segundos: 10, valor: 150 }, { tipo: 'constante', segundos, valor: 110 }] }])), ultimo);
+    if (saltando) {
+      await irA(p, 'conexiones');
+      await p.click('label:has([name=cambio][value=virtual])');
+      await p.fill('#cambio-plato', '36');
+      await p.click('#cambio-guardar');
+    }
+    const [ruta, desde, cuesta] = saltando ? ['Rodar libre', 'Pola de Lena', 2] : ['El Angliru', 'Cueña les Cabres', 8];
+    await elegir(p, ruta, desde);
+    await p.waitForSelector('#ruta-desde:enabled');
+    await p.click('#elegir');
+    await p.click('#entrenos-posibles button:has(strong:text-is("Corto"))');
+    await conectar(p);
+    if (saltando) {
+      await p.click('#ir-carretera');
+      await p.waitForSelector('body.en-ruta', { timeout: 60000 });
+    }
+    await p.click('#empezar');
+    await p.waitForFunction(() => falso.pedido === 110, null, { timeout: 60000 });
+    assert.deepEqual(await ordenes(p, 17), []);
+    const antes = await p.evaluate(() => ['tiempo', 'distancia'].map((id) => document.getElementById(id).textContent));
+    if (saltando) {
+      await foto(p, 'entreno_ultimo');
+      await p.click('#saltar');
+    }
+    await p.waitForFunction((n) => falso.cuesta > n, cuesta, { timeout: 40000 });
+    for (const id of ['entreno', 'ahora', 'paso', 'cuenta-atras', 'entreno-pasos', 'elegir']) assert.equal(await p.isVisible(`#${id}`), false, `#${id} sigue ahí`);
+    if (saltando) await foto(p, 'entreno_acabado');
+    const cuestas = await ordenes(p, 17);
+    for (let i = 1; i < cuestas.length; i += 1) assert.ok(cuestas[i].cuesta - cuestas[i - 1].cuesta <= (saltando ? 3 : 1.1), `salto de ${cuestas[i - 1].cuesta} a ${cuestas[i].cuesta}`);
+    assert.ok(cuestas[0].cuesta <= 1.1, `entra de golpe: ${cuestas[0].cuesta}`);
+    const ultimos = await p.evaluate(() => falso.ordenes.map((o) => o.codigo));
+    assert.equal(ultimos.lastIndexOf(5) < ultimos.indexOf(17), true, 'se mezclan vatios y cuestas');
+    assert.deepEqual(ultimos.filter((c) => [0, 1].includes(c)), [0], 'ha soltado y vuelto a coger el mando');
+    const luego = await p.evaluate(() => ['tiempo', 'distancia'].map((id) => document.getElementById(id).textContent));
+    assert.ok(luego[0] > antes[0] && luego[1] >= antes[1], `la salida no sigue: ${antes} y ${luego}`);
+    await p.click('#pausar');
+    await p.waitForFunction(() => falso.cuesta === 0, null, { timeout: 2000 });
+    await p.click('#seguir');
+    await p.waitForFunction(() => falso.cuesta > 1, null, { timeout: 15000 });
+    await parar(p);
+    await p.waitForFunction(() => falso.ordenes.at(-1).codigo === 1);
+    await p.waitForFunction(async () => (await (await import('./js/salidas/almacen.js')).listar()).length === 1);
+    const fichas = await p.evaluate(async () => (await import('./js/salidas/almacen.js')).listar());
+    assert.deepEqual(fichas.map((f) => [f.entreno, f.ruta]), [['Corto', ruta]]);
+    assert.equal(await p.evaluate(() => falso.solapes), 0);
+    paso(`${saltando ? 'Saltando el último bloque' : 'Al acabar el entreno'} manda la cuesta, poco a poco, y la salida sigue y guarda el entreno`);
+    await p.close();
+  }),
 ];
 
 try {
-  await Promise.all(pruebas.map((prueba) => prueba()));
+  await Promise.all(pruebas.filter((_, i) => !process.argv[3] || Number(process.argv[3]) === i).map((prueba) => prueba()));
   assert.deepEqual(errores, []);
 } finally {
   await navegador.close();

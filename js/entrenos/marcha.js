@@ -169,6 +169,15 @@ export class Marcha {
   /** El tramo del entreno en el que se está, si hay entreno y no se ha acabado. */
   get bloque() { return this.erg && this.erg.estado !== 'terminado' ? this.erg.tramo : undefined; }
 
+  /** Hecho entero, o saltado lo que quedaba. */
+  get terminado() { return this.erg?.estado === 'terminado'; }
+
+  /** Cierra el entreno y lo quita, como si no se hubiera elegido ninguno. */
+  quitar() {
+    this.acabar();
+    this.entreno = null;
+  }
+
   acabar() {
     this.#cerrarTramo();
     this.erg = null;

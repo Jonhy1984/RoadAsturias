@@ -12,11 +12,14 @@ const U32 = [0x86, 4, 0xffffffff];
 const S32 = [0x85, 4, 0x7fffffff];
 const U32Z = [0x8c, 4, 0];
 const TEXTO = [0x07, 13, 0]; // «RoadAsturias» y el cero del final
+const TITULO = [0x07, 80, 0]; // con acentos, que ocupan dos, y el cero del final
 
 // Mensajes que se usan: su número y, de cada campo, su número y su tipo
 const MENSAJES = {
   archivo: [0, { tipo: [0, ENUM], fabricante: [1, U16], producto: [2, U16], serie: [3, U32Z], creado: [4, U32], nombre: [8, TEXTO] }],
   aparato: [23, { hora: [253, U32], indice: [0, U8], fabricante: [2, U16], producto: [4, U16], nombre: [27, TEXTO] }],
+  // El entreno que se hizo. De aquí saca Intervals el nombre de la actividad; Garmin no le hace caso y pone el suyo
+  entreno: [26, { deporte: [4, ENUM], pasos: [6, U16], nombre: [8, TITULO] }],
   suceso: [21, { hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM] }],
   punto: [20, { hora: [253, U32], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   puntoConAltura: [20, { hora: [253, U32], altura: [2, U16], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
@@ -76,7 +79,12 @@ class Escritor {
     for (const [nombre, [, tipo]] of Object.entries(campos)) {
       const [, largo, vacio] = tipo;
       const valor = valores[nombre];
-      if (tipo === TEXTO) for (let i = 0; i < largo; i += 1) this.#bytes.push(valor.charCodeAt(i) || 0);
+      if (tipo === TEXTO || tipo === TITULO) {
+        // Con encodeInto no se parte una letra por la mitad
+        const letras = new Uint8Array(largo);
+        new TextEncoder().encodeInto(valor, letras.subarray(0, -1));
+        this.#bytes.push(...letras);
+      }
       // Lo que se pase del tope se queda en el tope, para que no se lea como «sin dato»
       else this.#numero(valor === null ? vacio : tipo === U32Z || tipo === S32 ? valor : Math.min(Math.max(0, valor), vacio - 1), largo);
     }
@@ -132,6 +140,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
   const nombre = 'RoadAsturias';
   fit.poner('archivo', { tipo: 4, fabricante: DESARROLLO, producto: 0, serie: serieDe(ficha.id), creado: inicio, nombre });
   fit.poner('aparato', { hora: inicio, indice: 0, fabricante: DESARROLLO, producto: 0, nombre });
+  if (ficha.entreno) fit.poner('entreno', { deporte: CICLISMO, pasos: 0, nombre: ficha.entreno });
   fila.forEach((punto, i) => {
     const hora = cero + punto.segundo;
     const anterior = fila[i - 1];
