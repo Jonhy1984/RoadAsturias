@@ -134,8 +134,11 @@ function* terreno(via, material, material2, poner) {
       for (let b = Math.floor((z[i] - CORREDOR) / LADO); b <= Math.floor((z[i] + CORREDOR) / LADO); b += 1) trozos.add(`${a},${b}`);
     }
   }
+  // Donde hace falta el suelo fino lejos de la carretera, sin hornear: lleva el material del monte
+  const deMas = new Set((via.masFino?.(LADO) ?? []).filter((clave) => !trozos.has(clave)));
   const n = new T.Vector3();
-  for (const clave of trozos) {
+  for (const clave of [...trozos, ...deMas]) {
+    const lejos = deMas.has(clave);
     const [a, b] = clave.split(',').map(Number);
     const m = new Malla();
     for (let j = 0; j <= N; j += 1) {
@@ -147,12 +150,12 @@ function* terreno(via, material, material2, poner) {
         if (i < N && j < N) { const k = j * (N + 1) + i; m.i.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
       }
     }
-    const pieza = m.pieza(material);
-    pieza.userData.trozo = [a, b];
-    poner(pieza, 'suelo');
+    const pieza = m.pieza(lejos ? material2 : material);
+    if (!lejos) pieza.userData.trozo = [a, b];
+    poner(pieza, lejos ? 'monte' : 'suelo');
     yield;
   }
-  yield* lejano(via, material2, poner, (x1, z1) => trozos.has(`${Math.floor(x1 / LADO)},${Math.floor(z1 / LADO)}`));
+  yield* lejano(via, material2, poner, (x1, z1) => { const clave = `${Math.floor(x1 / LADO)},${Math.floor(z1 / LADO)}`; return trozos.has(clave) || deMas.has(clave); });
 }
 
 /** El monte de alrededor y las montañas del fondo, con la nieve de diciembre. */
