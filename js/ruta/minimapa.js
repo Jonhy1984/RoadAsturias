@@ -83,7 +83,10 @@ const mismo = (a) => (b) => b.camino === a?.camino && b.vuelve === a.vuelve;
 export function crucesDeRuta({ archivo, recorrido }, red) {
   return recorrido.cruces.map(({ rotonda, inicio, largo }) => {
     const [entra, fin] = [inicio, inicio + largo];
-    const por = (m) => { const { s, vuelve } = recorrido.punto(m); return red?.enFicha(archivo, s, vuelve) ?? null; };
+    // Un tramo suelto dice de qué carretera de la red sale y desde qué metro va hacia atrás
+    const { red: suya, bucle } = recorrido.via.ficha;
+    const [nombre, desde] = suya ?? [];
+    const por = (m) => { const { s, vuelve } = recorrido.punto(bucle ? m % recorrido.largo : m); return (nombre ? red?.enFicha(nombre, desde - s, !vuelve) : red?.enFicha(archivo, s, vuelve)) ?? null; };
     const opciones = red?.opciones(rotonda.nombre, por(entra - 3)) ?? [];
     return cruce({ sitio: rotonda.nombre, entra, fin, punto: recorrido.punto(entra), rotonda, opciones, sigue: opciones.findIndex(mismo(por(fin + 3))) });
   });

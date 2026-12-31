@@ -2,6 +2,7 @@
 // «hasta» es por dónde pasa y «alto», su punto más alto. Sin «como», es de ida y vuelta.
 
 export const RUTAS = [
+  { nombre: 'Arriondas – Cangas de Onís', archivo: 'realista/arriondas-cangas', hasta: 'La nueva, con gráficos realistas', km: '15', como: 'ida y vuelta sin parar', realista: true, alto: 'Punto más alto: 66 m' },
   { nombre: 'La Madera', archivo: 'gijon-la-pola', hasta: 'La Pola, por El Berrón', km: '47,5', alto: 'Punto más alto: 335 m' },
   { nombre: 'El Infanzón', archivo: 'gijon-la-villa', hasta: 'La Villa, por el Pedroso', km: '58,3', alto: 'Punto más alto: 245 m' },
   { nombre: 'La Campa', archivo: 'vuelta-la-campa', hasta: 'La Villa, La Pola y la Madera', km: '78,6', como: 'vuelta redonda', alto: 'Punto más alto: 396 m' },
