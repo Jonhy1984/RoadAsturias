@@ -49,9 +49,11 @@ export function hornearCielo(pintor, pase, u, cual, papel) {
 /** @param deCielo { fondo, nubes, nubesAntes, cambio }: las láminas que toque mirar en cada momento */
 export function crearCielo(materiales, deCielo) {
   const vertexShader = 'varying vec3 v; void main() { v = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
-  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: { ...materiales.u, ...deCielo }, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform sampler2D fondo, nubes, nubesAntes; uniform float cambio; ${LUCES}
+  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: { ...materiales.u, ...deCielo }, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform sampler2D fondo, nubes, nubesAntes; uniform float cambio, apaga; ${LUCES}
     void main() {
       vec3 d = normalize(v); float y = max(d.y, 0.0), mira = dot(d, solDir); vec2 q = d.xz / (1.0 + max(y, 0.012)) * 0.5 + 0.5; vec3 c = textureLod(fondo, q, 0.0).rgb; c = c * c * 4.6;
+      // El blanco quemado de la foto, rebajado y algo más azul; lo que ya es azul se queda como está
+      float quema = apaga * max(max(c.r, max(c.g, c.b)) - 0.45, 0.0); c *= mix(vec3(1.0), vec3(0.86, 0.95, 1.06), min(quema, 1.0)) / (1.0 + quema);
       #ifdef NUBES
         vec4 n = mix(textureLod(nubesAntes, q, 0.0), textureLod(nubes, q, 0.0), cambio); c = c * n.a + n.rgb;
       #endif

@@ -1,6 +1,6 @@
 // Convierte una salida en un archivo FIT de actividad, el que entienden Garmin, Strava e Intervals.
 // Formato: developer.garmin.com/fit/protocol y developer.garmin.com/fit/file-types/activity
-import { enFila, resumir } from './modelo.js';
+import { calorias, enFila, resumir } from './modelo.js';
 
 const EPOCA_FIT = 631065600; // 31-12-1989, en segundos: desde ahí cuenta el tiempo el FIT
 
@@ -26,13 +26,14 @@ const MENSAJES = {
   puntoConMapa: [20, { hora: [253, U32], lat: [0, S32], lon: [1, S32], altura: [2, U16], pulso: [3, U8], cadencia: [4, U8], metros: [5, U32], velocidad: [6, U16], vatios: [7, U16] }],
   vuelta: [19, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], transcurrido: [7, U32], rodado: [8, U32],
-    metros: [9, U32], velocidad: [13, U16], maxVelocidad: [14, U16], pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
+    metros: [9, U32], kcal: [11, U16], velocidad: [13, U16], maxVelocidad: [14, U16], pulso: [15, U8], maxPulso: [16, U8], cadencia: [17, U8], maxCadencia: [18, U8], vatios: [19, U16], maxVatios: [20, U16],
     motivo: [24, ENUM], deporte: [25, ENUM], modalidad: [39, ENUM], julios: [41, U32],
   }],
   sesion: [18, {
     indice: [254, U16], hora: [253, U32], suceso: [0, ENUM], tipo: [1, ENUM], inicio: [2, U32], deporte: [5, ENUM], modalidad: [6, ENUM],
-    transcurrido: [7, U32], rodado: [8, U32], metros: [9, U32], velocidad: [14, U16], maxVelocidad: [15, U16], pulso: [16, U8], maxPulso: [17, U8], cadencia: [18, U8], maxCadencia: [19, U8],
+    transcurrido: [7, U32], rodado: [8, U32], metros: [9, U32], kcal: [11, U16], velocidad: [14, U16], maxVelocidad: [15, U16], pulso: [16, U8], maxPulso: [17, U8], cadencia: [18, U8], maxCadencia: [19, U8],
     vatios: [20, U16], maxVatios: [21, U16], desnivel: [22, U16], primeraVuelta: [25, U16], vueltas: [26, U16], motivo: [28, ENUM], julios: [48, U32],
+    animo: [192, U8], esfuerzo: [193, U8], // workout_feel y workout_rpe, los que apunta un reloj Garmin
   }],
   actividad: [34, { hora: [253, U32], rodado: [0, U32], sesiones: [1, U16], tipo: [2, ENUM], suceso: [3, ENUM], tipoSuceso: [4, ENUM], horaLocal: [5, U32] }],
 };
@@ -117,6 +118,9 @@ const aQuintos = (altura) => (altura === null ? null : Math.round((altura + 500)
 const aSemicirculos = (grados) => (grados === null ? null : Math.round((grados / 180) * 2 ** 31));
 const aMilimetros = (velocidad) => (velocidad === null ? null : Math.round(velocidad * 1000));
 
+/** Cómo ha ido, del 0 al 100. Nuestro ánimo va del 1, lo mejor, al 5; en el FIT, lo mejor es 100. El esfuerzo va de diez en diez. */
+const aCien = ({ animo, esfuerzo } = {}) => ({ animo: animo ? (5 - animo) * 25 : null, esfuerzo: esfuerzo ? esfuerzo * 10 : null });
+
 /** @param desfase minutos de la hora local respecto a la universal, el día de la salida */
 export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).getTimezoneOffset()) {
   const fila = enFila(trozos);
@@ -131,7 +135,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
     metros: aCentimetros(metros),
     velocidad: metros === null || !rodado ? null : aMilimetros((metros * 1000) / rodado),
     maxVelocidad: aMilimetros(maxVelocidad),
-    vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios,
+    vatios, maxVatios, cadencia, maxCadencia, pulso, maxPulso, julios, kcal: calorias(julios),
   };
 
   // Las salidas de antes de la 0.44 y las que no van por una carretera no llevan mapa
@@ -152,7 +156,7 @@ export function crearFit({ ficha, trozos }, desfase = -new Date(ficha.inicio).ge
   });
   fit.poner('suceso', { hora: fin, suceso: CRONO, tipo: PARADO });
   fit.poner('vuelta', { ...cuentas, suceso: 9, motivo: 7 });
-  fit.poner('sesion', { ...cuentas, suceso: 8, motivo: 0, desnivel, primeraVuelta: 0, vueltas: 1 });
+  fit.poner('sesion', { ...cuentas, ...aCien(ficha.sensacion), suceso: 8, motivo: 0, desnivel, primeraVuelta: 0, vueltas: 1 });
   fit.poner('actividad', { hora: fin, rodado, sesiones: 1, tipo: 0, suceso: 26, tipoSuceso: FIN, horaLocal: fin + desfase * 60 });
   return fit.cerrar();
 }

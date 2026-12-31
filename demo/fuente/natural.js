@@ -7,7 +7,7 @@ const [MANANA, TARDE] = [{ giro: 0.42, alto: 0.56 }, { giro: -0.72, alto: 0.17 }
 
 /**
  * sol, cielo y suelo: color y fuerza. aire: el color de lo lejano a la sombra y hacia el sol. turbio: cuánto se pierde por metro. bruma: densidad de la niebla del valle.
- * nubes: cuánto cielo tapan, de 0 a 1. encendido: lo que lucen ventanas y farolas. color: levantar negros, tinte de sombras y de luces, y contraste
+ * nubes: cuánto cielo tapan, de 0 a 1. encendido: lo que lucen ventanas y farolas. apaga: cuánto se rebaja el blanco del cielo. color: levantar negros, tinte de sombras y de luces, y contraste
  */
 export const LUCES = {
   manana: { nombre: 'Mañana', foto: 'cielo', de: MANANA, sol: ['#fff0d8', 5.6], cielo: ['#bfd6f4', 2.1], suelo: ['#8a8c66', 1.25], niebla: '#c3d2de', fuerza: 0.00014, aire: [[0.42, 0.56, 0.74], [0.55, 0.48, 0.36]], turbio: 0.000075, bruma: 0.0009, nubes: 0.46, encendido: 0.10, color: { sombras: [0.99, 1.0, 1.025], luces: [1.03, 1.005, 0.96], contraste: 1.05 } },
@@ -78,7 +78,7 @@ export class Natural {
   /** Los colores de una luz. @param nivel la altura del río, donde se posa la niebla; mas: lo que cambia en este sitio */
   poner(luz, nivel, mas = {}) {
     const { u, luces } = this;
-    const { sol, cielo, suelo, niebla, fuerza, aire, turbio, bruma, encendido } = { ...LUCES[luz], ...mas };
+    const { sol, cielo, suelo, niebla, fuerza, aire, turbio, bruma, encendido, apaga = 0 } = { ...LUCES[luz], ...mas };
     for (const [cual, [c, k]] of [['solColor', sol], ['cieloLuz', cielo], ['sueloLuz', suelo]]) { const t = new T.Color(c).multiplyScalar(k / Math.PI); u[cual].value.set(t.r, t.g, t.b); }
     const t = new T.Color(niebla);
     u.nieblaColor.value.set(t.r, t.g, t.b);
@@ -86,6 +86,7 @@ export class Natural {
     u.aireAzul.value.set(...aire[0]);
     u.aireSol.value.set(...aire[1]);
     u.turbio.value = turbio;
+    u.apaga.value = apaga;
     u.deBruma.value.set(bruma, nivel);
     u.encendido.value = encendido;
     luces.sol.color.set(sol[0]);

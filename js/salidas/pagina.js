@@ -5,7 +5,7 @@ import { hacerCopia, recuperarCopia } from './copia.js';
 import { descargar, descargarFit, sello } from './descargar.js';
 import { pintarGrafica } from './grafica.js';
 import { mediasDe } from './medias.js';
-import { ANIMOS, limpiarNombre, mismoNombre } from './modelo.js';
+import { ANIMOS, calorias, limpiarNombre, mismoNombre } from './modelo.js';
 import { cuentaDe } from '../intervals/cuenta.js';
 import { apuntarBorrada, olvidarBorradas } from '../nube/enlaces.js';
 import { enlace, subirSalida, yaSubida } from '../intervals/subir.js';
@@ -123,7 +123,7 @@ function fila(ficha) {
   }
   const { resumen: r } = ficha;
   const datos = [
-    [formatoTiempo(ficha.duracion), 'rodados'], ...(conMetros(ficha) ? [[kilometros(r.metros), '']] : []), [con(r.vatios, 'W'), 'de media'], [con(r.pulso, 'ppm'), 'de media'], [con(kilojulios(r.julios), 'kJ'), 'de trabajo'],
+    [formatoTiempo(ficha.duracion), 'rodados'], ...(conMetros(ficha) ? [[kilometros(r.metros), '']] : []), [con(r.vatios, 'W'), 'de media'], [con(r.pulso, 'ppm'), 'de media'], [con(kilojulios(r.julios), 'kJ'), 'de trabajo'], [con(calorias(r.julios), 'kcal'), ''],
   ];
   const abrir = crear('button', { type: 'button', className: 'abrir' },
     crear('span', { className: 'cabeza' }, crear('strong', { textContent: titulo }), ...etiquetas(ficha)),
@@ -244,6 +244,7 @@ async function ver(id) {
     ['Pulso', con(r.pulso, 'ppm'), `Máximo ${con(r.maxPulso, 'ppm')}`],
     ['Cadencia', con(r.cadencia, 'rpm'), `Máxima ${con(r.maxCadencia, 'rpm')}. La media no cuenta los ratos sin pedalear`],
     ['Trabajo', con(kilojulios(r.julios), 'kJ'), 'Vatios por tiempo'],
+    ['Calorías', con(calorias(r.julios), 'kcal'), 'Las que gasta el cuerpo, calculadas con los vatios'],
     ...(ficha.sensacion ? [['Sensaciones', ...textoSensacion(ficha.sensacion)]] : []),
   ];
   $('cuentas').replaceChildren(...cuentas.map(([que, valor, nota]) => crear('div', {},

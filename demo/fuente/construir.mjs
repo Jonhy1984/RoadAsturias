@@ -27,21 +27,26 @@ if (process.argv[3] === 'madera') {
   process.exit();
 }
 
+// Para el juego: three.js y lo que ya tiene cargado se quedan fuera, y se piden donde están
+const paraElJuego = async () => {
+  const juego = await build({
+    entryPoints: [join(aqui, 'ruta/vista-realista.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../js/realista/realista.js'), minify: true, treeShaking: true,
+    charset: 'utf8', legalComments: 'none', metafile: true,
+    banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano.' },
+    plugins: [{ name: 'del-juego', setup(b) {
+      b.onResolve({ filter: /^three$/ }, () => ({ path: '../terceros/three.module.min.js', external: true }));
+      b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) }));
+      b.onResolve({ filter: /\/js\// }, (a) => ({ path: `../${a.path.split('/js/')[1]}`, external: true }));
+    } }],
+  });
+  console.log(`js/realista/realista.js: ${Math.round(Object.values(juego.metafile.outputs)[0].bytes / 1024)} KB`);
+};
+// construir.mjs /tmp/cons juego: solo lo del juego, sin tocar la demo
+if (process.argv[3] === 'juego') { await paraElJuego(); process.exit(); }
+
 const bueno = await juntar(true, true, join(aqui, '../demo.js'));
 const kb = (r) => Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024);
 console.log(`demo.js: ${kb(bueno)} KB`);
 console.log(`Sin la sacudida: ${kb(await juntar(false, true))} KB`);
 console.log('Piezas del juego que lleva dentro:', Object.keys(bueno.metafile.inputs).filter((f) => /(^|\/)js\//.test(f) && !f.includes('node_modules')).join(', '));
-
-// Para el juego: three.js y lo que ya tiene cargado se quedan fuera, y se piden donde están
-const juego = await build({
-  entryPoints: [join(aqui, 'ruta/vista-realista.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../js/realista/realista.js'), minify: true, treeShaking: true,
-  charset: 'utf8', legalComments: 'none', metafile: true,
-  banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano.' },
-  plugins: [{ name: 'del-juego', setup(b) {
-    b.onResolve({ filter: /^three$/ }, () => ({ path: '../terceros/three.module.min.js', external: true }));
-    b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) }));
-    b.onResolve({ filter: /\/js\// }, (a) => ({ path: `../${a.path.split('/js/')[1]}`, external: true }));
-  } }],
-});
-console.log(`js/realista/realista.js: ${kb(juego)} KB`);
+await paraElJuego();

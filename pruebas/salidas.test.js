@@ -5,7 +5,7 @@ import { crearFit } from '../js/salidas/fit.js';
 import { escribirCopia, leerCopia } from '../js/salidas/copia.js';
 import { Grabadora } from '../js/salidas/grabadora.js';
 import { enColumnas, vatiosParaColor } from '../js/salidas/grafica.js';
-import { enFila, leerSalida, limpiarNombre, resumir } from '../js/salidas/modelo.js';
+import { calorias, enFila, leerSalida, limpiarNombre, resumir } from '../js/salidas/modelo.js';
 import { Sesion } from '../js/sesion.js';
 
 // Un almacén en memoria, que se puede estropear a propósito
@@ -196,6 +196,17 @@ test('Rodando por una carretera, el FIT lleva por dónde se fue, y sin ella no',
   assert.ok(Math.abs(grados(puntos[1][1]) + 5.6386) < 1e-6);
   assert.deepEqual([puntos[4][0], puntos[4][1]], [0x7fffffff, 0x7fffffff]); // sin dato
   assert.ok(leerFit(crearFit({ ficha, trozos: conMetros }, 60)).filter((m) => m.numero === 20).every((m) => !(0 in m.campos)));
+});
+
+test('El FIT lleva las kilocalorías y cómo ha ido, en la escala de Garmin', () => {
+  const totales = (mas) => leerFit(crearFit({ ficha: { ...ficha, ...mas }, trozos: [{ ...trozos[0], puntos: Array.from({ length: 60 }, (_, i) => [i, 200, 90, 120]) }] }, 60));
+  const de = (numero, mas) => totales(mas).find((m) => m.numero === numero).campos;
+  assert.deepEqual([de(18)[11], de(19)[11], calorias(null)], [12, 12, null]); // 200 W un minuto: 12 kJ
+  const sensacion = (s) => { const c = de(18, { sensacion: s }); return [c[192], c[193]]; };
+  assert.deepEqual(sensacion({ animo: 1, esfuerzo: 10 }), [100, 100]);
+  assert.deepEqual(sensacion({ animo: 4, esfuerzo: 3 }), [25, 30]);
+  assert.deepEqual(sensacion({ animo: 5 }), [0, 255]); // fundido es un cero, no «sin dato»
+  assert.deepEqual(sensacion(undefined), [255, 255]);
 });
 
 // ---------- Copia ----------

@@ -79,7 +79,7 @@ try {
   await foto(p, 'parado');
   paso('Parado un rato, deja la bici y habla sin tapar Parar');
   // Desde sus ojos, fuera de la bici se le ve entero; y si se salta a otro sitio, vuelve a no verse
-  const seVe = () => p.evaluate(async () => { const v = (await import('./js/en-ruta.js')).vistaDePrueba(); let ve = null; v.ciclista.cabeza.traverse(({ material }) => { ve ??= material?.colorWrite; }); return [ve, Math.round(v.ojo.fov)]; });
+  const seVe = () => p.evaluate(async () => { const v = (await import('./js/en-ruta.js')).vistaDePrueba(); return [v.ciclista.grupo.visible, Math.round(v.ojo.fov)]; });
   const camara = (cual) => p.evaluate(async (c) => { (await import('./js/en-ruta.js')).vistaDePrueba().cambiarCamara(c); }, cual);
   await camara(3);
   assert.deepEqual(await seVe(), [true, 52]);

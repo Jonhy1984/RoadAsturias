@@ -12,7 +12,7 @@ export function uniformes() {
   const color = () => de(new T.Vector3());
   return {
     solDir: de(new T.Vector3(0, 1, 0)), solColor: color(), cieloLuz: color(), sueloLuz: color(), nieblaColor: color(), aireAzul: color(), aireSol: color(),
-    nieblaFuerza: de(0.0001), turbio: de(0.00006), deBruma: de(new T.Vector2()), encendido: de(0), viento: de(0), reloj: de(0),
+    nieblaFuerza: de(0.0001), apaga: de(0), turbio: de(0.00006), deBruma: de(new T.Vector2()), encendido: de(0), viento: de(0), reloj: de(0),
     horno: de(null), tinteSuelo: de(null), alturas: de(null), plano: de(null), rejilla: de(new T.Vector4()), rejillaN: de(new T.Vector2()),
     viva: de(null), aViva: de(new T.Matrix4()), vivaPaso: de(0.001),
     laminas: de(null), manchas: de(null), panorama: de(null),

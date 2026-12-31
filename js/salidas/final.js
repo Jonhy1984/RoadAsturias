@@ -156,6 +156,7 @@ export class Final {
   async #aMano() {
     open(PAGINA, '_blank', 'noopener');
     try {
+      await this.#guardarSensacion(this.#ficha); // van dentro del archivo
       this.#decir(`Descargado ${descargarFit(await almacen.leer(this.#ficha.id))}. En la página de Garmin, arrástralo al recuadro y dale a importar.`);
     } catch (error) { this.#decir(`No he podido descargarla: ${error.message}.`); }
   }

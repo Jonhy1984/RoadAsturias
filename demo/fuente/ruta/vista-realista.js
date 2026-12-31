@@ -11,6 +11,10 @@ import { levantarObras, Senales } from './obras.js';
 import { Peloton, seDibuja } from './peloton.js';
 
 export { seDibuja };
+/** La luz de las carreteras: poco aire por medio, para que los montes guarden su color, el sol más flojo y las esquinas sin oscurecer. */
+const LUCES_DE_RUTA = { manana: { sol: ['#fff0d8', 5.0], cielo: ['#b4cff2', 1.9], fuerza: 0.00004, turbio: 0.000024, bruma: 0, apaga: 1.2, nubes: 0.3, aire: [[0.33, 0.48, 0.70], [0.16, 0.13, 0.08]], color: { esquinas: 0, contraste: 1.07 } } };
+/** Los efectos que lavan el fondo en blanco: no van en ningún acabado. */
+const DESLUMBRAN = ['niebla', 'altura', 'rayos', 'brillo'];
 const CAMARAS = ['detrás', 'de lado', 'de frente', 'en tus ojos', 'dron'];
 const OJOS = 3;
 const [BORDE, AL_LADO] = [54, 14];
@@ -39,8 +43,8 @@ class EscenaDeRuta extends Escena {
   cambiarCamara(cual) {
     this.camara = cual;
     this.ciclista.verDesdeDentro(this.dentro);
-    // Con los ojos limpios no se ve nada suyo: ni manos, ni manillar, ni sombra
-    if (this.lugar.ojosLimpios) for (const o of [this.ciclista.grupo, ...this.ciclista.sombras]) o.visible = !this.dentro;
+    // Desde sus ojos no se ve nada suyo: ni manos, ni manillar, ni sombra
+    for (const o of [this.ciclista.grupo, ...this.ciclista.sombras]) o.visible = !this.dentro;
     this.saltar(this.s);
     return CAMARAS[cual];
   }
@@ -66,7 +70,7 @@ class EscenaDeRuta extends Escena {
       ojo.position.set(...recorrido.junto(s + 5, -0.7, 1.4));
       mira.set(p.x, p.y + 0.95, p.z);
     } else if (this.camara === OJOS) {
-      if (this.lugar.ojosLimpios) ojo.position.set(p.x + dx * 0.7, p.y + 1.6 + cuesta * 0.7, p.z + dz * 0.7); else this.ciclista.quien.ojos(ojo.position);
+      ojo.position.set(p.x + dx * 0.7, p.y + 1.6 + cuesta * 0.7, p.z + dz * 0.7);
       const q = recorrido.punto(Math.min(s + 14, recorrido.largo));
       mira.set(q.x, q.y - 2.4 + 0.6, q.z);
       campo = (vertical ? 86 : 80) + 5 * prisa;
@@ -119,7 +123,7 @@ export class VistaRealista {
    * @param avisar(parte) de 0 a 1
    * @param cargar cómo se trae la carretera; quita: efectos que aquí no van en ningún acabado; lugar: lo que cambia en este sitio
    */
-  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, quita = [], lugar = {} } = {}) {
+  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, quita = DESLUMBRAN, lugar = {} } = {}) {
     const vista = new VistaRealista();
     const cual = archivo.split('/').at(-1);
     let mio;
@@ -140,6 +144,7 @@ export class VistaRealista {
       },
       alcance: () => ACABADOS[vista.acabado].alcance,
       lejania: () => LEJANIA[vista.acabado],
+      luces: LUCES_DE_RUTA,
       ...lugar,
     });
     Object.assign(vista, { escena, via, recorrido, lienzo, quita });

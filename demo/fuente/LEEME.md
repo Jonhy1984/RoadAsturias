@@ -45,6 +45,8 @@ Página aparte, en `/demo/`: dos kilómetros de la ruta Colunga, Ribadesella, Ar
 - `ruta/obras.js`: rotondas, puente y señales. `ruta/peloton.js`: los demás ciclistas, y a quién se puede dibujar.
 - La ficha de la carretera sale de `herramientas/tramo-realista.mjs` y va en `carreteras/realista/`. En `js/mundo/rutas.js` lleva `realista: true`.
 - Lo que aún no está en realista no sale en ese tramo. Con «como hoy» sale todo.
+- La luz (`LUCES_DE_RUTA`) y los efectos que no van (`DESLUMBRAN`) valen para todas las carreteras realistas, y son los de La Madera.
+- `node demo/fuente/construir.mjs /tmp/cons juego` construye solo esto, sin tocar la demo.
 - Prueba: `node pruebas/realista.mjs [carpeta para capturas]`.
 
 ## La Madera (prueba con foto aérea)
@@ -61,7 +63,7 @@ Página aparte, en `/madera/`: los 2 últimos kilómetros de la subida desde Gij
 - Los coches: `python3 -I herramientas/madera/coches.py ENTRADA TRABAJO` junta el dibujo y saca las piezas de `turismos.glb` y `servicios.glb`; `node herramientas/madera/coches.mjs /tmp/cons TRABAJO` (pide `meshoptimizer`) los aligera a tres detalles en `madera/coches.bin`. `coches.png` se guarda como `madera/coches.jpg` (calidad 86, sin submuestreo de color). La pintura la pone cada coche.
 - **Real:** trazado, relieve, sitio y tamaño de las casas, tono de los tejados, árboles, setos, praos, patios, naves con sus coches, autovía y bocas del túnel.
 - **A ojo:** fachadas, modelo y color de los coches, tráfico y farolas de la autovía, clase y altura de los árboles, cierres y quitamiedos, gente y animales. Los árboles que tapaban la autovía están rebajados. Los nombres de los negocios están cambiados a propósito.
-- Las piezas comunes de la demo tienen ganchos nuevos (`FOTO`, `lugar.plantar`, `lugar.luces`, `ojosLimpios`…), apagados si no se piden. `demo.js` y `realista.js` no se han vuelto a construir.
+- Las piezas comunes de la demo tienen ganchos nuevos (`FOTO`, `lugar.plantar`, `lugar.luces`…), apagados si no se piden. `demo.js` no se ha vuelto a construir; `realista.js`, sí, en la 0.49.
 
 ## Rehacer el ciclista nuevo
 
