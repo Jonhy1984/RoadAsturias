@@ -75,7 +75,7 @@ class Obra {
   constructor(m, d, casa, via, i) {
     Object.assign(this, { m, d, casa, i, via });
     const { x, z, giro, largo, ancho } = casa;
-    Object.assign(this, asiento(casa, via), { l: largo / 2, a: ancho / 2 });
+    Object.assign(this, (via.asentar?.bind(via) ?? asiento)(casa, via), { l: largo / 2, a: ancho / 2 });
     this.base = en(x, this.suelo, z, { gy: giro });
     [this.desdeM, this.desdeD] = [m.puntos, d.puntos];
     this.viejo = this.suerte(90);

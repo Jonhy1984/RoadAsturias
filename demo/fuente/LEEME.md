@@ -53,11 +53,14 @@ Página aparte, en `/madera/`: los 2 últimos kilómetros de la subida desde Gij
     node demo/fuente/construir.mjs /tmp/cons madera      # solo la página
     python3 herramientas/madera/preparar.py              # los datos: madera.json, madera.bin, suelo.jpg y monte.jpg
 
-- `demo/fuente/madera/`: `pagina.js` (la página y su luz), `via.js` (el terreno a 5 m) y `orillas.js` (muros, cierres, coches, carteles y la autovía de debajo) y `negocios.js` (parrilla, casa de comidas y taller: hechos aquí a ojo, con el nombre cambiado y sin logotipos).
+- `demo/fuente/madera/`: `pagina.js` (la página y su luz), `via.js` (el terreno a 5 m) , `orillas.js` (muros, cierres y carteles), `autovia.js` (calzadas, arcenes, quitamiedos, viaductos y bocas), `coches.js` (los aparcados y los que van por la autovía) y `negocios.js` (parrilla, casa de comidas y taller: hechos aquí a ojo, con el nombre cambiado y sin logotipos).
 - `herramientas/madera/lectura.py`: lo leído a ojo en la foto. Ahí se corrige una casa, un muro o un cartel.
 - `preparar.py` pide en `/tmp/ign/`: `orto.png` (0,25 m) y `lejos.png` (4 m), que baja `foto.py` del servicio WMS `pnoa-ma` de www.ign.es, y `mdt5.txt` y `mdt25.txt`, del WCS `mdt` de servicios.idee.es (`Elevacion25830_2` y `Elevacion25830_25`, `format=application/asc`, que trae decimales).
+- La autovía: el eje de cada calzada, ajustado a la foto cada 10 m (`AUTOVIA`), y su altura, del relieve del IGN. El relieve quita los puentes: en los viaductos (`VIADUCTOS`) se va recto de un lado a otro. A lo largo de ella el terreno es fino (`masFino`) y baja para no asomar por el asfalto.
+- Las casas: `allanar` corta y rellena la ladera debajo de cada una (y de cada coche aparcado), y `asentar` no deja el suelo de la casa por debajo del terreno.
+- Los coches: `python3 -I herramientas/madera/coches.py ENTRADA TRABAJO` junta el dibujo y saca las piezas de `turismos.glb` y `servicios.glb`; `node herramientas/madera/coches.mjs /tmp/cons TRABAJO` (pide `meshoptimizer`) los aligera a tres detalles en `madera/coches.bin`. `coches.png` se guarda como `madera/coches.jpg` (calidad 86, sin submuestreo de color). La pintura la pone cada coche.
 - **Real:** trazado, relieve, sitio y tamaño de las casas, tono de los tejados, árboles, setos, praos, patios, naves con sus coches, autovía y bocas del túnel.
-- **A ojo:** fachadas, clase y altura de los árboles, cierres y quitamiedos, gente y animales. Los árboles que tapaban la autovía están rebajados. Los nombres de los negocios están cambiados a propósito.
+- **A ojo:** fachadas, modelo y color de los coches, tráfico y farolas de la autovía, clase y altura de los árboles, cierres y quitamiedos, gente y animales. Los árboles que tapaban la autovía están rebajados. Los nombres de los negocios están cambiados a propósito.
 - Las piezas comunes de la demo tienen ganchos nuevos (`FOTO`, `lugar.plantar`, `lugar.luces`, `ojosLimpios`…), apagados si no se piden. `demo.js` y `realista.js` no se han vuelto a construir.
 
 ## Rehacer el ciclista nuevo
@@ -94,6 +97,7 @@ Cada uno lleva tres detalles, y sus movimientos van ya calculados. La ropa se ti
 | `cielo.jpg`, `cielo_tarde.jpg`, `cielo_lluvia.jpg` | Poly Haven: rural_asphalt_road, rolling_hills y stuttgart_hillside | CC0 |
 | Gente y animales | Microsoft Rocketbox (MIT) y cinco animales de Sketchfab (CC BY 4.0): autores y enlaces en `modelos/vecinos/LICENCIAS.txt` | MIT y CC BY 4.0 |
 | `madera/suelo.jpg`, `madera/monte.jpg` y el relieve de `madera.bin` | PNOA y modelo del terreno, © Instituto Geográfico Nacional de España, modificados | CC BY 4.0 |
+| `madera/coches.*` | «Generic passenger car pack» y «Generic civil service vehicles pack», de Comrade1280 en Sketchfab (enlaces al pie de la página), aligerados, repintados y sin rótulos | CC BY 4.0 |
 | Casas y calles de `madera/` | © colaboradores de OpenStreetMap | ODbL |
 
 Bici, ropa, casco, gafas y zapatillas están hechos aquí, sin marcas reales. El maillot lleva el logotipo del TriGijón, el mismo del ciclista del juego.

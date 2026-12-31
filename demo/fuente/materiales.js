@@ -343,6 +343,16 @@ const CUERPOS = {
       vec3 nb = normalize(vec3(br.x * 0.5 + r.x * 0.1, 1.0, br.y * 0.5 + r.y * 0.1)); c += solColor * sol * pow(max(dot(nb, hh), 0.0), 420.0) * 7.0;
     #endif
     c = mix(c, vec3(0.75) * (ambiente(1.0) + solColor * sol * solDir.y), espuma * 0.6);`,
+  // Un coche: en el dibujo, el rojo es lo claro de la carrocería y el verde, cuánto es pintura. C es el color de la pintura; su alfa: 0 carrocería, 5 cristal, lo demás faros y ruedas
+  COCHE: `
+    vec3 t = texture2D(atlas, uvM).rgb; int de = int(C.a * 255.0 / 20.0 + 0.5); float sol = sombraViva(P), pinta = 0.0; vec3 alb = t * t * 1.1;
+    vec3 r = reflect(-v, n); float F = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 fuera = mix(sueloLuz * 0.12, delCielo(r, 3.0), smoothstep(-0.05, 0.25, r.y));
+    if (de == 5) c = vec3(0.012, 0.015, 0.018) + fuera * (0.10 + 0.9 * F) + solColor * sol * pow(max(dot(r, solDir), 0.0), 900.0) * 9.0;
+    else {
+      if (de == 0) { pinta = t.g; alb = mix(vec3(t.r * t.r * 0.8), C.rgb * (0.12 + 0.88 * t.r), t.g); }
+      c = iluminar(alb, n, v, sol, hueco, mix(0.7, 0.35, pinta), 0.0) + fuera * F * (0.15 + 0.6 * pinta) * hueco;
+      if (de == 1) c += t * t * 0.15;
+    }`,
   CHAPA: `
     vec4 t = texture2D(atlas, uvM); c = iluminar(t.rgb * t.rgb * 2.0, n, v, sombraViva(P), 1.0, 0.5, 0.0) + t.rgb * t.rgb * 0.3;
     #if defined(LETRERO) && defined(EMISIVO)

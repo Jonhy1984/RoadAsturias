@@ -35,7 +35,9 @@ guarda=lambda a,n,q:Image.fromarray((np.sqrt(np.clip(a/1.5,0,1))*255).round().as
 for q in lectura.PATIOS:
     s0,s1,l0,l1=q; ss,ll=np.meshgrid(np.arange(s0,s1,.5),np.arange(l0,l1,.5)); px,pz=at(ss.ravel(),ll.ravel()); I=np.clip(((pz-ORZ)/M).astype(int),0,H-1),np.clip(((px-ORX)/M).astype(int),0,W-1); PAT[I]=True
 PAT&=~copa; alb[PAT]=np.clip(alb[PAT],.10,.30); gris_l|=PAT
-tapa=nd.binary_dilation(copa|((suave<62)&~PAT),iterations=2)|casa_m|via_m; tapa&=~PAT
+# la autovía va hecha aparte: debajo, lo verde de los lados, que si no asoma la de la foto pintada en el valle
+aut_m=capa([list(zip(p[::2],p[1::2])) for p in lectura.AUTOVIA],[17]*4); copa&=~aut_m
+tapa=nd.binary_dilation(copa|((suave<62)&~PAT),iterations=2)|casa_m|via_m|aut_m; gris_l&=~aut_m; tapa&=~PAT
 w=(~tapa).astype(np.float32); num=np.stack([nd.gaussian_filter(alb[...,c]*w,9) for c in range(3)],-1); den=nd.gaussian_filter(w,9)[...,None]
 relleno=np.where(den>.02,num/np.maximum(den,.02),np.median(alb[prau],axis=0)); relleno=np.minimum(relleno,np.array([.35,.35,.3]))
 bajo=np.where(tapa[...,None],relleno,alb); bosque=nd.gaussian_filter((dens>.6).astype(np.float32),4)[...,None]
@@ -80,14 +82,18 @@ ar=np.round(np.array(ar)).astype(np.int16); print('árboles',len(ar),np.bincount
 # --- relieve del IGN: a 5 m en el tramo, y ahí también la altura del asfalto; a 25 m, el monte de alrededor
 h5,h25=mira('/tmp/ign/mdt5.txt'),mira('/tmp/ign/mdt25.txt')
 y=nd.gaussian_filter1d(np.mean([h5(*(np.array(at(np.arange(i0,i1+1)*paso,l)))) for l in (-2,0,2)],axis=0),14/paso); print('frente al Garmin',np.abs(y-Y[i0:i1+1])[70:-140].mean().round(2),'m; rampa máxima %.1f %%'%(np.abs(np.gradient(y,paso)).max()*100))
+# --- la autovía: la altura del asfalto es la del relieve; en los viaductos, la recta de un lado al otro
+def calzada(p,a,b):
+    e=np.array(p).reshape(-1,2); dd=np.r_[0,np.cumsum(np.hypot(*np.diff(e,axis=0).T))]; hh=h5(e[:,0],e[:,1]); firme=(dd<a)|(dd>b); alto=nd.gaussian_filter1d(np.interp(dd,dd[firme],hh[firme]),2.5,mode='nearest')
+    v=np.nonzero(alto-hh>1.5)[0]; print('autovía',round(dd[-1]),'m, viaducto de',round(dd[v[0]]),'a',round(dd[v[-1]]),'hasta',round((alto-hh).max()),'m de alto; rampa máxima',round(np.abs(np.diff(alto)/np.diff(dd)).max()*100,1),'%')
+    return dict(p=np.c_[e,alto].round(2).ravel().tolist(),puente=[int(v[0]),int(v[-1])])
+AUT=[calzada(p,*v) for p,v in zip(lectura.AUTOVIA,lectura.VIADUCTOS)]
 # --- la autovía se ve al pasar (dato de quien rueda por ahí): la altura de los árboles es a ojo, así que los que la tapan se bajan
 from scipy.spatial import cKDTree
 kt=cKDTree(ar[:,:2]/20); base=h5(ar[:,0]/20,ar[:,1]/20); tope=np.full(len(ar),99.); ALTO={0:9.4,1:17.,2:5.4}
-for desde,hasta,cals in ((230,500,(0,1)),(780,1260,(2,3))):
+for desde,hasta,cals in ((230,500,(0,1)),(730,1260,(2,3))):
     for q in cals:
-        p=lectura.AUTOVIA[q]
-        for a,b in ((0,.5),(1,0),(1,.5),(2,0),(2,.5),(3,0)):
-            x1,z1=p[2*a]+(p[2*a+2]-p[2*a])*b,p[2*a+1]+(p[2*a+3]-p[2*a+1])*b; y1=float(h5(np.array([x1]),np.array([z1]))[0])+.5
+        for x1,z1,y1 in np.array(AUT[q]['p']).reshape(-1,3)[1:lectura.VISTA[q]:3]+[0,0,.3]:
             for s in range(8984+desde,8984+hasta,10):
                 k=round(s/paso); ex,ez,ey=X[k],Z[k],y[k-i0]+1.6; n=int(math.hypot(x1-ex,z1-ez)/3); t=np.linspace(.01,.985,n); px,pz,py=ex+(x1-ex)*t,ez+(z1-ez)*t,ey+(y1-ey)*t
                 if (h5(px,pz)>py).any(): continue
@@ -95,6 +101,10 @@ for desde,hasta,cals in ((230,500,(0,1)),(780,1260,(2,3))):
                     if l: tope[l]=np.minimum(tope[l],py[v]-base[l])
 ALTO_M=np.array([ALTO[c] for c in ar[:,2]]); era=ar[:,4]/100*ALTO_M; nuevo=np.maximum(np.minimum(era,tope),np.minimum(era,2.2)); baja=nuevo<era-.1
 ar[baja,3]=np.round(ar[baja,3]*np.maximum(.45,nuevo[baja]/era[baja])); ar[baja,4]=np.round(nuevo[baja]/ALTO_M[baja]*100); print('árboles bajados para que se vea la autovía',baja.sum())
+seto=ar[ar[:,2]==2]; mas=[]
+for a,b,l,alto in lectura.SETOS:
+    for k,s in enumerate(np.arange(a,b,1.5)): px,pz=at(s,l+.25*math.sin(k*2.3)); mas.append([round(float(px)*20),round(float(pz)*20),2,round(34+8*math.sin(k*1.7)),round(alto*(1+.15*math.sin(k*3.1))/ALTO[2]*100),*seto[(k*37)%len(seto),5:]])
+ar=np.vstack([ar,np.array(mas,ar.dtype)])
 def rejilla(h,p,x0,z0,nx,nz,k): a,b=np.meshgrid(x0+np.arange(nx)*p,z0+np.arange(nz)*p); return dict(x=x0,z=z0,paso=p,nx=nx,nz=nz),np.round(h(a.ravel(),b.ravel())*k).astype(np.int16)
 cer,hc=rejilla(h25,40,CX-3600,CZ-3600,181,181,10); fin,hf=rejilla(h5,5,-1000,-1700,441,481,50)
 le=f['lejos']; L=d['lejos'].reshape(le['nz'],le['nx']); a0=max(0,math.ceil((CX-30000-le['x'])/600)); a1=min(le['nx']-1,math.floor((CX+30000-le['x'])/600)); b0=max(0,math.ceil((CZ-30000-le['z'])/600)); b1=min(le['nz']-1,math.floor((CZ+30000-le['z'])/600))
@@ -115,6 +125,6 @@ cosas={t:[[s2(a),s2(b2),*r] for a,b2,*r in v] for t,v in lectura.TIRAS.items()}|
 corta=lambda o:any(-1000<o[i]<1200 and -1700<o[i+1]<700 for i in range(1,len(o)-1,2))
 ficha=dict(largo=(i1-i0)*paso,x=x.round(2).tolist(),z=z.round(2).tolist(),y=y.round(2).tolist(),porMetro=m,rotondas=[],autovia=[],sitios=[['La Madera',0]],cerca=cer,fina=fin,lejos=lej,usos=dict(x=ORX+P/2,z=ORZ+P/2,paso=P,nx=nx,nz=nz),trozos=tro,bruto='madera.bin',
  otras=[o for o in f['otras'] if corta(o)],rios=[],carteles=[[n,s2(s)] for n,s in f['carteles'] if DESDE+50<s<HASTA],cartelesVuelta=[[n,s2(s)] for n,s in f['cartelesVuelta'] if DESDE+50<s<HASTA],
- tinte=dict(cerca=['suelo.jpg',ORX,ORZ,W*M,H*M],lejos=['monte.jpg',-4000,-4500,8000,8000]),edificios=ed,autoviaDebajo=lectura.AUTOVIA,cosas=cosas,rodar=[s2(8984),s2(10984)])
+ tinte=dict(cerca=['suelo.jpg',ORX,ORZ,W*M,H*M],lejos=['monte.jpg',-4000,-4500,8000,8000]),edificios=ed,autoviaDebajo=AUT,cosas=cosas,rodar=[s2(8984),s2(10984)])
 json.dump(ficha,open(SAL+'madera.json','w'),ensure_ascii=False,separators=(',',':'))
 print({n:os.path.getsize(SAL+n)//1024 for n in os.listdir(SAL)},len(C),'casas',len(ficha['otras']),'calles')
