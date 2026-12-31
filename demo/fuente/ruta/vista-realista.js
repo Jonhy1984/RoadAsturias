@@ -39,6 +39,8 @@ class EscenaDeRuta extends Escena {
   cambiarCamara(cual) {
     this.camara = cual;
     this.ciclista.verDesdeDentro(this.dentro);
+    // Con los ojos limpios no se ve nada suyo: ni manos, ni manillar, ni sombra
+    if (this.lugar.ojosLimpios) for (const o of [this.ciclista.grupo, ...this.ciclista.sombras]) o.visible = !this.dentro;
     this.saltar(this.s);
     return CAMARAS[cual];
   }
@@ -64,7 +66,7 @@ class EscenaDeRuta extends Escena {
       ojo.position.set(...recorrido.junto(s + 5, -0.7, 1.4));
       mira.set(p.x, p.y + 0.95, p.z);
     } else if (this.camara === OJOS) {
-      this.ciclista.quien.ojos(ojo.position);
+      if (this.lugar.ojosLimpios) ojo.position.set(p.x + dx * 0.7, p.y + 1.6 + cuesta * 0.7, p.z + dz * 0.7); else this.ciclista.quien.ojos(ojo.position);
       const q = recorrido.punto(Math.min(s + 14, recorrido.largo));
       mira.set(q.x, q.y - 2.4 + 0.6, q.z);
       campo = (vertical ? 86 : 80) + 5 * prisa;
@@ -115,14 +117,15 @@ export class VistaRealista {
   /**
    * @param via la carretera, como la tiene el juego. Aquí se monta una copia: la de verdad no se toca
    * @param avisar(parte) de 0 a 1
+   * @param cargar cómo se trae la carretera; quita: efectos que aquí no van en ningún acabado; lugar: lo que cambia en este sitio
    */
-  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas' } = {}) {
+  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, quita = [], lugar = {} } = {}) {
     const vista = new VistaRealista();
     const cual = archivo.split('/').at(-1);
     let mio;
     const escena = new EscenaDeRuta(lienzo, {
       traer: async () => {
-        const copia = await cargarCarretera(archivo);
+        const copia = await cargar(archivo);
         mio = new Recorrido(copia);
         copia.pavimentar(mio.giros.flat());
         escena.recorrido = mio;
@@ -132,12 +135,14 @@ export class VistaRealista {
       punto: (_, m) => mio.punto(Math.min(Math.max(m, 0), mio.largo)),
       extra: function* extra(e, copia, casas, mat, poner) {
         yield* levantarObras(copia, mio.giros, mat, poner);
+        if (lugar.orillas) yield* lugar.orillas(e, copia, casas, mat, poner);
         vista.senales = new Senales(copia, casas, mat, e.escena);
       },
       alcance: () => ACABADOS[vista.acabado].alcance,
       lejania: () => LEJANIA[vista.acabado],
+      ...lugar,
     });
-    Object.assign(vista, { escena, via, recorrido, lienzo });
+    Object.assign(vista, { escena, via, recorrido, lienzo, quita });
     await escena.montar((parte) => avisar(parte));
     vista.crono = new Cronometro(escena.pintor.getContext());
     vista.peloton = new Peloton(escena);
@@ -151,7 +156,7 @@ export class VistaRealista {
   async ponerAcabado(acabado) {
     this.acabado = acabado in ACABADOS ? acabado : 'media';
     const { de } = ACABADOS[this.acabado];
-    this.escena.poner(ENTORNOS[de].pone);
+    this.escena.poner({ ...ENTORNOS[de].pone, ...Object.fromEntries(this.quita.map((id) => [id, false])) });
     this.escena.elegirCiclista(de);
     this.peloton.calidad = de;
     if (this.escena.vecinos) this.escena.vecinos.finura = de === 'top' ? 0.75 : de === 'media' ? 1 : 1.4;

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<base href="../">
+<title>RoadAsturias, prueba de La Madera</title>
+<link rel="stylesheet" href="demo/demo.css">
+<style>
+#subida { position: fixed; top: var(--hueco); right: var(--hueco); padding: 8px 14px; border-radius: 14px; background: rgb(23 50 77 / .82); color: var(--papel); font-size: 14px; text-align: right; pointer-events: none; }
+.de-entrada #subida { display: none; }
+#subida b { font: 400 26px "Lilita One", system-ui, sans-serif; color: var(--amarillo); font-variant-numeric: tabular-nums; }
+.fuente { font-size: 13px; }
+</style>
+</head>
+<body class="de-entrada">
+<canvas id="lienzo"></canvas>
+<main id="entrada">
+  <h1>La Madera, los 2 últimos kilómetros</h1>
+  <p>Subiendo desde Gijón. Es una prueba aparte: no toca tu juego ni tus datos, y no hace falta rodillo.</p>
+  <progress id="barra" max="1" value="0"></progress>
+  <p id="que" role="status">Descargando el tramo</p>
+  <button type="button" id="rodar" hidden>Rodar</button>
+  <p class="fuente">Foto aérea (PNOA) y relieve: © Instituto Geográfico Nacional de España, CC BY 4.0, modificados. Casas y calles: © colaboradores de OpenStreetMap. Gente y animales: <a href="demo/modelos/vecinos/LICENCIAS.txt">licencias</a>.</p>
+</main>
+<section id="marcador" aria-label="Rendimiento">
+  <p class="grande"><b id="fps">…</b> FPS</p>
+  <p id="detalle"></p>
+</section>
+<section id="subida" aria-label="Por dónde vas"><p><b id="falta"></b></p><p id="cuesta"></p></section>
+<nav id="mandos" aria-label="Mandos">
+  <button type="button" id="camara">Vista: detrás</button>
+  <button type="button" id="graficos">Gráficos: Media</button>
+  <button type="button" id="pausa">Pausar</button>
+  <button type="button" id="inicio">Volver abajo</button>
+  <label>Velocidad <input type="range" id="velocidad" min="8" max="60" value="22"><output id="cuanto">22 km/h</output></label>
+</nav>
+<script type="module" src="madera/madera.js"></script>
+</body>
+</html>

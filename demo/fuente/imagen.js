@@ -80,8 +80,8 @@ export class Imagen {
         }
         gl_FragColor = vec4(luz, pasa);
       }`);
-    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), fondo: de(null), deAntes: de(new T.Matrix4()), alSitio: de(new T.Matrix4()), corre: de(0), sombras: de(new T.Vector3(1, 1, 1)), luces: de(new T.Vector3(1, 1, 1)), contraste: de(1) }, `
-      uniform sampler2D t, aire, b0, b1, b2, b3, fondo; uniform mat4 deAntes, alSitio; uniform float corre, contraste; uniform vec3 sombras, luces;
+    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), fondo: de(null), deAntes: de(new T.Matrix4()), alSitio: de(new T.Matrix4()), corre: de(0), sombras: de(new T.Vector3(1, 1, 1)), luces: de(new T.Vector3(1, 1, 1)), contraste: de(1), esquinas: de(0.26) }, `
+      uniform sampler2D t, aire, b0, b1, b2, b3, fondo; uniform mat4 deAntes, alSitio; uniform float corre, contraste, esquinas; uniform vec3 sombras, luces;
       #ifdef CON_MOVIMIENTO
         /** Cuánto de este punto es ciclista: 1 fuera de él, 0 dentro. alSitio lleva a las medidas de la bici. */
         float ajeno(vec2 q, float z) { vec4 p = alSitio * vec4(vec3(q, z) * 2.0 - 1.0, 1.0); p.xyz /= p.w; return smoothstep(1.0, 1.25, length((p.xyz - vec3(0.0, 0.95, 0.05)) / vec3(0.55, 1.0, 1.05))); }
@@ -116,7 +116,7 @@ export class Imagen {
         #ifdef CON_COLOR
           // Como en el etalonaje de una película: contraste, sombras frías, luces cálidas y esquinas algo más oscuras
           c = clamp(c, 0.0, 1.0); c = mix(c, c * c * (3.0 - 2.0 * c), (contraste - 1.0) * 2.6); float l = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(sombras, luces, smoothstep(0.12, 0.72, l)); c = mix(vec3(l), c, 1.05);
-          vec2 e = u - 0.5; c *= 1.0 - 0.26 * smoothstep(0.18, 0.75, dot(e, e) * 1.5);
+          vec2 e = u - 0.5; c *= 1.0 - esquinas * smoothstep(0.18, 0.75, dot(e, e) * 1.5);
         #endif
         gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0, 1.0);
       }`);
@@ -145,11 +145,12 @@ export class Imagen {
   }
 
   /** Los tonos de la corrección de color. */
-  etalonar({ sombras, luces, contraste }) {
+  etalonar({ sombras, luces, contraste, esquinas = 0.26 }) {
     const f = this.final.uniforms;
     f.sombras.value.set(...sombras);
     f.luces.value.set(...luces);
     f.contraste.value = contraste;
+    f.esquinas.value = esquinas;
   }
 
   /** Tras un salto no hay movimiento que desenfocar. */

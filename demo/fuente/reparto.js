@@ -34,8 +34,10 @@ function banco() {
   return m;
 }
 
+const MONTES = [['corzo', 'corzo'], ['jabali', 'jabali', 'jabali'], ['oso'], ['corzo', 'corzo', 'corzo'], ['lobo', 'lobo']];
+
 /** @param sitio { via, casas, arboles: (x, z) => metros al árbol más cercano, acera, alto, solido, calles, tramo } */
-export function repartir({ via, casas, arboles, alto, acera, estorba, solido, calles: CALLES, tramo: [ini, fin] }, clases) {
+export function repartir({ via, casas, arboles, alto, acera, estorba, solido, monte: MONTE = MONTES, calles: CALLES, tramo: [ini, fin] }, clases) {
   const azar = dado(20261231);
   const de = (l) => l[Math.floor(azar() * l.length)];
   const vecinos = [];
@@ -112,7 +114,6 @@ export function repartir({ via, casas, arboles, alto, acera, estorba, solido, ca
     ['vaca', 'vaca', 'vaca', 'vaca_negra', 'vaca', 'toro'], ['oveja', 'oveja', 'oveja', 'oveja', 'oveja', 'oveja', 'mastin'], ['caballo', 'caballo', 'burro'], ['vaca', 'vaca_negra', 'vaca', 'vaca'], ['cabra', 'cabra', 'cabra', 'cabra', 'cabra'],
     ['burro', 'burro'], ['cerdo', 'cerdo', 'cerdo'],
   ];
-  const MONTE = [['corzo', 'corzo'], ['jabali', 'jabali', 'jabali'], ['oso'], ['corzo', 'corzo', 'corzo'], ['lobo', 'lobo']];
   const llano = (x, z, r) => { const y = via.suelo(x, z); return [[r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => Math.abs(via.suelo(x + a, z + b) - y) < r * 0.34); };
   const soltar = (lista, x, z, radio) => {
     for (const quien of lista) {

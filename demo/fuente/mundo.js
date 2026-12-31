@@ -222,7 +222,7 @@ function* calzada(via, materiales, poner) {
     for (const lado of [-1, 1]) {
       const borde = MEDIO_ANCHO + 0.1;
       // El verde del arcén va de 0 (gravilla) a 1 (hierba)
-      const cortesDe = [[MEDIO_ANCHO - 0.05, -0.01, '#b7ad95', 0], [borde + 0.5, -0.05, '#a9a583', 0], [borde + 1.4, -0.14, '#86ba45', 0.9], [8.6, -0.75, '#79b03e', 1]];
+      const cortesDe = via.cortesArcen ?? [[MEDIO_ANCHO - 0.05, -0.01, '#b7ad95', 0], [borde + 0.5, -0.05, '#a9a583', 0], [borde + 1.4, -0.14, '#86ba45', 0.9], [8.6, -0.75, '#79b03e', 1]];
       const orden = (f) => (lado > 0 ? f : f.reverse());
       const m = new Malla();
       m.tira(cortes.map((s) => orden(cortesDe.map(([l, y, c]) => ({ p: enPuente(s) ? via.junto(s, Math.min(l, MEDIO_ANCHO + 0.4) * lado, -0.06) : via.junto(s, l * lado, y), color: c, uv: [l / 6, (s - a) / 6 + (a / 6) % 1] })))));
@@ -423,7 +423,9 @@ export function* levantarMundo(via, casas, mat, poner, hueco, tramos = CALLES, e
     rotulo: mat.crear('CHAPA', { side: T.DoubleSide, defines: { LETRERO: 1 }, uniforms: { atlas: { value: dibujoRotulos() } } }),
   };
   const salida = { farolas: [], tendales: [] };
-  yield* terreno(via, mat.crear('SUELO', { defines: { CERCANO: 1 } }), mat.crear('SUELO'), poner);
+  // Con foto aérea, el campo lleva los colores de verdad
+  const foto = via.ficha.tinte ? { FOTO: 1 } : {};
+  yield* terreno(via, mat.crear('SUELO', { defines: { CERCANO: 1, ...foto } }), mat.crear('SUELO', { defines: foto }), poner);
   yield* calzada(via, materiales, poner);
   yield* casasYPostes(via, casas, materiales, poner, salida, tramos);
   yield* carteles(via, materiales, poner, hueco);

@@ -28,7 +28,7 @@ const tono = new T.Color();
 const CARAS = [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0]];
 
 /** Una caja puesta con su matriz, sin pasar por las formas de three.js: hacen falta miles. */
-function caja(m, M, x, y, z, w, h, l, color, clase = LISO, hueco = 0.85) {
+export function caja(m, M, x, y, z, w, h, l, color, clase = LISO, hueco = 0.85) {
   const e = M.elements;
   tono.set(color);
   for (const [a, b, c] of CARAS) {
@@ -47,7 +47,7 @@ function caja(m, M, x, y, z, w, h, l, color, clase = LISO, hueco = 0.85) {
 
 const [va, vb, vn] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
 /** Un polígono plano, mirando hacia donde se le diga. */
-function plano(m, M, puntos, mira, color, clase, hueco = 0.85) {
+export function plano(m, M, puntos, mira, color, clase, hueco = 0.85) {
   const q = puntos.map((p) => new T.Vector3(...p).applyMatrix4(M));
   vn.crossVectors(va.subVectors(q[1], q[0]), vb.subVectors(q[2], q[0])).normalize();
   const hacia = new T.Vector3(...mira).transformDirection(M);
@@ -59,7 +59,7 @@ function plano(m, M, puntos, mira, color, clase, hueco = 0.85) {
 }
 
 /** Un faldón del tejado: por arriba teja, por abajo madera, y su canto. */
-function faldon(m, M, puntos, color, clase = TEJA, grueso = 0.16) {
+export function faldon(m, M, puntos, color, clase = TEJA, grueso = 0.16) {
   plano(m, M, puntos, [0, 1, 0], color, clase, 1);
   const abajo = puntos.map(([x, y, z]) => [x, y - grueso, z]);
   plano(m, M, abajo, [0, -1, 0], clase === TEJA ? '#6b4a33' : '#8c9092', clase === TEJA ? MADERA : CHAPA, 0.45);
@@ -73,7 +73,7 @@ function faldon(m, M, puntos, color, clase = TEJA, grueso = 0.16) {
 /** Una casa en obras: sabe dónde está cada fachada y va metiendo piezas en las dos mallas. */
 class Obra {
   constructor(m, d, casa, via, i) {
-    Object.assign(this, { m, d, casa, i });
+    Object.assign(this, { m, d, casa, i, via });
     const { x, z, giro, largo, ancho } = casa;
     Object.assign(this, asiento(casa, via), { l: largo / 2, a: ancho / 2 });
     this.base = en(x, this.suelo, z, { gy: giro });
@@ -270,7 +270,7 @@ class Obra {
 }
 
 const VACIO = { rotulos: [], tendales: [] };
-const TIPOS = {
+export const TIPOS = {
   /** De pueblo, de planta baja. */
   baja(o) {
     const alto = limitar(o.casa.alto, 2.7, 3.4);
@@ -503,7 +503,7 @@ export function claseDe(casa) {
  */
 export function levantar(m, d, casa, via) {
   const o = new Obra(m, d, casa, via, casa.numero);
-  o.teja = o.una(COLOR.tejas, 70);
+  o.teja = casa.teja ?? o.una(COLOR.tejas, 70);
   const sale = TIPOS[claseDe(casa)](o);
   o.cerrar();
   return { ...sale, obra: { caras: o.caras, frente: o.frente, suelo: o.suelo } };

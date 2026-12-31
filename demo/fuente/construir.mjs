@@ -16,6 +16,17 @@ const juntar = (sacudir, minify, outfile) => build({
   plugins: [{ name: 'three', setup(b) { b.onResolve({ filter: /(three\.module\.min\.js|^three)$/ }, () => ({ path: three, sideEffects: !sacudir })); b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) })); } }],
 });
 
+// La prueba de La Madera va sola: construir.mjs /tmp/cons madera. No toca ni la demo ni el juego
+if (process.argv[3] === 'madera') {
+  const r = await build({
+    entryPoints: [join(aqui, 'madera/pagina.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../madera/madera.js'), minify: true, treeShaking: true, charset: 'utf8', legalComments: 'none', metafile: true,
+    banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano. Lleva three.js 0.184.0 (licencia MIT, https://threejs.org).' },
+    plugins: [{ name: 'three', setup(b) { b.onResolve({ filter: /(three\.module\.min\.js|^three)$/ }, () => ({ path: three })); b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) })); } }],
+  });
+  console.log(`madera.js: ${Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024)} KB`);
+  process.exit();
+}
+
 const bueno = await juntar(true, true, join(aqui, '../demo.js'));
 const kb = (r) => Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024);
 console.log(`demo.js: ${kb(bueno)} KB`);

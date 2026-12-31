@@ -107,7 +107,8 @@ export class Escena {
     await Promise.all([this.natural.traerFotos(modelos), this.natural.traerCielo(this.luz, modelos)]);
     u.viento.value = 4;
     this.natural.ponerSol(this.hora);
-    this.natural.poner(this.luz, via.lagoCerca(...[0, 2].map((k) => via.junto(lugar.desde, 0)[k]))?.y ?? 5);
+    this.natural.poner(this.luz, via.lagoCerca(...[0, 2].map((k) => via.junto(lugar.desde, 0)[k]))?.y ?? 5, lugar.luces?.[this.luz]);
+    if (via.ficha.tinte) await this.natural.traerTinte(via.ficha.tinte, lugar.tinte);
     apuntar('descarga');
     const { laminas, manchas } = await aRatos(hacerLaminas());
     u.laminas.value = laminas;
@@ -117,6 +118,7 @@ export class Escena {
     avisar(0.12, 'Pintando texturas');
     const casas = new Casas(via.datos.casas, via.ficha.porMetro);
     const [oscuro, oscuroLote, oscuroHojas] = [deSombra(false), deSombra(true), deSombra(true, u.ramas.value)];
+    lugar.arreglar?.(via, casas);
     poblar(via, casas, lugar.calles);
     this.horno = new Horno(via, u, [Math.max(0, lugar.desde - 60), Math.min(via.largo, lugar.hasta + 260)], lugar.fino);
     const solido = materiales.crear('SOLIDO', { side: T.DoubleSide, defines: { LOTE: 1 } });
@@ -143,7 +145,7 @@ export class Escena {
     poner(postes.pieza(materiales.crear('SOLIDO', { side: T.DoubleSide })), 'hito');
     apuntar('mundo');
     avisar(0.3, 'Levantando el monte');
-    this.arboleda = new Arboleda(plantar(via, casas, finca), materiales, escena);
+    this.arboleda = new Arboleda((lugar.plantar ?? plantar)(via, casas, finca), materiales, escena);
     // Los árboles que dan sombra van en sus propios lotes: no tienen por qué ser los que se ven
     this.lotesDeSombra = CLASES.map((clase) => {
       const { hojas, lisas } = formas(clase);
@@ -213,7 +215,7 @@ export class Escena {
       return Math.max(...[a, b, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]].map((q) => via.suelo(q[0], q[2]))) + 0.12;
     };
     const estorba = (x, z) => via.libre(x, z, 24) < 9 || casas.tocan(x, z, 1.2) || arboles(x, z) < 1.1;
-    return { via, casas, solido, arboles, acera, alto, estorba, calles: this.lugar.calles, tramo: [this.lugar.desde + 10, Math.min(via.largo - 60, this.lugar.hasta + 120)] };
+    return { via, casas, solido, arboles, acera, alto, estorba, monte: this.lugar.monte, calles: this.lugar.calles, tramo: [this.lugar.desde + 10, Math.min(via.largo - 60, this.lugar.hasta + 120)] };
   }
 
   /** Calcula las sombras quietas de todo el tramo, con el sol donde esté. */
@@ -232,8 +234,8 @@ export class Escena {
   /** Los cielos por cuentas de esta luz. La foto llega aparte. */
   #hacerCielos() {
     for (const cual of ['pintado', 'liso', 'disperso']) this.#fondos[cual] = hornearCielo(this.pintor, this.pase, this.materiales.u, cual, this.#fondos[cual]);
-    this.nubes.entera(LUCES[this.luz].nubes);
-    this.imagen.etalonar(LUCES[this.luz].color);
+    this.nubes.entera(this.lugar.luces?.[this.luz]?.nubes ?? LUCES[this.luz].nubes);
+    this.imagen.etalonar({ ...LUCES[this.luz].color, ...this.lugar.luces?.[this.luz]?.color });
   }
 
   /** Qué cielo se ve y cuál se refleja, según lo que haya puesto. */
@@ -288,7 +290,7 @@ export class Escena {
     try {
       Object.assign(this, { hora, llueve, luz });
       const mueve = this.natural.ponerSol(hora);
-      this.natural.poner(luz, this.nivel ?? 5);
+      this.natural.poner(luz, this.nivel ?? 5, this.lugar.luces?.[luz]);
       if (mueve) await this.#hornear(avisar);
       this.#hacerCielos();
       this.ciclista.quien.mojado = llueve ? 0.8 : 0;
