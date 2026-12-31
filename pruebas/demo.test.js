@@ -4,7 +4,7 @@ import test from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { colocar, HUESOS, PIEZAS_BICI } from '../demo/fuente/esqueleto.js';
 import { CICLISTAS, CONJUNTOS, ENTORNOS, FPS, GRAFICAS, LUCIDAS, TOP, enSombreadores } from '../demo/fuente/mejoras.js';
-import { buscarMejor, clasificar, informe, ordenDeQuitar } from '../demo/fuente/medidor.js';
+import { buscarMejor, clasificar, FIJAS, informe, ordenDeQuitar } from '../demo/fuente/medidor.js';
 import { Ritmo } from '../demo/fuente/ritmo.js';
 
 const leer = (ruta) => readFileSync(new URL(`../demo/${ruta}`, import.meta.url), 'utf8');
@@ -93,7 +93,7 @@ test('el informe no da por bueno lo que baila más de lo que cambia, y dice qué
   const texto = informe(sale, { nombre: 'X', larga: 'X' }, 10, 10, 'https://demo');
   assert.match(texto, /Hierba: cuesta \(\+9,0 ms[^]*nota 3[^]*Relieve: no se nota[^]*Cámara: ahorra \(-8,0 ms/);
   assert.match(texto, /Pesa, pero aporta mucho: Hierba\n/);
-  assert.match(texto, /buscando 60 FPS: llega\nCiclista: media\nQuitado: Niebla volumétrica\n/);
+  assert.match(texto, /buscando 60 FPS sin quitar la hierba ni la gente: llega\nCiclista: media\nQuitado: Niebla volumétrica\n/);
   assert.match(texto, /Rodando por el río: 60 FPS, puntos al 70 %\nhttps:\/\/demo$/);
 });
 
@@ -138,6 +138,7 @@ test('los tres acabados del entorno dicen qué hacer con todo, y ninguno toca al
 });
 
 test('todo lo que da imagen se puntúa y se mide una sola vez', () => {
+  assert.ok(FIJAS.every((id) => LUCIDAS.includes(id)));
   const quePinta = [...GRAFICAS, ...TOP].map((m) => m.id).concat('genera').sort();
   assert.deepEqual([...LUCIDAS].sort(), quePinta);
 });

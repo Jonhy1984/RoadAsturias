@@ -54,6 +54,8 @@ export const SITIOS = [{ nombre: 'pueblo', s: 930 }, { nombre: 'bosque', s: 1900
 /** Lo que se apaga si en ese PC estorba en vez de ayudar: no cambia lo que se ve, o casi nada. */
 const AYUDAS = ['reserva', 'camara', 'lotes', 'niveles', 'impostores', 'horneada'];
 const QUITABLES = ['reserva'];
+/** Lo que se queda siempre, pese lo que pese: Jonathan quiere 30 FPS con hierba, y la gente y los animales son el paisaje, no un adorno. */
+export const FIJAS = ['genera', 'vecinos'];
 const NITIDEZ = 0.65; // por debajo se ve borroso: ir a los FPS pedidos con menos puntos no cuenta como llegar
 const nombreDe = (id) => TODAS.find((m) => m.id === id)?.nombre ?? id;
 
@@ -206,7 +208,7 @@ export async function medirTodo(escena, { rapida = false, meta = 30, notas = {},
     for (const a of sale.ayudas) if (QUITABLES.includes(a.id) && a.cuesta > a.baile) { elegida.pone[a.id] = false; sale.quitadas.push(a.nombre); }
     const [m, c] = sale.ciclistas;
     const jinetes = [{ id: 'ciclista', a: 'media', nombre: 'Ciclista: de top a media', cuesta: m.cuesta, baile: m.baile, cambia: m.cambia, nota: 2 }, { id: 'ciclista', a: 'cutre', nombre: 'Ciclista: de media a cutre', cuesta: c.cuesta - m.cuesta, baile: c.baile, cambia: c.cambia, nota: 3 }];
-    const cola = ordenDeQuitar([...sale.mejoras, ...jinetes]);
+    const cola = ordenDeQuitar([...sale.mejoras.filter((q) => !FIJAS.includes(q.id)), ...jinetes]);
     const sacar = () => {
       const q = cola.shift();
       if (!q) return false;
@@ -261,6 +263,6 @@ export function informe(sale, { nombre, larga }, ancho, alto, enlace = '') {
     ...(sale.ayudas.length ? ['LO QUE DEBERÍA AHORRAR', ...sale.ayudas.map(enTexto), ''] : []),
     ...(sale.acabados?.length ? ['LOS TRES ACABADOS, RODANDO (entorno y ciclista iguales)', ...sale.acabados.map((a) => `${a.nombre}: ${a.rodando.map((r) => `${r.nombre} ${r.fps} FPS con puntos al ${Math.round(r.escala * 100)} %`).join(', ')}`), ''] : []),
     `Pesa, pero aporta mucho: ${lista('compensa')}`, `Pesa y aporta algo: ${lista('justo')}`, `Pesa y aporta poco: ${lista('sobra')}`, `Casi no pesa: ${lista('gratis')}`, '',
-    `LA MEJOR PARA ESTE PC, buscando ${sale.meta} FPS: ${sale.llega ? 'llega' : 'no llega'}`, `Ciclista: ${CICLISTAS[elegida.ciclista].nombre.toLowerCase()}`, `Quitado: ${fuera.join(', ') || 'nada'}`, `Con todos los puntos: ${ms(elegida.ms)} ms por imagen`,
+    `LA MEJOR PARA ESTE PC, buscando ${sale.meta} FPS sin quitar la hierba ni la gente: ${sale.llega ? 'llega' : 'no llega'}`, `Ciclista: ${CICLISTAS[elegida.ciclista].nombre.toLowerCase()}`, `Quitado: ${fuera.join(', ') || 'nada'}`, `Con todos los puntos: ${ms(elegida.ms)} ms por imagen`,
     ...(sale.rodando ?? []).map((r) => `Rodando por el ${r.nombre}: ${r.fps} FPS, puntos al ${Math.round(r.escala * 100)} %`), ...(enlace ? [enlace] : [])].join('\n');
 }
