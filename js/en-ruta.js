@@ -13,6 +13,7 @@ import { companero } from './grupeta/companeros.js';
 import { EnBici } from './grupeta/en-bici.js';
 import { grupeta } from './grupeta/grupeta.js';
 import { pedirSilencio } from './grupeta/rodando.js';
+import { graficos } from './ruta/graficos.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
@@ -208,13 +209,13 @@ function imagen(ahora) {
   vista.moverFantasma(dt, cerca ? rodado + carrera.delante : null, { ...carrera, ftp });
   // Dando la vuelta, como en un cruce: que no empiece nada
   const margen = ruta.elegida.libre?.camino.media(rodado) ? 0 : margenHasta(hastaElCruce(vista.recorrido, rodado, ruta.elegida.libre), rodada.velocidad);
-  bromear(dt, rodado, datos, margen);
+  if (!vista.realista) bromear(dt, rodado, datos, margen);
   if (datos.estado === 'en marcha') {
     vozDeCasa.avanzar(dt, vista.familia, vista.muneco, margen);
     andarin.avanzar(vista.andarin, vista.muneco, margen);
   }
   marcha.poner(sirena.callada || datos.estado !== 'en marcha' ? 0 : seOye(vista.hastaLaMarcha));
-  vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas });
+  vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas: vista.realista ? null : bromas });
   acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25), margen);
   vista.pintar();
   vista.vigilarFluidez(ms);
@@ -228,23 +229,59 @@ function imagen(ahora) {
 
 const montando = (parte) => { $('ir-carretera').textContent = `Montando la carretera… ${Math.round(parte * 100)} %`; };
 
+/** Al pasar de un dibujo a otro se suelta la tarjeta gráfica entera, y con ella el lienzo: hace falta uno nuevo. */
+function cerrarVista() {
+  vista.cerrar();
+  vista = null;
+  const lienzo = $('carretera');
+  lienzo.replaceWith(lienzo.cloneNode());
+}
+
+/** Monta la carretera con el dibujo que se haya elegido. */
+async function abrirVista(via, datos) {
+  const acabado = graficos();
+  if (vista && Boolean(vista.realista) !== Boolean(acabado)) cerrarVista();
+  if (acabado) {
+    if (vista?.via === via) {
+      vista.recorrido = datos.recorrido;
+      if (vista.acabado !== acabado) vista.ponerAcabado(acabado);
+      return;
+    }
+    if (vista) cerrarVista();
+    const { VistaRealista, seDibuja } = await import('./realista/realista.js');
+    try {
+      vista = await VistaRealista.crear($('carretera'), via, montando, { ...datos, muneco: munecoActual(), acabado, archivo: ruta.elegida.archivo });
+    } catch (error) {
+      // El lienzo se ha quedado a medias: el próximo intento, con uno limpio
+      $('carretera').replaceWith($('carretera').cloneNode());
+      throw error;
+    }
+    Object.assign(compania, { vale: seDibuja, solos: true });
+    vista.alCambiarDibujo = anotar;
+    return;
+  }
+  Object.assign(compania, { vale: () => true, solos: false });
+  if (!vista) {
+    // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
+    const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
+    vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { ...datos, muneco: munecoActual() });
+    vista.alCambiarDibujo = anotar;
+  } else if (vista.via !== via) await vista.ponerCarretera(via, montando, datos);
+  else {
+    vista.recorrido = datos.recorrido;
+    if (vista.faltaMundo(datos.inicio)) await vista.preparar(datos.inicio, montando);
+  }
+}
+
 async function entrar() {
   const inicio = () => ruta.sitio(rodada.metros);
   const { via, recorrido, corrida: suya } = aqui(inicio());
   // Mientras se monta no se cambia nada
-  for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = true;
+  const quietos = [...['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde'].map($), $('ruta-graficos').querySelector('select')];
+  for (const b of quietos) b.disabled = true;
   montando(0);
   try {
-    if (!vista) {
-      // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
-      const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
-      vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { recorrido, inicio: inicio(), muneco: munecoActual() });
-      vista.alCambiarDibujo = anotar;
-    } else if (vista.via !== via) await vista.ponerCarretera(via, montando, { recorrido, inicio: inicio() });
-    else {
-      vista.recorrido = recorrido;
-      if (vista.faltaMundo(inicio())) await vista.preparar(inicio(), montando);
-    }
+    await abrirVista(via, { recorrido, inicio: inicio() });
     await vista.ponerMuneco(munecoActual());
     vista.prepararFantasma();
     // Sin ellos se rueda igual
@@ -256,7 +293,7 @@ async function entrar() {
     escribir('ruta-pega', 'La carretera no se deja dibujar en este ordenador. Puedes rodarla igual desde aquí, con los números. El motivo está en Detalles técnicos.');
     return;
   } finally {
-    for (const id of ['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde']) $(id).disabled = false;
+    for (const b of quietos) b.disabled = false;
     $('ir-carretera').textContent = 'Ver la carretera';
   }
   escribir('ruta-pega', '');

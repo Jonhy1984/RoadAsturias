@@ -105,8 +105,8 @@ void main() {
 }`;
 
 export class Horno {
-  /** @param metros [desde, hasta] de la carretera que se va a rodar */
-  constructor(via, u, [desde, hasta]) {
+  /** @param metros [desde, hasta] de la carretera que se va a rodar; fino: puntos por lado de la lámina de la luz */
+  constructor(via, u, [desde, hasta], fino = GRANDE) {
     this.u = u;
     const capas = new Map();
     for (let s = desde; s <= hasta; s += 20) {
@@ -131,7 +131,7 @@ export class Horno {
     u.rejillaN.value.set(na, nb);
     const n = this.capas.length;
     const papel = (lado, mas) => new T.WebGLArrayRenderTarget(lado, lado, n, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, ...mas });
-    this.papeles = [papel(GRANDE), papel(MEDIANA), papel(CHICA, { format: T.RedFormat, type: T.HalfFloatType })];
+    this.papeles = [papel(fino), papel(MEDIANA), papel(CHICA, { format: T.RedFormat, type: T.HalfFloatType })];
     [u.horno.value, u.tinteSuelo.value, u.alturas.value] = this.papeles.map((p) => p.texture);
     const { usos } = via.ficha;
     const deUsos = Object.assign(new T.DataTexture(via.datos.usos, usos.nx, usos.nz, T.RedIntegerFormat, T.UnsignedByteType), { internalFormat: 'R8UI', needsUpdate: true, unpackAlignment: 1 });

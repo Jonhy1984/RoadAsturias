@@ -7,12 +7,12 @@ import { FABRICA, pintar, uniformesCiclista } from './pinturas.js';
 const [CERCA, MEDIO] = [16, 55]; // metros hasta los que se usa cada detalle
 
 /** Trae el modelo y la piel. Va comprimido: lo abre el propio navegador. */
-export async function cargarJinete(carpeta = 'modelos/') {
+export async function cargarJinete(carpeta = 'modelos/', escudo = '../modelos/trigijon.png') {
   const pedir = async (ruta) => { const r = await fetch(ruta); if (!r.ok) throw new Error(`No se pudo descargar ${ruta} (${r.status})`); return r; };
   const [datos, piel, logo] = await Promise.all([
     pedir(`${carpeta}ciclista.glb.gz`).then((r) => new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()),
     new T.TextureLoader().loadAsync(`${carpeta}piel.jpg`),
-    new T.TextureLoader().loadAsync('../modelos/trigijon.png'),
+    new T.TextureLoader().loadAsync(escudo),
   ]);
   const { scene } = await new GLTFLoader().parseAsync(datos, '');
   Object.assign(piel, { colorSpace: T.SRGBColorSpace, flipY: true, anisotropy: 4 });

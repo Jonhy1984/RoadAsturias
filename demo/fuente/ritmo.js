@@ -17,8 +17,11 @@ export class Ritmo {
   #subio = false;
   #larga = false;
 
-  /** @param pedido 'auto', 60 o 30. Automático: 60 y, si no llega ni con pocos puntos, 30 clavados */
-  constructor(pedido = 'auto') { this.pedir(pedido); }
+  /**
+   * @param pedido 'auto', 60 o 30. Automático: 60 y, si no llega ni con pocos puntos, 30 clavados
+   * @param minima60 la nitidez de la que no se baja por seguir a 60
+   */
+  constructor(pedido = 'auto', minima60 = MINIMA) { this.minima60 = minima60; this.pedir(pedido); }
 
   pedir(pedido) {
     Object.assign(this, { pedido, tope: pedido === 30 ? 30 : 60, escala: 1 });
@@ -73,8 +76,9 @@ export class Ritmo {
     this.#subio = false;
     this.#buenas = 0;
     this.#malas += 1;
-    if (this.escala > MINIMA) {
-      this.escala = Math.max(MINIMA, Math.round(this.escala * Math.max(0.8, 1 / Math.sqrt(veces)) * 20 - 0.4) / 20);
+    const minima = this.pedido === 'auto' && this.tope === 60 ? this.minima60 : MINIMA;
+    if (this.escala > minima) {
+      this.escala = Math.max(minima, Math.round(this.escala * Math.max(0.8, 1 / Math.sqrt(veces)) * 20 - 0.4) / 20);
       return true;
     }
     // A 60 no llega ni con la mitad de puntos: mejor 30 seguidas y más nítido

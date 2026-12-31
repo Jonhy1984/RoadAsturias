@@ -348,7 +348,10 @@ const CUERPOS = {
     #ifdef LLUEVE
       alb *= 0.8; rug = 0.5;
     #endif
-    c = iluminar(alb, n, v, sol, hue, rug, 0.0); c = filo(c, n, v, hue, alb * 1.1 + 0.03);`,
+    c = iluminar(alb, n, v, sol, hue, rug, 0.0); c = filo(c, n, v, hue, alb * 1.1 + 0.03);
+    #ifdef LEJANO
+      tapa = 1.0 - smoothstep(alcance - ENTRA, alcance - 2.0, distance(P.xz, cameraPosition.xz));
+    #endif`,
   SOMBRA: `
     float lejos = distance(P, cameraPosition), sol = 1.0;
     #ifdef HORNEADA
@@ -360,7 +363,7 @@ const CUERPOS = {
     c = t.rgb * t.rgb * 2.0 * natural(C.rgb);`,
 };
 
-const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? EROSION : ''}
+const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; uniform float alcance; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? EROSION : ''}
 void main() {
   #ifdef FUNDE
     if (funde < 0.02) discard;
@@ -372,6 +375,9 @@ void main() {
   #else
     #ifdef FUNDE
       tapa *= funde;
+    #endif
+    #ifdef VIDRIO
+      tapa = 0.3;
     #endif
     gl_FragColor = vec4(enNiebla(c, P), tapa);
   #endif

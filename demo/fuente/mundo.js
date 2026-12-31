@@ -217,6 +217,7 @@ function* calzada(via, materiales, poner) {
     const b = Math.min(via.largo, a + TROZO);
     const cortes = Array.from({ length: Math.ceil((b - a) / 2) + 1 }, (_, i) => Math.min(b, a + i * 2));
     const vuelta = Math.floor(a / (12 * RAYAS));
+    const enPuente = (s) => via.enPuente(s);
     poner(new Malla().tira(cortes.map((s) => [-MEDIO_ANCHO, MEDIO_ANCHO].map((l, i) => ({ p: via.junto(s, l), uv: [i, s / (12 * RAYAS) - vuelta] })))).pieza(materiales.asfalto), 'asfalto');
     for (const lado of [-1, 1]) {
       const borde = MEDIO_ANCHO + 0.1;
@@ -224,9 +225,9 @@ function* calzada(via, materiales, poner) {
       const cortesDe = [[MEDIO_ANCHO - 0.05, -0.01, '#b7ad95', 0], [borde + 0.5, -0.05, '#a9a583', 0], [borde + 1.4, -0.14, '#86ba45', 0.9], [8.6, -0.75, '#79b03e', 1]];
       const orden = (f) => (lado > 0 ? f : f.reverse());
       const m = new Malla();
-      m.tira(cortes.map((s) => orden(cortesDe.map(([l, y, c]) => ({ p: via.junto(s, l * lado, y), color: c, uv: [l / 6, (s - a) / 6 + (a / 6) % 1] })))));
+      m.tira(cortes.map((s) => orden(cortesDe.map(([l, y, c]) => ({ p: enPuente(s) ? via.junto(s, Math.min(l, MEDIO_ANCHO + 0.4) * lado, -0.06) : via.junto(s, l * lado, y), color: c, uv: [l / 6, (s - a) / 6 + (a / 6) % 1] })))));
       const verdes = orden(cortesDe.map((c) => c[3]));
-      for (let k = 0; k < m.puntos; k += 1) m.c[k * 4 + 3] = verdes[k % 4];
+      for (let k = 0; k < m.puntos; k += 1) m.c[k * 4 + 3] = enPuente(cortes[k >> 2]) ? 0 : verdes[k % 4];
       poner(m.pieza(materiales.arcen), 'arcen');
     }
     yield;
@@ -278,8 +279,8 @@ function dibujoRotulos() {
 }
 
 /** Mete la calle inventada: casas de más, que también cuentan para que no nazcan árboles encima. */
-export function poblar(via, casas) {
-  const nuevas = calles(via, casas, CALLES);
+export function poblar(via, casas, tramos = CALLES) {
+  const nuevas = calles(via, casas, tramos);
   const antes = casas.tocan.bind(casas);
   casas.tocan = (x, z, margen) => antes(x, z, margen) || nuevas.some((c) => {
     const [dx, dz] = [x - c.x, z - c.z];
@@ -288,7 +289,7 @@ export function poblar(via, casas) {
   return nuevas;
 }
 
-function* casasYPostes(via, casas, materiales, poner, salida) {
+function* casasYPostes(via, casas, materiales, poner, salida, tramos) {
   const barrios = new Map();
   const barrio = (x, z) => {
     const clave = `${Math.floor(x / BARRIO)},${Math.floor(z / BARRIO)}`;
@@ -311,7 +312,7 @@ function* casasYPostes(via, casas, materiales, poner, salida) {
       barrio(x, z).aceras.push([en(x, alto + 0.04, z, { gy: via.punto(s).rumbo }), Math.min(ancho, 3), paso + 0.06]);
     }
   }
-  for (const [desde, hasta] of CALLES) for (let s = desde + 8; s < hasta; s += 27) {
+  for (const [desde, hasta] of tramos) for (let s = desde + 8; s < hasta; s += 27) {
     const lado = Math.floor(s / 27) % 2 ? 7.2 : -7.2;
     const [x, , z] = via.junto(s, lado);
     if (casas.tocan(x, z, 0.8) || via.libre(x, z, 24) < 5 || Math.abs(via.suelo(x, z) - via.punto(s).y) > 2) continue;
@@ -347,7 +348,7 @@ function* casasYPostes(via, casas, materiales, poner, salida) {
     if (s % 50 && Math.abs(curvatura) < 0.004) continue;
     for (const lado of [-4.6, 4.6]) {
       const [x, y, z] = via.junto(s, lado);
-      if (via.libre(x, z, 24) <= 4.5 || casas.tocan(x, z, 0.6)) continue;
+      if (via.enPuente(s, 4) || via.libre(x, z, 24) <= 4.5 || casas.tocan(x, z, 0.6)) continue;
       const aqui = (h) => en(x, y - 0.2 + h, z, { gy: rumbo });
       m.meter(caja(0.13, 1, 0.09), '#fbfaf4', aqui(0.3)).meter(caja(0.135, 0.2, 0.095), '#23262e', aqui(0.64)).meter(caja(0.05, 0.12, 0.105), '#ffc21a', aqui(0.64));
     }
@@ -410,9 +411,10 @@ function* rio(via, materiales, poner) {
 /**
  * Levanta todo a ratos. poner(pieza, clase) recibe cada una.
  * @param hueco dónde cae en la hoja de texturas el punto (u, v) del cartel número n
+ * @param tramos los que tienen calle; extra: más cosas que levantar, con las mismas pinturas
  * @returns { farolas, tendales }: dónde está cada farola y dónde cabe ropa tendida
  */
-export function* levantarMundo(via, casas, mat, poner, hueco) {
+export function* levantarMundo(via, casas, mat, poner, hueco, tramos = CALLES, extra = null) {
   const deCasa = { side: T.DoubleSide, defines: { ES_CASA: 1 } };
   const materiales = {
     asfalto: mat.crear('ASFALTO', { dibujo: dibujoAsfalto(true), side: T.DoubleSide }), calle: mat.crear('ASFALTO', { dibujo: dibujoAsfalto(false), side: T.DoubleSide }),
@@ -423,8 +425,9 @@ export function* levantarMundo(via, casas, mat, poner, hueco) {
   const salida = { farolas: [], tendales: [] };
   yield* terreno(via, mat.crear('SUELO', { defines: { CERCANO: 1 } }), mat.crear('SUELO'), poner);
   yield* calzada(via, materiales, poner);
-  yield* casasYPostes(via, casas, materiales, poner, salida);
+  yield* casasYPostes(via, casas, materiales, poner, salida, tramos);
   yield* carteles(via, materiales, poner, hueco);
   yield* rio(via, materiales, poner);
+  if (extra) yield* extra(via, casas, { ...materiales, crear: (...a) => mat.crear(...a) }, poner);
   return salida;
 }

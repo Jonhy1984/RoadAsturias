@@ -27,6 +27,7 @@ const A_TOPE_SALEN = ['pro', 'gallo', 'globero', 'parado', 'frente']; // a tope 
 const A_DOS = 0.4; // y de las que en la grupeta se contestan
 /** De cada cien veces, cuántas sale cada papel. La «fuga» es un pro escapado y, detrás, su pelotón; los de «frente» vienen por el otro carril. */
 const TURNOS = { globero: 25, pro: 19, gallo: 11, grupeta: 11, parado: 9, tandem: 5, fuga: 6, frente: 14 };
+const SOLOS = ['globero', 'pro', 'gallo', 'fuga', 'frente'];
 const POR_DETRAS = ['pro', 'gallo', 'fuga'];
 const PASA = ['pro', 'gallo', 'peloton', 'regala', ...DE_VISITA];
 // En las salidas largas, alguien te trae de comer: segundos pedaleados hasta el primero, y los que pasan hasta el siguiente
@@ -95,6 +96,9 @@ export class Compania {
   #regalo = HAMBRE; // a los cuántos segundos pedaleados toca
   #visitas; // Gallo y los famosos
   #cita; // quien te espera en la cuneta
+  /** Quién puede salir en la carretera que se ve. Con «solos», únicamente quien pasa o se cruza: ni grupos, ni parados, ni visitas. */
+  vale = () => true;
+  solos = false;
   #charla = []; // lo que falta por decir de una conversación: { uno, frase, falta }
 
   /**
@@ -146,7 +150,7 @@ export class Compania {
     const enCruce = margen <= 0;
     if (enCruce) this.#callar();
     if (enMarcha && velocidad > 1.2 && !enCruce) this.#visitas.rodar(dt);
-    const { sale, reserva } = this.#cita.mirar(rodado, recorrido);
+    const { sale, reserva } = this.solos ? {} : this.#cita.mirar(rodado, recorrido);
     if (sale) {
       this.#poner(sale.quien, sale.delante, CUNETA, { nombre: sale.nombre, velocidad: 0 });
       this.#espera = this.#entre(DESCANSO); // cuenta como un encuentro más
@@ -174,15 +178,15 @@ export class Compania {
   #llamar(dt, rodado, recorrido, margen) {
     // De uno en uno. Con la grupeta sí puede pasar alguien a toda mecha
     if (this.gente.some((u) => u.papel !== 'grupeta')) return;
-    if (!this.gente.length && !this.#esfuerzo?.yaViene && rodado > DETRAS + 5 && rodado < recorrido.largo - 300) {
+    if (!this.solos && !this.gente.length && !this.#esfuerzo?.yaViene && rodado > DETRAS + 5 && rodado < recorrido.largo - 300) {
       const visita = this.#visitas.toca(this.#esfuerzo, margen);
       if (visita) { this.#poner(visita, -DETRAS, 0); return; }
     }
     this.#espera -= dt * this.#prisa;
     if (this.#espera > 0 || this.#esfuerzo?.yaViene) return;
     const cabe = (papel) => this.#loQueTarda(papel, rodado, recorrido) < margen;
-    if (this.#tocaRegalo && rodado > DETRAS + 5 && cabe('regala')) { this.#espera = this.#entre(DESCANSO); this.#sacarRegalo(); return; }
-    const turnos = Object.entries(TURNOS).filter(([papel]) => cabe(papel) && (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
+    if (!this.solos && this.#tocaRegalo && rodado > DETRAS + 5 && cabe('regala')) { this.#espera = this.#entre(DESCANSO); this.#sacarRegalo(); return; }
+    const turnos = Object.entries(TURNOS).filter(([papel]) => cabe(papel) && (!this.solos || SOLOS.includes(papel)) && (!this.#juntos || papel === 'pro' || papel === 'gallo') && (!this.#esfuerzo?.aTope || A_TOPE_SALEN.includes(papel)));
     this.#espera = this.#entre(turnos.length ? DESCANSO : DESPUES);
     if (!turnos.length) return;
     let bola = this.#azar() * turnos.reduce((n, [, t]) => n + t, 0);
@@ -213,7 +217,7 @@ export class Compania {
 
   /** Uno de ese papel que lleve tiempo sin salir. */
   #sacar(papel) {
-    const nombre = this.#memoria.sacar(papel, PERSONAJES.filter((p) => p.papel === papel).map((p) => p.nombre));
+    const nombre = this.#memoria.sacar(papel, PERSONAJES.filter((p) => p.papel === papel && this.vale(p)).map((p) => p.nombre));
     return PERSONAJES.find((p) => p.nombre === nombre);
   }
 
@@ -235,7 +239,7 @@ export class Compania {
   #sacarDeFrente(donde) {
     const cuantos = 1 + Math.floor(this.#azar() ** 1.6 * 3);
     for (let i = 0; i < cuantos; i += 1) {
-      const nombre = this.#memoria.sacar('de frente', PERSONAJES.filter((p) => ['pro', 'gallo', 'globero'].includes(p.papel)).map((p) => p.nombre));
+      const nombre = this.#memoria.sacar('de frente', PERSONAJES.filter((p) => ['pro', 'gallo', 'globero'].includes(p.papel) && this.vale(p)).map((p) => p.nombre));
       this.#poner(PERSONAJES.find((p) => p.nombre === nombre), donde + i * EN_FILA, EL_OTRO_CARRIL, { papel: 'frente', puesto: i, hablo: true, velocidad: this.#deFrente(0) });
     }
   }

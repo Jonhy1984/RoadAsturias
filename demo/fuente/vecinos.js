@@ -4,9 +4,11 @@ import * as T from '../../js/terceros/three.module.min.js';
 import { VERTICE_VECINO } from './materiales.js';
 import { complementos, repartir } from './reparto.js';
 
-const FILAS = 72; // los que caben a la vez delante de la cámara
-const CUPO = 14; // copias de uno mismo a la vez
-const NIVELES = [13, 34]; // metros a los que se pasa al detalle siguiente
+const FILAS = 176; // los que caben a la vez delante de la cámara
+const CUPO = 40; // copias de uno mismo a la vez
+const NIVELES = [16, 42]; // metros a los que se pasa al detalle siguiente
+const ENTRA = 45; // metros en los que se va formando quien aparece a lo lejos
+const LEJANO = 3; // el corro de los que aún no han acabado de entrar
 const [SOMBRA, FUNDIDO] = [60, 0.35]; // metros con sombra; segundos en pasar de un movimiento a otro
 const [GIRA, TRAS] = [2 * Math.PI, 8];
 
@@ -88,6 +90,7 @@ export class Vecinos {
       const matriz = new T.Matrix4().makeScale(...f.medio).setPosition(...f.centro);
       const material = materiales.crear('VECINO', { vertice: VERTICE_VECINO, side: T.DoubleSide, dibujo: foto(`${carpeta}${nombre}.webp`), uniforms: { poses: { value: this.poses }, mascara: { value: f.mascara ? foto(`${carpeta}${nombre}_m.webp`) : nada }, medias: { value: new T.Vector2(...(f.medias ?? [0.2, 0.2])) } } });
       const corros = [0, 1, 2].map((k) => new Corro(base(k), material, matriz));
+      corros.push(new Corro(base(2), this.#lejano(materiales, material), matriz, 7));
       const alSuelo = new Corro(base(1), deSombra, matriz, 5);
       for (const [n, c] of Object.entries(f.clips)) Object.assign(c, { nombre: n, dura: c.pasos / c.fps, A: new Int16Array(datos, desde + c.en, c.pasos * f.huesos * 12) });
       this.clases[nombre] = { ...f, corros, alSuelo };
@@ -111,9 +114,10 @@ export class Vecinos {
       todo.needsUpdate = true;
       const material = materiales.crear('VECINO', { vertice: VERTICE_VECINO, side: T.DoubleSide, dibujo: claro, defines: { COLGADO: 1 }, uniforms: { poses: { value: this.poses }, mascara: { value: todo }, medias: { value: new T.Vector2(1, 1) } } });
       const corro = new Corro(geo, material, matriz);
+      const lejano = new Corro(geo, this.#lejano(materiales, material), matriz, 7);
       const alSuelo = new Corro(geo, sombra({ COLGADO: 1 }), matriz, 5);
-      this.grupo.add(corro, alSuelo);
-      return [n, { corro, alSuelo, de }];
+      this.grupo.add(corro, lejano, alSuelo);
+      return [n, { corro, lejano, alSuelo, de }];
     }));
     const { vecinos, bancos } = repartir(sitio, this.clases);
     // Sobre los mismos objetos: el perro tiene que seguir viendo a su dueño
@@ -123,6 +127,13 @@ export class Vecinos {
   }
 
   fuerza = { value: 0.62 };
+  alcance = { value: 250 };
+
+  /** La misma pintura, pero que se va formando según se acerca. */
+  #lejano(materiales, { uniforms, defines }) {
+    const { poses, mascara, medias, dibujo } = uniforms;
+    return materiales.crear('VECINO', { vertice: VERTICE_VECINO, side: T.DoubleSide, dibujo: dibujo.value, transparent: true, defines: { ...(defines.COLGADO && { COLGADO: 1 }), LEJANO: 1, ENTRA: ENTRA.toFixed(1) }, uniforms: { poses, mascara, medias, alcance: this.alcance } });
+  }
 
   #poner(v, clip) {
     const c = v.clase.clips[clip] ?? v.clase.clips.quieta;
@@ -226,10 +237,11 @@ export class Vecinos {
 
   /** @param alcance metros a los que se dejan de ver; p: dónde va el ciclista */
   mover(dt, ojo, tronco, p, { llueve, alcance }) {
+    this.alcance.value = alcance;
     this.fuerza.value = llueve ? 0.2 : 0.62; // con el cielo cubierto casi no hay sombra
     this.#turno += 1;
     for (const c of Object.values(this.clases)) { for (const q of c.corros) q.cuantas = 0; c.alSuelo.cuantas = 0; }
-    for (const c of Object.values(this.complementos)) { c.corro.cuantas = 0; c.alSuelo.cuantas = 0; }
+    for (const c of Object.values(this.complementos)) { c.corro.cuantas = 0; c.lejano.cuantas = 0; c.alSuelo.cuantas = 0; }
     this.total = 0;
     let cambia = false;
     this.todos.forEach((v, k) => {
@@ -242,23 +254,25 @@ export class Vecinos {
       if (v.oculta || d > alcance || !tronco.intersectsSphere(this.#esfera)) { this.#soltar(v); return; }
       const nueva = v.fila < 0;
       if (nueva) { if (!this.#libres.length) return; v.fila = this.#libres.pop(); }
-      // De lejos basta con moverlos una de cada tres imágenes
-      if (nueva || d < 30 || (this.#turno + k) % 3 === 0) { this.#posar(v, d < 30 ? dt : dt * 3); cambia = true; }
+      // De lejos basta con moverlos una de cada tres imágenes, o de cada seis
+      const cada = d < 30 ? 1 : d < 90 ? 3 : 6;
+      if (nueva || (this.#turno + k) % cada === 0) { this.#posar(v, dt * cada); cambia = true; }
       const { corros, alSuelo } = v.clase;
-      const nivel = NIVELES.filter((m) => d * this.finura > m).length;
+      const entrando = d > alcance - ENTRA;
+      const nivel = entrando ? LEJANO : NIVELES.filter((m) => d * this.finura > m).length;
       corros[nivel].meter(v);
       if (d < SOMBRA) alSuelo.meter(v);
-      const pieza = d < 60 && this.complementos[v.lleva];
+      const pieza = this.complementos[v.lleva];
       if (pieza) {
         const suyo = { ...v, arriba: v.tono ?? [0.12, 0.12, 0.13, 1] };
-        pieza.corro.meter(suyo, v.clase[pieza.de]);
+        (entrando ? pieza.lejano : pieza.corro).meter(suyo, v.clase[pieza.de]);
         if (d < SOMBRA) pieza.alSuelo.meter(suyo, v.clase[pieza.de]);
       }
       this.total += 1;
     });
     if (cambia) this.poses.needsUpdate = true;
     for (const c of Object.values(this.clases)) { for (const q of c.corros) q.subir(); c.alSuelo.subir(); }
-    for (const c of Object.values(this.complementos)) { c.corro.subir(); c.alSuelo.subir(); }
+    for (const c of Object.values(this.complementos)) { c.corro.subir(); c.lejano.subir(); c.alSuelo.subir(); }
   }
 
   finura = 1;

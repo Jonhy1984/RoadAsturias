@@ -500,4 +500,11 @@ export class VistaCarretera {
   preparar(rodado, avisar) { return this.paisaje.zonas.preparar(this.recorrido.punto(rodado), avisar); }
 
   pintar() { this.pintor.render(this.escena, this.ojo); }
+
+  /** Suelta la tarjeta gráfica entera. El lienzo ya no vale para nada más. */
+  cerrar() {
+    this.soltarEncargo();
+    this.pintor.dispose();
+    this.pintor.forceContextLoss();
+  }
 }

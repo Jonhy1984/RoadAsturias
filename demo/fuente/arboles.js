@@ -192,7 +192,7 @@ export function plantar(via, casas, finca) {
   return { ...lista, celdas: [...celdas.values()] };
 }
 
-const CABIDA = [900, 1500]; // copias que caben en cada lote de cerca y a media distancia; en los de lejos, todas
+const CABIDA = [900, 3000]; // copias que caben en cada lote de cerca y a media distancia; en los de lejos, todas
 
 /** Reparte cada árbol en la lista del detalle que le toca, según lo lejos que quede. */
 export class Arboleda {
@@ -237,7 +237,7 @@ export class Arboleda {
     const { a0, clase } = lista;
     this.pintados = 0;
     for (const celda of lista.celdas) {
-      if (pone.camara && !this.#tronco.intersectsBox(this.#ancha.copy(celda.caja).expandByScalar(2.5))) continue;
+      if (pone.camara && !this.#tronco.intersectsBox(this.#ancha.copy(celda.caja).expandByScalar(2.5 + celda.caja.distanceToPoint(p) * 0.012))) continue;
       for (const k of celda.arboles) {
         const d = Math.hypot(a0[k * 4] - p.x, a0[k * 4 + 1] - p.y, a0[k * 4 + 2] - p.z);
         const l = this.lotes[clase[k]];

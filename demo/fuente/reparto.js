@@ -2,7 +2,6 @@
 import * as T from '../../js/terceros/three.module.min.js';
 import { dado } from './azar.js';
 import { LISO, Lote, MADERA, Malla } from './mallas.js';
-import { CALLES } from './mundo.js';
 
 const tono = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 /** Colores de por aquí: lana, pana, chubasquero y vaquero. El 0 deja la prenda como viene. */
@@ -35,8 +34,8 @@ function banco() {
   return m;
 }
 
-/** @param sitio { via, casas, arboles: (x, z) => metros al árbol más cercano, acera, alto, solido, tramo } */
-export function repartir({ via, casas, arboles, alto, acera, estorba, solido, tramo: [ini, fin] }, clases) {
+/** @param sitio { via, casas, arboles: (x, z) => metros al árbol más cercano, acera, alto, solido, calles, tramo } */
+export function repartir({ via, casas, arboles, alto, acera, estorba, solido, calles: CALLES, tramo: [ini, fin] }, clases) {
   const azar = dado(20261231);
   const de = (l) => l[Math.floor(azar() * l.length)];
   const vecinos = [];
@@ -135,7 +134,7 @@ export function repartir({ via, casas, arboles, alto, acera, estorba, solido, tr
       const bien = (r, arbol) => via.libre(x, z, 40) > r && !casas.tocan(x, z, 7) && arboles(x, z) > arbol && Math.abs(via.suelo(x, z) - y) < 6;
       const uso = via.uso(x, z);
       if (uso === 1 || uso === 3) {
-        if (s > monteDesde && m < MONTE.length && !enCalle(s) && bien(13, 1.6) && llano(x, z, 3)) { soltar(MONTE[m], x, z, 5); m += 1; monteDesde = s + 130; }
+        if (s > monteDesde && !enCalle(s) && bien(13, 1.6) && llano(x, z, 3)) { soltar(MONTE[m % MONTE.length], x, z, 5); m += 1; monteDesde = s + (m < MONTE.length ? 130 : 260); }
       } else if (uso !== 2 && s > libreDesde && bien(12, 3.5) && llano(x, z, 6)) { soltar(REBANOS[n % REBANOS.length], x, z, 8.5); n += 1; libreDesde = s + 85; }
     }
   }

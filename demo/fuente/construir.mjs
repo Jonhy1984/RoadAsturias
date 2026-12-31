@@ -1,4 +1,4 @@
-// Junta las piezas de la demo en demo/demo.js, sin lo que no se usa. Necesita esbuild y three 0.184.0 en una carpeta aparte:
+// Junta las piezas de la demo en demo/demo.js, sin lo que no se usa, y las de las carreteras realistas del juego en js/realista/realista.js. Necesita esbuild y three 0.184.0 en una carpeta aparte:
 //   npm i --prefix /tmp/cons three@0.184.0 esbuild && node demo/fuente/construir.mjs /tmp/cons
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -21,3 +21,16 @@ const kb = (r) => Math.round(Object.values(r.metafile.outputs)[0].bytes / 1024);
 console.log(`demo.js: ${kb(bueno)} KB`);
 console.log(`Sin la sacudida: ${kb(await juntar(false, true))} KB`);
 console.log('Piezas del juego que lleva dentro:', Object.keys(bueno.metafile.inputs).filter((f) => /(^|\/)js\//.test(f) && !f.includes('node_modules')).join(', '));
+
+// Para el juego: three.js y lo que ya tiene cargado se quedan fuera, y se piden donde están
+const juego = await build({
+  entryPoints: [join(aqui, 'ruta/vista-realista.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../js/realista/realista.js'), minify: true, treeShaking: true,
+  charset: 'utf8', legalComments: 'none', metafile: true,
+  banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano.' },
+  plugins: [{ name: 'del-juego', setup(b) {
+    b.onResolve({ filter: /^three$/ }, () => ({ path: '../terceros/three.module.min.js', external: true }));
+    b.onResolve({ filter: /^three\/examples\// }, (a) => ({ path: join(taller, a.path) }));
+    b.onResolve({ filter: /\/js\// }, (a) => ({ path: `../${a.path.split('/js/')[1]}`, external: true }));
+  } }],
+});
+console.log(`js/realista/realista.js: ${kb(juego)} KB`);
