@@ -8,7 +8,7 @@ import { ANCHO, ANTIGUA, BAJO, CORRIDA, GALERIA, MEDIANERA, NERVIOS, PAREJA, PER
 
 const LADRILLO = ['#9a5638', '#a9633f', '#8a4a34', '#b5734a', '#7d4630'];
 const CLAROS = ['#e6e1d4', '#d9d0bb', '#eeeae0', '#cfc6b4', '#dccfae', '#c9cac6'];
-const VIVOS = ['#c98a4b', '#d8b25e', '#b65a3f', '#8fa98c', '#8fa7b8', '#dcae8e', '#e7d9b0', '#c77c5c'];
+const VIVOS = ['#c98a4b', '#d8b25e', '#b65a3f', '#8fa98c', '#b3bcbd', '#dcae8e', '#e7d9b0', '#c77c5c'];
 /** Las maneras de las torres del Muro: el color de la pared, el del antepecho y qué va en cada trozo. */
 const MANERAS = [
   { pared: LADRILLO, peto: '#efece3', trozos: [PAREJA, CORRIDA, CORRIDA, PAREJA] },
@@ -135,7 +135,7 @@ const TILA = 220;
 /** Todos los edificios. quitar(x, z): los que se levantan a mano. */
 export function* edificios(via, pintura, poner, quitar) {
   const tilas = new Map();
-  const de = (x, z, cerca) => { const k = `${Math.floor(x / (cerca ? TILA : 700))},${Math.floor(z / (cerca ? TILA : 700))},${cerca}`; if (!tilas.has(k)) tilas.set(k, { cerca, f: new Malla(), t: new Malla() }); return tilas.get(k); };
+  const de = (x, z, cerca) => { const k = `${Math.floor(x / (cerca ? TILA : 700))},${Math.floor(z / (cerca ? TILA : 700))},${cerca}`; if (!tilas.has(k)) tilas.set(k, { cerca, f: new Malla(), t: new Malla(), b: new Malla() }); return tilas.get(k); };
   let hechos = 0;
   for (const e of leerEdificios(via)) {
     const [cx, cz] = centroDe(e.puntos);
@@ -148,16 +148,17 @@ export function* edificios(via, pintura, poner, quitar) {
     const casona = e.primera && e.s > 455 && e.s < 612 && e.alto < 22;
     const manera = e.primera ? (casona ? ANTIGUAS : MANERAS[k % MANERAS.length]) : e.alto < 9 ? CASITA : CORRIENTES[Math.floor(azar * CORRIENTES.length)];
     const color = manera.pared[Math.floor(suerte(k, 5, 9) * manera.pared.length)];
-    const { f, t } = de(cx, cz, cerca);
+    const { f, t, b } = de(cx, cz, cerca);
     const paredes = e.puntos.map((a, i) => pared(f, a, e.puntos[(i + 1) % e.puntos.length], y, e.alto, manera, color, { cerca, semilla: k * 7 + i, tienda: e.alto > 9 }));
     techo(t, e, y + e.alto, e.tejado, cerca);
-    if (e.primera) { const g = via.rumboEn(Math.min(2200, Math.max(-60, e.s))); salientes(t, e, y, paredes, manera, [Math.cos(g), -Math.sin(g)]); }
+    if (e.primera) { const g = via.rumboEn(Math.min(2200, Math.max(-60, e.s))); salientes(b, e, y, paredes, manera, [Math.cos(g), -Math.sin(g)]); }
     hechos += 1;
     if (hechos % 40 === 0) yield;
   }
-  for (const { cerca, f, t } of tilas.values()) {
+  for (const { cerca, f, t, b } of tilas.values()) {
     if (f.puntos) poner(f.pieza(pintura.fachada), cerca ? 'casa' : 'ciudad');
     if (t.puntos) poner(t.pieza(pintura.obra), cerca ? 'casa' : 'ciudad');
+    if (b.puntos) poner(b.pieza(pintura.obra), 'saliente');
     yield;
   }
 }

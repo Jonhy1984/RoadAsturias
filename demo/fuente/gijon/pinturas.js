@@ -34,7 +34,7 @@ const SUELO_CIUDAD = `
       vec2 d = vec2(mancha(P.xz + vec2(0.12, 0.0), 0.5) - pisa, mancha(P.xz + vec2(0.0, 0.12), 0.5) - pisa) * 3.2 + vec2(mancha(P.xz * vec2(1.0, 2.2) + vec2(0.3, 0.0), 2.4) - onda) * 1.4; n = normalize(n - vec3(d.x, 0.0, d.y) * (1.0 - moja) * smoothstep(90.0, 10.0, lejos));
       alb = mix(alb, alb * vec3(0.50, 0.47, 0.43), moja); rug = mix(0.95, 0.30, moja);
       ${SOL_AQUI}
-      c = iluminar(alb, n, v, sol, hue, rug, 0.0); float F = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); c = mix(c, delCielo(reflect(-v, vec3(0.0, 1.0, 0.0)), 2.5), F * moja * 0.75);
+      c = iluminar(alb, n, v, sol, hue, rug, 0.0); float F = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); c = mix(c, delCielo(reflect(-v, vec3(0.0, 1.0, 0.0)), 2.5), min(F, 0.5) * moja * 0.6);
       de = -1;
     } else if (de == 5) { alb = natural(alb); vec3 g = foto(1, P.xz / 2.3, X, Z, 1.1, alb); alb *= 0.8 + 0.4 * mancha(P.xz, 4.0); n = normalize(n + g * junto); rug = 0.96; }
     else if (de == 4) { alb = natural(alb); vec3 U = abs(n.y) > 0.5 ? X : normalize(cross(Y, n)); vec2 q = vec2(dot(P, U), abs(n.y) > 0.5 ? P.z : P.y); float h1 = mancha(q, 0.16), h2 = mancha(q + 3.1, 0.55); alb *= mix(0.95, 0.42 + 0.9 * h1 * (0.55 + 0.9 * h2), smoothstep(45.0, 8.0, lejos)) * (0.75 + 0.5 * mancha(q, 2.1)); n = normalize(n + (U * (h1 - 0.5) + Y * (h2 - 0.3)) * 0.9 * junto); rug = 0.95; }
@@ -50,7 +50,8 @@ const MAR = `
     for (int i = 0; i < 7; i++) { float an = 0.75 + float(i) * 1.9; vec2 d = mix(vec2(cos(an), sin(an)), vec2(-0.45, 0.89), i < 3 ? 0.7 : 0.15); float f = dot(p, d) * k - t * sqrt(9.8 * k) * 0.8 + float(i) * 1.7 + mancha(p, 9.0) * 2.5; float s = sin(f), vale = smoothstep(420.0 / k * 0.16, 30.0 / k * 0.16, lejos) * mix(1.0, step(2.5, float(i)) * 0.35, rio); alta += am * s * vale; g += d * k * am * cos(f) * vale * 2.0; k *= 1.75; am *= 0.56; }
     n = normalize(vec3(-g.x, 1.0, -g.y)); vec2 me = (texture(laminas, vec3(p / 7.0 + t * 0.02, 2.0)).rg + texture(laminas, vec3(p.yx / 3.1 - t * 0.03, 2.0)).rg - 1.0) * smoothstep(160.0, 8.0, lejos); n = normalize(n + vec3(me.x, 0.0, me.y) * 0.20);
     float sol = 1.0; float hondo = smoothstep(0.0, 120.0, orilla); vec3 agua = mix(vec3(0.20, 0.235, 0.19), vec3(0.020, 0.095, 0.105), smoothstep(0.0, 55.0, orilla)); agua = mix(agua, vec3(0.010, 0.050, 0.075), smoothstep(60.0, 420.0, orilla)); agua = mix(agua, vec3(0.045, 0.060, 0.038), rio);
-    c = agua * (cieloLuz * 0.75 + solColor * sol * 0.75); float nv = max(dot(n, v), 0.0), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); F *= mix(1.0, 0.62, smoothstep(40.0, 900.0, lejos)); vec3 r = reflect(-v, n); r.y = abs(r.y); c = mix(c, delCielo(r, 2.0), F);
+    c = agua * (cieloLuz * 0.75 + solColor * sol * 0.75); float nv = max(dot(n, v), 0.0), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); F *= mix(0.8, 0.40, smoothstep(15.0, 160.0, lejos)); vec3 r = reflect(-v, n); r.y = abs(r.y) + mix(0.12, 0.6, smoothstep(15.0, 200.0, lejos)); r = normalize(r); // de lejos se ve la cara de las olas, que refleja el cielo alto
+    c = mix(c, delCielo(r, 2.0) * vec3(0.72, 0.86, 0.95), F);
     c += vec3(0.02, 0.06, 0.05) * solColor * max(alta, 0.0) * 0.5 * (1.0 - rio);
     vec3 hh = normalize(solDir + v); c += solColor * (pow(max(dot(n, hh), 0.0), 260.0) * 2.4) * smoothstep(1800.0, 200.0, lejos);
     // Las rompientes: filas de espuma que van hacia la arena, cada una más deshecha cuanto más cerca
@@ -74,9 +75,9 @@ const FACHADA = `
     if (t.g > 0.02) {
       vec2 ce = floor(uvM) + (cual == 7 || cual == 8 ? vec2(0.0) : floor(fract(uvM) * vec2(2.0, 1.0)) * 0.37); vec4 az = fract(sin(dot(ce, vec2(12.9898, 78.233)) + vec4(0.0, 1.7, 3.1, 5.3)) * 43758.5453);
       vec3 dentro = vec3(0.020, 0.024, 0.030); float visillo = step(0.55, az.x) * step(fract(uvM.y), 0.25 + 0.75 * az.y); dentro = mix(dentro, mix(vec3(0.34, 0.33, 0.30), vec3(0.20, 0.17, 0.13), az.z), visillo * 0.7);
-      if (cual == 7) { vec2 ba = vec2(me.x / 0.42, me.y / 0.7), cu = floor(ba); vec4 a2 = fract(sin(dot(cu, vec2(12.9898, 78.233)) + vec4(0.0, 1.7, 3.1, 5.3)) * 43758.5453); dentro = mix(vec3(0.05, 0.045, 0.04), a2.xyz * 0.3, step(0.45, a2.w) * smoothstep(40.0, 10.0, lejos)); }
+      if (cual == 7) { vec2 ba = vec2(me.x / 0.42, me.y / 0.7), cu = floor(ba); vec4 a2 = fract(sin(dot(cu, vec2(12.9898, 78.233)) + vec4(0.0, 1.7, 3.1, 5.3)) * 43758.5453); dentro = mix(vec3(0.045, 0.040, 0.036), mix(vec3(0.11), a2.xyz * 0.22, 0.35), step(0.5, a2.w) * step(fract(uvM.y), 0.62) * smoothstep(35.0, 8.0, lejos)); }
       if (cual == 5) dentro = mix(dentro, vec3(0.03, 0.075, 0.12), 0.75);
-      vec3 r = reflect(-v, n); float F = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 fuera = mix(cieloLuz * 0.28, delCielo(vec3(r.x, abs(r.y) + 0.02, r.z), 2.5), smoothstep(-0.12, 0.12, r.y)); vec3 vid = dentro * (cieloLuz * 0.8 + solColor * da * sol * (1.0 - tapado) * 0.8) + fuera * F * (cual == 5 ? 1.5 : 1.15) + solColor * sol * pow(max(dot(r, solDir), 0.0), 600.0) * 7.0;
+      vec3 r = reflect(-v, n); float F = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 fuera = mix(cieloLuz * 0.28, delCielo(vec3(r.x, abs(r.y) + 0.02, r.z), 2.5), smoothstep(-0.12, 0.12, r.y)); vec3 vid = dentro * (cieloLuz * 0.8 + solColor * da * sol * (1.0 - tapado) * 0.8) + fuera * F * (cual == 5 ? 1.5 : cual == 7 ? 0.55 : 0.9) + solColor * sol * pow(max(dot(r, solDir), 0.0), 600.0) * 7.0;
       #ifdef EMISIVO
         // De noche, unas sí y otras no
         float luz = step(cual == 7 ? 0.2 : 0.62, az.w); vid += mix(vec3(1.0, 0.62, 0.30), vec3(0.85, 0.88, 1.0), step(0.8, az.z)) * luz * encendido * (0.35 + 0.5 * az.y);

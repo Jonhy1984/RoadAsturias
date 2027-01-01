@@ -110,6 +110,11 @@ export function* suelos(via, mat, pintura, poner, asfalto) {
   // ---------- La rotonda del Piles y el paseo del parque ----------
   const [m1] = de(1620);
   const yP = via.en(1632)[1];
+  // Donde se juntan la avenida y la rotonda
+  franja(via, m1, 1577, 1607, 3.9, 15.6, -0.012, 'calle');
+  franja(via, m1, 1577, 1600, 15.5, 30, 0.1, 'acera');
+  franja(via, m1, 1585, 1604, -24, -3.9, 0.1, 'losa');
+  bordillo(via, m1, 1585, 1604, -3.9, 1);
   plaza(m1, redondo(isla.x, isla.z, 31), () => yP - 0.03, 'calle');
   for (const [r0, r1] of [[12.9, 13.15], [20.8, 20.95]]) aro(m1, isla.x, isla.z, r0, r1, yP - 0.012, 'raya');
   aro(m1, isla.x, isla.z, 11.2, 12, yP + 0.16, 'cemento');
@@ -160,7 +165,7 @@ export function* suelos(via, mat, pintura, poner, asfalto) {
 
 const BLANCO = '#eef0ee';
 /** Tres metros de barandilla: pies de fundición con su bola y tres tubos, blanca, como la del Muro. */
-function barandilla(m, a, b, piedra = false) {
+function barandilla(m, a, b, piedra = false, lisa = false) {
   const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / (piedra ? 2.6 : 2.3)));
   const giro = Math.atan2(b[0] - a[0], b[2] - a[2]);
   const q = (t, h) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + h, a[2] + (b[2] - a[2]) * t];
@@ -171,7 +176,8 @@ function barandilla(m, a, b, piedra = false) {
       caja(m, M, 0, 0.55, 0, 0.42, 1.1, 0.42, '#c9b48b', PIEDRA);
       caja(m, M, 0, 1.13, 0, 0.5, 0.1, 0.5, '#d2be96', PIEDRA);
       for (let e = 1; e < 8; e += 1) m.meter(new T.CylinderGeometry(0.06, 0.085, 0.72, 5, 1, true), '#cdb98f', en(...q((k + e / 8) / n, 0.5)), PIEDRA);
-    } else {
+    } else if (lisa) m.meter(new T.CylinderGeometry(0.032, 0.05, 1.06, 5, 1, true), BLANCO, en(x, y + 0.53, z));
+    else {
       m.meter(new T.CylinderGeometry(0.032, 0.05, 1.02, 7, 1, true), BLANCO, en(x, y + 0.51, z));
       m.meter(new T.CylinderGeometry(0.075, 0.085, 0.16, 7), BLANCO, en(x, y + 0.08, z));
       m.meter(new T.SphereGeometry(0.068, 7, 5), BLANCO, en(x, y + 1.08, z));
@@ -179,18 +185,18 @@ function barandilla(m, a, b, piedra = false) {
   }
   const largo = Math.hypot(...b.map((v, i) => v - a[i]));
   if (piedra) for (const [h, g] of [[0.14, 0.2], [0.94, 0.16]]) caja(m, entre(q(0, h), q(1, h)), 0, 0, 0, 0.3, largo, g, '#d2be96', PIEDRA);
-  else for (const [h, g] of [[0.98, 0.034], [0.66, 0.024], [0.34, 0.024]]) m.meter(new T.CylinderGeometry(g, g, largo, 6, 1, true), BLANCO, entre(q(0, h), q(1, h)));
+  else for (const [h, g] of [[0.98, 0.034], [0.66, 0.024], [0.34, 0.024]]) m.meter(new T.CylinderGeometry(g, g, largo, lisa ? 4 : 5, 1, true), BLANCO, entre(q(0, h), q(1, h)));
 }
 
 export function* borde(via, pintura, poner) {
   const { costa } = via;
-  const grupo = (n, hacer) => { const ms = [new Malla(), new Malla(), new Malla()]; hacer(ms); [[pintura.obra, 'casa'], [pintura.cosa, 'hito'], [pintura.muro, 'casa']].forEach(([p, clase], k) => { if (ms[k].puntos) poner(ms[k].pieza(p), clase); }); };
+  const grupo = (n, hacer) => { const ms = [new Malla(), new Malla(), new Malla(), new Malla()]; hacer(ms); [[pintura.obra, 'casa'], [pintura.cosa, 'hito'], [pintura.muro, 'casa'], [pintura.obra, 'hito']].forEach(([p, clase], k) => { if (ms[k].puntos) poner(ms[k].pieza(p), clase); }); };
   const fuera = (i) => { const [p, q] = [costa[Math.max(0, i - 1)], costa[Math.min(costa.length - 1, i + 1)]]; const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l]; };
   const abiertas = via.ficha.escaleras.slice(1);
   let metros = 0;
   for (let a = 0; a < costa.length - 1; a += 8) {
     const b = Math.min(costa.length - 1, a + 8);
-    grupo(0, ([m, d, w]) => {
+    grupo(0, ([, d, w, m]) => {
       // El muro, de sillería, algo echado hacia atrás, con su albardilla
       const filas = [];
       for (let i = a; i <= b; i += 1) {
@@ -351,9 +357,9 @@ export function* aguas(via, pintura, poner) {
   rio.tira(PILES[0].map((a, i) => [a, PILES[1][i]].map(([x, z]) => ({ p: [x, via.constructor.RIO, z], normal: ARRIBA, uv: [30, 999] }))));
   poner(rio.pieza(pintura.mar), 'mar');
   const cauce = new Malla();
-  const pasos = new Malla();
   for (const [lado, signo] of [[0, 1], [1, -1]]) {
     const p = PILES[lado];
+    let pasos = new Malla();
     const y = (x, z) => Math.max(5.6, via.base(x, z));
     for (let i = 0; i < p.length - 1; i += 1) {
       const [a, b] = [p[i], p[i + 1]];
@@ -361,11 +367,11 @@ export function* aguas(via, pintura, poner) {
       const n = [(-(b[1] - a[1]) / l) * signo, ((b[0] - a[0]) / l) * signo];
       const normal = [-n[0] * -1, 0, -n[1] * -1].map((v) => -v);
       cauce.tira([a, b].map(([x, z]) => [[0, 1], [0, y(x, z) + 0.05], [0.6, y(x, z) + 0.05], [0.6, y(x, z) - 1]].map(([e, h], k) => ({ p: [x + n[0] * e, h, z + n[1] * e], normal: k < 2 ? normal : ARRIBA, color: k < 2 ? '#9a9486' : '#bcb7aa', clase: PIEDRA, hueco: k ? 0.95 : 0.6, uv: [h, 0.6] }))));
-      if (i > 0 && i < 12) barandilla(pasos, ...[a, b].map(([x, z]) => [x + n[0] * 0.3, y(x, z) + 0.05, z + n[1] * 0.3]));
+      if (i > 0 && i < 12) barandilla(pasos, ...[a, b].map(([x, z]) => [x + n[0] * 0.3, y(x, z) + 0.05, z + n[1] * 0.3]), false, true);
+      if (pasos.puntos && (i % 3 === 0 || i === p.length - 2)) { poner(pasos.pieza(pintura.cosa), 'hito'); pasos = new Malla(); }
     }
   }
   poner(cauce.pieza(pintura.muro), 'casa');
-  poner(pasos.pieza(pintura.cosa), 'hito');
   yield;
 }
 export { barandilla, isla };

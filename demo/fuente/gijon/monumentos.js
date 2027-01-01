@@ -202,11 +202,11 @@ function* molinon(via, pintura, mat, poner) {
       const hunde = ((i * 7 + f * 5) % 4) * 0.28;
       const q = [alto(hacia(u, e0), h0), alto(hacia(v, e0), h0), alto(hacia(u, e1 + hunde * (f < 2 ? 1 : 0)), h1), alto(hacia(v, e1), h1)];
       const g = (k) => GRISES[(i * 5 + f * 3 + k * 2) % GRISES.length];
-      if ((i + f) % 2) { tri(a, [q[0], q[1], q[2]], g(0), CHAPA, fuera); tri(a, [q[1], q[3], q[2]], g(1), CHAPA, fuera); } else { tri(a, [q[0], q[1], q[3]], g(0), CHAPA, fuera); tri(a, [q[0], q[3], q[2]], g(1), CHAPA, fuera); }
+      if ((i + f) % 2) { tri(a, [q[0], q[1], q[2]], g(0), PARED, fuera); tri(a, [q[1], q[3], q[2]], g(1), CHAPA, fuera); } else { tri(a, [q[0], q[1], q[3]], g(0), PARED, fuera); tri(a, [q[0], q[3], q[2]], g(1), CHAPA, fuera); }
     }
     // Abajo, cristal retranqueado, puertas rojas y pilares
     const [d0, d1] = [hacia(u, -2.2), hacia(v, -2.2)];
-    for (const [q0, q1, q2, q3, color, clase] of [[alto(d0, -1.5), alto(d1, -1.5), alto(d0, 4.7), alto(d1, 4.7), i % 4 === 1 ? '#7d0d12' : '#2b3135', i % 4 === 1 ? CHAPA : CRISTAL], [alto(d0, 4.6), alto(d1, 4.6), alto(hacia(u, 0.5), 4.6), alto(hacia(v, 0.5), 4.6), '#77797a', PARED]]) { tri(a, [q0, q1, q2], color, clase, clase === PARED ? new T.Vector3(0, -1, 0) : fuera, 0.55); tri(a, [q1, q3, q2], color, clase, clase === PARED ? new T.Vector3(0, -1, 0) : fuera, 0.55); }
+    for (const [q0, q1, q2, q3, color, clase] of [[alto(d0, -1.5), alto(d1, -1.5), alto(d0, 4.7), alto(d1, 4.7), i % 4 === 1 ? '#7d0d12' : '#2b3135', i % 4 === 1 ? PARED : CRISTAL], [alto(d0, 4.6), alto(d1, 4.6), alto(hacia(u, 0.5), 4.6), alto(hacia(v, 0.5), 4.6), '#77797a', PARED]]) { tri(a, [q0, q1, q2], color, clase, clase === PARED ? new T.Vector3(0, -1, 0) : fuera, 0.55); tri(a, [q1, q3, q2], color, clase, clase === PARED ? new T.Vector3(0, -1, 0) : fuera, 0.55); }
     const pilar = hacia(u, -0.2);
     caja(a, en(pilar.x, Y, pilar.z, { gy: Math.atan2(fuera.x, fuera.z) }), 0, 1.8, 0, 0.7, 6, 0.7, '#a9abab', PARED, 0.8);
     // La cubierta, hacia dentro, y la grada roja y blanca
