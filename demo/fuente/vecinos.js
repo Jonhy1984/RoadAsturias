@@ -119,7 +119,7 @@ export class Vecinos {
       this.grupo.add(corro, lejano, alSuelo);
       return [n, { corro, lejano, alSuelo, de }];
     }));
-    const { vecinos, bancos } = repartir(sitio, this.clases);
+    const { vecinos, bancos } = (sitio.repartir ?? repartir)(sitio, this.clases);
     // Sobre los mismos objetos: el perro tiene que seguir viendo a su dueño
     this.todos = vecinos.map((v) => Object.assign(v, { fila: -1, arriba: v.arriba ?? [0, 0, 0, 0], abajo: v.abajo ?? [0, 0, 0, 0], cuesta: [0, 0], t: v.azar() * 20, ritmo: 0.92 + 0.16 * v.azar(), clase: this.clases[v.quien] }));
     for (const v of this.todos) { this.#poner(v, v.hace); this.#pisar(v); }

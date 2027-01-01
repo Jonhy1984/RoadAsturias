@@ -121,16 +121,16 @@ export class VistaRealista {
   /**
    * @param via la carretera, como la tiene el juego. Aquí se monta una copia: la de verdad no se toca
    * @param avisar(parte) de 0 a 1
-   * @param cargar cómo se trae la carretera; quita: efectos que aquí no van en ningún acabado; lugar: lo que cambia en este sitio
+   * @param cargar cómo se trae la carretera; andar: por dónde se va en ella; quita: efectos que aquí no van en ningún acabado; lugar: lo que cambia en este sitio
    */
-  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, quita = DESLUMBRAN, lugar = {} } = {}) {
+  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, andar = (copia) => new Recorrido(copia), quita = DESLUMBRAN, lugar = {} } = {}) {
     const vista = new VistaRealista();
     const cual = archivo.split('/').at(-1);
     let mio;
     const escena = new EscenaDeRuta(lienzo, {
       traer: async () => {
         const copia = await cargar(archivo);
-        mio = new Recorrido(copia);
+        mio = andar(copia);
         copia.pavimentar(mio.giros.flat());
         escena.recorrido = mio;
         return copia;

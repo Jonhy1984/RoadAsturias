@@ -42,7 +42,7 @@ try {
   await irA(p, 'conexiones');
   for (const clave of ['pedales', 'rodillo']) { await p.click(`#conectar-${clave}`); await p.waitForFunction((c) => document.getElementById(`estado-${c}`).textContent.includes('Conectado'), clave); }
   await irA(p, 'ruta');
-  await p.click('#rutas-posibles button:has(strong:text-is("El Infanzón"))');
+  await p.click('#rutas-posibles button:has(strong:text-is("Ribadesella"))');
   await p.waitForSelector('#ruta:not([hidden])');
   assert.equal(await p.isVisible('#ruta-graficos'), false);
   await p.click('#cambiar-ruta');

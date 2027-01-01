@@ -65,6 +65,16 @@ Página aparte, en `/madera/`: los 2 últimos kilómetros de la subida desde Gij
 - **A ojo:** fachadas, modelo y color de los coches, tráfico y farolas de la autovía, clase y altura de los árboles, cierres y quitamiedos, gente y animales. Los árboles que tapaban la autovía están rebajados. Los nombres de los negocios están cambiados a propósito.
 - Las piezas comunes de la demo tienen ganchos nuevos (`FOTO`, `lugar.plantar`, `lugar.luces`…), apagados si no se piden. `demo.js` no se ha vuelto a construir; `realista.js`, sí, en la 0.49.
 
+## Gijón y el túnel, dentro del juego (ventana mixta)
+De la escalera 1 del Muro a la salida del túnel de La Madera (metros 0 a 2.400), de día, en realista; el resto de la ruta sigue en dibujo animado. Se construye con `construir.mjs /tmp/cons juego` (entra por `ruta/todo.js`).
+
+- `demo/fuente/gijon/`: `via.js` (trazado, mar, playa y suelo), `suelo.js` (paseo, aceras, arena, mar, muro, barandilla, escaleras y farolas), `fachadas.js` y `ciudad.js` (los edificios, los árboles y la gente), `monumentos.js` (San Pedro, Pescadería, Escalerona y El Molinón), `tunel.js`, `pinturas.js` (los materiales) y `vista.js` (la luz y el ojo, que se acostumbra a la oscuridad del túnel).
+- En el juego: `js/mundo/encaje-gijon.js` lleva cada punto de cualquier ruta a su sitio en este Gijón, en los dos sentidos; `js/dibujo/vista-mixta.js` tiene los dos dibujos montados, pinta solo uno y los funde en 0,7 s dentro del túnel. Por El Infanzón no hay túnel: cambia al aire libre, 190 m antes de la rotonda de El Molinón. Si Gijón no se monta, la ruta sigue como siempre.
+- Datos: `herramientas/gijon/` (`foto.py` baja la foto aérea del IGN, `huella.py` las plantas de Overture, `preparar.mjs` lo junta) en `carreteras/realista/gijon.{json,bin}` y `gijon_suelo.jpg`.
+- **Real:** trazado, orilla, paseo, escaleras, planta de los edificios y árboles del parque. **A ojo, mirando fotos públicas:** fachadas, colores, muchas alturas, los monumentos y el interior del túnel. El relieve de lejos cuenta tejados como suelo: `#llano` lo corrige en el ensanche.
+- Preparado para la noche: `encendido` ya enciende farolas, ventanas y rótulos.
+- Prueba: `node pruebas/gijon.mjs [carpeta para capturas]`.
+
 ## Rehacer el ciclista nuevo
 
 Solo hace falta si cambia el cuerpo, la ropa, la bici o los pliegues. Los guiones están en `modelo/` y piden Python con `bpy` (Blender), `numpy`, `scipy` y `Pillow`, y el repositorio de MPFB2 en `/tmp/mh/mpfb2` (la ruta está en `cuerpo.py`).
@@ -100,6 +110,8 @@ Cada uno lleva tres detalles, y sus movimientos van ya calculados. La ropa se ti
 | Gente y animales | Microsoft Rocketbox (MIT) y cinco animales de Sketchfab (CC BY 4.0): autores y enlaces en `modelos/vecinos/LICENCIAS.txt` | MIT y CC BY 4.0 |
 | `madera/suelo.jpg`, `madera/monte.jpg` y el relieve de `madera.bin` | PNOA y modelo del terreno, © Instituto Geográfico Nacional de España, modificados | CC BY 4.0 |
 | `madera/coches.*` | «Generic passenger car pack» y «Generic civil service vehicles pack», de Comrade1280 en Sketchfab (enlaces al pie de la página), aligerados, repintados y sin rótulos | CC BY 4.0 |
+| `carreteras/realista/gijon_suelo.jpg` y lo leído de la foto | PNOA, © Instituto Geográfico Nacional de España, modificado | CC BY 4.0 |
+| Edificios de Gijón | © colaboradores de OpenStreetMap y Overture Maps | ODbL |
 | Casas y calles de `madera/` | © colaboradores de OpenStreetMap | ODbL |
 
 Bici, ropa, casco, gafas y zapatillas están hechos aquí, sin marcas reales. El maillot lleva el logotipo del TriGijón, el mismo del ciclista del juego.

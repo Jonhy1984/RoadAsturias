@@ -30,7 +30,7 @@ if (process.argv[3] === 'madera') {
 // Para el juego: three.js y lo que ya tiene cargado se quedan fuera, y se piden donde están
 const paraElJuego = async () => {
   const juego = await build({
-    entryPoints: [join(aqui, 'ruta/vista-realista.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../js/realista/realista.js'), minify: true, treeShaking: true,
+    entryPoints: [join(aqui, 'ruta/todo.js')], bundle: true, format: 'esm', target: 'chrome120', outfile: join(aqui, '../../js/realista/realista.js'), minify: true, treeShaking: true,
     charset: 'utf8', legalComments: 'none', metafile: true,
     banner: { js: '// Hecho por demo/fuente/construir.mjs: no tocar a mano.' },
     plugins: [{ name: 'del-juego', setup(b) {

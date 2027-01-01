@@ -234,7 +234,7 @@ export class VistaCarretera {
   }
 
   /** Pinta cada pieza en un solo punto de la esquina, para que la tarjeta gráfica la tenga ya cargada cuando haga falta. */
-  * #llevarALaTarjeta(grupo) {
+  * #llevarALaTarjeta(grupo, { tanda: cuantas = 4, queda = false } = {}) {
     const { pintor, escena } = this;
     const piezas = [];
     grupo.traverse((o) => { if (o.geometry) piezas.push(o); });
@@ -242,7 +242,7 @@ export class VistaCarretera {
     ojo.layers.set(APARTE);
     const tamano = pintor.getSize(new T.Vector2());
     while (piezas.length) {
-      const tanda = piezas.splice(-4).map((o) => [o, o.frustumCulled]);
+      const tanda = piezas.splice(-cuantas).map((o) => [o, o.frustumCulled]);
       for (const [o] of tanda) { o.layers.enable(APARTE); o.frustumCulled = false; }
       grupo.visible = true;
       pintor.shadowMap.autoUpdate = false;
@@ -254,11 +254,14 @@ export class VistaCarretera {
       pintor.getSize(tamano);
       pintor.setViewport(0, 0, tamano.x, tamano.y);
       pintor.shadowMap.autoUpdate = true;
-      grupo.visible = false;
+      grupo.visible = queda;
       for (const [o, antes] of tanda) { o.layers.disable(APARTE); o.frustumCulled = antes; }
       yield;
     }
   }
+
+  /** Lo mismo con lo que ya está montado, para volver a esta ventana tras un rato sin pintarla. De poco en poco. */
+  calentar() { return this.#llevarALaTarjeta(this.paisaje.grupo, { tanda: 10, queda: true }); }
 
   /** Deja de montar la encargada, o la tira si ya estaba. */
   soltarEncargo() {
