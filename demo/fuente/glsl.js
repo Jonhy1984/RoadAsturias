@@ -60,6 +60,20 @@ vec3 enNiebla(vec3 c, vec3 p) {
   #endif
   return c;
 }
+#ifdef TUNEL
+  /** Dentro de un túnel no hay cielo ni sol: dos filas de lámparas, una cada siete metros. bocas: boca y rumbo de cada uno; delTunel: largo, suelo y fuerza. */
+  uniform vec4 bocas[2]; uniform vec3 delTunel;
+  float enTunel(vec3 p, out int cual) {
+    float f = 0.0; cual = 0;
+    for (int i = 0; i < 2; i++) { vec2 r = p.xz - bocas[i].xy; float m = dot(r, bocas[i].zw), l = abs(r.y * bocas[i].z - r.x * bocas[i].w); if (l < 5.7 && m > -6.0 && m < delTunel.x + 6.0) { f = smoothstep(-5.0, 12.0, m) * smoothstep(delTunel.x + 5.0, delTunel.x - 12.0, m); cual = i; } }
+    return f;
+  }
+  vec3 deLamparas(vec3 p, vec3 n, int i) {
+    vec3 D = vec3(bocas[i].z, 0.0, bocas[i].w), R = vec3(-D.z, 0.0, D.x), r = p - vec3(bocas[i].x, delTunel.y, bocas[i].y); float m = dot(r, D), l = dot(r, R), c = (floor(m / 7.0) + 0.5) * 7.0, s = 0.0;
+    for (int k = -1; k <= 1; k++) for (int j = -1; j <= 1; j += 2) { vec3 L = D * (c + float(k) * 7.0 - m) + R * (float(j) * 2.5 - l) + vec3(0.0, 5.35 - r.y, 0.0); float q = dot(L, L); L /= sqrt(q); s += max(dot(n, L), 0.0) * (0.15 + 0.85 * max(L.y, 0.0)) / (q + 0.5); }
+    return vec3(1.0, 0.85, 0.64) * s * delTunel.z;
+  }
+#endif
 vec3 ambiente(float y) { return mix(sueloLuz, cieloLuz, y * 0.5 + 0.5); }
 `;
 

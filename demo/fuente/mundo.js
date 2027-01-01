@@ -80,7 +80,7 @@ function gastar(l, w, h, azar) {
   }
 }
 
-function dibujoAsfalto(raya) {
+export function dibujoAsfalto(raya) {
   const veces = raya ? RAYAS : 1;
   return repetido(lamina(512, 1024 * veces, (l, w, h) => {
     l.fillStyle = '#7d8290';
@@ -126,7 +126,7 @@ function dibujoAgua() {
 
 // ---------- El terreno ----------
 
-function* terreno(via, material, material2, poner) {
+export function* terreno(via, material, material2, poner) {
   const trozos = new Set();
   const { x, z } = via.ficha;
   for (let i = 0; i < x.length; i += 6) {

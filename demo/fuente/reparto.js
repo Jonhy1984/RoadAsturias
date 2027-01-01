@@ -5,11 +5,11 @@ import { LISO, Lote, MADERA, Malla } from './mallas.js';
 
 const tono = (hex) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 /** Colores de por aquí: lana, pana, chubasquero y vaquero. El 0 deja la prenda como viene. */
-const ARRIBA = ['#7a1f26', '#23364f', '#2f4a35', '#8a6a2e', '#4a4d52', '#c9bfa8', '#5c3b2a', '#a33a2c', '#3c5f7d', '#6d6f45', '#d8d3c6', '#1f2a2e', '#b5652b', '#46566e', 0, 0].map((c) => (c ? [...tono(c), 0.92] : [0, 0, 0, 0]));
-const ABAJO = ['#2c3a52', '#3a3a3d', '#4d4030', '#5d5a4c', '#26303f', '#6e6252', '#1f1f22', '#39465c', 0, 0].map((c) => (c ? [...tono(c), 0.9] : [0, 0, 0, 0]));
-const TELAS = ['#1c1c1f', '#15233d', '#5a1420', '#20402f', '#7d6a35', '#40464f'].map((c) => [...tono(c), 1]);
-const MUJERES = ['ana', 'luz', 'carmina', 'nela'];
-const HOMBRES = ['pin', 'xuan', 'pepe', 'tino', 'colas', 'falo'];
+export const ARRIBA = ['#7a1f26', '#23364f', '#2f4a35', '#8a6a2e', '#4a4d52', '#c9bfa8', '#5c3b2a', '#a33a2c', '#3c5f7d', '#6d6f45', '#d8d3c6', '#1f2a2e', '#b5652b', '#46566e', 0, 0].map((c) => (c ? [...tono(c), 0.92] : [0, 0, 0, 0]));
+export const ABAJO = ['#2c3a52', '#3a3a3d', '#4d4030', '#5d5a4c', '#26303f', '#6e6252', '#1f1f22', '#39465c', 0, 0].map((c) => (c ? [...tono(c), 0.9] : [0, 0, 0, 0]));
+export const TELAS = ['#1c1c1f', '#15233d', '#5a1420', '#20402f', '#7d6a35', '#40464f'].map((c) => [...tono(c), 1]);
+export const MUJERES = ['ana', 'luz', 'carmina', 'nela'];
+export const HOMBRES = ['pin', 'xuan', 'pepe', 'tino', 'colas', 'falo'];
 
 /** Lo que se cuelga de un hueso, medido desde ese hueso con el cuerpo de pie. */
 export function complementos() {
@@ -25,7 +25,7 @@ export function complementos() {
   return { boina: { malla: boina, hueso: 5, de: 'cabeza' }, gorro: { malla: gorro, hueso: 5, de: 'cabeza' }, paraguas: { malla: paraguas, hueso: 9, de: 'manoI' }, baston: { malla: baston, hueso: 17, de: 'mano' } };
 }
 
-function banco() {
+export function banco() {
   const m = new Malla();
   const tabla = (y, z, alto, fondo, giro = 0) => m.meter(new T.BoxGeometry(1.7, alto, fondo), '#7d5a35', new T.Matrix4().makeRotationX(giro).setPosition(0, y, z), MADERA, 0.9);
   for (const z of [-0.2, -0.05, 0.1]) tabla(0.44, z, 0.035, 0.12);

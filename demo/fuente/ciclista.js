@@ -52,6 +52,11 @@ export class Ciclista {
             solAqui *= SOL_HORNEADO(mirarHorno(enCapa(enMundo.xz - solDir.xz * max(enMundo.y - pie, 0.0) / solDir.y)));
           #endif
           reflectedLight.directDiffuse *= solAqui; reflectedLight.directSpecular *= solAqui;
+          #ifdef TUNEL
+            int cualT; float bajoT = enTunel(enMundo, cualT); solAqui *= 1.0 - bajoT; vec3 nT = inverseTransformDirection(normal, viewMatrix);
+            reflectedLight.directDiffuse *= 1.0 - bajoT; reflectedLight.directSpecular *= 1.0 - bajoT; reflectedLight.indirectDiffuse *= 1.0 - 0.93 * bajoT; reflectedLight.indirectSpecular *= 1.0 - 0.9 * bajoT;
+            if (bajoT > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * (deLamparas(enMundo, nT, cualT) + 0.03) * bajoT;
+          #endif
           #ifdef USE_CLEARCOAT
             clearcoatSpecularDirect *= solAqui;
           #endif
@@ -59,13 +64,18 @@ export class Ciclista {
             sheenSpecularDirect *= solAqui;
           #endif`)
         .replace('#include <opaque_fragment>', `
+          #ifdef TUNEL
+            #define BAJO_T bajoT
+          #else
+            #define BAJO_T 0.0
+          #endif
           #ifdef BORDE
             { vec3 mira = normalize(cameraPosition - enMundo); float b = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);
-              outgoingLight += (cieloLuz * 0.4 + solColor * solAqui * pow(max(dot(-mira, solDir), 0.0), 2.0) * 0.8) * b * 0.25; }
+              outgoingLight += (cieloLuz * 0.4 * (1.0 - BAJO_T) + solColor * solAqui * pow(max(dot(-mira, solDir), 0.0), 2.0) * 0.8) * b * 0.25; }
           #endif
           #include <opaque_fragment>`)}`;
     };
-    this.materiales.apuntar(m, ['HORNEADA', 'SUAVE', 'BORDE', 'TELA']);
+    this.materiales.apuntar(m, ['HORNEADA', 'SUAVE', 'BORDE', 'TELA', 'TUNEL']);
   }
 
   /** Lo que se refleja en gafas, casco y bici. @param clave para no repetir los ya hechos; fuerza: lo que alumbra ese cielo */

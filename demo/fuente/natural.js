@@ -21,6 +21,17 @@ const traer = async (ruta) => {
   return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none' });
 };
 
+/** El cielo va en una lámina redonda: girarla es girar el cielo, para que el sol de la foto caiga donde alumbra el nuestro. */
+function girar(foto, giro) {
+  const { width: w, height: h } = foto;
+  const lienzo = Object.assign(document.createElement('canvas'), { width: w, height: h });
+  const l = lienzo.getContext('2d');
+  l.translate(w / 2, h / 2);
+  l.rotate(giro);
+  l.drawImage(foto, -w / 2, -h / 2);
+  return lienzo;
+}
+
 /** Una tira de fotos, una debajo de otra, a una pila de láminas. De una en una, que el lienzo entero no cabe en todos los móviles. */
 function apilar(foto) {
   const n = foto.width;
@@ -59,7 +70,8 @@ export class Natural {
 
   /** La foto del cielo de una luz. */
   traerCielo(luz, carpeta = 'modelos/') {
-    this.#llegan[luz] ??= traer(`${carpeta}${LUCES[luz].foto}.jpg`).then((foto) => {
+    this.#llegan[luz] ??= traer(`${carpeta}${LUCES[luz].foto}.jpg`).then((llega) => {
+      const foto = this.gira ? girar(llega, this.gira) : llega;
       this.cielos[luz] = Object.assign(new T.Texture(foto), { flipY: false, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, needsUpdate: true });
     }).catch((e) => { delete this.#llegan[luz]; throw e; });
     return this.#llegan[luz];
@@ -67,7 +79,7 @@ export class Natural {
 
   /** Dónde está el sol. @returns si ha cambiado, y entonces hay que volver a hornear */
   ponerSol(hora) {
-    const { giro, alto } = LUCES[hora].de;
+    const { giro, alto } = this.sitio?.[hora] ?? LUCES[hora].de;
     const d = new T.Vector3(Math.sin(giro) * Math.cos(alto), Math.sin(alto), Math.cos(giro) * Math.cos(alto));
     if (d.distanceTo(this.u.solDir.value) < 1e-4) return false;
     this.u.solDir.value.copy(d);

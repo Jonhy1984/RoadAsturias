@@ -18,6 +18,7 @@ export function uniformes() {
     laminas: de(null), manchas: de(null), panorama: de(null),
     espejo: de(null), aEspejo: de(new T.Matrix4()), hayEspejo: de(0), nivel: de(0),
     fotoCerca: de(null), fotoLejos: de(null), deCerca: de(new T.Vector4()), deLejos: de(new T.Vector4()), // la foto aérea, de cerca y de lejos: esquina y medidas
+    bocas: de([new T.Vector4(0, 0, 0, 1), new T.Vector4(0, 0, 0, 1)]), delTunel: de(new T.Vector3()), // los túneles: la boca y hacia dónde van; largo, altura del suelo y fuerza de las lámparas
     atlas: de(null), ramas: de(null), fotos: de(null), fotosR: de(null),
   };
 }
@@ -230,6 +231,11 @@ const CUERPOS = {
       else if (de >= 3) {
         if (!gl_FrontFacing) n = -n;
         vec3 U = abs(n.y) > 0.98 ? X : normalize(cross(Y, n)), V = cross(n, U), liso = n; vec2 p = vec2(dot(P, U), dot(P, V)); float lejos = distance(P, cameraPosition), sube = uvM.x, viejo = uvM.y, junto = smoothstep(150.0, 40.0, lejos);
+        #ifdef LIMPIA
+          // Piedra labrada, en hiladas, y sin la humedad de las casas de campo
+          sube = 9.0; viejo = 0.22;
+          if (de == 7) { vec2 t7 = vec2(0.92, 0.44), q7 = p / t7; q7.x += 0.5 * mod(floor(q7.y), 2.0); vec2 f7 = fract(q7), w7 = fwidth(q7); float j7 = max(smoothstep(0.012 + w7.x, 0.006, min(f7.x, 1.0 - f7.x)), smoothstep(0.024 + w7.y, 0.012, min(f7.y, 1.0 - f7.y))) * clamp(1.3 - w7.y * 2.5, 0.0, 1.0); alb *= (0.84 + 0.32 * fract(sin(dot(floor(q7), vec2(12.9898, 78.233))) * 43758.5453)) * (1.0 - 0.42 * j7); de = 3; }
+        #endif
         if (de == 5 || de == 12) { rug = 0.08; luce = 1.0; }
         else if (de == 4) { alb = mix(alb, MEDIAS[6] * 1.25, 0.45); n = normalize(n + foto(6, vec2(p.x, -p.y) / 4.2, U, -V, 1.5 * junto + 0.3, alb)); alb *= 0.8; }
         else if (de == 7) { alb *= MEDIAS[4] * 2.1; n = normalize(n + foto(4, vec2(p.x, -p.y) / 2.6, U, -V, 1.4 * junto + 0.2, alb)); alb = mix(vec3(dot(alb, vec3(0.3, 0.6, 0.1))), alb, 0.62); }
@@ -388,7 +394,8 @@ const CUERPOS = {
     c = t.rgb * t.rgb * 2.0 * natural(C.rgb);`,
 };
 
-const fragmento = (cual) => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; uniform float alcance; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cual === 'SUELO' ? `${EROSION}
+/** @param cuerpo para las pinturas de un solo sitio, que traen su propio sombreado; cabeza: lo que declaran */
+const fragmento = (cual, cuerpo = CUERPOS[cual], cabeza = '') => `${cual === 'VECINO' ? 'uniform sampler2D mascara; uniform vec2 medias; uniform float alcance; varying vec4 abajo; varying float corta;' : cual === 'SOMBRA' ? 'uniform float fuerza;' : ''}${cual === 'AGUA' ? 'uniform sampler2D espejo; uniform mat4 aEspejo; uniform float hayEspejo, nivel;' : ''}${CABEZA}${cabeza}${cual === 'SUELO' ? `${EROSION}
 #ifdef FOTO
   uniform sampler2D fotoCerca, fotoLejos; uniform vec4 deCerca, deLejos;
 #endif
@@ -398,7 +405,7 @@ void main() {
     if (funde < 0.02) discard;
   #endif
   vec3 n = normalize(N), v = normalize(cameraPosition - P), c;
-  ${CUERPOS[cual]}
+  ${cuerpo ?? CUERPOS[cual]}
   #ifdef HOJA_HORNO
     gl_FragColor = vec4(sqrt(clamp(c * 0.5, 0.0, 1.0)), 1.0);
   #else
@@ -464,8 +471,8 @@ export class Materiales {
 
   constructor() { this.u = uniformes(); }
 
-  crear(cual, { dibujo = null, defines = {}, vertice = cual === 'IMPOSTOR' ? VERTICE_IMPOSTOR : VERTICE, uniforms = {}, ...resto } = {}) {
-    return this.apuntar(new T.ShaderMaterial({ uniforms: { ...this.u, dibujo: { value: dibujo }, ...uniforms }, vertexShader: vertice, fragmentShader: fragmento(cual), defines: { ...(cual === 'AGUA' && { ES_AGUA: 1 }), ...defines }, ...resto }));
+  crear(cual, { dibujo = null, defines = {}, vertice = cual === 'IMPOSTOR' ? VERTICE_IMPOSTOR : VERTICE, uniforms = {}, cuerpo = null, cabeza = '', ...resto } = {}) {
+    return this.apuntar(new T.ShaderMaterial({ uniforms: { ...this.u, dibujo: { value: dibujo }, ...uniforms }, vertexShader: vertice, fragmentShader: fragmento(cual, cuerpo, cabeza), defines: { ...(cual === 'AGUA' && { ES_AGUA: 1 }), ...defines }, ...resto }));
   }
 
   /**

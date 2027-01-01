@@ -102,7 +102,7 @@ export class Escena {
     const cielo = new T.HemisphereLight();
     const sol = new T.DirectionalLight();
     escena.add(cielo, sol, sol.target);
-    this.natural = new Natural(materiales, { cielo, sol });
+    this.natural = Object.assign(new Natural(materiales, { cielo, sol }), { sitio: lugar.sol, gira: lugar.giraCielo ?? 0 });
     this.modelo = modelo;
     await Promise.all([this.natural.traerFotos(modelos), this.natural.traerCielo(this.luz, modelos)]);
     u.viento.value = 4;
@@ -136,7 +136,7 @@ export class Escena {
       Object.assign(s.userData, { caja: pieza.userData.caja, clase });
       sombras.add(s);
     };
-    const { tendales } = await aRatos(levantarMundo(via, casas, materiales, poner, huecoDeCartel, lugar.calles, lugar.extra && ((...a) => lugar.extra(this, ...a))));
+    const { tendales } = await aRatos((lugar.levantar ?? levantarMundo)(via, casas, materiales, poner, huecoDeCartel, lugar.calles, lugar.extra && ((...a) => lugar.extra(this, ...a))));
     // Una bandera a la entrada de cada calle
     const mastiles = lugar.calles.flatMap(([s]) => [7.6, -7.6].map((lado) => via.junto(s - 4, lado)).filter(([x, , z]) => via.libre(x, z, 24) > 5 && !casas.tocan(x, z, 1)).slice(0, 1).map(([x, , z]) => [x, via.suelo(x, z), z]));
     const postes = new Malla();
@@ -215,7 +215,7 @@ export class Escena {
       return Math.max(...[a, b, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2]].map((q) => via.suelo(q[0], q[2]))) + 0.12;
     };
     const estorba = (x, z) => via.libre(x, z, 24) < 9 || casas.tocan(x, z, 1.2) || arboles(x, z) < 1.1;
-    return { via, casas, solido, arboles, acera, alto, estorba, monte: this.lugar.monte, calles: this.lugar.calles, tramo: [this.lugar.desde + 10, Math.min(via.largo - 60, this.lugar.hasta + 120)] };
+    return { via, casas, solido, arboles, acera, alto: this.lugar.alto ?? alto, repartir: this.lugar.gente, estorba, monte: this.lugar.monte, calles: this.lugar.calles, tramo: [this.lugar.desde + 10, Math.min(via.largo - 60, this.lugar.hasta + 120)] };
   }
 
   /** Calcula las sombras quietas de todo el tramo, con el sol donde esté. */
@@ -254,7 +254,7 @@ export class Escena {
     const antes = this.pone ?? {};
     this.pone = { ...pone };
     const { materiales, imagen, arboleda } = this;
-    materiales.poner({ ...enSombreadores(pone), ...(this.llueve && { LLUEVE: 1 }) });
+    materiales.poner({ ...enSombreadores(pone), ...this.lugar.pinta, ...(this.llueve && { LLUEVE: 1 }) });
     imagen.poner(pone);
     this.#elegirCielo();
     for (const l of [...arboleda.todos, ...this.cunetas.children]) l.juntas(pone.lotes);
