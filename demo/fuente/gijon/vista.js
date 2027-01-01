@@ -13,7 +13,7 @@ const LUCES = { manana: { sol: ['#fff0dc', 5.0], cielo: ['#b4cff2', 1.95], fuerz
 const lejos = (k) => ({ suelo: 1900 * k, casa: 1300 * k, asfalto: 1200 * k, raya: 420 * k, hito: 330 * k, saliente: 520 * k, tunel: 700 });
 const LEJANIA = { pro: lejos(1.2), media: lejos(1), baja: lejos(0.75) };
 /** Lo que se abre el ojo dentro del túnel, y lo que tarda en abrirse y en cerrarse. */
-const OJO = { dentro: 1.75, abre: 1.6, cierra: 0.55 };
+const OJO = { dentro: 1.25, sale: 2.2, abre: 1.6, cierra: 0.55 };
 
 /** Por dónde se va: el juego dice el metro de su ruta, y «pasar» lo lleva a este Gijón. */
 export class Andar {
@@ -52,7 +52,7 @@ export async function crearVistaGijon(lienzo, avisar, { recorrido = null, inicio
   escena.mover = (dt, datos) => {
     mover(dt, datos);
     const t = dentroDelTunel(escena.via, escena.ojo.position.x, escena.ojo.position.z);
-    const meta = t && t.m > 8 && t.sale > 4 ? OJO.dentro : 1;
+    const meta = t && t.m > 8 ? OJO.dentro + (OJO.sale - OJO.dentro) * Math.max(0, Math.min(1, 1 - (t.sale - 8) / 22)) : 1;
     abierto = abierto === null || !dt ? meta : abierto + (meta - abierto) * (1 - Math.exp(-dt / (meta > abierto ? OJO.abre : OJO.cierra)));
     escena.imagen.final.uniforms.expone.value = abierto;
     escena.enTunel = Boolean(t);

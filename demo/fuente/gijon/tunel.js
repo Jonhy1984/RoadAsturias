@@ -7,7 +7,7 @@ import { Malla, PARED, ROTULO } from '../mallas.js';
 import { HIERBA } from './pinturas.js';
 
 const [MEDIO, RECTO, ALTO] = [5.2, 3, 6.2];
-const [PANEL, BOVEDA, CALZADA, LAMPARA, GUIA, CARTEL, ACERA, RAYA] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [PANEL, BOVEDA, CALZADA, LAMPARA, GUIA, CARTEL, ACERA, RAYA, FUERA] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 /** Los carteles que lucen dentro: SOS, salida hacia un lado y hacia el otro. */
 function carteles() {
@@ -71,6 +71,10 @@ export function* tuneles(via, pintura, poner) {
       m.tira([0, 1].map((v) => [-0.36, 0.36].map((e) => ({ p: sitio(q - e * s, l, 2.1 + v * 0.72), normal: [dz * s, 0, -dx * s], color: '#ffffff', clase: CARTEL, uv: [e < 0 ? u0 : u1, v] }))));
     };
     for (let q = 18; q < largo; q += 36) for (const s of [-1, 1]) { senal(q, s, (q < largo / 2) === (s > 0) ? 1 : 2); if (q % 72 === 18) { senal(q + 9, s, 0); cubo(q + 9, s * (MEDIO - 0.12), 1.35, 0.22, 0.8, 0.6, '#c9581a', ACERA); } }
+    // La salida, desde la penumbra, es una mancha de luz: lo que hay detrás es otra parte de Asturias y lo pone el otro dibujo
+    const corte = perfil.map(([l, h]) => [l, h]);
+    m.tira([0, 1].map((k) => corte.map(([l, h]) => ({ p: sitio(largo + 0.3, k ? l : 0, k ? h : 0.1), normal: [-dx, 0, -dz], color: '#ffffff', clase: FUERA, uv: [l, largo] }))));
+    m.tira([-MEDIO, MEDIO].map((l) => [-0.2, 0.3].map((h) => ({ p: sitio(largo + 0.3, l, h), normal: [-dx, 0, -dz], color: '#ffffff', clase: FUERA, uv: [l, largo] }))));
     poner(m.pieza(mat), 'tunel');
     yield;
     // Las dos bocas: el portal de hormigón, con sus aletas

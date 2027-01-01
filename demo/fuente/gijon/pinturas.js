@@ -86,9 +86,9 @@ const FACHADA = `
     }
     c *= 1.0 - 0.45 * tapado * (1.0 - t.b * 0.5);`;
 
-// uvM.x: metros a la derecha del eje; uvM.y: metros desde la boca. clase: 0 panel, 1 bóveda, 2 calzada, 3 lámpara, 4 guía de luz, 5 cartel que luce, 6 acera, 7 raya
+// uvM.x: metros a la derecha del eje; uvM.y: metros desde la boca. clase: 0 panel, 1 bóveda, 2 calzada, 3 lámpara, 4 guía de luz, 5 cartel que luce, 6 acera, 7 raya, 8 el resplandor de la salida
 const POR_DENTRO = `
-    int de = int(C.a * 255.0 / 20.0 + 0.5); if (!gl_FrontFacing) n = -n; float m = uvM.y, l = uvM.x, lejos = distance(P, cameraPosition), junto = smoothstep(45.0, 8.0, lejos); vec3 alb = C.rgb; vec3 liso = n; rug = 0.8;
+    int de = int(C.a * 255.0 / 20.0 + 0.5); float m = uvM.y, l = uvM.x, lejos = distance(P, cameraPosition), junto = smoothstep(45.0, 8.0, lejos); vec3 alb = C.rgb; vec3 liso = n; rug = 0.8;
     if (de == 0) { vec2 q = vec2(m / 2.4, P.y / 1.0), w = fwidth(q), f = fract(q); float ju = max(smoothstep(0.008 + w.x, 0.004, min(f.x, 1.0 - f.x)), smoothstep(0.014 + w.y, 0.006, min(f.y, 1.0 - f.y))); alb *= 1.0 - 0.55 * ju * clamp(1.3 - w.x * 4.0, 0.0, 1.0); alb *= 0.78 + 0.3 * mancha(vec2(m * 3.0, P.y * 0.4), 1.2); alb *= mix(0.45, 1.0, smoothstep(0.0, 1.1, P.y - delTunel.y - 0.3 * mancha(vec2(m, 3.0), 1.5))); rug = 0.32; }
     else if (de == 1) { vec2 q = vec2(m / 5.0, l); float w = fwidth(q.x), f = fract(q.x); alb *= 1.0 - 0.5 * smoothstep(0.006 + w, 0.002, min(f, 1.0 - f)); vec3 g = foto(5, vec2(m, l * 1.1) / 2.6, vec3(bocas[CUAL].z, 0.0, bocas[CUAL].w), normalize(cross(n, vec3(bocas[CUAL].z, 0.0, bocas[CUAL].w))), 1.3 * junto, alb); n = normalize(n + g); alb *= 0.55 + 0.7 * mancha(vec2(m, l * 2.0), 2.2) * (0.6 + 0.6 * mancha(vec2(m * 4.0, l), 1.1)); }
     else if (de == 2 || de == 6 || de == 7) { vec3 g = foto(de == 6 ? 5 : 0, P.xz / 3.1, X, Z, 1.0, alb); n = normalize(n + g * junto); alb *= 0.8 + 0.35 * mancha(P.xz, 4.0); rug = 0.55; }
@@ -99,7 +99,7 @@ const POR_DENTRO = `
     c += vec3(1.0, 0.86, 0.66) * br * (1.0 - rug) * 0.55 * (0.2 + 0.8 * pow(1.0 - max(dot(liso, v), 0.0), 3.0)) * step(float(de), 2.5);
     // La luz del día, que entra por las dos bocas y se apaga enseguida
     vec2 dia = exp(-max(vec2(m, delTunel.x - m), 0.0) / 7.0); c += alb * (cieloLuz * 0.9 + solColor * 0.25) * (dia.x + dia.y) * 0.75;
-    if (de == 3) c = vec3(1.0, 0.87, 0.68) * 5.5; if (de == 4) c = C.rgb * 2.6; if (de == 5) { vec4 x = texture2D(atlas, uvM); c = x.rgb * x.rgb * 1.5; }`;
+    if (de == 3) c = vec3(1.0, 0.87, 0.68) * 5.5; if (de == 4) c = C.rgb * 2.6; if (de == 8) c = (cieloLuz * 0.9 + solColor * 0.35) * vec3(0.96, 1.0, 1.04); if (de == 5) { vec4 x = texture2D(atlas, uvM); c = x.rgb * x.rgb * 1.5; }`;
 
 // ---------- Las láminas de las fachadas ----------
 const LADO = 256;

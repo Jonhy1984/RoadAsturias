@@ -9,7 +9,7 @@ import { muro, PILES } from './via.js';
 
 const ARRIBA = [0, 1, 0];
 const pares = (a, b, paso) => { const n = Math.max(1, Math.round((b - a) / paso)); return Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n); };
-const color = { losa: '#a5a49e', acera: '#b0aba0', calle: '#6d6a66', hierba: '#7db244', cemento: '#aeaba3', raya: '#eceae2', arena: '#e9d7b4' };
+const color = { losa: '#98978f', acera: '#a19c90', calle: '#6d6a66', hierba: '#7db244', cemento: '#aeaba3', raya: '#eceae2', arena: '#e9d7b4' };
 const DE = { losa: LOSA, acera: ACERA, calle: CALLE, hierba: HIERBA, cemento: CEMENTO, raya: PINTURA, arena: ARENA };
 
 /** Una tira de suelo a lo largo del camino, del lado «a» al «b». Los lados pueden cambiar con el metro. */
@@ -230,10 +230,10 @@ export function* borde(via, pintura, poner) {
       const pie = Math.max(0.4, via.playa(...[0, 2].map((e) => via.en(s, l0 - 5)[e])));
       const PASOS = 26;
       const alto = (yTop - pie) / PASOS;
-      const puesto = (ds, l, y, largo, h, ancho, c = '#b3ada0') => { const [x, , z] = via.en(s + ds, l0 - l); caja(m, en(x, y - h / 2, z, { gy }), 0, 0, 0, ancho, h, largo, c, PIEDRA); };
+      const puesto = (ds, l, y, largo, h, ancho, c = '#948c7c') => { const [x, , z] = via.en(s + ds, l0 - l); caja(m, en(x, y - h / 2, z, { gy }), 0, 0, 0, ancho, h, largo, c, PIEDRA); };
       puesto(0, 1.6, yTop, 5, yTop + 1, 3.2);
       for (const lado of [-1, 1]) {
-        for (let i = 1; i < PASOS; i += 1) puesto(lado * (2.5 + i * 0.34), 1.6, yTop - i * alto, 0.36, yTop - i * alto + 1.5, 2.6, i % 2 ? '#aca698' : '#b6b0a3');
+        for (let i = 1; i < PASOS; i += 1) puesto(lado * (2.5 + i * 0.34), 1.6, yTop - i * alto, 0.36, yTop - i * alto + 1.5, 2.6, i % 2 ? '#8d8576' : '#989081');
         const [A, B] = [[2.5, yTop], [2.5 + PASOS * 0.34, pie]].map(([ds, y]) => { const [x, , z] = via.en(s + lado * ds, l0 - 2.85); return [x, y, z]; });
         barandilla(d, A, B);
       }

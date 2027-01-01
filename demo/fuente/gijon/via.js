@@ -104,10 +104,16 @@ export class CarreteraGijon extends Carretera {
   /** El suelo de la ciudad, sin aceras: a la altura de la calle más cercana y, lejos, el relieve del IGN. */
   base(x, z) {
     const q = this.linea.mirar(x, z, 90, this.alturas);
-    const monte = Math.max(3.5, this.monte(x, z));
+    const monte = Math.max(3.5, Math.min(this.monte(x, z), this.#llano(x, z)));
     const calle = this.calzada(x, z, 40);
     const y = q.d < 90 ? mezclar(calle.d < 40 ? calle.y : q.y, monte, suave(45, 88, Math.min(q.d, calle.d))) : monte;
     return y;
+  }
+
+  /** El relieve de lejos cuenta los tejados como suelo y detrás del Muro levantaba una loma que no existe: el ensanche es llano. Cimadevilla, en cambio, sí sube. */
+  #llano(x, z) {
+    const adentro = (z + 700) * 0.936 - (x + 1750) * 0.351; // metros tierra adentro desde la línea del Muro
+    return 8.5 + 0.012 * Math.max(0, adentro) + 60 * suave(-760, -900, z) + 60 * suave(-500, -300, x);
   }
 
   esquina(i, j) {
@@ -121,6 +127,8 @@ export class CarreteraGijon extends Carretera {
       else {
         alto = this.base(x, z) - 0.3;
         if (borde.d < 40) alto = mezclar(borde.y - 0.35, alto, suave(12, 40, borde.d));
+        // Junto al muro manda el paseo, que va por encima: si la esquina quedara alta, asomaría un pincho por delante de la piedra
+        if (borde.d < CUADRO * 1.42 && x < -520 && z < -240) alto = -3;
       }
       this.#esquinas.set(clave, alto);
     }
