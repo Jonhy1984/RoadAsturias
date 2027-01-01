@@ -1,7 +1,8 @@
 /* Rodar por una carretera: su ficha en la pantalla de datos y, a pantalla completa, encima del paisaje.
    A pantalla completa usa la misma rejilla que el velódromo (velodromo.css). */
-#carretera, #carretera-foto { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-#carretera-foto { pointer-events: none; }
+#carretera, #carretera-gijon, #carretera-foto { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#carretera-foto, #carretera-gijon { pointer-events: none; }
+body:not(.en-ruta) #carretera-gijon { display: none; }
 #carretera-espera {
   position: fixed; inset: 0; display: grid; place-content: center; margin: 0;
   background: #cfe4ea; font-size: 1.8rem; font-weight: 700;

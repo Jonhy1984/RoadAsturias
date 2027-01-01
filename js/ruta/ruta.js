@@ -3,6 +3,7 @@ import { Seguir } from '../cuestas/seguir.js';
 import { LIMITE } from '../cuestas/dureza.js';
 import { cargarCarretera } from '../mundo/carretera.js';
 import { Recorrido } from '../mundo/recorrido.js';
+import { pasaPorGijon } from '../mundo/encaje-gijon.js';
 import { enElMapa } from '../mundo/posicion.js';
 import { puertoEn } from '../mundo/puertos.js';
 import { Red, SALIDAS } from '../mundo/red.js';
@@ -98,9 +99,15 @@ export class Ruta {
       this.elegida = { nombre, archivo, via, recorrido: new Recorrido(via) };
       this.inicio = 0;
       this.#parado = null;
-      $('ruta-graficos').hidden = !realista;
+      this.#ponerGraficos(realista, pasaPorGijon(via));
       this.#dibujar();
     });
+  }
+
+  /** La lista de gráficos, solo donde hay algo que elegir. */
+  #ponerGraficos(entera, gijon) {
+    $('ruta-graficos').hidden = !entera && !gijon;
+    $('graficos-donde').hidden = entera || !gijon;
   }
 
   #elegirLibre() {
@@ -126,7 +133,7 @@ export class Ruta {
     this.elegida = { nombre: LIBRE, libre, get recorrido() { return libre.camino; } };
     this.inicio = 0;
     this.#parado = null;
-    $('ruta-graficos').hidden = true;
+    this.#ponerGraficos(false, true);
     escribir('ruta-nombre', LIBRE);
   }
 

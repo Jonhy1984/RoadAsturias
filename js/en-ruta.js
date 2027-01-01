@@ -13,7 +13,7 @@ import { companero } from './grupeta/companeros.js';
 import { EnBici } from './grupeta/en-bici.js';
 import { grupeta } from './grupeta/grupeta.js';
 import { pedirSilencio } from './grupeta/rodando.js';
-import { graficos } from './ruta/graficos.js';
+import { graficos, soloGijon } from './ruta/graficos.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
@@ -94,7 +94,7 @@ function seguirCamino(m, ms) {
     $('carretera-espera').hidden = parte === 1;
     escribir('carretera-espera', `Montando la carretera… ${Math.round(parte * 100)} %`);
     if (parte < 1) return false;
-    fundir();
+    if (!vista.enGijon) fundir(); // en Gijón se ve lo mismo por las dos
     vista.pasar(camino.desde(pieza));
     corrida = pieza.corrida;
   } else if (pieza.corrida !== corrida) {
@@ -237,11 +237,54 @@ function cerrarVista() {
   lienzo.replaceWith(lienzo.cloneNode());
 }
 
+/** El dibujo de siempre, en la carretera que toque. */
+async function abrirDeSiempre(via, datos, avisar = montando) {
+  // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
+  const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
+  return VistaCarretera.crear($('carretera'), via, await cargarModelo(), avisar, { ...datos, muneco: munecoActual() });
+}
+
+/** Sigue con la ventana que había. */
+async function seguirEnLaMisma(via, datos) {
+  if (vista.via !== via) { await vista.ponerCarretera(via, montando, datos); return; }
+  vista.recorrido = datos.recorrido;
+  if (vista.faltaMundo(datos.inicio)) await vista.preparar(datos.inicio, montando);
+}
+
 /** Monta la carretera con el dibujo que se haya elegido. */
 async function abrirVista(via, datos) {
   const acabado = graficos();
-  if (vista && Boolean(vista.realista) !== Boolean(acabado)) cerrarVista();
-  if (acabado) {
+  const clase = !acabado ? 'hoy' : soloGijon() ? 'mixta' : 'realista';
+  if (vista && vista.clase !== clase) cerrarVista();
+  if (clase === 'hoy') {
+    Object.assign(compania, { vale: () => true, solos: false });
+    if (vista) { await seguirEnLaMisma(via, datos); return; }
+    vista = await abrirDeSiempre(via, datos);
+  } else if (clase === 'mixta') {
+    Object.assign(compania, { vale: () => true, solos: false });
+    if (vista) {
+      await seguirEnLaMisma(via, datos);
+      if (vista.acabado !== acabado) await vista.ponerAcabado(acabado);
+      return;
+    }
+    const hoy = await abrirDeSiempre(via, datos, (parte) => montando(parte * 0.5));
+    try {
+      const [{ VistaMixta }, { crearVistaGijon, seDibuja }] = await Promise.all([import('./dibujo/vista-mixta.js'), import('./realista/realista.js')]);
+      vista = await VistaMixta.crear(hoy, $('carretera'), (lienzo, avisar) => crearVistaGijon(lienzo, avisar, { acabado, muneco: munecoActual() }), (parte) => montando(0.5 + parte * 0.5));
+      vista.alCambiarMundo = (enGijon) => {
+        anotar(`Dibujo: ${enGijon ? 'Gijón, realista' : 'el de siempre'}`);
+        Object.assign(compania, enGijon ? { vale: seDibuja, solos: true } : { vale: () => true, solos: false });
+        if (!enGijon) return;
+        compania.gente = compania.gente.filter((u) => seDibuja(u.quien));
+        olvidarBromas();
+      };
+    } catch (error) {
+      // Sin la parte realista se rueda igual, con el dibujo de siempre
+      anotar(`Gijón realista: ${error.name}: ${error.message}`);
+      vista = Object.assign(hoy, { clase: 'hoy', alCambiarDibujo: anotar });
+      return;
+    }
+  } else {
     if (vista?.via === via) {
       vista.recorrido = datos.recorrido;
       if (vista.acabado !== acabado) await vista.ponerAcabado(acabado);
@@ -257,20 +300,9 @@ async function abrirVista(via, datos) {
       throw error;
     }
     Object.assign(compania, { vale: seDibuja, solos: true });
-    vista.alCambiarDibujo = anotar;
-    return;
   }
-  Object.assign(compania, { vale: () => true, solos: false });
-  if (!vista) {
-    // El 3D se carga solo si se usa: así la página de datos sigue igual de ligera
-    const [{ VistaCarretera }, { cargarModelo }] = await Promise.all([import('./dibujo/vista-carretera.js'), import('./dibujo/ciclista.js')]);
-    vista = await VistaCarretera.crear($('carretera'), via, await cargarModelo(), montando, { ...datos, muneco: munecoActual() });
-    vista.alCambiarDibujo = anotar;
-  } else if (vista.via !== via) await vista.ponerCarretera(via, montando, datos);
-  else {
-    vista.recorrido = datos.recorrido;
-    if (vista.faltaMundo(datos.inicio)) await vista.preparar(datos.inicio, montando);
-  }
+  vista.clase = clase;
+  vista.alCambiarDibujo = anotar;
 }
 
 async function entrar() {
