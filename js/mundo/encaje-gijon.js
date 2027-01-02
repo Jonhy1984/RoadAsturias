@@ -16,7 +16,7 @@ export const pasaPorGijon = (via) => Boolean(via?.ficha?.rotondas?.some((r) => r
 export class EncajeGijon {
   #vias = new WeakMap();
 
-  /** @param calles { calzada(x, z, radio) → { d, y }, bocas: [{ x, z, dx, dz, largo }] }, en las medidas de Gijón */
+  /** @param calles { calzada(x, z, radio) → { d, y }, bocas: [{ x, z, dx, dz, largo }], rodeos?: [{ pasar }], pisa? }, en las medidas de Gijón */
   constructor(calles) { this.calles = calles; }
 
   /** Dónde cae Gijón en una carretera del juego, y cómo se pasa de una punta a otra del salto. */
@@ -58,7 +58,10 @@ export class EncajeGijon {
     }
     const c = this.calles.calzada(x, z, 60);
     if (c.d > 45) return null;
-    return { ...p, x, z, rumbo, y: c.y + (p.alto ?? 0), margen: this.#margen(x, z, c.d) };
+    const margen = this.#margen(x, z, c.d);
+    // Donde el camino del juego cruza recto una rotonda que aquí está de verdad, se rodea
+    for (const r of this.calles.rodeos ?? []) { const q = r.pasar({ x, z, rumbo }); if (q) return { ...p, ...q, y: this.calles.pisa(q.x, q.z) + (p.alto ?? 0), margen }; }
+    return { ...p, x, z, rumbo, y: c.y + (p.alto ?? 0), margen };
   }
 
   #margen(x, z, d) {

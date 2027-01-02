@@ -68,12 +68,12 @@ Página aparte, en `/madera/`: los 2 últimos kilómetros de la subida desde Gij
 ## Gijón y el túnel, dentro del juego (ventana mixta)
 De la escalera 1 del Muro a la salida del túnel de La Madera (metros 0 a 2.400), de día, en realista; el resto de la ruta sigue en dibujo animado. Se construye con `construir.mjs /tmp/cons juego` (entra por `ruta/todo.js`).
 
-- `demo/fuente/gijon/`: `via.js` (trazado, mar, playa y suelo), `suelo.js` (paseo, aceras, arena, mar, muro, barandilla, escaleras y farolas), `fachadas.js` y `ciudad.js` (los edificios, los árboles y la gente), `monumentos.js` (San Pedro, Pescadería, Escalerona y El Molinón), `tunel.js`, `pinturas.js` (los materiales) y `vista.js` (la luz y el ojo, que se acostumbra a la oscuridad del túnel).
+- `demo/fuente/gijon/`: `via.js` (trazado, mar, playa y suelo), `suelo.js` (paseo, aceras, arena, mar, muro, barandilla, escaleras y farolas), `fachadas.js` y `ciudad.js` (los edificios, los árboles y la gente), `monumentos.js` (San Pedro, Pescadería, Escalerona y El Molinón), `tunel.js`, `pinturas.js` (los materiales) y `vista.js` (la luz y el ojo, que se acostumbra a la oscuridad del túnel). `cruces.js`: las dos rotondas como una sola forma (metros al borde del asfalto), de la que salen calzada, bordillo, acera y césped, y el rodeo de la del Piles, que el camino del juego cruza recta. `rotondas.js`: su dibujo, las isletas y la estatua (`herramientas/gijon/estatua.py`, a partir de un cuerpo de Rocketbox, a `carreteras/realista/estatua.bin`; modelada mirando fotos, a vez y media de su tamaño).
 - En el juego: `js/mundo/encaje-gijon.js` lleva cada punto de cualquier ruta a su sitio en este Gijón, en los dos sentidos; `js/dibujo/vista-mixta.js` tiene los dos dibujos montados, pinta solo uno y los funde en 0,7 s dentro del túnel. Por El Infanzón no hay túnel: cambia al aire libre, 190 m antes de la rotonda de El Molinón. Si Gijón no se monta, la ruta sigue como siempre.
 - Datos: `herramientas/gijon/` (`foto.py` baja la foto aérea del IGN, `huella.py` las plantas de Overture, `preparar.mjs` lo junta) en `carreteras/realista/gijon.{json,bin}` y `gijon_suelo.jpg`.
 - **Real:** trazado, orilla, paseo, escaleras, planta de los edificios y árboles del parque. **A ojo, mirando fotos públicas:** fachadas, colores, muchas alturas, los monumentos y el interior del túnel. El relieve de lejos cuenta tejados como suelo: `#llano` lo corrige en el ensanche.
 - Preparado para la noche: `encendido` ya enciende farolas, ventanas y rótulos.
-- Prueba: `node pruebas/gijon.mjs [carpeta para capturas]`.
+- Prueba: `node pruebas/gijon.mjs [carpeta para capturas]`. Las rotondas, por todas las rutas: `node --test pruebas/rotondas-gijon.test.js`.
 
 ## Rehacer el ciclista nuevo
 

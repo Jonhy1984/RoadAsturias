@@ -1,6 +1,7 @@
 // Gijón, de San Pedro a la salida del túnel de Roces, en sus propias medidas: metros desde el centro de la rotonda de El Molinón, x al este y z al sur.
 // Aquí están las cuentas del sitio: la costa, la altura de cada cosa y cómo se pasa de cualquier ruta del juego a este trozo.
 import { Carretera, CUADRO, Rejilla, suave } from '../../../js/mundo/carretera.js';
+import { crucesDe, Rodeo } from './cruces.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const mezclar = (a, b, t) => a + (b - a) * t;
@@ -76,6 +77,9 @@ export class CarreteraGijon extends Carretera {
     const todos = this.calles.flatMap((c, k) => c.map((p, i) => [...p, k, i]));
     this.cerca = new Rejilla(todos.map((p) => p[0]), todos.map((p) => p[1]));
     this.todos = todos;
+    /** Las dos rotondas, y cómo se rodea la que el camino cruzaba. */
+    this.cruces = crucesDe(this);
+    this.rodeos = [new Rodeo(this, this.cruces[0])];
   }
 
   /** Un punto en los metros de siempre: 0 es la escalera 1. */
@@ -96,6 +100,17 @@ export class CarreteraGijon extends Carretera {
   enTierra(x, z) { return dentroDe(this.tierra, x, z); }
   /** Metros al borde del mar. */
   alBorde(x, z, lejos) { return aLinea(this.costa, x, z, lejos); }
+  /** Metros a la orilla del Piles: negativos dentro. */
+  alRio(x, z) { const { d } = aLinea(this.#cauce, x, z, 400); return dentroDe(this.rio, x, z) ? -d : d; }
+  get #cauce() { return (this.cauce ??= [...this.rio, this.rio[0]]); }
+  /** La altura de las calzadas, sin escalones donde se juntan varias. */
+  pisa(x, z) {
+    let [suma, pesos, cerca] = [0, 0, Infinity];
+    this.cerca.recorrer(x, z, 90, (i, q) => { const w = 1 / (q ** 4 + 1); suma += this.todos[i][2] * w; pesos += w; cerca = Math.min(cerca, q); });
+    return cerca < 30 ? suma / pesos : mezclar(pesos ? suma / pesos : 0, this.base(x, z), pesos ? suave(30, 45, cerca) : 1);
+  }
+  /** Metros al asfalto de la rotonda más cercana: negativos, encima. */
+  enRotonda(x, z) { return Math.min(...this.cruces.map((c) => (c.lejos(x, z) < 130 ? c.borde(x, z) : 99))); }
   /** Metros a la orilla del agua: positivos en la arena seca. */
   aLaOrilla(x, z) { const { d } = aLinea(this.agua, x, z); return dentroDe(this.arena, x, z) ? d : -d; }
   /** La arena y el fondo: lisa junto al agua y más alta contra el muro. */
@@ -123,7 +138,8 @@ export class CarreteraGijon extends Carretera {
       const [x, z] = [i * CUADRO, j * CUADRO];
       const borde = this.alBorde(x, z, 400);
       if (!this.enTierra(x, z)) alto = -9;
-      else if (dentroDe(this.rio, x, z)) alto = RIO - 2.4;
+      // Junto al río, el terreno se queda abajo: lo de arriba lo ponen los paseos, y no asoman pinchos por delante del muro
+      else if (this.alRio(x, z) < CUADRO * 1.42) alto = RIO - 2.4;
       else {
         alto = this.base(x, z) - 0.3;
         if (borde.d < 40) alto = mezclar(borde.y - 0.35, alto, suave(12, 40, borde.d));
@@ -150,7 +166,7 @@ CarreteraGijon.RIO = RIO;
 
 export async function cargarGijon(carpeta = 'carreteras/realista/') {
   const pedir = async (n) => { const r = await fetch(carpeta + n); if (!r.ok) throw new Error(`No se pudo descargar ${n} (${r.status})`); return r; };
-  const [ficha, coches, bruto] = await Promise.all([pedir('gijon.json').then((r) => r.json()), fetch('madera/coches.json').then((r) => r.json()), fetch('madera/coches.bin').then((r) => r.arrayBuffer())]);
+  const [ficha, coches, bruto, estatua] = await Promise.all([pedir('gijon.json').then((r) => r.json()), fetch('madera/coches.json').then((r) => r.json()), fetch('madera/coches.bin').then((r) => r.arrayBuffer()), pedir('estatua.bin').then((r) => r.arrayBuffer())]);
   const via = new CarreteraGijon(ficha, await (await pedir(ficha.bruto)).arrayBuffer());
-  return Object.assign(via, { coches: { coches, bruto, dibujo: 'madera/coches.jpg' } });
+  return Object.assign(via, { estatua, coches: { coches, bruto, dibujo: 'madera/coches.jpg' } });
 }

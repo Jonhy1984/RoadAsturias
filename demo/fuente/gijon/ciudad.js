@@ -10,9 +10,11 @@ import { ABAJO, ARRIBA, banco, HOMBRES, MUJERES, TELAS } from '../reparto.js';
 import { edificios } from './fachadas.js';
 import { aMano, monumentos } from './monumentos.js';
 import { pinturasDeGijon } from './pinturas.js';
-import { aguas, borde, isla, mobiliario, suelos } from './suelo.js';
+import { rotondas } from './rotondas.js';
+import { aguas, borde, mobiliario, suelos } from './suelo.js';
 import { tuneles } from './tunel.js';
-import { muro } from './via.js';
+import { aTrazo } from './cruces.js';
+import { muro, PILES } from './via.js';
 
 const PINTURAS = ['#e4e6e6', '#23262b', '#9aa0a5', '#8d1f1c', '#23406f', '#d8dadb', '#5b6167', '#e4e6e6', '#3d5a47', '#b9b2a2'];
 /** Los coches aparcados de la avenida, en fila y con sus huecos. */
@@ -31,6 +33,7 @@ export function* levantarGijon(via, casas, mat, poner) {
   const foto = { FOTO: 1 };
   yield* terreno(via, mat.crear('SUELO', { defines: { CERCANO: 1, ...foto } }), mat.crear('SUELO', { defines: foto }), seco);
   yield* suelos(via, mat, pintura, poner, asfalto);
+  yield* rotondas(via, pintura, poner);
   yield* aguas(via, pintura, poner);
   yield* borde(via, pintura, poner);
   yield* mobiliario(via, pintura, poner);
@@ -52,7 +55,9 @@ export function plantarGijon(via) {
   for (let k = 0; k < d.length; k += 4) {
     const [x, z, tam, tono] = [d[k] / 10, d[k + 1] / 10, d[k + 2] / 100, d[k + 3]];
     const c = via.calzada(x, z, 40);
-    if (c.d < 3.9 + 2.2 * tam || Math.hypot(x, z) < 31 || Math.hypot(x - isla.x, z - isla.z) < 32 || aMano(x, z)) continue;
+    if (c.d < 3.9 + 2.2 * tam || via.enRotonda(x, z) < 2.2 + 2.2 * tam || aMano(x, z)) continue;
+    // En la foto, el agua oscura del Piles pasa por copa de árbol; y el paseo de la ribera, libre
+    if (via.alRio(x, z) < 3 || aTrazo(PILES[0], x, z) < 4 + 2 * tam) continue;
     poner(x, z, c.d < 26 ? c.y + 0.05 : via.base(x, z), tam, tam * (0.95 + 0.3 * suerte(k, 1, 2)), VERDES[Math.abs(tono + k) % VERDES.length]);
   }
   const junto = (s, l, tam, alto, paleta, c) => { const [x, y, z] = via.en(s, l, 0.12); poner(x, z, y, tam, alto, paleta[Math.floor(suerte(Math.round(s), 2, 3) * paleta.length)], c); };
@@ -61,10 +66,6 @@ export function plantarGijon(via) {
   // Los plátanos del Campo Valdés y los de la acera de enfrente
   for (const [x, z] of [[-1833, -920], [-1822, -909], [-1880, -904], [-1875, -893], [-1833, -932], [-1812, -916]]) poner(x, z, via.calzada(x, z, 90).y + 0.1, 0.95, 1.2, VERDES[2]);
   for (let s = 232; s < 368; s += 17) junto(s, 9.7, 0.7, 0.85, VERDES, 0);
-  // La rotonda del Piles y la de El Molinón
-  const yP = via.en(1632)[1] + 0.2;
-  for (const [x, z, t, c] of [[0, 0, 0.9, 0], [5, 3, 0.9, 2], [-5, 4, 1, 2], [2, -6, 0.9, 2]]) poner(isla.x + x, isla.z + z, yP, t, t, VERDES[0], c);
-  for (const [x, z, t, c] of [[-3, 2, 0.95, 0], [5, -4, 0.8, 0], [4, 6, 1, 2], [-8, -5, 1, 2], [-6, 8, 0.9, 2], [9, 1, 0.9, 2]]) poner(x, z, 7.45, t, t, VERDES[1], c);
   // Encima de los túneles
   for (const b of via.bocas) for (let k = 0; k < 46; k += 1) { const [m, l] = [8 + suerte(k, 1, 77) * (b.largo - 16), (suerte(k, 2, 77) - 0.5) * 52]; const h = [[0, 10.2], [9, 9], [15, 6.4], [24, 2.6], [34, -1]]; const e = Math.abs(l); const i = Math.max(1, h.findIndex(([q]) => q > e)); const y = h[i - 1][1] + ((h[i][1] - h[i - 1][1]) * (e - h[i - 1][0])) / (h[i][0] - h[i - 1][0]); poner(b.x + b.dx * m - b.dz * l, b.z + b.dz * m + b.dx * l, b.y + y, 0.7 + 0.6 * suerte(k, 3, 77), 0.8 + 0.6 * suerte(k, 4, 77), VERDES[k % 6], k % 3 === 0 ? 2 : 0); }
   return enCeldas(a0, a1, a2, clase);
@@ -72,7 +73,7 @@ export function plantarGijon(via) {
 
 // ---------- La gente ----------
 /** A qué altura se pisa. */
-export const altoEnGijon = (via) => (m, l) => { const s = m - via.atras; const y = via.junto(m, l)[1]; if (s > 1655) return y + 0.07; return l < muro(s) ? via.playa(...[0, 2].map((e) => via.junto(m, l)[e])) : y + 0.14; };
+export const altoEnGijon = (via) => (m, l) => { const s = m - via.atras; const y = via.junto(m, l)[1]; if (s > 1655 && s < 2150) return y + 0.07; return l < muro(s) ? via.playa(...[0, 2].map((e) => via.junto(m, l)[e])) : y + 0.14; };
 /** Paseantes de ida y vuelta, corrillos mirando al mar, alguno sentado, perros, y unos pocos en la arena. */
 export function genteDeGijon({ via, alto, solido }, clases) {
   const azar = dado(20270101);
@@ -107,7 +108,7 @@ export function genteDeGijon({ via, alto, solido }, clases) {
   for (let s = 640; s < 1540; s += 40 + azar() * 30) pasea(s, 18 + azar() * 1.5, 35);
   for (let s = 1690; s < 2130; s += 22 + azar() * 26) pasea(s, 8.6 + azar() * 2.6, 35);
   for (let s = 120; s < 1400; s += 60 + azar() * 90) quieta(s, muro(s) - 14 - azar() * 14, azar() * 6.28, { hace: 'mira' });
-  for (const [s, l] of [[1630, -6], [2158, 8.5], [30, -6.5], [-20, -7]]) quieta(s, l, via.rumboEn(Math.max(-100, s)) - (Math.sign(l) * Math.PI) / 2 * -1, { hace: 'aplaude', anima: 'aplaude' });
+  for (const [s, l] of [[1690, 9], [2130, 9], [30, -6.5], [-20, -7]]) quieta(s, l, via.rumboEn(Math.max(-100, s)) - (Math.sign(l) * Math.PI) / 2 * -1, { hace: 'aplaude', anima: 'aplaude' });
   const lote = new Lote(banco(), solido, 1);
   lote.subir();
   return { vecinos, bancos: lote };

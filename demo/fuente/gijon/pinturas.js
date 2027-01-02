@@ -44,14 +44,20 @@ const SUELO_CIUDAD = `
       c = iluminar(alb, n, v, sol, hue * hueco, rug, 0.0);
     }`;
 
+// El bronce: refleja un cielo apagado y se le ve más claro donde da la luz
+const BRONCE = `
+    vec3 alb = C.rgb * (0.75 + 0.5 * mancha(P.xz * 3.0 + P.y * 2.0, 0.7)); float sol = 1.0; rug = 0.42; c = iluminar(alb, n, v, sol, hueco, rug, 0.0);
+    vec3 r = reflect(-v, n); float F = 0.35 + 0.65 * pow(1.0 - max(dot(n, v), 0.0), 5.0); vec3 hh = normalize(solDir + v);
+    c += alb * 1.5 * (r.y > 0.0 ? delCielo(r, 4.0) : sueloLuz * 0.3) * F * hueco + vec3(0.95, 0.68, 0.36) * solColor * pow(max(dot(n, hh), 0.0), 60.0) * 0.5 * hueco;`;
+
 // uvM.x: metros de la orilla mar adentro; uvM.y: metros al muro o a las rocas; 99 en el río, que no rompe
 const MAR = `
     float lejos = distance(P, cameraPosition), t = reloj, orilla = uvM.x, rio = step(900.0, uvM.y); vec2 p = P.xz; vec2 g = vec2(0.0); float alta = 0.0, k = 0.16, am = 0.34;
     for (int i = 0; i < 7; i++) { float an = 0.75 + float(i) * 1.9; vec2 d = mix(vec2(cos(an), sin(an)), vec2(-0.45, 0.89), i < 3 ? 0.7 : 0.15); float f = dot(p, d) * k - t * sqrt(9.8 * k) * 0.8 + float(i) * 1.7 + mancha(p, 9.0) * 2.5; float s = sin(f), vale = smoothstep(420.0 / k * 0.16, 30.0 / k * 0.16, lejos) * mix(1.0, step(2.5, float(i)) * 0.35, rio); alta += am * s * vale; g += d * k * am * cos(f) * vale * 2.0; k *= 1.75; am *= 0.56; }
     n = normalize(vec3(-g.x, 1.0, -g.y)); vec2 me = (texture(laminas, vec3(p / 7.0 + t * 0.02, 2.0)).rg + texture(laminas, vec3(p.yx / 3.1 - t * 0.03, 2.0)).rg - 1.0) * smoothstep(160.0, 8.0, lejos); n = normalize(n + vec3(me.x, 0.0, me.y) * 0.20);
-    float sol = 1.0; float hondo = smoothstep(0.0, 120.0, orilla); vec3 agua = mix(vec3(0.20, 0.235, 0.19), vec3(0.020, 0.095, 0.105), smoothstep(0.0, 55.0, orilla)); agua = mix(agua, vec3(0.010, 0.050, 0.075), smoothstep(60.0, 420.0, orilla)); agua = mix(agua, vec3(0.045, 0.060, 0.038), rio);
+    float sol = 1.0; float hondo = smoothstep(0.0, 120.0, orilla); vec3 agua = mix(vec3(0.20, 0.235, 0.19), vec3(0.020, 0.095, 0.105), smoothstep(0.0, 55.0, orilla)); agua = mix(agua, vec3(0.010, 0.050, 0.075), smoothstep(60.0, 420.0, orilla)); agua = mix(agua, vec3(0.030, 0.052, 0.034), rio);
     c = agua * (cieloLuz * 0.75 + solColor * sol * 0.75); float nv = max(dot(n, v), 0.0), F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); F *= mix(0.8, 0.40, smoothstep(15.0, 160.0, lejos)); vec3 r = reflect(-v, n); r.y = abs(r.y) + mix(0.12, 0.6, smoothstep(15.0, 200.0, lejos)); r = normalize(r); // de lejos se ve la cara de las olas, que refleja el cielo alto
-    c = mix(c, delCielo(r, 2.0) * vec3(0.72, 0.86, 0.95), F);
+    c = mix(c, delCielo(r, 2.0) * mix(vec3(0.72, 0.86, 0.95), vec3(0.50, 0.62, 0.56), rio), F * (1.0 - 0.35 * rio));
     c += vec3(0.02, 0.06, 0.05) * solColor * max(alta, 0.0) * 0.5 * (1.0 - rio);
     vec3 hh = normalize(solDir + v); c += solColor * (pow(max(dot(n, hh), 0.0), 260.0) * 2.4) * smoothstep(1800.0, 200.0, lejos);
     // Las rompientes: filas de espuma que van hacia la arena, cada una más deshecha cuanto más cerca
@@ -158,6 +164,7 @@ export function pinturasDeGijon(mat, via) {
     mar: mat.crear('MAR', { ...doble, cuerpo: MAR, transparent: true, depthWrite: true }),
     fachada: mat.crear('FACHADA', { cuerpo: FACHADA, cabeza: 'uniform highp sampler2DArray fachadas;\n', uniforms: { fachadas: { value: fachadas } }, side: T.DoubleSide }),
     obra: mat.crear('SOLIDO', { ...doble, defines: { ES_CASA: 1, LIMPIA: 1 } }), muro: mat.crear('SOLIDO', { ...doble, defines: { ES_CASA: 1 } }), cosa: mat.crear('SOLIDO', doble), lote: mat.crear('SOLIDO', { ...doble, defines: { LOTE: 1 } }),
+    bronce: mat.crear('SOLIDO', { ...doble, cuerpo: BRONCE }),
     tunel: via.bocas.map((_, i) => mat.crear('TUNEL', { ...doble, cuerpo: POR_DENTRO, defines: { CUAL: i } })),
   };
 }
