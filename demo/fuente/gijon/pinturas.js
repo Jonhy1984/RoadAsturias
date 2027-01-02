@@ -41,7 +41,16 @@ const SUELO_CIUDAD = `
     else if (de == 6) { float ga = smoothstep(0.50, 0.72, mancha(P.zx, 0.7)); alb = mix(alb, vec3(0.16), ga * 0.55); rug = 0.6; }
     else { vec3 g = foto(0, P.xz / 3.1, X, Z, 0.6, alb); alb *= 0.85 + 0.3 * mancha(P.xz, 5.0); n = normalize(n + g * junto); }
     if (de >= 0) { ${SOL_AQUI}
+      if (de == 2 || de == 6) cuaja = 0.14; else if (de == 7) cuaja = 0.5;
+      float agua = 0.0;
+      #ifdef LLUEVE
+        // Mojado: más oscuro y con el cielo en lo llano
+        agua = mojado * (de == 4 || de == 5 ? 0.35 : 1.0) * smoothstep(0.6, 0.95, n.y); alb *= 1.0 - 0.42 * agua; rug = mix(rug, 0.3, agua); if (de == 4 || de == 5) agua = 0.0;
+      #endif
       c = iluminar(alb, n, v, sol, hue * hueco, rug, 0.0);
+      #ifdef LLUEVE
+        if (agua > 0.01) { float F = 0.03 + 0.97 * pow(1.0 - max(v.y, 0.0), 5.0); c = mix(c, delCielo(reflect(-v, normalize(mix(n, Y, 0.8))), 4.0) * (0.25 + 0.5 * hue), min(1.0, F * 1.2 + 0.03) * agua); }
+      #endif
     }`;
 
 // El bronce: refleja un cielo apagado y se le ve más claro donde da la luz
@@ -105,7 +114,7 @@ const POR_DENTRO = `
     c += vec3(1.0, 0.86, 0.66) * br * (1.0 - rug) * 0.55 * (0.2 + 0.8 * pow(1.0 - max(dot(liso, v), 0.0), 3.0)) * step(float(de), 2.5);
     // La luz del día, que entra por las dos bocas y se apaga enseguida
     vec2 dia = exp(-max(vec2(m, delTunel.x - m), 0.0) / 7.0); c += alb * (cieloLuz * 0.9 + solColor * 0.25) * (dia.x + dia.y) * 0.75;
-    if (de == 3) c = vec3(1.0, 0.87, 0.68) * 5.5; if (de == 4) c = C.rgb * 2.6; if (de == 8) c = (cieloLuz * 0.9 + solColor * 0.35) * vec3(0.96, 1.0, 1.04); if (de == 5) { vec4 x = texture2D(atlas, uvM); c = x.rgb * x.rgb * 1.5; }`;
+    if (de == 3) c = vec3(1.0, 0.87, 0.68) * 5.5; if (de == 4) c = C.rgb * 2.6; if (de == 8) { float alto = P.y - delTunel.y; c = mix(vec3(0.16, 0.19, 0.09) * (cieloLuz + solColor * 0.7), cieloLuz * 1.25 + solColor * 0.12, smoothstep(1.5, 2.6, alto)); if (hayFuera > 0.5) { vec4 q = aFuera * vec4(uvM.x, alto, uvM.y, 1.0); c = texture2D(fuera, q.xy / q.w * 0.5 + 0.5).rgb; } } if (de == 5) { vec4 x = texture2D(atlas, uvM); c = x.rgb * x.rgb * 1.5; }`;
 
 // ---------- Las láminas de las fachadas ----------
 const LADO = 256;
@@ -152,11 +161,17 @@ function laminas() {
   return Object.assign(t, { wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, magFilter: T.LinearFilter, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
 }
 
-/** Todas las pinturas de la ciudad. @param mat el taller de la escena; via: para las bocas de los túneles */
-export function pinturasDeGijon(mat, via) {
+const delTunel = (mat, via) => {
   const u = mat.crear('SOLIDO').uniforms;
   via.bocas.forEach((b, i) => u.bocas.value[i].set(b.x, b.z, b.dx, b.dz));
   u.delTunel.value.set(via.bocas[0].largo, via.bocas[0].y, 9);
+  return via.bocas.map((_, i) => mat.crear('TUNEL', { side: T.DoubleSide, cuerpo: POR_DENTRO, cabeza: 'uniform sampler2D fuera; uniform mat4 aFuera; uniform float hayFuera;\n', defines: { CUAL: i } }));
+};
+/** Solo lo del túnel, para la otra punta. */
+export const pinturasDelTunel = (mat, via) => ({ tunel: delTunel(mat, via), obra: mat.crear('SOLIDO', { side: T.DoubleSide, defines: { ES_CASA: 1, LIMPIA: 1 } }), suelo: mat.crear('LOSA', { side: T.DoubleSide, cuerpo: SUELO_CIUDAD }) });
+
+/** Todas las pinturas de la ciudad. @param mat el taller de la escena; via: para las bocas de los túneles */
+export function pinturasDeGijon(mat, via) {
   const doble = { side: T.DoubleSide };
   const fachadas = laminas();
   return {
@@ -165,6 +180,6 @@ export function pinturasDeGijon(mat, via) {
     fachada: mat.crear('FACHADA', { cuerpo: FACHADA, cabeza: 'uniform highp sampler2DArray fachadas;\n', uniforms: { fachadas: { value: fachadas } }, side: T.DoubleSide }),
     obra: mat.crear('SOLIDO', { ...doble, defines: { ES_CASA: 1, LIMPIA: 1 } }), muro: mat.crear('SOLIDO', { ...doble, defines: { ES_CASA: 1 } }), cosa: mat.crear('SOLIDO', doble), lote: mat.crear('SOLIDO', { ...doble, defines: { LOTE: 1 } }),
     bronce: mat.crear('SOLIDO', { ...doble, cuerpo: BRONCE }),
-    tunel: via.bocas.map((_, i) => mat.crear('TUNEL', { ...doble, cuerpo: POR_DENTRO, defines: { CUAL: i } })),
+    tunel: delTunel(mat, via),
   };
 }

@@ -4,6 +4,7 @@ import { Carretera, CUADRO } from '../../../js/mundo/carretera.js';
 import { asiento } from '../../../js/mundo/casas.js';
 import { suerte } from '../azar.js';
 import { enCeldas } from '../arboles.js';
+import { llanosDe } from './sitios.js';
 
 const limitar = (x, a, b) => Math.min(b, Math.max(a, x));
 const suave = (a, b, x) => { const t = limitar((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -167,10 +168,11 @@ export async function cargarReal(archivo, carpeta = 'madera/') {
 /** Los árboles que se ven en la foto aérea, cada uno en su sitio, con su tamaño y su tono. */
 export function plantarReal(via) {
   const d = via.datos.arboles;
+  const [ex, ez] = via.ficha.arbol ?? [20, 20]; // en cuántas partes va cada metro
   const [a0, a1, a2, clase] = [[], [], [], []];
   for (let k = 0; k < d.length; k += 8) {
     const [x, z, cual, tam, alto, r, g, b] = d.subarray(k, k + 8);
-    const [px, pz] = [x / 20, z / 20];
+    const [px, pz] = [x / ex, z / ez];
     const y = via.distancia(px, pz, 212) < 212 ? via.suelo(px, pz) : Math.min(via.basto(px, pz), via.monte(px, pz));
     a0.push(px, y - 0.15, pz, suerte(k, 3, 7) * 6.28);
     a1.push(tam / 100, alto / 100, cual, 0);
@@ -187,7 +189,7 @@ export function arreglarCasas(via, casas) {
   const { cosas } = via.ficha;
   const coches = [...cosas.coches, ...cosas.camiones.map(([s, l, giro]) => [s, l, giro + Math.PI / 2, null, 1.5])].map(([s, l, giro, , talla = 1]) => { const [x, , z] = via.junto(s, l); return { x, z, giro: via.punto(s).rumbo + giro + Math.PI / 2, largo: 4.6 * talla, ancho: 2, margen: 2.2 }; });
   via.puestas = casas.lista;
-  via.allanar([...casas.lista, ...coches.filter(({ x, z }) => !casas.tocan(x, z, 0.5))]);
+  via.allanar([...casas.lista, ...llanosDe(via), ...coches.filter(({ x, z }) => !casas.tocan(x, z, 0.5))]);
 }
 
 const CORTES = [4.6, 5.4, 6.4, 7.6, 9, 11, 13.5, 16.5, 20, 25, TALUD];

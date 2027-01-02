@@ -6,6 +6,7 @@ import { enCarril } from '../../js/mundo/recorrido.js';
 import { Arboleda, CLASES, formas, plantar } from './arboles.js';
 import { cargarJinete, Ciclista } from './ciclista.js';
 import { crearCielo, hornearCielo, Nubes } from './cielo.js';
+import { Clima, solDe } from './clima.js';
 import { cunetasDeHoy, Hierba } from './hierba.js';
 import { alPapel, deSombra, Horno, papelDeSombras } from './horno.js';
 import { huecoDeCartel, Impostores } from './impostores.js';
@@ -17,7 +18,7 @@ import { Materiales } from './materiales.js';
 import { enSombreadores } from './mejoras.js';
 import { CALLES, finca, levantarMundo, MENUDO, nombresDeCarteles, poblar, PRAOS } from './mundo.js';
 import { LUCES, Natural } from './natural.js';
-import { crearLluvia, crearParticulas } from './particulas.js';
+import { crearLluvia, crearNevada, crearParticulas } from './particulas.js';
 import { Telas } from './tela.js';
 import { cargarVecinos, Vecinos } from './vecinos.js';
 
@@ -95,6 +96,8 @@ export class Escena {
     let antes = performance.now();
     const apuntar = (que) => { tiempos[que] = Math.round(performance.now() - antes); antes = performance.now(); };
     const { lugar } = this;
+    // Con el tiempo puesto, el sol del sitio es el de ahora
+    if (lugar.tiempo) { const suyo = lugar.sol?.manana ?? LUCES.manana.de; const sol = solDe(lugar.tiempo, suyo); Object.assign(lugar, { sol: { manana: sol }, giraCielo: LUCES.manana.de.giro - sol.giro }); }
     const { modelos } = lugar;
     const [via, modelo] = await Promise.all([lugar.traer(), cargarJinete(modelos, lugar.escudo), document.fonts.load('40px "Lilita One"'), document.fonts.load('700 40px "Baloo 2"')]);
     this.via = via;
@@ -175,12 +178,15 @@ export class Escena {
     escena.add(this.ciclista.grupo);
     this.particulas = crearParticulas(materiales);
     this.lluvia = crearLluvia(materiales);
-    escena.add(this.particulas, this.lluvia.grupo);
+    this.nevada = crearNevada(materiales);
+    escena.add(this.particulas, this.lluvia.grupo, this.nevada.malla);
+    if (lugar.tiempo) { this.clima = new Clima(this, lugar.luces?.manana); this.tiempo = lugar.tiempo; this.clima.mover(0, this.tiempo); this.nubes.entera(this.nubes.u.cubre.value); }
     escena.updateMatrixWorld(true);
     // Si la gente no llega, la demo rueda igual sin ella
     const cargada = await gente;
     if (cargada) { this.vecinos = new Vecinos(cargada, materiales, this.#sitio(casas, solido)); escena.add(this.vecinos.grupo); }
     this.aguas = this.piezas.filter((p) => p.userData.clase === 'agua');
+    this.finos = this.piezas.filter((p) => p.userData.finura);
     this.menudas = this.piezas.filter((p) => p.userData.clase === 'detalle');
     apuntar('ciclista');
     this.tiempos = tiempos;
@@ -254,7 +260,7 @@ export class Escena {
     const antes = this.pone ?? {};
     this.pone = { ...pone };
     const { materiales, imagen, arboleda } = this;
-    materiales.poner({ ...enSombreadores(pone), ...this.lugar.pinta, ...(this.llueve && { LLUEVE: 1 }) });
+    materiales.poner({ ...enSombreadores(pone), ...this.lugar.pinta, ...((this.llueve || this.lugar.moja) && { LLUEVE: 1 }), ...(this.lugar.noche && { NOCHE: 1 }) });
     imagen.poner(pone);
     this.#elegirCielo();
     for (const l of [...arboleda.todos, ...this.cunetas.children]) l.juntas(pone.lotes);
@@ -263,14 +269,24 @@ export class Escena {
     this.cunetas.visible = !pone.genera;
     if (this.vecinos) this.vecinos.grupo.visible = pone.vecinos;
     this.particulas.visible = pone.particulas && !this.llueve;
-    this.lluvia.grupo.visible = this.llueve;
+    if (!this.clima) this.lluvia.caer(this.llueve ? 1 : 0);
     for (const p of this.piezas) p.frustumCulled = pone.camara;
     // Las fotos de los árboles llevan su luz puesta: si cambia, se repiten
     const foto = `${this.hora} ${this.luz}`;
     if (['normales', 'ruido', 'rugosidad', 'hueco', 'translucida', 'filo', 'genera'].some((id) => antes[id] !== pone[id]) || this.#retrato !== foto) this.impostores.retratar(this.pintor, pone.genera);
     this.#retrato = foto;
+    if (this.clima) this.clima.mover(0, this.tiempo, this.p);
     this.materiales.u.hayEspejo.value = 0;
     this.#sucio = true;
+  }
+
+  /** Las fotos de los árboles lejanos, con la luz de ahora. Las farolas no salen en ellas. */
+  retratarArboles() {
+    const { faroles, foco } = this.materiales.u;
+    const lucen = [...faroles.value.map((f) => f.w), foco.value.w];
+    for (const f of [...faroles.value, foco.value]) f.w = 0;
+    this.impostores.retratar(this.pintor, this.pone.genera);
+    [...faroles.value, foco.value].forEach((f, k) => { f.w = lucen[k]; });
   }
 
   #retrato = '';
@@ -336,6 +352,8 @@ export class Escena {
     this.telas.mover(dt, ojo.position, u.viento.value, this.pone?.tela);
     if (this.pone?.nubes && dt) this.nubes.mover(dt);
     this.lluvia.marcha.set(Math.sin(p.rumbo), 0, Math.cos(p.rumbo)).multiplyScalar(velocidad);
+    this.nevada.marcha.copy(this.lluvia.marcha);
+    this.clima?.mover(dt, this.tiempo, p);
   }
 
   cambiarCamara(cual = (this.camara + 1) % CAMARAS.length) {
@@ -416,15 +434,44 @@ export class Escena {
     u.vivaPaso.value = (grande ? 0.14 : 0.02) / (2 * radio);
   }
 
-  pintar() {
-    const { pintor, ojo, escena, pone, arboleda, p } = this;
-    pintor.info.reset();
+  /** Lo que se ve desde ese ojo. */
+  #aLaVista() {
+    const { ojo, pone, arboleda } = this;
     this.tronco.setFromProjectionMatrix(this.#m.multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse));
     const lejania = this.lugar.lejania?.(pone);
     if (lejania) for (const o of this.piezas) if (o.userData.clase in lejania) o.visible = o.userData.caja.distanceToPoint(ojo.position) < lejania[o.userData.clase];
+    for (const o of this.finos) { const [fina, rala, desde] = o.userData.finura; o.geometry = o.userData.caja.distanceToPoint(ojo.position) < desde ? fina : rala; }
     for (const m of this.menudas) m.visible = pone.detalle && m.userData.caja.distanceToPoint(ojo.position) < MENUDO;
     arboleda.repartir(ojo, { ...pone, frondosos: pone.genera }, this.#sucio);
     this.#sucio = false;
+  }
+
+  /** Pinta la escena una vez desde otro ojo, sin el ciclista, en un papel aparte. @returns la luz tal cual, sin revelar */
+  retratar(otro, ancho, alto) {
+    const { pintor, escena, ojo, ciclista } = this;
+    otro.layers.enable(1);
+    const quitados = [ciclista.grupo, this.vecinos?.grupo, this.hierba.grupo].filter((g) => g?.visible);
+    for (const g of quitados) g.visible = false;
+    this.ojo = otro;
+    this.#aLaVista();
+    const papel = new T.WebGLRenderTarget(ancho, alto, { type: T.HalfFloatType, samples: 4 });
+    pintor.setRenderTarget(papel);
+    pintor.clear();
+    pintor.render(escena, otro);
+    const datos = new Uint16Array(ancho * alto * 4);
+    pintor.readRenderTargetPixels(papel, 0, 0, ancho, alto, datos);
+    pintor.setRenderTarget(null);
+    papel.dispose();
+    for (const g of quitados) g.visible = true;
+    this.ojo = ojo;
+    this.#sucio = true;
+    return { datos, ancho, alto };
+  }
+
+  pintar() {
+    const { pintor, ojo, escena, pone, p } = this;
+    pintor.info.reset();
+    this.#aLaVista();
     if (pone.genera) this.hierba.mover(ojo, pone, p.y);
     else for (const l of this.cunetas.children) l.visible = !pone.camara || l.userData.centro.distanceTo(ojo.position) < 145;
     if (this.vecinos && pone.vecinos) this.vecinos.mover(this.#dt, ojo, this.tronco, p, { llueve: this.llueve, alcance: this.lugar.alcance?.(pone) ?? (pone.pradera ? 250 : 170) });

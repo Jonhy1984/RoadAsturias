@@ -8,10 +8,12 @@ const TURISMOS = ['pequeno', 'compacto', 'berlina', 'familiar', 'monovolumen', '
 /** Lo que dice el material de cada clase de pieza: carrocería, cristal, faros y ruedas. */
 const CLASE = [0, CRISTAL, 1, 2];
 /** De más cerca que esto, con todo su detalle. */
-const CERCA = 45;
+const [CERCA, MEDIO] = [32, 75];
+/** Más allá ya no se dibujan: son un puntito. */
+const FIN = 330;
 
-/** Una caja que dice estar más lejos: lo menudo se apaga a 130 metros, y un coche entero cunde de sobra a 45. */
-class CajaDeCerca extends T.Box3 { distanceToPoint(p) { return super.distanceToPoint(p) + 130 - CERCA; } }
+/** Una caja que dice estar más lejos: lo menudo se apaga a 130 metros, y cada detalle de un coche tiene su distancia. */
+class CajaDeCerca extends T.Box3 { hasta = CERCA; distanceToPoint(p) { return super.distanceToPoint(p) + 130 - this.hasta; } }
 
 /** Lee un modelo y lo mete en una malla, ya en su sitio y pintado. */
 function meter(m, { coches, bruto }, nombre, detalle, M, pintura) {
@@ -55,20 +57,26 @@ function apoyado(via, x, z, rumbo) {
 export function* aparcados(via, mat, poner) {
   const { cosas } = via.ficha;
   const grupos = new Map();
-  const apuntar = (s, l, giro, color, nombre) => { const g = `${Math.round(s / 22)},${Math.sign(l)}`; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push([s, l, giro, color, nombre]); };
+  const apuntar = (s, l, giro, color, nombre) => { const g = `${Math.round(s / 11)},${Math.sign(l)}`; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push([s, l, giro, color, nombre]); };
   for (const [s, l, giro] of cosas.camiones) apuntar(s, l, giro + Math.PI / 2, '#1d3f9c', 'camion');
   cosas.coches.forEach(([s, l, giro, color, talla = 1], k) => apuntar(s, l, giro, color, talla > 1.1 ? 'furgoneta' : TURISMOS[Math.floor(suerte(k, 5, 3) * TURISMOS.length)]));
   for (const grupo of grupos.values()) {
-    const [lejos, cerca] = [1, 0].map((detalle) => {
+    const [lejos, medio, cerca] = [2, 1, 0].map((detalle) => {
       const m = new Malla();
       for (const [s, l, giro, color, nombre] of grupo) { const [x, , z] = via.junto(s, l); meter(m, via.coches, nombre, detalle, apoyado(via, x, z, via.punto(s).rumbo + giro + Math.PI / 2), color); }
       return m.pieza(material(via, mat));
     });
-    cerca.userData.caja = new CajaDeCerca(cerca.userData.caja.min, cerca.userData.caja.max);
-    cerca.visible = false;
-    poner(lejos, 'casa');
-    poner(cerca, 'detalle');
-    Object.defineProperty(lejos, 'visible', { get: () => !cerca.visible, set() {} });
+    for (const [p, hasta] of [[cerca, CERCA], [medio, MEDIO], [lejos, FIN]]) { p.userData.caja = Object.assign(new CajaDeCerca(p.userData.caja.min, p.userData.caja.max), { hasta }); poner(p, 'detalle'); }
+    // La sombra en el suelo la dan aunque estén lejos: esta copia se hornea y no se pinta
+    const sombra = Object.assign(new T.Mesh(lejos.geometry, lejos.material), { matrixAutoUpdate: false });
+    Object.assign(sombra.userData, { caja: new T.Box3().copy(lejos.userData.caja) });
+    Object.defineProperty(sombra, 'visible', { get: () => false, set() {} });
+    poner(sombra, 'casa');
+    // Cada uno, solo si no está ya el que tiene más detalle
+    const tapado = (p, otro) => { let si = false; Object.defineProperty(p, 'visible', { get: () => si && !otro.toca, set(v) { si = v; } }); Object.defineProperty(p, 'toca', { get: () => si || Boolean(otro.toca) }); };
+    Object.defineProperty(cerca, 'toca', { get: () => cerca.visible });
+    tapado(medio, cerca);
+    tapado(lejos, medio);
     yield;
   }
 }

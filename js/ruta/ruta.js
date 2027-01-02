@@ -4,6 +4,7 @@ import { LIMITE } from '../cuestas/dureza.js';
 import { cargarCarretera } from '../mundo/carretera.js';
 import { Recorrido } from '../mundo/recorrido.js';
 import { pasaPorGijon } from '../mundo/encaje-gijon.js';
+import { pasaPorMadera } from '../mundo/encaje-madera.js';
 import { enElMapa } from '../mundo/posicion.js';
 import { puertoEn } from '../mundo/puertos.js';
 import { Red, SALIDAS } from '../mundo/red.js';
@@ -99,15 +100,16 @@ export class Ruta {
       this.elegida = { nombre, archivo, via, recorrido: new Recorrido(via) };
       this.inicio = 0;
       this.#parado = null;
-      this.#ponerGraficos(realista, pasaPorGijon(via));
+      this.#ponerGraficos(realista, pasaPorGijon(via), pasaPorMadera(via));
       this.#dibujar();
     });
   }
 
   /** La lista de gráficos, solo donde hay algo que elegir. */
-  #ponerGraficos(entera, gijon) {
-    $('ruta-graficos').hidden = !entera && !gijon;
+  #ponerGraficos(entera, gijon, madera = false) {
+    $('ruta-graficos').hidden = $('ruta-tiempo').hidden = !entera && !gijon;
     $('graficos-donde').hidden = entera || !gijon;
+    escribir('graficos-donde', madera ? 'realista de Gijón a lo alto de La Madera' : 'realista solo en Gijón');
   }
 
   #elegirLibre() {
@@ -133,7 +135,7 @@ export class Ruta {
     this.elegida = { nombre: LIBRE, libre, get recorrido() { return libre.camino; } };
     this.inicio = 0;
     this.#parado = null;
-    this.#ponerGraficos(false, true);
+    this.#ponerGraficos(false, true, true);
     escribir('ruta-nombre', LIBRE);
   }
 

@@ -121,7 +121,7 @@ export function repartir({ via, casas, arboles, alto, acera, estorba, solido, mo
         const [a, r] = [azar() * 6.28, radio * Math.sqrt(azar())];
         const [px, pz] = [x + Math.sin(a) * r, z + Math.cos(a) * r];
         const g = (clases[quien]?.largo ?? 1) * 0.55;
-        if (estorba(px, pz) || !cabe(px, pz, g)) continue;
+        if (estorba(px, pz) || via.uso(px, pz) === 5 || !cabe(px, pz, g)) continue;
         animal(quien, { x: px, z: pz, casa: [x, z], radio, ...(['mastin', 'lobo'].includes(quien) && { hace: 'quieta' }) });
         break;
       }
@@ -136,7 +136,7 @@ export function repartir({ via, casas, arboles, alto, acera, estorba, solido, mo
       const uso = via.uso(x, z);
       if (uso === 1 || uso === 3) {
         if (s > monteDesde && !enCalle(s) && bien(13, 1.6) && llano(x, z, 3)) { soltar(MONTE[m % MONTE.length], x, z, 5); m += 1; monteDesde = s + (m < MONTE.length ? 130 : 260); }
-      } else if (uso !== 2 && s > libreDesde && bien(12, 3.5) && llano(x, z, 6)) { soltar(REBANOS[n % REBANOS.length], x, z, 8.5); n += 1; libreDesde = s + 85; }
+      } else if (uso !== 2 && uso !== 5 && s > libreDesde && bien(12, 3.5) && llano(x, z, 6)) { soltar(REBANOS[n % REBANOS.length], x, z, 8.5); n += 1; libreDesde = s + 85; }
     }
   }
 

@@ -57,6 +57,9 @@ export class Ciclista {
             reflectedLight.directDiffuse *= 1.0 - bajoT; reflectedLight.directSpecular *= 1.0 - bajoT; reflectedLight.indirectDiffuse *= 1.0 - 0.93 * bajoT; reflectedLight.indirectSpecular *= 1.0 - 0.9 * bajoT;
             if (bajoT > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * (deLamparas(enMundo, nT, cualT) + 0.03) * bajoT;
           #endif
+          #ifdef NOCHE
+            reflectedLight.directDiffuse += diffuseColor.rgb * deNoche(enMundo, inverseTransformDirection(normal, viewMatrix));
+          #endif
           #ifdef USE_CLEARCOAT
             clearcoatSpecularDirect *= solAqui;
           #endif
@@ -75,7 +78,7 @@ export class Ciclista {
           #endif
           #include <opaque_fragment>`)}`;
     };
-    this.materiales.apuntar(m, ['HORNEADA', 'SUAVE', 'BORDE', 'TELA', 'TUNEL']);
+    this.materiales.apuntar(m, ['HORNEADA', 'SUAVE', 'BORDE', 'TELA', 'TUNEL', 'NOCHE']);
   }
 
   /** Lo que se refleja en gafas, casco y bici. @param clave para no repetir los ya hechos; fuerza: lo que alumbra ese cielo */
@@ -83,6 +86,13 @@ export class Ciclista {
     if (!this.#reflejos.has(clave)) this.#reflejos.set(clave, crearReflejos(this.pintor, panorama));
     this.reflejo = { envMap: this.#reflejos.get(clave), envMapIntensity: fuerza };
     for (const m of this.#vestidos) Object.assign(m, this.reflejo);
+  }
+
+  /** Cuánto luce ese reflejo: de noche, casi nada. */
+  brillar(fuerza) {
+    if (!this.reflejo || Math.abs(this.reflejo.envMapIntensity - fuerza) < 0.004) return;
+    this.reflejo.envMapIntensity = fuerza;
+    for (const m of this.#vestidos) m.envMapIntensity = fuerza;
   }
 
   /** @param calidad 'top', 'media' o 'cutre' */

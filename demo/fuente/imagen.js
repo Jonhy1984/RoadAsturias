@@ -80,8 +80,8 @@ export class Imagen {
         }
         gl_FragColor = vec4(luz, pasa);
       }`);
-    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), fondo: de(null), deAntes: de(new T.Matrix4()), alSitio: de(new T.Matrix4()), corre: de(0), sombras: de(new T.Vector3(1, 1, 1)), luces: de(new T.Vector3(1, 1, 1)), contraste: de(1), esquinas: de(0.26), expone: de(1) }, `
-      uniform sampler2D t, aire, b0, b1, b2, b3, fondo; uniform mat4 deAntes, alSitio; uniform float corre, contraste, esquinas, expone; uniform vec3 sombras, luces;
+    this.final = pase.crear({ t: de(null), aire: de(null), b0: de(null), b1: de(null), b2: de(null), b3: de(null), fondo: de(null), deAntes: de(new T.Matrix4()), alSitio: de(new T.Matrix4()), corre: de(0), sombras: de(new T.Vector3(1, 1, 1)), luces: de(new T.Vector3(1, 1, 1)), contraste: de(1), esquinas: de(0.26), expone: de(1), calor: de(0), linea: de(0.5), reloj: this.u.reloj }, `
+      uniform sampler2D t, aire, b0, b1, b2, b3, fondo; uniform mat4 deAntes, alSitio; uniform float corre, contraste, esquinas, expone, calor, linea, reloj; uniform vec3 sombras, luces;
       #ifdef CON_MOVIMIENTO
         /** Cuánto de este punto es ciclista: 1 fuera de él, 0 dentro. alSitio lleva a las medidas de la bici. */
         float ajeno(vec2 q, float z) { vec4 p = alSitio * vec4(vec3(q, z) * 2.0 - 1.0, 1.0); p.xyz /= p.w; return smoothstep(1.0, 1.25, length((p.xyz - vec3(0.0, 0.95, 0.05)) / vec3(0.55, 1.0, 1.05))); }
@@ -99,7 +99,9 @@ export class Imagen {
         #ifdef CON_MOVIMIENTO
           vec3 c = corrida(u);
         #else
-          vec3 c = texture2D(t, u).rgb;
+          // Con mucho calor, el aire pegado al asfalto baila a lo lejos
+          vec2 uc = u; if (calor > 0.02) { float cerca = smoothstep(0.075, 0.0, abs(u.y - linea + 0.03)); uc += vec2(sin(u.y * 620.0 - reloj * 9.0) + 0.6 * sin(u.y * 310.0 + u.x * 40.0 - reloj * 6.0), sin(u.x * 150.0 + reloj * 7.0)) * 0.0011 * calor * cerca; }
+          vec3 c = texture2D(t, uc).rgb;
         #endif
         #ifdef CON_AIRE
           vec4 a = texture2D(aire, u); c = c * a.a + a.rgb;

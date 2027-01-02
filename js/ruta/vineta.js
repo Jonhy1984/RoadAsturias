@@ -1,5 +1,5 @@
-// La viñeta de tebeo: sale encima de la cabeza de quien habla y le sigue hasta que acaba o se va de la pantalla.
-// En el móvil no: ahí quien pasa se sale enseguida de la pantalla y no daba tiempo a leer. Se queda quieta arriba hasta que acaba.
+// La viñeta de tebeo: sale encima de la cabeza de quien habla y le sigue. Al llegar a su lado se queda quieta en un sitio fijo, arriba, hasta que acaba.
+// En el móvil, quieta siempre: ahí quien pasa se sale enseguida de la pantalla y no daba tiempo a leer. Se queda quieta arriba hasta que acaba.
 const MARGEN = 14; // píxeles que se dejan hasta el borde
 const HUECO = 6; // y hasta los paneles
 const PICO = 20; // lo que mide el pico
@@ -69,6 +69,7 @@ export class Vineta {
   #medidas = null;
   #pequena = matchMedia('(max-width: 760px), (max-height: 500px)');
   #mirado = 0; // segundos hasta volver a mirar el hueco
+  #cerca = false; // si quien habla ya está al lado: se queda quieta hasta que acabe
   #corre = null; // lo que se ha corrido respecto a la cabeza: se decide al salir, para que no vaya dando saltos
 
   /** @param paneles() los elementos que no se deben tapar */
@@ -87,6 +88,7 @@ export class Vineta {
     this.#caja.hidden = true;
     this.#medidas = null;
     this.#corre = null;
+    this.#cerca = false;
     this.#mirado = 0;
   }
 
@@ -95,11 +97,12 @@ export class Vineta {
     this.#caja.hidden = true;
   }
 
-  /** @param cabeza dónde está su cabeza en la pantalla, en píxeles { x, y }, o null si no se le ve */
-  mover(dt, cabeza) {
+  /** @param cabeza dónde está su cabeza en la pantalla, en píxeles { x, y }, o null si no se le ve; cerca: si ya está al lado, que seguirle sería un temblor */
+  mover(dt, cabeza, cerca = false) {
     if (!this.quien) return;
     this.#queda -= dt;
-    const fija = this.#pequena.matches;
+    if (cerca && !this.#cerca) { this.#cerca = true; this.#mirado = 0; }
+    const fija = this.#pequena.matches || this.#cerca;
     if (this.#queda <= 0 || (!cabeza && !fija)) { this.callar(); return; }
     const caja = this.#caja;
     caja.hidden = false;
