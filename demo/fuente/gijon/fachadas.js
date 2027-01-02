@@ -132,8 +132,8 @@ function salientes(m, e, y, paredes, manera, hacia) {
 }
 
 const TILA = 220;
-/** Todos los edificios. quitar(x, z): los que se levantan a mano. */
-export function* edificios(via, pintura, poner, quitar) {
+/** Todos los edificios. quitar(x, z): los que se levantan a mano. En «muros» se apuntan las paredes de la primera fila, para colgar los rótulos. */
+export function* edificios(via, pintura, poner, quitar, muros = []) {
   const tilas = new Map();
   const de = (x, z, cerca) => { const k = `${Math.floor(x / (cerca ? TILA : 700))},${Math.floor(z / (cerca ? TILA : 700))},${cerca}`; if (!tilas.has(k)) tilas.set(k, { cerca, f: new Malla(), t: new Malla(), b: new Malla() }); return tilas.get(k); };
   let hechos = 0;
@@ -151,7 +151,12 @@ export function* edificios(via, pintura, poner, quitar) {
     const { f, t, b } = de(cx, cz, cerca);
     const paredes = e.puntos.map((a, i) => pared(f, a, e.puntos[(i + 1) % e.puntos.length], y, e.alto, manera, color, { cerca, semilla: k * 7 + i, tienda: e.alto > 9 }));
     techo(t, e, y + e.alto, e.tejado, cerca);
-    if (e.primera) { const g = via.rumboEn(Math.min(2200, Math.max(-60, e.s))); salientes(b, e, y, paredes, manera, [Math.cos(g), -Math.sin(g)]); }
+    if (e.primera) {
+      const g = via.rumboEn(Math.min(2200, Math.max(-60, e.s)));
+      const hacia = [Math.cos(g), -Math.sin(g)];
+      e.puntos.forEach((a, i) => { const q = e.puntos[(i + 1) % e.puntos.length]; const w = Math.hypot(q[0] - a[0], q[1] - a[1]) || 1; const n = [(q[1] - a[1]) / w, 0, -(q[0] - a[0]) / w]; if (n[0] * hacia[0] + n[2] * hacia[1] > 0.3) muros.push({ a, b: q, y, n, hacia }); });
+      salientes(b, e, y, paredes, manera, hacia);
+    }
     hechos += 1;
     if (hechos % 40 === 0) yield;
   }

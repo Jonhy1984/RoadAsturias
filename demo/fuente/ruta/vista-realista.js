@@ -121,9 +121,10 @@ export class VistaRealista {
   /**
    * @param via la carretera, como la tiene el juego. Aquí se monta una copia: la de verdad no se toca
    * @param avisar(parte) de 0 a 1
+   * @param tiempo { alto, giro, nubes, lluvia… }: el sol y el tiempo que hace, de js/mundo/tiempo.js; con noche y moja, si se espera que los haya. Sin él, el día de siempre
    * @param cargar cómo se trae la carretera; andar: por dónde se va en ella; quita: efectos que aquí no van en ningún acabado; lugar: lo que cambia en este sitio
    */
-  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, andar = (copia) => new Recorrido(copia), quita = DESLUMBRAN, lugar = {} } = {}) {
+  static async crear(lienzo, via, avisar, { recorrido, inicio = 0, muneco = 1, acabado = 'media', archivo = 'realista/arriondas-cangas', cargar = cargarCarretera, andar = (copia) => new Recorrido(copia), quita = DESLUMBRAN, lugar = {}, tiempo = null } = {}) {
     const vista = new VistaRealista();
     const cual = archivo.split('/').at(-1);
     let mio;
@@ -146,6 +147,7 @@ export class VistaRealista {
       lejania: () => LEJANIA[vista.acabado],
       luces: LUCES_DE_RUTA,
       ...lugar,
+      ...(tiempo && { tiempo, noche: Boolean(tiempo.noche), moja: Boolean(tiempo.moja) }),
     });
     Object.assign(vista, { escena, via, recorrido, lienzo, quita });
     await escena.montar((parte) => avisar(parte));
@@ -169,6 +171,12 @@ export class VistaRealista {
     if (this.ancho) this.medir(this.ancho, this.alto);
     await this.escena.imagen.estrenar(this.escena.escena, this.ojo);
   }
+
+  /** En qué sitio se está y por qué altura de él: para saber qué tiempo le toca. */
+  get donde() { return ['arriondas-cangas', 0]; }
+
+  /** El tiempo que hace ahora. Se puede cambiar cada vez: se pasa de uno a otro sin volver a montar. */
+  ponerTiempo(tiempo) { if (this.escena.clima) this.escena.tiempo = tiempo; }
 
   /** 1, Jonathan; 2, Aida: más menuda y sin barba. El cuerpo, de momento, es el mismo. */
   async ponerMuneco(cual) {

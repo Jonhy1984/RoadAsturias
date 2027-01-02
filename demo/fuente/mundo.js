@@ -126,6 +126,37 @@ function dibujoAgua() {
 
 // ---------- El terreno ----------
 
+/**
+ * Un trozo de rejilla con dos detalles: de lejos se dibuja con la cuarta parte de triángulos.
+ * Alrededor cuelga una falda, para que no se abran rendijas con el trozo de al lado, que puede ir con el otro.
+ */
+function conDosDetalles(m, nx, nz, material, desde, falda) {
+  const ralos = [];
+  const de = (n) => [...Array(Math.ceil((n - 1) / 2)).keys()].map((k) => k * 2).concat(n - 1);
+  const [xs, zs] = [de(nx), de(nz)];
+  for (let j = 0; j < zs.length - 1; j += 1) for (let i = 0; i < xs.length - 1; i += 1) {
+    const [a, b, c, d] = [[i, j], [i, j + 1], [i + 1, j], [i + 1, j + 1]].map(([u, v]) => zs[v] * nx + xs[u]);
+    ralos.push(a, b, c, c, b, d);
+  }
+  const vuelta = [...xs.map((i) => i), ...zs.map((j) => j * nx + nx - 1), ...xs.map((i) => (nz - 1) * nx + i).reverse(), ...zs.map((j) => j * nx).reverse()];
+  let antes = null;
+  for (const k of vuelta) {
+    const abajo = m.p.length / 3;
+    m.p.push(m.p[k * 3], m.p[k * 3 + 1] - falda, m.p[k * 3 + 2]);
+    m.n.push(...m.n.slice(k * 4, k * 4 + 4));
+    m.c.push(...m.c.slice(k * 4, k * 4 + 4));
+    m.uv.push(...m.uv.slice(k * 2, k * 2 + 2));
+    if (antes) ralos.push(antes[0], k, antes[1], antes[1], k, abajo, antes[0], antes[1], k, antes[1], abajo, k);
+    antes = [k, abajo];
+  }
+  const pieza = m.pieza(material);
+  const g = new T.BufferGeometry();
+  for (const [nombre, a] of Object.entries(pieza.geometry.attributes)) g.setAttribute(nombre, a);
+  g.setIndex(ralos);
+  Object.assign(pieza.userData, { finura: [pieza.geometry, g, desde] });
+  return pieza;
+}
+
 export function* terreno(via, material, material2, poner) {
   const trozos = new Set();
   const { x, z } = via.ficha;
@@ -150,7 +181,7 @@ export function* terreno(via, material, material2, poner) {
         if (i < N && j < N) { const k = j * (N + 1) + i; m.i.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
       }
     }
-    const pieza = m.pieza(lejos ? material2 : material);
+    const pieza = via.aligera ? conDosDetalles(m, N + 1, N + 1, lejos ? material2 : material, 150, 1.5) : m.pieza(lejos ? material2 : material);
     if (!lejos) pieza.userData.trozo = [a, b];
     poner(pieza, lejos ? 'monte' : 'suelo');
     yield;
@@ -175,7 +206,7 @@ function* lejano(via, material, poner, cubierto) {
         if (i < nx - 1 && j < nz - 1) { const k = j * nx + i; m.i.push(k, k + nx, k + 1, k + 1, k + nx, k + nx + 1); }
       }
     }
-    return m.pieza(material);
+    return via.aligera && nx > 2 && nz > 2 && dibujo === 9 ? conDosDetalles(m, nx, nz, material, 800, 15) : m.pieza(material);
   };
   const PLACA = 35;
   for (let a = 0; a * PLACA < cerca.nx - 1; a += 1) {

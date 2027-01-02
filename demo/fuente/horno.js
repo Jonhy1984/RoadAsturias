@@ -91,8 +91,14 @@ float hueco(vec3 p) {
     float alto = textureLod(copas, (q - centro) / (2.0 * 72.0) + 0.5, 0.0).r + base - p.y - 0.35; t += clamp(alto / (r + 1.6), 0.0, 1.0);
   } return 1.0 - 0.66 * t / 24.0;
 }
+/** Qué parte de lo que hay encima, a cinco metros a la redonda, es copa de árbol. Un edificio o un muro no cuentan: no sueltan hojas. */
+float bajoArbol(vec3 p) {
+  float t = 0.0; for (int i = 0; i < 24; i++) {
+    float a = float(i) * 2.39996, r = sqrt((float(i) + 0.3) / 24.0) * 5.0; vec2 q = (p.xz + vec2(cos(a), sin(a)) * r - centro) / (2.0 * 72.0) + 0.5; vec2 c = textureLod(copas, q, 0.0).rg; t += step(0.5, c.g) * step(2.2, c.r + base - p.y);
+  } return t / 24.0;
+}
 void main() {
-  if (modo == 2) { gl_FragColor = vec4(P.y - base); return; }
+  if (modo == 2) { gl_FragColor = vec4(P.y - base, bajoArbol(P), 0.0, 1.0); return; }
   float alto = 0.0, clase = 0.0; vec3 c = vec3(0.2);
   #if DE == 0 && defined(FOTO)
     // El color y lo que hay salen de la foto aérea: 4, al pie de un seto; 5, sin hierba
@@ -147,12 +153,12 @@ export class Horno {
     u.rejillaN.value.set(na, nb);
     const n = this.capas.length;
     const papel = (lado, mas) => new T.WebGLArrayRenderTarget(lado, lado, n, { minFilter: T.LinearFilter, magFilter: T.LinearFilter, generateMipmaps: false, ...mas });
-    this.papeles = [papel(fino), papel(MEDIANA), papel(CHICA, { format: T.RedFormat, type: T.HalfFloatType })];
+    this.papeles = [papel(fino), papel(MEDIANA), papel(CHICA, { format: T.RGFormat, type: T.HalfFloatType })];
     [u.horno.value, u.tinteSuelo.value, u.alturas.value] = this.papeles.map((p) => p.texture);
     const { usos } = via.ficha;
     const deUsos = Object.assign(new T.DataTexture(via.datos.usos, usos.nx, usos.nz, T.RedIntegerFormat, T.UnsignedByteType), { internalFormat: 'R8UI', needsUpdate: true, unpackAlignment: 1 });
     this.solar = papelDeSombras(2048);
-    this.copas = new T.WebGLRenderTarget(384, 384, { format: T.RedFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    this.copas = new T.WebGLRenderTarget(384, 384, { format: T.RGFormat, type: T.HalfFloatType, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
     const comunes = { modo: { value: 0 }, base: { value: 0 }, medio: { value: 1 }, centro: { value: new T.Vector2() }, solar: { value: this.solar.depthTexture }, aSolar: { value: new T.Matrix4() }, copas: { value: this.copas.texture }, ramas: u.ramas, usos: { value: deUsos }, deUsos: { value: new T.Vector4(usos.x, usos.z, usos.paso, 0) }, manchas: u.manchas, fotoCerca: u.fotoCerca, deCerca: u.deCerca };
     const foto = via.ficha.tinte ? { FOTO: 1 } : {};
     this.comunes = comunes;
@@ -161,7 +167,7 @@ export class Horno {
     this.pinturas = { suelo: pintura(0), asfalto: pintura(1), arcen: pintura(2), agua: pintura(3),
       // De las casas solo cuenta que ahí no nace hierba
       casa: pintura(3, { depthTest: false, transparent: true, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.ZeroFactor }) };
-    const cenital = (lote, hojas) => new T.ShaderMaterial({ uniforms: comunes, defines: { ...(lote && { LOTE: 1 }), ...(hojas && { HOJAS: 1 }) }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: `${DE_HOJA} varying vec3 P; uniform float base; void main() { ${SOLO_HOJA} gl_FragColor = vec4(P.y - base); }` });
+    const cenital = (lote, hojas) => new T.ShaderMaterial({ uniforms: comunes, defines: { ...(lote && { LOTE: 1 }), ...(hojas && { HOJAS: 1 }) }, side: T.DoubleSide, vertexShader: cabecera + DESDE_ARRIBA, fragmentShader: `${DE_HOJA} varying vec3 P; uniform float base; void main() { ${SOLO_HOJA} gl_FragColor = vec4(P.y - base, ${lote ? '1.0' : '0.0'}, 0.0, 1.0); }` });
     this.cenital = [cenital(false), cenital(true), cenital(true, true)];
     this.fondo = new T.Scene();
     this.fondo.matrixWorldAutoUpdate = false;

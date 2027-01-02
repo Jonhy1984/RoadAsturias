@@ -12,7 +12,9 @@ export function uniformes() {
   const color = () => de(new T.Vector3());
   return {
     solDir: de(new T.Vector3(0, 1, 0)), solColor: color(), cieloLuz: color(), sueloLuz: color(), nieblaColor: color(), aireAzul: color(), aireSol: color(),
-    nieblaFuerza: de(0.0001), apaga: de(0), turbio: de(0.00006), deBruma: de(new T.Vector2()), encendido: de(0), viento: de(0), reloj: de(0),
+    nieblaFuerza: de(0.0001), apaga: de(0), turbio: de(0.00006), deBruma: de(new T.Vector2()), encendido: de(0), mojado: de(1), llueve: de(1), nevado: de(0), gris: de(0), estrellas: de(0), deCielo: de(new T.Vector3(1, 1, 1)), // el tiempo (clima.js): lo mojado del suelo, lo que cae, la nieve posada y lo que queda de la luz del cielo
+    faroles: de(Array.from({ length: 6 }, () => new T.Vector4(0, -1000, 0, 0))), foco: de(new T.Vector4(0, -1000, 0, 0)), focoHacia: de(new T.Vector3(0, 0, 1)), // de noche: las farolas de al lado y el foco de la bici
+    viento: de(0), reloj: de(0),
     horno: de(null), tinteSuelo: de(null), alturas: de(null), plano: de(null), rejilla: de(new T.Vector4()), rejillaN: de(new T.Vector2()),
     viva: de(null), aViva: de(new T.Matrix4()), vivaPaso: de(0.001),
     laminas: de(null), manchas: de(null), panorama: de(null),
@@ -75,8 +77,10 @@ varying vec3 P; varying vec3 N; varying vec4 C; varying vec2 uvM; varying float 
   varying float funde;
 #endif
 uniform highp sampler2DArray laminas; uniform sampler2D dibujo, atlas, ramas;
+#define EN_MUNDO
+float rug = 0.92, cuaja = 1.0;
 ${HORNO}${VIVA}${LUCES}${RUIDO}${MATERIA}
-float rug = 0.92, tapa = 1.0;
+float tapa = 1.0;
 uniform highp sampler2DArray fotos, fotosR; uniform sampler2D panorama; uniform float encendido;
 const vec3 MEDIAS[9] = vec3[9](vec3(0.277, 0.26, 0.247), vec3(0.36, 0.272, 0.128), vec3(0.187, 0.082, 0.031), vec3(0.152, 0.126, 0.076), vec3(0.313, 0.262, 0.178), vec3(0.467, 0.462, 0.443), vec3(0.346, 0.105, 0.032), vec3(0.1, 0.071, 0.054), vec3(0.268, 0.173, 0.102));
 /** Pega una foto: su dibujo respecto a su color medio, para teñirla con el color de cada sitio, y su relieve. */
@@ -89,7 +93,7 @@ vec3 foto(int capa, vec2 p, vec3 U, vec3 V, float fuerza, inout vec3 alb) {
   #endif
 }
 /** El cielo en una dirección, para lo que refleja. */
-vec3 delCielo(vec3 d, float borroso) { float y = max(d.y, 0.02); vec3 c = textureLod(panorama, d.xz / (1.0 + y) * 0.5 + 0.5, borroso).rgb; return c * c * 4.6; }
+vec3 delCielo(vec3 d, float borroso) { float y = max(d.y, 0.02); vec3 c = textureLod(panorama, d.xz / (1.0 + y) * 0.5 + 0.5, borroso).rgb; return mix(c * c * 4.6 * deCielo, nieblaColor, gris * 0.85); }
 #ifdef LLUEVE
   /** Las ondas de las gotas en el agua quieta. */
   vec2 gotas(vec2 p) {
@@ -165,9 +169,9 @@ const CUERPOS = {
       sol *= mix(1.0, 0.25 + 0.75 * smoothstep(0.62, 0.42, texture2D(manchas, (P.xz - solDir.xz * 9.0 + reloj * 9.0) / 9000.0).r), smoothstep(250.0, 900.0, lejos));
     #endif
     #ifdef LLUEVE
-      alb *= 0.7; rug = 0.6;
+      alb *= mix(1.0, 0.7, mojado); rug = mix(rug, 0.6, mojado);
     #endif
-    alb = mix(alb, vec3(5.5) * mix(1.0, 0.45, step(0.4, encendido)), nieve);
+    alb = mix(alb, vec3(5.5) * mix(1.0, 0.45, step(0.4, encendido)), nieve); cuaja *= 1.0 - nieve;
     c = iluminar(alb, n, v, sol, hue * hondon, rug, 0.0);`,
   ASFALTO: `
     vec4 h = mirarHorno(enCapa(P.xz)); vec3 alb = texture2D(dibujo, uvM).rgb; float lejos = distance(P, cameraPosition);
@@ -184,12 +188,14 @@ const CUERPOS = {
       alb = mix(alb, tierra, polvo * 0.75); n = normalize(n + gt * polvo * 0.6 * smoothstep(40.0, 10.0, lejos)); rug = mix(rug, 0.95, polvo);
     #endif${SOL_Y_HUECO}
     #ifdef LLUEVE
-      float charco = smoothstep(0.50, 0.62, mancha(P.xz, 2.3) * 0.7 + mancha(P.zx, 0.9) * 0.3 + 0.10 * smoothstep(0.10, 0.0, min(uvM.x, 1.0 - uvM.x))); alb *= mix(0.52, 0.30, charco); rug = mix(max(rug * 0.45, 0.22), 0.05, charco);
-      vec2 on = gotas(P.xz) * smoothstep(26.0, 6.0, lejos); n = normalize(mix(n, liso, 0.35 + 0.63 * charco) + vec3(on.x, 0.0, on.y) * (0.05 + 0.18 * charco));
+      float charco = smoothstep(0.50, 0.62, mancha(P.xz, 2.3) * 0.7 + mancha(P.zx, 0.9) * 0.3 + 0.10 * smoothstep(0.10, 0.0, min(uvM.x, 1.0 - uvM.x))); alb *= mix(1.0, mix(0.52, 0.30, charco), mojado); rug = mix(rug, mix(max(rug * 0.45, 0.22), 0.05, charco), mojado);
+      vec2 on = llueve > 0.02 ? gotas(P.xz) * smoothstep(26.0, 6.0, lejos) * llueve : vec2(0.0); n = normalize(mix(n, liso, (0.35 + 0.63 * charco) * mojado) + vec3(on.x, 0.0, on.y) * (0.05 + 0.18 * charco));
     #endif
+    // La nieve, en los bordes y entre las rodadas: por donde se pasa no cuaja
+    cuaja = 0.06 + 0.8 * smoothstep(0.16, 0.0, min(uvM.x, 1.0 - uvM.x) + 0.12 * (mancha(P.xz, 1.3) - 0.5)) + 0.25 * smoothstep(0.09, 0.02, abs(uvM.x - 0.5)) * smoothstep(0.4, 0.7, mancha(P.zx, 2.1));
     c = iluminar(alb, n, v, sol, hue, rug, 0.0);
     #ifdef LLUEVE
-      vec3 rr = reflect(-v, n); float F = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); c = mix(c, delCielo(rr, mix(4.5, 1.0, charco)) * (0.35 + 0.65 * hue), min(1.0, F * mix(1.3, 1.6, charco) + 0.03));
+      vec3 rr = reflect(-v, n); float F = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); c = mix(c, delCielo(rr, mix(4.5, 1.0, charco)) * (0.25 + 0.5 * hue), min(1.0, F * mix(1.3, 1.6, charco) + 0.03) * mojado);
     #endif`,
   ARCEN: `
     vec4 q = enCapa(P.xz); vec4 h = mirarHorno(q); vec3 alb = C.rgb; float verde = C.a;
@@ -204,7 +210,7 @@ const CUERPOS = {
       alb *= 0.78 + 0.44 * mancha(P.xz, 3.0);
     #endif${SOL_Y_HUECO}
     #ifdef LLUEVE
-      alb *= 0.6; rug = 0.45;
+      alb *= mix(1.0, 0.6, mojado); rug = mix(rug, 0.45, mojado);
     #endif
     c = iluminar(alb, n, v, sol, hue, rug, 0.0);`,
   // El canal alfa del color dice de qué es cada trozo: 0 liso, 1 tronco, 2 hoja, 3 pared, 4 teja, 5 cristal, 7 piedra, 8 madera, 9 ladrillo, 10 chapa, 11 rótulo, 12 ventana con luz.
@@ -259,7 +265,7 @@ const CUERPOS = {
           }
         #endif
         #ifdef LLUEVE
-          if (luce < 0.5) { alb *= mix(0.62, 0.85, step(liso.y, 0.35)); rug *= 0.55; }
+          if (luce < 0.5) { alb *= mix(1.0, mix(0.62, 0.85, step(liso.y, 0.35)), mojado); rug *= mix(1.0, 0.55, mojado); }
         #endif
       }
     #endif
@@ -316,12 +322,12 @@ const CUERPOS = {
         n = normalize(n + vec3(-g.x, 0.0, -g.y)); r += g * 1.6; espuma = smoothstep(0.155, 0.21, alta) * smoothstep(0.45, 0.8, mancha(P.xz + reloj * 0.6, 0.5)); }
     #endif
     #ifdef LLUEVE
-      { vec2 on = gotas(P.xz * 0.8) * smoothstep(60.0, 10.0, lejos); n = normalize(n + vec3(on.x, 0.0, on.y) * 0.25); r += on * 0.8; }
+      { vec2 on = llueve > 0.02 ? gotas(P.xz * 0.8) * smoothstep(60.0, 10.0, lejos) * llueve : vec2(0.0); n = normalize(n + vec3(on.x, 0.0, on.y) * 0.25); r += on * 0.8; }
     #endif
     c = alb * (ambiente(n.y) + solColor * max(dot(n, solDir), 0.0) * sol);
     // Lo que se ve dentro del agua: verde oscuro en lo hondo
     #ifdef LLUEVE
-      c = mix(c, vec3(0.045, 0.075, 0.065), 0.88);
+      c = mix(mix(c, vec3(0.018, 0.085, 0.082) * (0.35 * dot(cieloLuz, vec3(0.6)) + 0.8 * sol * min(1.0, solColor.g)), 0.72), mix(c, vec3(0.045, 0.075, 0.065) * deCielo, 0.88), mojado);
     #else
       c = mix(c, vec3(0.018, 0.085, 0.082) * (0.35 * dot(cieloLuz, vec3(0.6)) + 0.8 * sol), 0.72);
     #endif
@@ -362,14 +368,14 @@ const CUERPOS = {
   CHAPA: `
     vec4 t = texture2D(atlas, uvM); c = iluminar(t.rgb * t.rgb * 2.0, n, v, sombraViva(P), 1.0, 0.5, 0.0) + t.rgb * t.rgb * 0.3;
     #if defined(LETRERO) && defined(EMISIVO)
-      c += t.rgb * t.rgb * encendido * 3.0;
+      c += t.rgb * t.rgb * encendido * 1.6 * step(C.a, 0.02); // los de lo que lleva años cerrado van con otra clase y no lucen
     #endif`,
   // La máscara dice qué es camisa (r), qué es pantalón (g) y qué se recorta (b). C y abajo: el color nuevo de cada prenda y cuánto tapa al viejo
   VECINO: `
     vec4 m = texture2D(mascara, uvM); if (corta > 0.5 && m.b < 0.42) discard;
     vec3 alb = texture2D(dibujo, uvM).rgb; alb *= alb; float l = dot(alb, vec3(0.3, 0.6, 0.1));
     alb = mix(alb, C.rgb * C.rgb * clamp(l / medias.x, 0.25, 2.2), m.r * C.a); alb = mix(alb, abajo.rgb * abajo.rgb * clamp(l / medias.y, 0.25, 2.2), m.g * abajo.a);
-    if (!gl_FrontFacing) n = -n; rug = 0.78; vec4 h = mirarHorno(enCapa(P.xz - solDir.xz * max(hueco, 0.0) / max(solDir.y, 0.2))); float hue = 1.0, sol = sombraViva(P);
+    if (!gl_FrontFacing) n = -n; rug = 0.78; cuaja = 0.0; vec4 h = mirarHorno(enCapa(P.xz - solDir.xz * max(hueco, 0.0) / max(solDir.y, 0.2))); float hue = 1.0, sol = sombraViva(P);
     #ifdef HUECOS
       hue = mix(h.b * 0.75, 1.0, clamp(hueco / 1.1, 0.0, 1.0));
     #endif
@@ -377,7 +383,7 @@ const CUERPOS = {
       sol *= SOL_HORNEADO(h);
     #endif
     #ifdef LLUEVE
-      alb *= 0.8; rug = 0.5;
+      alb *= mix(1.0, 0.8, mojado); rug = mix(rug, 0.5, mojado);
     #endif
     c = iluminar(alb, n, v, sol, hue, rug, 0.0); c = filo(c, n, v, hue, alb * 1.1 + 0.03);
     #ifdef LEJANO

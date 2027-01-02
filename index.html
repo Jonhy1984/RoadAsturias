@@ -287,6 +287,14 @@
       <label id="ruta-graficos" hidden>Gráficos <select>
         <option value="hoy">como hoy</option><option value="pro">Pro</option><option value="media">Media</option><option value="baja">Baja</option>
       </select> <small id="graficos-donde" hidden>realista solo en Gijón, hasta salir del túnel</small></label>
+      <div id="ruta-tiempo" role="group" aria-label="El tiempo que hace" hidden>
+        <label>Tiempo <select name="modo"><option value="calle">Como en la calle</option><option value="yo">Elegir yo</option></select></label>
+        <span class="a-mano" hidden>
+          <select name="hora" aria-label="Hora"><option value="dia">De día</option><option value="atardecer">Atardecer</option><option value="noche">De noche</option></select>
+          <select name="cielo" aria-label="Cielo"><option value="sol">Sol</option><option value="nubes">Nubes</option><option value="lluvia">Lluvia</option><option value="niebla">Niebla</option><option value="nieve">Nieve</option><option value="calor">Calor</option></select>
+        </span>
+        <small>solo en lo realista · datos de <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small>
+      </div>
       <label id="ruta-antes">Salir desde <select id="ruta-desde"></select></label>
       <label id="fantasma-cual">En los puertos, contra <select>
         <option value="mejor">mi mejor subida</option><option value="ultima">mi última subida</option><option value="no">nadie</option>

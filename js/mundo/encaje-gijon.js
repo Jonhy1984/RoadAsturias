@@ -8,6 +8,8 @@ const SALIDA = 9; // metros antes de la boca en los que se cambia de dibujo: de 
 const [CARRETERA, LADO] = [14, 9]; // hasta dónde se está en la calle, y en el túnel
 const CORRO = 34; // metros del centro al borde de la rotonda de El Molinón
 const INFANZON = 190; // metros desde la rotonda, por la carretera del Infanzón, que no tiene túnel
+/** Con La Madera al otro lado, el cambio es dentro: nada más entrar, con la salida bien lejos. Metros desde la boca de Gijón, yendo para allá y viniendo. */
+const CORTE = { va: 38, viene: 106 };
 const VUELVE = 6; // para no andar cambiando si se para justo en el límite
 
 /** Si una carretera pasa por Gijón. */
@@ -15,6 +17,8 @@ export const pasaPorGijon = (via) => Boolean(via?.ficha?.rotondas?.some((r) => r
 
 export class EncajeGijon {
   #vias = new WeakMap();
+  /** si al otro lado del túnel también hay dibujo realista */
+  sigue = false;
 
   /** @param calles { calzada(x, z, radio) → { d, y }, bocas: [{ x, z, dx, dz, largo }], rodeos?: [{ pasar }], pisa? }, en las medidas de Gijón */
   constructor(calles) { this.calles = calles; }
@@ -42,10 +46,8 @@ export class EncajeGijon {
     return sitio;
   }
 
-  /** Un punto { x, y, z, rumbo… } de una carretera del juego, en Gijón. Con «margen», los metros que faltan para que cambie el dibujo. Null si cae lejos. */
-  llevar(via, p) {
-    const s = this.#de(via);
-    if (!s) return null;
+  /** A las medidas de Gijón, también lo que está al otro lado del salto. */
+  #pasado(s, p) {
     let [x, z, rumbo] = [p.x - s.cx, p.z - s.cz, p.rumbo ?? 0];
     if (s.salto) {
       const { A, B, ra, rb, giro, paso } = s.salto;
@@ -56,12 +58,36 @@ export class EncajeGijon {
         [x, z, rumbo] = [A[0] + Math.sin(ra) * paso + gx, A[1] + Math.cos(ra) * paso + gz, rumbo + giro];
       }
     }
+    return [x, z, rumbo];
+  }
+
+  /** Dónde cae un punto en la línea del túnel de Roces: m, metros desde la boca de Gijón; l, a la derecha; gira, lo que se desvía de ella; corte, el metro del cambio. Null si queda lejos o no hay túnel. */
+  enElTunel(via, p) {
+    const s = this.#de(via);
+    if (!s?.salto) return null;
+    return this.#alTunel(...this.#pasado(s, p));
+  }
+
+  #alTunel(x, z, rumbo) {
+    const b = this.calles.bocas[0];
+    const [rx, rz] = [x - b.x, z - b.z];
+    const [m, l, gira] = [rx * b.dx + rz * b.dz, rz * b.dx - rx * b.dz, rumbo - Math.atan2(b.dx, b.dz)];
+    return m < -200 || m > b.largo + 100 || Math.abs(l) > 60 ? null : { m, l, gira, corte: Math.cos(gira) >= 0 ? CORTE.va : CORTE.viene };
+  }
+
+  /** Un punto { x, y, z, rumbo… } de una carretera del juego, en Gijón. Con «margen», los metros que faltan para que cambie el dibujo. Null si cae lejos. */
+  llevar(via, p) {
+    const s = this.#de(via);
+    if (!s) return null;
+    const [x, z, rumbo] = this.#pasado(s, p);
+    const t = this.sigue && s.salto && this.#alTunel(x, z, rumbo);
+    const costura = Boolean(t && t.m > 0 && Math.abs(t.l) < LADO);
     const c = this.calles.calzada(x, z, 60);
     if (c.d > 45) return null;
-    const margen = this.#margen(x, z, c.d);
+    const margen = costura ? t.corte - t.m : this.#margen(x, z, c.d);
     // Donde el camino del juego cruza recto una rotonda que aquí está de verdad, se rodea
     for (const r of this.calles.rodeos ?? []) { const q = r.pasar({ x, z, rumbo }); if (q) return { ...p, ...q, y: this.calles.pisa(q.x, q.z) + (p.alto ?? 0), margen }; }
-    return { ...p, x, z, rumbo, y: c.y + (p.alto ?? 0), margen };
+    return { ...p, x, z, rumbo, y: c.y + (p.alto ?? 0), margen, costura };
   }
 
   #margen(x, z, d) {
@@ -76,5 +102,5 @@ export class EncajeGijon {
   }
 
   /** Si toca ver Gijón. @param ya si ya se estaba viendo */
-  toca(sitio, ya) { return Boolean(sitio) && sitio.margen > (ya ? 0 : VUELVE); }
+  toca(sitio, ya) { return Boolean(sitio) && sitio.margen > (ya || sitio.costura ? 0 : VUELVE); }
 }

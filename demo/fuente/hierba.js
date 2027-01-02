@@ -107,9 +107,9 @@ void main() {
     tono *= 0.7;
   #endif
   #ifdef LLUEVE
-    tono *= 0.72;
+    tono *= mix(1.0, 0.72, mojado);
   #endif
-  alto *= crece; ancho *= 0.4 + 0.6 * crece;
+  alto *= crece * (1.0 - 0.5 * nevado); ancho *= 0.4 + 0.6 * crece;
   float a = az(g + 21.0) * 6.2832; vec2 k2 = vec2(cos(a), sin(a)); vec2 e = vec2(k2.x * position.x + k2.y * position.z, k2.x * position.z - k2.y * position.x) * ancho;
   // Una brisa, que mueve más la punta que el pie
   float brisa = sin(reloj * 1.7 + p.x * 0.21 + p.y * 0.13) * 0.6 + sin(reloj * 3.1 + p.x * 0.9) * 0.25; e += vec2(0.8, 0.45) * brisa * 0.16 * alto * y * y * step(d, 70.0);
@@ -118,6 +118,7 @@ void main() {
   #ifdef HUECOS
     hue = h.b * mix(0.5, 1.0, y);
   #endif
+  tono = mix(tono, vec3(0.72, 0.76, 0.82), nevado * smoothstep(0.1, 0.9, y) * 0.9);
   float sol = sombraViva(P);
   #ifdef HORNEADA
     sol *= SOL_HORNEADO(h);
@@ -125,6 +126,9 @@ void main() {
   vec3 v = normalize(cameraPosition - P); luz = tono * (ambiente(0.9) * hue + solColor * solDir.y * sol * mix(0.75, 1.1, y));
   #ifdef TRANSLUZ
     luz += tono * vec3(1.25, 1.15, 0.45) * solColor * sol * y * (0.1 + 0.75 * pow(max(dot(-v, solDir), 0.0), 3.0));
+  #endif
+  #ifdef NOCHE
+    luz += tono * deNoche(P, vec3(0.0, 1.0, 0.0));
   #endif
   donde = P; gl_Position = projectionMatrix * viewMatrix * vec4(P, 1.0);
 }`;

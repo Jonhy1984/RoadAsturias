@@ -274,15 +274,17 @@ function marquesina(m, M) {
 }
 
 export function* mobiliario(via, pintura, poner) {
+  via.faroles = [];
+  const alumbra = (s, l, alto) => via.faroles.push([...via.en(s, l, 0), alto]);
   const puesta = (s, l, mas = 0, alto = 0.14) => { const [x, y, z] = via.en(s, l, alto); return en(x, y, z, { gy: via.rumboEn(s) + mas }); };
   for (let a = -60; a < 2160; a += 120) {
     const [m, d] = [new Malla(), new Malla()];
     for (let s = a; s < a + 120 && s < 2160; s += 1) {
-      if (s > 44 && s < 1570 && s % 27 === 0) farolaDelMuro(m, puesta(s, muro(s) + 2.1));
-      if (s > 620 && s < 1570 && s % 36 === 8) mastil(m, puesta(s, 5.1));
-      if (s > 20 && s < 600 && s % 36 === 8) mastil(m, puesta(s, 4.6, 0));
+      if (s > 44 && s < 1570 && s % 27 === 0) { farolaDelMuro(m, puesta(s, muro(s) + 2.1)); alumbra(s, muro(s) + 2.1, 4.3); }
+      if (s > 620 && s < 1570 && s % 36 === 8) { mastil(m, puesta(s, 5.1)); alumbra(s, 5.1, 10.6); }
+      if (s > 20 && s < 600 && s % 36 === 8) { mastil(m, puesta(s, 4.6, 0)); alumbra(s, 4.6, 10.6); }
       if (s > 70 && s < 1560 && s % 27 === 13) banco(d, puesta(s, muro(s) + 3.4));
-      if (s > 1674 && s < 2140 && s % 30 === 5) { farolaDelMuro(m, puesta(s, 13.4, 0, 0)); }
+      if (s > 1674 && s < 2140 && s % 30 === 5) { farolaDelMuro(m, puesta(s, 13.4, 0, 0)); alumbra(s, 13.4, 4.3); }
       if (s > 1674 && s < 2140 && s % 30 === 20) banco(d, puesta(s, 12.9, 0, 0.06));
     }
     for (const s of [735, 900, 1116, 1270, 1390, 1455]) if (s >= a && s < a + 120) marquesina(m, puesta(s, -6.4));

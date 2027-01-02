@@ -11,6 +11,7 @@ import { edificios } from './fachadas.js';
 import { aMano, monumentos } from './monumentos.js';
 import { pinturasDeGijon } from './pinturas.js';
 import { rotondas } from './rotondas.js';
+import { negocios } from './negocios.js';
 import { aguas, borde, mobiliario, suelos } from './suelo.js';
 import { tuneles } from './tunel.js';
 import { aTrazo } from './cruces.js';
@@ -26,7 +27,7 @@ function filasDeCoches(via) {
 }
 
 export function* levantarGijon(via, casas, mat, poner) {
-  const pintura = pinturasDeGijon(mat, via);
+  const pintura = via.pintura = pinturasDeGijon(mat, via);
   const asfalto = mat.crear('ASFALTO', { dibujo: dibujoAsfalto(true), side: T.DoubleSide });
   // El terreno que queda bajo el mar no se ve: fuera
   const seco = (pieza, clase) => { if (pieza.userData.caja.max.y > -3.5) poner(pieza, clase); };
@@ -37,7 +38,9 @@ export function* levantarGijon(via, casas, mat, poner) {
   yield* aguas(via, pintura, poner);
   yield* borde(via, pintura, poner);
   yield* mobiliario(via, pintura, poner);
-  yield* edificios(via, pintura, poner, aMano);
+  const muros = [];
+  yield* edificios(via, pintura, poner, aMano, muros);
+  yield* negocios(via, pintura, mat, poner, muros);
   yield* monumentos(via, pintura, mat, poner);
   yield* tuneles(via, pintura, poner);
   via.ficha.cosas = { coches: filasDeCoches(via), camiones: [] };

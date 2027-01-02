@@ -49,11 +49,21 @@ export function hornearCielo(pintor, pase, u, cual, papel) {
 /** @param deCielo { fondo, nubes, nubesAntes, cambio }: las láminas que toque mirar en cada momento */
 export function crearCielo(materiales, deCielo) {
   const vertexShader = 'varying vec3 v; void main() { v = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }';
-  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: { ...materiales.u, ...deCielo }, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform sampler2D fondo, nubes, nubesAntes; uniform float cambio, apaga; ${LUCES}
+  const material = materiales.apuntar(new T.ShaderMaterial({ uniforms: { ...materiales.u, ...deCielo }, side: T.BackSide, depthWrite: false, depthFunc: T.LessEqualDepth, vertexShader, fragmentShader: `varying vec3 v; uniform sampler2D fondo, nubes, nubesAntes; uniform float cambio, apaga, estrellas; ${LUCES}
     void main() {
-      vec3 d = normalize(v); float y = max(d.y, 0.0), mira = dot(d, solDir); vec2 q = d.xz / (1.0 + max(y, 0.012)) * 0.5 + 0.5; vec3 c = textureLod(fondo, q, 0.0).rgb; c = c * c * 4.6;
+      vec3 d = normalize(v); float y = max(d.y, 0.0), mira = dot(d, solDir); vec2 q = d.xz / (1.0 + max(y, 0.012)) * 0.5 + 0.5; vec3 c = textureLod(fondo, q, 0.0).rgb; c = c * c * 4.6 * deCielo;
       // El blanco quemado de la foto, rebajado y algo más azul; lo que ya es azul se queda como está
       float quema = apaga * max(max(c.r, max(c.g, c.b)) - 0.45, 0.0); c *= mix(vec3(1.0), vec3(0.86, 0.95, 1.06), min(quema, 1.0)) / (1.0 + quema);
+      // Cubierto: sin azul ni sol, un techo liso que aclara hacia abajo
+      c = mix(c, nieblaColor * (1.12 - 0.34 * y + 0.10 * sin(q.x * 31.0 + 2.0 * sin(q.y * 23.0)) * sin(q.y * 27.0 + 1.0) * y), gris);
+      #ifdef NOCHE
+        if (estrellas > 0.01) {
+          // Estrellas en una rejilla sobre la bola del cielo, y la luna con sus manchas
+          vec3 e = d * 130.0, ce = floor(e), fe = fract(e) - 0.5; float az = fract(sin(dot(ce, vec3(12.9898, 78.233, 37.719))) * 43758.5453); float brilla = step(0.988, az) * smoothstep(0.34, 0.05, length(fe)) * (0.5 + 0.5 * sin(reloj * (1.0 + 3.0 * fract(az * 91.0)) + az * 400.0));
+          float ml = mira; vec3 lado = normalize(cross(solDir, vec3(0.0, 1.0, 0.0))); vec2 pl = vec2(dot(d, lado), dot(d, cross(lado, solDir))) * 46.0; float disco = smoothstep(0.99972, 0.99978, ml); float mares = 0.72 + 0.28 * sin(pl.x * 3.1 + 1.0) * sin(pl.y * 2.7 + 0.4);
+          c += (vec3(0.75, 0.82, 1.0) * brilla * 0.9 * smoothstep(0.02, 0.25, y) * (1.0 - disco) + vec3(1.0, 0.97, 0.88) * (disco * 1.7 * mares + 0.10 * pow(max(ml, 0.0), 900.0) + 0.022 * pow(max(ml, 0.0), 60.0))) * estrellas * (1.0 - gris);
+        }
+      #endif
       #ifdef NUBES
         vec4 n = mix(textureLod(nubesAntes, q, 0.0), textureLod(nubes, q, 0.0), cambio); c = c * n.a + n.rgb;
       #endif
@@ -64,13 +74,15 @@ export function crearCielo(materiales, deCielo) {
         vec3 lejos = nieblaColor;
       #endif
       #ifdef LLUEVE
-        c = mix(lejos, c, smoothstep(0.02, 0.42, y));
+        c = mix(lejos, c, smoothstep(0.02 * mojado, mix(0.15, 0.42, mojado), y));
       #else
         c = mix(lejos, c, smoothstep(0.0, 0.15, y));
       #endif
       #ifdef ALTURA
         c = mix(c, nieblaColor + aireSol * 0.55 * pow(max(mira, 0.0), 5.0), min(0.9, 1.0 - exp(-deBruma.x * 26.0 * exp(-0.034 * max(cameraPosition.y - deBruma.y, -4.0)) / (y + 0.02))) * smoothstep(0.35, 0.0, y));
       #endif
+      // La niebla cerrada tapa también las nubes
+      c = mix(c, lejos, 1.0 - exp(-max(turbio - 0.0004, 0.0) * 420.0 / (y + 0.16)));
       // Un pelín de grano, que el papel guarda pocos tonos y saldrían escalones
       gl_FragColor = vec4(c * (1.0 + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 48.0), 1.0);
     }` }));

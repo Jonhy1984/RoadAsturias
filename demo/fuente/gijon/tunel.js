@@ -34,12 +34,14 @@ function carteles() {
 export function* tuneles(via, pintura, poner) {
   const atlas = carteles();
   for (const [cual, b] of via.bocas.entries()) {
-    const { x, z, y, dx, dz, largo } = b;
+    // alReves: por donde se entra está el otro dibujo, y por donde se sale, el campo abierto. estrecho: cuánto se encoge el monte de encima
+    const { x, z, y, dx, dz, largo, alReves = false, estrecho = 1 } = b;
     const giro = Math.atan2(dx, dz);
     /** m: metros desde la boca; l: a la derecha según se entra. */
     const sitio = (m, l, h) => [x + dx * m - dz * l, y + h, z + dz * m + dx * l];
     const mat = pintura.tunel[cual];
-    mat.uniforms.atlas = { value: atlas };
+    if (!mat) continue;
+    Object.assign(mat.uniforms, { atlas: { value: atlas }, fuera: { value: null }, aFuera: { value: new T.Matrix4() }, hayFuera: { value: 0 } });
     const m = new Malla();
     const perfil = [[MEDIO, 0.15, PANEL], [MEDIO, RECTO, PANEL], ...Array.from({ length: 13 }, (_, i) => { const a = (i / 12) * Math.PI; return [Math.cos(a) * MEDIO, RECTO + Math.sin(a) * (ALTO - RECTO), BOVEDA]; }), [-MEDIO, RECTO, PANEL], [-MEDIO, 0.15, PANEL]];
     const tiras = [[perfil[0], perfil[1]], perfil.slice(2, 15), [perfil[15], perfil[16]]];
@@ -71,10 +73,12 @@ export function* tuneles(via, pintura, poner) {
       m.tira([0, 1].map((v) => [-0.36, 0.36].map((e) => ({ p: sitio(q - e * s, l, 2.1 + v * 0.72), normal: [dz * s, 0, -dx * s], color: '#ffffff', clase: CARTEL, uv: [e < 0 ? u0 : u1, v] }))));
     };
     for (let q = 18; q < largo; q += 36) for (const s of [-1, 1]) { senal(q, s, (q < largo / 2) === (s > 0) ? 1 : 2); if (q % 72 === 18) { senal(q + 9, s, 0); cubo(q + 9, s * (MEDIO - 0.12), 1.35, 0.22, 0.8, 0.6, '#c9581a', ACERA); } }
-    // La salida, desde la penumbra, es una mancha de luz: lo que hay detrás es otra parte de Asturias y lo pone el otro dibujo
+    // Lo de fuera de la otra punta lo pone el otro dibujo. Desde aquí se ve su retrato (ponerRetrato), y antes de tenerlo, cielo y campo sin más
+    const punta = alReves ? -0.3 : largo + 0.3;
+    const mira_ = alReves ? [dx, 0, dz] : [-dx, 0, -dz];
     const corte = perfil.map(([l, h]) => [l, h]);
-    m.tira([0, 1].map((k) => corte.map(([l, h]) => ({ p: sitio(largo + 0.3, k ? l : 0, k ? h : 0.1), normal: [-dx, 0, -dz], color: '#ffffff', clase: FUERA, uv: [l, largo] }))));
-    m.tira([-MEDIO, MEDIO].map((l) => [-0.2, 0.3].map((h) => ({ p: sitio(largo + 0.3, l, h), normal: [-dx, 0, -dz], color: '#ffffff', clase: FUERA, uv: [l, largo] }))));
+    m.tira([0, 1].map((k) => corte.map(([l, h]) => ({ p: sitio(punta, k ? l : 0, k ? h : 0.1), normal: mira_, color: '#ffffff', clase: FUERA, uv: [k ? l : 0, punta] }))));
+    m.tira([-MEDIO, MEDIO].map((l) => [-0.2, 0.3].map((h) => ({ p: sitio(punta, l, h), normal: mira_, color: '#ffffff', clase: FUERA, uv: [l, punta] }))));
     poner(m.pieza(mat), 'tunel');
     yield;
     // Las dos bocas: el portal de hormigón, con sus aletas
@@ -99,19 +103,46 @@ export function* tuneles(via, pintura, poner) {
     poner(portal.pieza(pintura.obra), 'casa');
     // El monte que lleva encima
     const verde = new Malla();
-    const ALTOS = [[-34, -1], [-24, 2.6], [-15, 6.4], [-9, 9], [0, 10.2], [9, 9], [15, 6.4], [24, 2.6], [34, -1]];
+    const ALTOS = [[-34, -1], [-24, 2.6], [-15, 6.4], [-9, 9], [0, 10.2], [9, 9], [15, 6.4], [24, 2.6], [34, -1]].map(([l, h]) => [Math.abs(l) > 9 ? Math.sign(l) * (9 + (Math.abs(l) - 9) * estrecho) : l, h]);
     const filas = Array.from({ length: 25 }, (_, i) => { const q = (i / 24) * largo; return ALTOS.map(([l, h], k) => { const p = sitio(q, l, h + (k && k < 8 ? 0.9 * (suerte(i, k, 31) - 0.5) + 1.6 * Math.sin((i / 24) * Math.PI) : 0)); if (i === 0 || i === 24) p[1] = y + Math.min(h, 8.9); return { p, color: '#79ad40', clase: HIERBA, uv: [p[0], p[2]] }; }); });
     verde.tira(filas);
+    // Los costados del desmonte, que a la punta abierta se le veía el hueco por detrás de las aletas
+    if (alReves) for (const s of [-1, 1]) {
+      const lado = ALTOS.filter(([l]) => s * l >= 9).sort((a, c) => s * (a[0] - c[0]));
+      verde.tira([0, 0.5, 1].map((t) => lado.map(([l, h]) => { const p = sitio(largo + 0.6 + t * Math.max(0.5, h) * 1.1, s * Math.max(Math.abs(l) + t * 1.5, 12.4 + 0.3 * t * Math.max(0.5, h) * 1.1), Math.min(h, 6.6) * (1 - t) - 1.2 * t); return { p, color: '#79ad40', clase: HIERBA, uv: [p[0], p[2]] }; })));
+    }
     poner(verde.pieza(pintura.suelo), 'casa');
     yield;
   }
 }
 /** Lo metido que se está en un túnel: 0 fuera, 1 dentro del todo. Y los metros que quedan a la salida más cercana. */
 export function dentroDelTunel(via, x, z) {
-  for (const b of via.bocas) {
+  for (const [cual, b] of via.bocas.entries()) {
     const [rx, rz] = [x - b.x, z - b.z];
     const m = rx * b.dx + rz * b.dz;
-    if (Math.abs(rz * b.dx - rx * b.dz) < 6 && m > -10 && m < b.largo + 10) return { m, sale: b.largo - m, largo: b.largo };
+    if (Math.abs(rz * b.dx - rx * b.dz) < 6 && m > -10 && m < b.largo + 10) return { m, cual, sale: b.largo - m, largo: b.largo };
   }
   return null;
+}
+
+/** De las medidas de un túnel (a la derecha, hacia arriba, hacia dentro) a las del sitio. */
+const delTunelAlSitio = ({ x, y, z, dx, dz }) => new T.Matrix4().set(-dz, 0, dx, x, 0, 1, 0, y, dx, 0, dz, z, 0, 0, 0, 1);
+
+/** El retrato de lo que se ve de fuera desde el metro «m» del túnel, mirando a la boca del metro «hacia». Lleva la luz sin tocar, para pegarlo en el otro dibujo. */
+export function retratarFuera(escena, boca, m, hacia) {
+  const aSitio = delTunelAlSitio(boca);
+  const ojo = new T.PerspectiveCamera((2 * Math.atan(3.6 / Math.abs(hacia - m)) * 180) / Math.PI, 11.2 / 7.2, 0.25, 65000);
+  ojo.position.set(hacia > m ? 1.8 : -1.8, 2.3, m).applyMatrix4(aSitio);
+  ojo.lookAt(new T.Vector3(0, 3.1, hacia).applyMatrix4(aSitio));
+  ojo.updateMatrixWorld();
+  const foto = escena.retratar(ojo, 224, 144);
+  return { foto, matriz: new T.Matrix4().multiplyMatrices(ojo.projectionMatrix, ojo.matrixWorldInverse).multiply(aSitio) };
+}
+/** Pone en la punta tapada del túnel el retrato que ha hecho el otro dibujo. */
+export function ponerRetrato(mat, { foto: { datos, ancho, alto }, matriz }) {
+  const u = mat.uniforms;
+  u.fuera.value?.dispose();
+  u.fuera.value = Object.assign(new T.DataTexture(datos, ancho, alto, T.RGBAFormat, T.HalfFloatType), { minFilter: T.LinearFilter, magFilter: T.LinearFilter, needsUpdate: true });
+  u.aFuera.value.copy(matriz);
+  u.hayFuera.value = 1;
 }

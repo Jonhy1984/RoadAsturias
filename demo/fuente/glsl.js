@@ -13,6 +13,8 @@ vec4 enCapa(vec2 p) {
 vec2 alBorde(vec2 u, float n) { return (u * (n - 1.0) + 0.5) / n; }
 /** Sol duro, sol suave, hueco (oclusión) y alto de la hierba. */
 vec4 mirarHorno(vec4 q) { return q.z < 0.0 ? vec4(1.0, 1.0, 1.0, 0.0) : textureLod(horno, vec3(alBorde(q.xy, float(textureSize(horno, 0).x)), q.z), 0.0); }
+/** Cuánto árbol hay encima, de 0 a 1. */
+float mirarArbol(vec4 q) { return textureLod(alturas, vec3(alBorde(q.xy, 128.0), q.z), 0.0).g; }
 float mirarAltura(vec4 q) { return q.w + textureLod(alturas, vec3(alBorde(q.xy, 128.0), q.z), 0.0).r; }
 #ifdef SUAVE
   #define SOL_HORNEADO(h) (h).g
@@ -42,14 +44,14 @@ float sombraViva(vec3 p) {
 
 /** aireAzul y aireSol: el color del aire, a la sombra y mirando al sol. deBruma: densidad y nivel de la niebla del valle; deNube: tamaño, paso y fuerza de las sombras de las nubes. */
 export const LUCES = `
-uniform vec3 solDir, solColor, cieloLuz, sueloLuz, nieblaColor, aireAzul, aireSol; uniform float nieblaFuerza, reloj, turbio; uniform vec2 deBruma;
+uniform vec3 solDir, solColor, cieloLuz, sueloLuz, nieblaColor, aireAzul, aireSol; uniform float nieblaFuerza, reloj, turbio, mojado, llueve, nevado, gris; uniform vec2 deBruma; uniform vec3 deCielo;
 vec3 aireHacia(float mira) { return aireAzul + aireSol * (0.10 + 0.9 * pow(max(mira, 0.0), 7.0)); }
 /** Lo que se pierde y lo que se suma de aquí al punto p. */
 vec3 enNiebla(vec3 c, vec3 p) {
   vec3 r = p - cameraPosition; float d = max(length(r), 0.01), mira = dot(r, solDir) / d;
   #ifdef DISPERSA
     // El azul se pierde antes que el rojo: lo lejano se va al color del aire
-    vec3 pasa = exp(-d * turbio * vec3(0.62, 0.9, 1.35)); c = c * pasa + (1.0 - pasa) * aireHacia(mira);
+    vec3 pasa = exp(-d * turbio * mix(vec3(0.62, 0.9, 1.35), vec3(1.0), gris)); c = c * pasa + (1.0 - pasa) * aireHacia(mira);
   #else
     float f = d * nieblaFuerza; c = mix(nieblaColor, c, exp(-f * f));
   #endif
@@ -74,6 +76,16 @@ vec3 enNiebla(vec3 c, vec3 p) {
     return vec3(1.0, 0.85, 0.64) * s * delTunel.z;
   }
 #endif
+#ifdef NOCHE
+  uniform vec4 faroles[6], foco; uniform vec3 focoHacia;
+  /** De noche: las seis farolas más cercanas y el foco de la bici. w: cuánto lucen. */
+  vec3 deNoche(vec3 p, vec3 n) {
+    vec3 s = vec3(0.0);
+    for (int i = 0; i < 6; i++) { vec3 L = faroles[i].xyz - p; float q = dot(L, L); if (faroles[i].w < 0.01 || q > 1600.0) continue; L /= sqrt(q); s += vec3(1.0, 0.66, 0.34) * faroles[i].w * (0.25 + 0.75 * max(dot(n, L), 0.0)) * smoothstep(-0.1, 0.55, L.y) * 26.0 / (q + 22.0) * (1.0 - q / 1600.0); }
+    if (foco.w > 0.01) { vec3 L = p - foco.xyz; float d = length(L); L /= d; s += vec3(1.0, 0.95, 0.86) * foco.w * smoothstep(0.86, 0.995, dot(L, focoHacia)) * (0.3 + 0.7 * max(dot(n, -L), 0.0)) * 190.0 / (d * d + 130.0) * smoothstep(0.6, 2.2, d); }
+    return s;
+  }
+#endif
 vec3 ambiente(float y) { return mix(sueloLuz, cieloLuz, y * 0.5 + 0.5); }
 `;
 
@@ -83,8 +95,21 @@ vec3 natural(vec3 c) { float l = dot(c, vec3(0.3, 0.6, 0.1)); return mix(vec3(l)
 
 /** alb: color; sol: cuánto le da, de 0 a 1; hueco: oclusión; rug: rugosidad; hoja: cuánta luz deja pasar. */
 vec3 iluminar(vec3 alb, vec3 n, vec3 v, float sol, float hueco, float rug, float hoja) {
+  #ifdef EN_MUNDO
+  if (nevado > 0.005) {
+    // Cuaja en lo llano y en lo que mira arriba, a corros
+    float posa = smoothstep(1.02 - 0.72 * nevado, 1.12 - 0.5 * nevado, n.y * 0.72 + 0.45 * mancha(P.xz, 3.1)) * min(1.0, nevado * 1.6) * cuaja;
+    #ifdef TUNEL
+      int cualT; posa *= 1.0 - smoothstep(0.0, 0.3, enTunel(P, cualT));
+    #endif
+    alb = mix(alb, vec3(0.80, 0.84, 0.90), posa); rug = mix(rug, 0.7, posa); hoja *= 1.0 - posa;
+  }
+  #endif
   float nl = max(dot(n, solDir), 0.0);
   vec3 c = alb * (ambiente(n.y) * hueco + solColor * nl * sol);
+  #if defined(NOCHE) && defined(EN_MUNDO)
+    c += alb * deNoche(P, n);
+  #endif
   #ifdef RUGOSO
     vec3 h = normalize(solDir + v); float nh = max(dot(n, h), 0.0), nv = max(dot(n, v), 0.0); float a = rug * rug; float a2 = a * a;
     float d = nh * nh * (a2 - 1.0) + 1.0; float lh = max(dot(solDir, h), 0.1);

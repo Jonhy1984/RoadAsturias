@@ -1,4 +1,5 @@
 // Enseña la carretera elegida a pantalla completa, detrás de los números. Los metros y la velocidad los lleva la rodada.
+import { pasaPorMadera } from './mundo/encaje-madera.js';
 import { anotar, medidas, rodada, ruta } from './app.js';
 import { Bromas } from './bromas/bromas.js';
 import { Sirena } from './bromas/sirena.js';
@@ -14,6 +15,7 @@ import { EnBici } from './grupeta/en-bici.js';
 import { grupeta } from './grupeta/grupeta.js';
 import { pedirSilencio } from './grupeta/rodando.js';
 import { graficos, soloGijon } from './ruta/graficos.js';
+import { quietos as quietoElTiempo, tiempo } from './ruta/tiempo.js';
 import { Minimapa } from './dibujo/minimapa.js';
 import { alIr, pantalla } from './pantallas.js';
 import { leerFtp, munecoActual, munecoDe, perfilActual, perfiles } from './perfiles/almacen.js';
@@ -50,6 +52,7 @@ const marcha = new Marcha();
 const ESPERA = 4; // segundos que se deja acabar a quien esté hablando
 /** Cómo vas de esfuerzo. */
 export const esfuerzo = new Esfuerzo();
+const AL_LADO = 11; // metros: más cerca, lo que dicen se queda quieto en la pantalla
 const SOBRE_LA_CABEZA = 1.95; // metros del suelo al pico de la viñeta
 let vista = null;
 let abierta = false;
@@ -94,7 +97,7 @@ function seguirCamino(m, ms) {
     $('carretera-espera').hidden = parte === 1;
     escribir('carretera-espera', `Montando la carretera… ${Math.round(parte * 100)} %`);
     if (parte < 1) return false;
-    if (!vista.enGijon) fundir(); // en Gijón se ve lo mismo por las dos
+    if (!vista.enRealista) fundir(); // en lo realista se ve lo mismo por las dos
     vista.pasar(camino.desde(pieza));
     corrida = pieza.corrida;
   } else if (pieza.corrida !== corrida) {
@@ -151,8 +154,11 @@ function acompanar(dt, rodado, enMarcha, conFantasma, margen) {
   }
   const { quien: habla } = vineta;
   vista.atender(presentes.includes(habla) ? habla : null);
-  if (habla?.broma) vineta.mover(dt, dondeHabla(habla));
-  else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) ?? vista.porDondeQueda(habla) : null);
+  // Al lado, la cabeza baila mucho en la pantalla: la frase se queda quieta
+  const yo = recorrido.punto(rodado);
+  const cerca = Boolean(habla) && Math.hypot(habla.x - yo.x, habla.z - yo.z) < AL_LADO;
+  if (habla?.broma) vineta.mover(dt, dondeHabla(habla), cerca);
+  else vineta.mover(dt, presentes.includes(habla) ? vista.enPantalla(habla, SOBRE_LA_CABEZA * habla.quien.talla) ?? vista.porDondeQueda(habla) : null, cerca);
 }
 
 /** Dónde está quien habla en una broma. Si se queda atrás, su frase se queda en el borde hasta que dé tiempo a leerla. */
@@ -215,6 +221,7 @@ function imagen(ahora) {
     andarin.avanzar(vista.andarin, vista.muneco, margen);
   }
   marcha.poner(sirena.callada || datos.estado !== 'en marcha' ? 0 : seOye(vista.hastaLaMarcha));
+  if (vista.montadaCon && vista.realista) tiempo.mover(dt, ...vista.donde);
   vista.mover(dt, { rodado, velocidad: rodada.velocidad, vatios, cadencia, metros, ftp, bromas: vista.realista ? null : bromas });
   acompanar(dt, rodado, datos.estado === 'en marcha', Boolean(cerca && Math.abs(carrera.delante) < 25), margen);
   vista.pintar();
@@ -256,25 +263,35 @@ async function abrirVista(via, datos) {
   const acabado = graficos();
   const clase = !acabado ? 'hoy' : soloGijon() ? 'mixta' : 'realista';
   if (vista && vista.clase !== clase) cerrarVista();
+  if (acabado) {
+    await tiempo.preguntar();
+    tiempo.empezar(clase === 'mixta' ? 'gijon' : 'arriondas-cangas', 0);
+    // Las sombras quietas llevan el sol de cuando se montó: si ya no es ese, se monta otra vez
+    if (vista && !tiempo.vale(vista.montadaCon)) cerrarVista();
+  }
   if (clase === 'hoy') {
     Object.assign(compania, { vale: () => true, solos: false });
     if (vista) { await seguirEnLaMisma(via, datos); return; }
     vista = await abrirDeSiempre(via, datos);
   } else if (clase === 'mixta') {
     Object.assign(compania, { vale: () => true, solos: false });
+    // La Madera se monta si se va a pasar por ella; rodando libre, puede que sí
+    const conMadera = Boolean(ruta.elegida.libre) || pasaPorMadera(via);
+    if (vista && conMadera && !vista.conMadera) cerrarVista();
     if (vista) {
       await seguirEnLaMisma(via, datos);
       if (vista.acabado !== acabado) await vista.ponerAcabado(acabado);
       return;
     }
-    const hoy = await abrirDeSiempre(via, datos, (parte) => montando(parte * 0.5));
+    const hoy = await abrirDeSiempre(via, datos, (parte) => montando(parte * 0.3));
     try {
-      const [{ VistaMixta }, { crearVistaGijon, seDibuja }] = await Promise.all([import('./dibujo/vista-mixta.js'), import('./realista/realista.js')]);
-      vista = await VistaMixta.crear(hoy, $('carretera'), (lienzo, avisar) => crearVistaGijon(lienzo, avisar, { acabado, muneco: munecoActual() }), (parte) => montando(0.5 + parte * 0.5));
-      vista.alCambiarMundo = (enGijon) => {
-        anotar(`Dibujo: ${enGijon ? 'Gijón, realista' : 'el de siempre'}`);
-        Object.assign(compania, enGijon ? { vale: seDibuja, solos: true } : { vale: () => true, solos: false });
-        if (!enGijon) return;
+      const [{ VistaMixta }, { crearVistaGijon, crearVistaMadera, retratarse, seDibuja }] = await Promise.all([import('./dibujo/vista-mixta.js'), import('./realista/realista.js')]);
+      const con = (crear) => (lienzo, avisar) => crear(lienzo, avisar, { acabado, muneco: munecoActual(), tiempo: tiempo.estado });
+      vista = await VistaMixta.crear(hoy, $('carretera'), { gijon: con(crearVistaGijon), ...(conMadera && { madera: con(crearVistaMadera) }) }, (parte) => montando(0.3 + parte * 0.7), retratarse);
+      vista.alCambiarMundo = (sitio) => {
+        anotar(`Dibujo: ${sitio ? `${sitio === 'madera' ? 'La Madera' : 'Gijón'}, realista` : 'el de siempre'}`);
+        Object.assign(compania, sitio ? { vale: seDibuja, solos: true } : { vale: () => true, solos: false });
+        if (!sitio) return;
         compania.gente = compania.gente.filter((u) => seDibuja(u.quien));
         olvidarBromas();
       };
@@ -293,7 +310,7 @@ async function abrirVista(via, datos) {
     if (vista) cerrarVista();
     const { VistaRealista, seDibuja } = await import('./realista/realista.js');
     try {
-      vista = await VistaRealista.crear($('carretera'), via, montando, { ...datos, muneco: munecoActual(), acabado, archivo: ruta.elegida.archivo });
+      vista = await VistaRealista.crear($('carretera'), via, montando, { ...datos, muneco: munecoActual(), acabado, archivo: ruta.elegida.archivo, tiempo: tiempo.estado });
     } catch (error) {
       // El lienzo se ha quedado a medias: el próximo intento, con uno limpio
       $('carretera').replaceWith($('carretera').cloneNode());
@@ -302,6 +319,7 @@ async function abrirVista(via, datos) {
     Object.assign(compania, { vale: seDibuja, solos: true });
   }
   vista.clase = clase;
+  if (acabado) vista.montadaCon = tiempo.foto();
   vista.alCambiarDibujo = anotar;
 }
 
@@ -311,6 +329,7 @@ async function entrar() {
   // Mientras se monta no se cambia nada
   const quietos = [...['ir-carretera', 'cambiar-ruta', 'volver', 'ruta-desde'].map($), $('ruta-graficos').querySelector('select')];
   for (const b of quietos) b.disabled = true;
+  quietoElTiempo(true);
   montando(0);
   try {
     await abrirVista(via, { recorrido, inicio: inicio() });
@@ -326,6 +345,7 @@ async function entrar() {
     return;
   } finally {
     for (const b of quietos) b.disabled = false;
+    quietoElTiempo(false);
     $('ir-carretera').textContent = 'Ver la carretera';
   }
   escribir('ruta-pega', '');
